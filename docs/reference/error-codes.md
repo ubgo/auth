@@ -278,6 +278,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `organization.last_team` | 409 | An organization needs at least one team. | organization |
 | `organization.limit_reached` | 409 | You have reached the number of organizations you can own. | organization |
 | `organization.members_limit` | 409 | This organization is full. | organization |
+| `organization.name_required` | 400 | Give the organization a name. | organization |
 | `organization.no_active` | 400 | No organization is active. | organization |
 | `organization.no_active_team` | 400 | No team is active. | organization |
 | `organization.not_member` | 404 | Not found. | organization |
@@ -290,6 +291,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `organization.roles_limit` | 409 | This organization has reached its number of roles. | organization |
 | `organization.slug_taken` | 409 | This address is already in use. | organization |
 | `organization.team_members_limit` | 409 | This team is full. | organization |
+| `organization.team_name_required` | 400 | Give the team a name. | organization |
 | `organization.team_not_found` | 404 | Not found. | organization |
 | `organization.teams_limit` | 409 | This organization has reached its number of teams. | organization |
 | `passkey.attachment_invalid` | 400 | Choose platform or cross-platform. | passkey |

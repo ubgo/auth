@@ -171,6 +171,8 @@ A slug is 2 to 48 lowercase letters, digits and dashes, not starting with a dash
 | `ErrForbidden` | `organization.forbidden` | 403 | The caller's role is too low |
 | `ErrSlugTaken` | `organization.slug_taken` | 409 | Another organization has the slug |
 | `ErrBadSlug` | `organization.bad_slug` | 400 | The slug does not match `SlugPattern` |
+| `ErrNameRequired` | `organization.name_required` | 400 | The organization name is empty or only whitespace once trimmed, on create or update |
+| `ErrTeamNameRequired` | `organization.team_name_required` | 400 | A team name is empty or only whitespace once trimmed, on create-team, update-team or the default team |
 | `ErrBadRole` | `organization.bad_role` | 400 | The role is not one of `RoleValues` |
 | `ErrLastOwner` | `organization.last_owner` | 409 | Removing or demoting the only owner |
 | `ErrInviteInvalid` | `organization.invite_invalid` | 404 | Unknown, expired, already accepted, or not addressed to a verified address of the caller |

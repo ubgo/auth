@@ -543,6 +543,13 @@ var (
 	ErrSlugTaken = auth.NewError("organization.slug_taken", http.StatusConflict, "This address is already in use.")
 	// ErrBadSlug is a slug that does not match SlugPattern.
 	ErrBadSlug = auth.NewError("organization.bad_slug", http.StatusBadRequest, "Use lowercase letters, digits and dashes.")
+	// ErrNameRequired is an organization name that is empty or only
+	// whitespace, on create or update. Names are trimmed before the check.
+	ErrNameRequired = auth.NewError("organization.name_required", http.StatusBadRequest, "Give the organization a name.")
+	// ErrTeamNameRequired is a team name that is empty or only whitespace,
+	// on create-team, update-team or the default team. Names are trimmed
+	// before the check.
+	ErrTeamNameRequired = auth.NewError("organization.team_name_required", http.StatusBadRequest, "Give the team a name.")
 	// ErrBadRole is a role outside RoleValues.
 	ErrBadRole = auth.NewError("organization.bad_role", http.StatusBadRequest, "This role does not exist.")
 	// ErrLastOwner refuses to remove or demote the only owner, which would
@@ -1651,6 +1658,10 @@ func (p *Plugin) createOrg(ctx context.Context, creator auth.User, in CreateRequ
 	if slug == "" {
 		return Org{}, ErrBadSlug
 	}
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		return Org{}, ErrNameRequired
+	}
 	if err := checkMetadata(in.Metadata); err != nil {
 		return Org{}, err
 	}
@@ -1667,14 +1678,18 @@ func (p *Plugin) createOrg(ctx context.Context, creator auth.User, in CreateRequ
 	if err != nil {
 		return Org{}, err
 	}
-	o := Org{ID: id, Slug: slug, Name: strings.TrimSpace(in.Name), Logo: in.Logo, Metadata: in.Metadata, CreatedAt: p.core.Now(), Fields: in.Fields}
+	o := Org{ID: id, Slug: slug, Name: name, Logo: in.Logo, Metadata: in.Metadata, CreatedAt: p.core.Now(), Fields: in.Fields}
 	if h := p.hooks.BeforeCreateOrg; h != nil {
 		if err := h(ctx, &o, creator); err != nil {
 			return Org{}, err
 		}
-		// A hook may change the slug; it is held to the same rules.
+		// A hook may change the slug and the name; both are held to the
+		// same rules.
 		if o.Slug = normalizeSlug(o.Slug); o.Slug == "" {
 			return Org{}, ErrBadSlug
+		}
+		if o.Name = strings.TrimSpace(o.Name); o.Name == "" {
+			return Org{}, ErrNameRequired
 		}
 		if err := checkMetadata(o.Metadata); err != nil {
 			return Org{}, err

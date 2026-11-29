@@ -1644,6 +1644,12 @@
     "plugin": "organization"
   },
   {
+    "code": "organization.name_required",
+    "status": 400,
+    "message": "Give the organization a name.",
+    "plugin": "organization"
+  },
+  {
     "code": "organization.no_active",
     "status": 400,
     "message": "No organization is active.",
@@ -1713,6 +1719,12 @@
     "code": "organization.team_members_limit",
     "status": 409,
     "message": "This team is full.",
+    "plugin": "organization"
+  },
+  {
+    "code": "organization.team_name_required",
+    "status": 400,
+    "message": "Give the team a name.",
     "plugin": "organization"
   },
   {
