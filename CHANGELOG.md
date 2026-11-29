@@ -4,6 +4,8 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## plugin/organization v0.1.5, 2026-11-29
+
 ### Fixed
 
 - plugin/organization: a blank organization name is refused. `create` and `update` (the routes, `Create`, `CreateFor` and `Update`) trimmed the name but stored an empty one when the request sent `""` or only whitespace, so an app listed a workspace with no name. The name is now trimmed and an empty result answers `400 organization.name_required` (`organization.ErrNameRequired`), also when a `BeforeCreateOrg` or `BeforeUpdateOrg` hook blanks it; nothing is written. An organization stored blank before this release can still have its other fields changed, and its name can only change to a real one. The slug already had this rule (`organization.bad_slug`). `TestOrg_BlankNameIsRefused`.
