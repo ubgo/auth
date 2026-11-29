@@ -37,7 +37,7 @@ Check: `auth.New` refuses a setup nobody could be invited in. Without the email 
 
 ## Step 2 — Create an organization
 
-`POST /auth/organization/create` with a name and a slug. The slug appears in URLs, so it is 2 to 48 lowercase letters, digits and dashes and may not start with a dash; it is lowercased before the check, and it is unique across the deployment. The creator becomes the owner.
+`POST /auth/organization/create` with a name and a slug. The name is trimmed and may not be empty or only whitespace (`400 organization.name_required`). The slug appears in URLs, so it is 2 to 48 lowercase letters, digits and dashes and may not start with a dash; it is lowercased before the check, and it is unique across the deployment. The creator becomes the owner.
 
 ```sh
 O='Origin: http://localhost:8081'
@@ -178,7 +178,7 @@ curl -s -b bob.txt localhost:8081/auth/organization/list
 Accepting as someone who is already a member changes nothing: an invitation never promotes or demotes. Invitations expire after [a week](ds:block?id=defaultinvitettl-q2vrh7rg) (`organization.WithInviteTTL` changes it); `auth sweep` deletes expired unaccepted ones through the plugin's `Sweep`, together with the active-organization selections of expired sessions, and accepted ones stay as a record of who invited whom.
 
 <!-- ds:block id=plugin-sweep-3qf5nypp -->
-**Plugin.Sweep** · [`plugin/organization/organization.go:2588-2597`](../../plugin/organization/organization.go#L2588-L2597)
+**Plugin.Sweep** · [`plugin/organization/organization.go:2603-2612`](../../plugin/organization/organization.go#L2603-L2612)
 
 ```go
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
@@ -275,7 +275,7 @@ From Go: `org.SetRole(ctx, organization.SetRoleRequest{…})`, `org.RemoveMember
 `RequireRole` is middleware for the app's routes. It takes a function that finds the organization in the request (a path value, a header, a subdomain) and the least role allowed, and it must sit inside `authhttp.Middleware`. A stranger gets 404, a lower role 403:
 
 <!-- ds:block id=plugin-requirerole-nk7tdwhr -->
-**Plugin.RequireRole** · [`plugin/organization/organization.go:2606-2621`](../../plugin/organization/organization.go#L2606-L2621)
+**Plugin.RequireRole** · [`plugin/organization/organization.go:2621-2636`](../../plugin/organization/organization.go#L2621-L2636)
 
 ```go
 func (p *Plugin) RequireRole(orgID func(r *http.Request) string, role Role) func(http.Handler) http.Handler {
@@ -349,7 +349,7 @@ Everything of yours that belongs to a workspace references `auth_org.id`, the wa
 To bring one organization's membership into a composite user query, join with `UserJoin` and bind with `UserBindings`. The join is LEFT, so a non-member still comes back, with an empty role and a nil `JoinedAt`:
 
 <!-- ds:block id=userjoin-m9umxmfp -->
-**UserJoin** · [`plugin/organization/organization.go:2557-2566`](../../plugin/organization/organization.go#L2557-L2566)
+**UserJoin** · [`plugin/organization/organization.go:2572-2581`](../../plugin/organization/organization.go#L2572-L2581)
 
 ```go
 func UserJoin(orgID string) sqlb.Join {
@@ -366,7 +366,7 @@ func UserJoin(orgID string) sqlb.Join {
 <!-- /ds:block hash=5f6400 -->
 
 <!-- ds:block id=usermembership-2dd9ujgq -->
-**UserMembership** · [`plugin/organization/organization.go:2523-2537`](../../plugin/organization/organization.go#L2523-L2537)
+**UserMembership** · [`plugin/organization/organization.go:2538-2552`](../../plugin/organization/organization.go#L2538-L2552)
 
 ```go
 type UserMembership struct {
@@ -388,7 +388,7 @@ type UserMembership struct {
 <!-- /ds:block hash=7185a9 -->
 
 <!-- ds:block id=userbindings-dcvjmyv7 -->
-**UserBindings** · [`plugin/organization/organization.go:2576-2581`](../../plugin/organization/organization.go#L2576-L2581)
+**UserBindings** · [`plugin/organization/organization.go:2591-2596`](../../plugin/organization/organization.go#L2591-L2596)
 
 ```go
 func UserBindings(dst *UserMembership) []sqlb.Binding {
@@ -466,7 +466,7 @@ Try it: `go test ./org-workspace` in `examples`. `TestOrgWorkspace_ImportIsAllOr
 
 `create` also takes `logo` (a URL) and `metadata` (a JSON object of at most 16 KiB, `organization.MaxMetadataSize`), and both come back on every read of the organization. A member reads one organization with `GET /auth/organization/get-organization?orgId=` (or `orgSlug=`), and a settings page reads everything at once with `GET /auth/organization/get-full-organization`: the organization, its members (`membersLimit`, default 50), its pending invitations and, with teams on, its teams.
 
-`POST /auth/organization/update` with `{orgId, data: {name, slug, logo, metadata}}` needs `organization:update` (owner, admin); a field left out stays, an empty `logo` clears it, and the slug follows the create rules. `POST /auth/organization/delete` with `{orgId}` needs `organization:delete` (owner only) and removes the organization with its members, invitations, teams, dynamic roles and every session's selection of it, in one transaction. From Go: `org.Get`, `org.GetFull`, `org.Update`, `org.Delete`.
+`POST /auth/organization/update` with `{orgId, data: {name, slug, logo, metadata}}` needs `organization:update` (owner, admin); a field left out stays, an empty `logo` clears it, and the name and the slug follow the create rules. A `Before` hook's name is held to the same rule. An organization stored with a blank name before this rule existed can still have its other fields changed; its name can only change to a real one. `POST /auth/organization/delete` with `{orgId}` needs `organization:delete` (owner only) and removes the organization with its members, invitations, teams, dynamic roles and every session's selection of it, in one transaction. From Go: `org.Get`, `org.GetFull`, `org.Update`, `org.Delete`.
 
 ## Step 9 — The active organization
 
@@ -616,9 +616,9 @@ curl -s -b alice.txt -X POST localhost:8081/auth/organization/create-team -H 'Or
 
 | Route | Needs |
 |---|---|
-| `POST /auth/organization/create-team {orgId, name}` | `team:create`; at most `MaxTeams` per organization (`409 organization.teams_limit`) |
+| `POST /auth/organization/create-team {orgId, name}` | `team:create`; at most `MaxTeams` per organization (`409 organization.teams_limit`); the name is trimmed and may not be blank (`400 organization.team_name_required`) |
 | `GET /auth/organization/list-teams?orgId=` | membership; each team carries `memberCount` |
-| `POST /auth/organization/update-team {teamId, data: {name}}` | `team:update` |
+| `POST /auth/organization/update-team {teamId, data: {name}}` | `team:update`; the name is trimmed and may not be blank (`400 organization.team_name_required`), as on create-team |
 | `POST /auth/organization/remove-team {teamId}` | `team:delete`; the last team stays (`409 organization.last_team`) unless `AllowRemovingAllTeams` |
 | `POST /auth/organization/add-team-member {teamId, userId}` | `team:update`; the user must be a member of the organization; at most `MaxMembersPerTeam` (`409 organization.team_members_limit`) |
 | `POST /auth/organization/remove-team-member {teamId, userId}` | yourself, or `team:update` |
@@ -926,7 +926,7 @@ export async function teamWith(orgId: string, name: string, userId: string): Pro
 ```
 <!-- /ds:block hash=3814bb -->
 
-The codes a frontend handles, explained in [What can go wrong](#what-can-go-wrong): `organization.forbidden` (the caller's role does not allow it), `organization.not_member`, `organization.slug_taken` (check first with `checkSlug`), `organization.bad_slug`, `organization.bad_role`, `organization.last_owner`, `organization.already_member`, `organization.already_invited`, `organization.invite_invalid`, `organization.limit_reached` and the other `*_limit` codes, `organization.no_active` when a call relies on an active organization that is not set.
+The codes a frontend handles, explained in [What can go wrong](#what-can-go-wrong): `organization.forbidden` (the caller's role does not allow it), `organization.not_member`, `organization.slug_taken` (check first with `checkSlug`), `organization.bad_slug`, `organization.name_required`, `organization.bad_role`, `organization.last_owner`, `organization.already_member`, `organization.already_invited`, `organization.invite_invalid`, `organization.limit_reached` and the other `*_limit` codes, `organization.no_active` when a call relies on an active organization that is not set.
 
 Try it: `examples/ts-client-flows` creates an organization, invites a colleague (who gets a mail), lists the caller's organizations with their role and makes one active, from Node ([Flows › Try it](../client/flows.md#try-it)).
 
@@ -947,6 +947,8 @@ Every method with its route and types: [TypeScript client reference › organiza
 - `auth: plugin "organization": organization: invitation links need auth.WithBaseURL or organization.InviteLink` — no page for the mail to link to.
 - `400 organization.bad_slug` ("Use lowercase letters, digits and dashes.") — the slug does not match the pattern above.
 - `409 organization.slug_taken` ("This address is already in use.") — another organization has the slug.
+- `400 organization.name_required` ("Give the organization a name.") — the name is empty or only whitespace, on create or update, or a `Before` hook left it so.
+- `400 organization.team_name_required` ("Give the team a name.") — a team name is empty or only whitespace, on create-team, update-team or the default team (a `DefaultTeamName` that answers blank fails the organization's create).
 - `400 organization.bad_role` ("This role does not exist.") — a role that is neither a static role (built-in or `WithRoles`) nor a dynamic role of the organization.
 - `404 organization.not_member` ("Not found.") — the caller, or the target of remove-member or set-role, is not a member. Also what a stranger sees from `RequireRole`.
 - `403 organization.forbidden` ("Your role does not allow this.") — the caller's roles lack the permission the operation checks (a member inviting, an admin deleting the organization), a non-owner granting the owner role or touching an owner, or a role below the one `RequireRole` asks for, or a permission `RequirePermission` asks for.

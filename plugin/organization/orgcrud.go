@@ -122,7 +122,8 @@ func (p *Plugin) doGetFull(ctx context.Context, c *auth.Call, in GetRequest) (Fu
 	return out, nil
 }
 
-// doUpdate needs organization:update. The slug follows the create rules, and
+// doUpdate needs organization:update. The slug and the name follow the create
+// rules, and
 // the hooks see the organization before and after.
 func (p *Plugin) doUpdate(ctx context.Context, c *auth.Call, in UpdateRequest) (Org, error) {
 	old, mine, err := p.memberOrg(ctx, c, in.OrgID, "")
@@ -172,6 +173,12 @@ func (p *Plugin) applyUpdate(ctx context.Context, old Org, data OrgUpdate, clien
 	}
 	if o.Slug = normalizeSlug(o.Slug); o.Slug == "" {
 		return Org{}, ErrBadSlug
+	}
+	// The name follows the create rule whenever it is set, by the request or
+	// by the hook. A row stored blank before that rule existed can still have
+	// its other fields changed.
+	if o.Name = strings.TrimSpace(o.Name); o.Name == "" && (in.Data.Name != nil || old.Name != "") {
+		return Org{}, ErrNameRequired
 	}
 	if err := checkMetadata(o.Metadata); err != nil {
 		return Org{}, err

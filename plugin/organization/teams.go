@@ -24,7 +24,8 @@ type TeamsConfig struct {
 	// it, named after the organization.
 	NoDefaultTeam bool
 	// DefaultTeamName names the default team (customCreateDefaultTeam);
-	// the organization's name when nil.
+	// the organization's name when nil. A blank name it returns fails the
+	// create with ErrTeamNameRequired.
 	DefaultTeamName func(ctx context.Context, org Org, creator auth.User) (string, error)
 }
 
@@ -236,6 +237,9 @@ func (p *Plugin) createDefaultTeam(ctx context.Context, o Org, creator auth.User
 // ServerOnly fields; required enforces Required ones (off for the default
 // team, which no request names fields for).
 func (p *Plugin) insertTeam(ctx context.Context, orgID, name string, fields auth.Fields, client, required bool) (Team, error) {
+	if name = strings.TrimSpace(name); name == "" {
+		return Team{}, ErrTeamNameRequired
+	}
 	fs := p.teamFields()
 	if _, err := fs.set(fields, client, required); err != nil {
 		return Team{}, err
@@ -245,12 +249,16 @@ func (p *Plugin) insertTeam(ctx context.Context, orgID, name string, fields auth
 		return Team{}, err
 	}
 	now := p.core.Now()
-	t := Team{ID: id, OrgID: orgID, Name: strings.TrimSpace(name), CreatedAt: now, UpdatedAt: now, Fields: fields}
+	t := Team{ID: id, OrgID: orgID, Name: name, CreatedAt: now, UpdatedAt: now, Fields: fields}
 	if h := p.hooks.BeforeCreateTeam; h != nil {
 		if err := h(ctx, &t); err != nil {
 			return Team{}, err
 		}
 		t.ID, t.OrgID, t.MemberCount = id, orgID, 0
+		// A hook may rename the team; the name is held to the same rule.
+		if t.Name = strings.TrimSpace(t.Name); t.Name == "" {
+			return Team{}, ErrTeamNameRequired
+		}
 	}
 	extra, err := fs.set(t.Fields, false, required)
 	if err != nil {
@@ -383,6 +391,11 @@ func (p *Plugin) doUpdateTeam(ctx context.Context, c *auth.Call, in UpdateTeamRe
 			return Team{}, err
 		}
 		t.ID, t.OrgID, t.CreatedAt, t.MemberCount = old.ID, old.OrgID, old.CreatedAt, old.MemberCount
+	}
+	// As for an organization: the rule holds whenever the name is set, and a
+	// team stored blank before it existed can still have its fields changed.
+	if t.Name = strings.TrimSpace(t.Name); t.Name == "" && (in.Data.Name != nil || old.Name != "") {
+		return Team{}, ErrTeamNameRequired
 	}
 	extra, err := fs.set(t.Fields, false, false)
 	if err != nil {

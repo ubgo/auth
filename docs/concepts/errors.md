@@ -521,6 +521,7 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `organization.forbidden` | 403 | Your role does not allow this. |
 | `organization.slug_taken` | 409 | This address is already in use. |
 | `organization.bad_slug` | 400 | Use lowercase letters, digits and dashes. |
+| `organization.name_required` | 400 | Give the organization a name. |
 | `organization.bad_role` | 400 | This role does not exist. |
 | `organization.last_owner` | 409 | An organization needs at least one owner. |
 | `organization.invite_invalid` | 404 | This invitation is not valid any more. |
@@ -589,6 +590,7 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `organization.bad_metadata` | 400 | Metadata must be a JSON object of at most 16 KiB. |
 | `organization.team_not_found` | 404 | Not found. |
 | `organization.teams_limit` | 409 | This organization has reached its number of teams. |
+| `organization.team_name_required` | 400 | Give the team a name. |
 | `organization.team_members_limit` | 409 | This team is full. |
 | `organization.last_team` | 409 | An organization needs at least one team. |
 | `organization.role_not_found` | 404 | This role does not exist. |
