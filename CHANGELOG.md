@@ -4,9 +4,9 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
-## v0.1.5, 2026-12-01
+## v0.1.6, 2026-12-01
 
-The core (`github.com/ubgo/auth`) is tagged v0.1.5; every other module is unchanged. An app whose people are added by an administrator rather than signing themselves up needs to see who was turned away at sign-in and why, and which member an administrator removed, even after that person's account is gone. Before this release a refused OAuth callback and a refused read-shaped sign-in left no audit row, a hook could not name the account an operation acted on, and a reader that merged the audit log with a list of its own had only page numbers, which skip or repeat events while new ones arrive.
+The core (`github.com/ubgo/auth`) is tagged v0.1.6; every other module is unchanged. An app whose people are added by an administrator rather than signing themselves up needs to see who was turned away at sign-in and why, and which member an administrator removed, even after that person's account is gone. Before this release a refused OAuth callback and a refused read-shaped sign-in left no audit row, a hook could not name the account an operation acted on, and a reader that merged the audit log with a list of its own had only page numbers, which skip or repeat events while new ones arrive.
 
 ### Added
 
