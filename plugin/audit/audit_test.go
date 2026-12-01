@@ -51,6 +51,25 @@ func TestEventOf_ActorSubjectImpersonatorAndCode(t *testing.T) {
 	if !e.OK || e.Code != "" || e.ActorID != "usr_actor" || e.SessionID != "ses_1" || e.SubjectID != "usr_target" || e.ImpersonatorID != admin || e.Identifier != "  Bob@Example.com" || e.IP != "203.0.113.7" || len(e.UserAgent) != maxUserAgentLength {
 		t.Fatalf("event = %+v", e)
 	}
+	// An OAuth provider's refusal names the client, the resources and the
+	// person it was about; the person is no subject when it is the actor,
+	// and a Targeted input still wins.
+	c.Annotate(auth.AnnotationClient, "oac_1")
+	c.Annotate(auth.AnnotationResources, "https://docs.acme.example/mcp https://billing.acme.example/mcp")
+	c.Annotate(auth.AnnotationSubject, "usr_actor")
+	if e := p.eventOf(c, nil); e.ClientID != "oac_1" || e.Resources != "https://docs.acme.example/mcp https://billing.acme.example/mcp" || e.SubjectID != "usr_target" {
+		t.Fatalf("annotated event = %+v", e)
+	}
+	anonCall := &auth.Call{Op: auth.OpInfo{ID: "oauthprovider.token", Kind: auth.Mutation}, Input: struct{}{}, Effects: &auth.Effects{}}
+	anonCall.Annotate(auth.AnnotationSubject, "usr_person")
+	if e := p.eventOf(anonCall, nil); e.SubjectID != "usr_person" || e.ActorID != "" || e.ClientID != "" {
+		t.Fatalf("subject of an anonymous call = %+v", e)
+	}
+	c.Input = struct{}{}
+	if e := p.eventOf(c, nil); e.SubjectID != "" {
+		t.Fatalf("the actor repeated as subject: %+v", e)
+	}
+	c.Input = target{id: "usr_target"}
 	e = p.eventOf(c, auth.ErrSignedOut)
 	if e.OK || e.Code != auth.ErrSignedOut.Code {
 		t.Fatalf("failed event = %+v", e)
@@ -118,15 +137,19 @@ func TestOptions_RetentionAndSink(t *testing.T) {
 	}
 	// Without a sink, every engine gets a table with its two indexes, then
 	// the organization column with its index, then the severity column
-	// (default 'info', so existing rows need no backfill) with its.
+	// (default 'info', so existing rows need no backfill) with its, then the
+	// OAuth client and resources columns (default '').
 	p = newPlugin(t)
 	for _, engine := range []string{auth.EngineSQLite, auth.EnginePostgres, auth.EngineMySQL} {
 		m, err := p.TypedMigrations(engine, auth.TypesFor(engine))
-		if err != nil || len(m) != 3 || m[0].Owner != PluginName || !strings.Contains(strings.Join(m[1].Statements, " "), TableNameEvent+orgIndexSuffix) {
+		if err != nil || len(m) != 4 || m[0].Owner != PluginName || !strings.Contains(strings.Join(m[1].Statements, " "), TableNameEvent+orgIndexSuffix) {
 			t.Fatalf("%s: %v %v", engine, m, err)
 		}
 		if sev := strings.Join(m[2].Statements, " "); m[2].Name != migrationSeverity || !strings.Contains(sev, ColSeverity+" "+auth.TypesFor(engine).Key+" NOT NULL DEFAULT 'info'") || !strings.Contains(sev, TableNameEvent+severityIndexSuffix) {
 			t.Fatalf("%s: severity migration %v", engine, m[2])
+		}
+		if oa := strings.Join(m[3].Statements, " "); m[3].Name != migrationOAuth || !strings.Contains(oa, ColClientID+" "+auth.TypesFor(engine).Key+" NOT NULL DEFAULT ''") || !strings.Contains(oa, ColResources+" "+auth.TypesFor(engine).Long+" NOT NULL DEFAULT ''") {
+			t.Fatalf("%s: oauth migration %v", engine, m[3])
 		}
 		all := strings.Join(m[0].Statements, "\n")
 		if !strings.Contains(all, TableNameEvent) || !strings.Contains(all, TableNameEvent+actorIndexSuffix) || !strings.Contains(all, TableNameEvent+subjectIndexSuffix) {

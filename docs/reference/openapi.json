@@ -750,6 +750,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "clientId": {
+            "type": "string"
+          },
           "code": {
             "type": "string"
           },
@@ -775,6 +778,9 @@
             "type": "string"
           },
           "plugin": {
+            "type": "string"
+          },
+          "resources": {
             "type": "string"
           },
           "sessionId": {

@@ -587,6 +587,50 @@ A company login usually lets everyone into one app and only a few people into an
 
 When users sign in only through `plugin/oauth` (no password, no email plugin), register `email.New(email.NoMail())` so the provider's address is stored without a mailer: the ID token's email claim and the allow lists both read it. `authui/social` serves the matching sign-in, no-access and consent pages without pulling in the password plugin, and `auth oauth-client create|list|show|update|delete|revoke-user` manages clients from the app's own command line. [examples/sso-server](../../examples/sso-server) puts all of it together with Google as the only way in, and the [SSO login server](../integrations/sso-server.md) guide builds it step by step.
 
+### Who may reach which resource, when clients register themselves
+
+MCP clients register themselves, so each person who adds a connector gets a new client nobody knew before. A rule per client cannot say who may reach which MCP server then. acme runs one login server for two MCP servers, `https://docs.acme.example/mcp` and `https://billing.acme.example/mcp`: Alice may use docs, only Bob may use billing. `oauthprovider.AccessRule` is the rule for that: it gets the whole request (client, person, the resources the token is for, the scopes as they will be granted, and the stage), and `ResourceAllowList` turns a list per resource into one. Alice's client gets a token for docs and is refused for billing; Bob's gets one token for both; each MCP server's `RequireToken` accepts only tokens for itself:
+
+<!-- ds:block id=testoauthprovider-accessruleacme-5q8vn2kd -->
+**TestOAuthProvider_AccessRuleAcme** · [`integration/accessrule_test.go:210-240`](../../integration/accessrule_test.go#L210-L240)
+
+```go
+func TestOAuthProvider_AccessRuleAcme(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		access := map[string]oauthprovider.AllowList{
+			acmeDocs:    {Emails: []string{alice, bobAddress}},
+			acmeBilling: {Emails: []string{bobAddress}},
+		}
+		x := newAccessEnv(t, e, oauthprovider.AccessRule(oauthprovider.ResourceAllowList(func(_ context.Context, r oauthprovider.Resource) (oauthprovider.AllowList, bool) {
+			l, ok := access[r.Identifier]
+			return l, ok
+		})))
+		docs, billing := x.mcpServer(t, acmeDocs), x.mcpServer(t, acmeBilling)
+
+		// Alice's client registers itself and gets a token for docs.
+		aliceClient := x.register(t)
+		tok := must[oauthprovider.TokenResponse](t)(x.exchange(aliceClient, x.codeFor(t, x.token, aliceClient, acmeDocs), ""))
+		if callMCP(t, docs, tok.AccessToken) != http.StatusNoContent || callMCP(t, billing, tok.AccessToken) != http.StatusUnauthorized {
+			t.Fatal("alice's docs token must reach docs only")
+		}
+		// Billing refuses her at authorize: no code, no token.
+		if _, err := x.op.Authorize(request(x.a, x.token), authzFor(aliceClient, acmeBilling)); !errors.Is(err, oauthprovider.ErrNoAccess) {
+			t.Fatalf("alice for billing: %v", err)
+		}
+
+		// Bob's client, a different one, gets one token for both.
+		bobClient := x.register(t)
+		both := must[oauthprovider.TokenResponse](t)(x.exchange(bobClient, x.codeFor(t, x.bobToken, bobClient, acmeDocs, acmeBilling), ""))
+		if callMCP(t, docs, both.AccessToken) != http.StatusNoContent || callMCP(t, billing, both.AccessToken) != http.StatusNoContent {
+			t.Fatal("bob's token must reach docs and billing")
+		}
+	})
+}
+```
+<!-- /ds:block hash=54c4a2 -->
+
+The rule is asked wherever `ClientAccess` is (authorize, continue, consent, the code's issue, the code exchange, a refresh, an extension grant, `IssueTokens`) and again whenever the provider checks an issued token (introspection, `VerifyAccessToken`, so `RequireToken` and userinfo), so taking Bob off billing cuts his billing tokens off at once and stops his next refresh. A request it allows for docs but not billing is refused whole. A refusal is the no-access page, or `invalid_grant` at the token endpoint, never `invalid_target`, which would tell a person which resources exist. The audit log names the client, the resources and the person of each refusal. `op.RevokeUserForResource(ctx, oauthprovider.RevokeResourceRequest{UserID, Resource})` revokes the stored tokens too, for a JWT access token that a resource server in another process checks by signature alone and that otherwise lives until it expires.
+
 ## Try it
 
 Run the example and the transcript above is what you get, one step at a time:
@@ -617,6 +661,7 @@ ok  	github.com/ubgo/auth/examples/oauth-provider	1.035s
 | A relying party refreshes twice at once (several instances, serverless workers, several tabs) | `RefreshReuseInterval(10 * time.Second)` | A just-rotated refresh token works again inside the window instead of revoking the family; [the default, 0](ds:block?id=oauthprovider-refreshreuseinterval-y84nezrp), is strict rotation |
 | Clients that registered themselves must reach your MCP server | `RegistrationDefaultResources(url)` | Links each new client to the resource; without it, authorize answers `invalid_target` |
 | Any client may ask for any resource | `EnforcePerClientResources(false)` | Drops the client-resource link check |
+| Only some people may reach a resource, whatever client they come through | `AccessRule(ResourceAllowList(lookup))` | Refuses a person not on the resource's list at every code, token, refresh and token check |
 | Fewer database reads per token | [`CacheResources(ttl)`](ds:block?id=oauthprovider-cacheresources-8xk2wq4n) | Keeps resource policies in this process for `ttl` (0 is one minute, at most 15); this instance's own writes are seen at once, another instance's after `ttl`. Default off: every issuance reads the resource's row |
 | The same, shared by every instance | [`CacheResourcesIn(kv, ttl)`](ds:block?id=oauthprovider-cacheresourcesin-4nw7qk2z) | Keeps them in any `auth.SecondaryStorage` (contrib/redis's `NewStorage`, or the one given to `auth.WithSecondaryStorage`), so a write on any instance drops the entry for all; a failing store is logged and the database is read |
 | An API in another process checks tokens | `ClientSpec{IntrospectAny: true}` on its client | It may introspect tokens issued to every client |
@@ -662,6 +707,7 @@ The hooks, for an app that decides or watches:
 | Hook | Runs | Can refuse |
 |---|---|---|
 | `ClientAccess(fn)` | before every code and every token for a user, refresh included | yes |
+| `AccessRule(fn)` | wherever `ClientAccess` is, with the resources, scopes and stage, and at every token check (introspection, `VerifyAccessToken`) | yes |
 | `TokenResponseFields(fn)` | before a token response is stored | yes, an error fails the issuance |
 | `Claims(fn)`, `AccessTokenClaims(fn)`, [`ScopeClaims(map)`](ds:block?id=oauthprovider-scopeclaims-ukr5yn84) | when ID tokens, userinfo and JWT access tokens are built | no, they shape claims |
 | `ValidateRedirectURI(fn)`, `ValidatePostLogoutRedirectURI(fn)` | at authorize, at end-session | yes, and may widen the exact match |

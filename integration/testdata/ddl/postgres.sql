@@ -172,6 +172,10 @@ CREATE INDEX IF NOT EXISTS audit_event_org_idx ON audit_event (org_id, at);
 ALTER TABLE audit_event ADD COLUMN severity TEXT NOT NULL DEFAULT 'info';
 CREATE INDEX IF NOT EXISTS audit_event_severity_idx ON audit_event (severity, at);
 
+-- audit 0004_audit_event_oauth
+ALTER TABLE audit_event ADD COLUMN client_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE audit_event ADD COLUMN resources TEXT NOT NULL DEFAULT '';
+
 -- emailchallenge 0001_email_challenge
 CREATE TABLE IF NOT EXISTS auth_email_challenge (id TEXT NOT NULL PRIMARY KEY, identifier TEXT NOT NULL, approval_hash BYTEA NOT NULL UNIQUE, binding_hash BYTEA NOT NULL UNIQUE, status TEXT NOT NULL, name TEXT NOT NULL, scope TEXT NOT NULL, ip TEXT NOT NULL, user_agent TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL, approved_at TIMESTAMPTZ NULL, created_at TIMESTAMPTZ NOT NULL);
 

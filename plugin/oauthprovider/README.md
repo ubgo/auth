@@ -103,6 +103,7 @@ Every option with its default and what 0 means, where 0 is refused, and what is 
 | `CacheResources(ttl)`, `CacheResourcesIn(kv, ttl)` | off | Keeps resource policies for `ttl` ([1m](ds:block?id=oauthprovider-resourcecache-ttl-5vq8mz2k) for 0, at most 15m), in this process or in any `auth.SecondaryStorage`; see Resources below |
 | `SignupPage(url)` | none | Where `prompt=create` goes; the login page without it |
 | `ClientAccess(fn)` | everyone | Who may use each client; see [Per-client access](#per-client-access) |
+| `AccessRule(fn)` | off | Who may get a token for which resources, scopes and client, asked with the whole request; see [Access per person and resource](#access-per-person-and-resource) |
 | `NoAccessPage(url)` | none | Where a user `ClientAccess` refuses is sent, with the signed query; without it the refusal is a 403 (`oauthprovider.no_access`) |
 | `ValidateRedirectURI(fn)` | exact match | Replaces the redirect decision (gets the URI, the registered ones and the exact-match result); relaxes RFC 9700, so accept only hosts you control |
 | `AccessTokenClaims(fn)` | none | Extra claims in JWT access tokens; provider claims cannot be replaced |
@@ -164,6 +165,41 @@ oauthprovider.ClientAccess(oauthprovider.AllowListAccess(func(_ context.Context,
 
 An app that signs users in only through `plugin/oauth` still registers `plugin/email`, with `email.NoMail()` (no mailer, no mail routes), or no address is stored and the lists see none. [examples/sso-server](../../examples/sso-server) wires the whole setup, and the [SSO login server guide](../../docs/integrations/sso-server.md) builds it step by step.
 
+## Access per person and resource
+
+`ClientAccess` sees the client and the person only. That cannot express "Alice may use the docs MCP server, only Bob may use billing" when the clients register themselves (dynamic client registration, as MCP clients do): each person's client is new, so a rule keyed by client either refuses everyone or lets every self-registered client in for everyone, and `RegistrationAllowedResources` limits which resources a client may ask for, not which person may reach them.
+
+`AccessRule(fn)` is the rule that sees the whole request. `fn` gets an `AccessRequest`: the `Client` (as `Client` returns it), the `User` (an `AccessUser`, verified addresses only), the `Resources` the token is for (RFC 8707, resolved from the registry, so a rule reads a resource's own fields, its `Metadata` among them, without a second lookup), the `Scopes` as they will be granted, and the `Stage` where it is asked (`AccessStages`: authorize, continue, consent, code issue, code exchange, refresh, extension grant, `IssueTokens`, and the token check). It refuses with any error. It is off by default, so nothing changes for an app that does not set it.
+
+- It is asked at every place `ClientAccess` is, with the resources that request resolves to: at the code exchange and a refresh, the ones the request narrowed to. A person removed from a resource gets no next refresh. It is never asked for `client_credentials`, which acts for nobody.
+- With `ClientAccess` also set, both must allow; `ClientAccess` is asked first.
+- A request for several resources that the rule allows for some and not all is refused whole, never narrowed in silence.
+- A request that names no resource gets no default: `Resources` is empty, the access token is opaque with no audience, and every `RequireToken` route that names its `Resource` refuses it.
+- A refusal answers like `ClientAccess`'s: the `NoAccessPage` or `ErrNoAccess` (403) at authorize, continue and consent (`access_denied` for `prompt=none`), `invalid_grant` at the token endpoint. Never `invalid_target`, which would tell a person which resources exist.
+- Tokens already issued: introspection, `VerifyAccessToken` (and so `RequireToken` and userinfo) ask the rule again (`AccessStageTokenCheck`), so a person removed from a resource is cut off at once at every check the provider makes, opaque or JWT. Each such check reads the person and their verified addresses, one more database read per checked token while the rule is set. A JWT access token a resource server in another process verifies by signature alone lives until it expires; keep `AccessTokenTTL` short there, or introspect. `RevokeUserForResource` revokes the rows too.
+- The audit plugin records the refusal with the client, the resources and the person (`clientId`, `resources`, and `subjectId` at the token endpoint, where nobody is signed in).
+
+`ResourceAllowList(lookup)` is the simple case, the sibling of `AllowListAccess` keyed by resource: every resource of the request must have a list (`AllowList{Domains, Emails}`, verified addresses) with one of the person's addresses on it; a resource the lookup does not know lets nobody in. A request for no resource is left to the audience check above. The acme setup, one login server for two MCP servers whose clients register themselves:
+
+```go
+lists := map[string]oauthprovider.AllowList{
+	"https://docs.acme.example/mcp":    {Emails: []string{"alice@example.com", "bob@example.com"}},
+	"https://billing.acme.example/mcp": {Emails: []string{"bob@example.com"}},
+}
+op := oauthprovider.New(jw,
+	oauthprovider.ProtectedResource("https://docs.acme.example/mcp", "mcp:tools"),
+	oauthprovider.ProtectedResource("https://billing.acme.example/mcp", "mcp:tools"),
+	oauthprovider.MCP(),
+	oauthprovider.RegistrationDefaultResources("https://docs.acme.example/mcp", "https://billing.acme.example/mcp"),
+	oauthprovider.AccessRule(oauthprovider.ResourceAllowList(func(_ context.Context, r oauthprovider.Resource) (oauthprovider.AllowList, bool) {
+		l, ok := lists[r.Identifier]
+		return l, ok
+	})),
+)
+```
+
+Alice gets a token for docs and is refused for billing; Bob gets both, one token or two. `integration/accessrule_test.go` runs exactly this (`TestOAuthProvider_AccessRuleAcme`) and pins every stage.
+
 The gates are decided on every route too: `PostLoginGate.ShouldRedirect` and the `SignupRedirect` decision are asked again on continue and consent, so a `Continue` that claims a gate was passed is not believed while its decision still sends the user to the page. A decision answers false once its page has done its work (an organization chosen, the sign-up steps complete).
 
 ## Managing clients
@@ -185,11 +221,13 @@ A client is named by its id or its name; `create` refuses a name another client 
 
 `RevokeUserForClient(ctx, RevokeUserRequest{ClientID, UserID})` (the CLI's `revoke-user`, which also takes a verified email address for the user) ends everything one user holds at one client, in one transaction: every access and refresh token (introspection answers inactive and a refresh is `invalid_grant`, inside `RefreshReuseInterval` too), every unredeemed code, and the consent; after the commit the client is sent a back-channel logout per session when it registered one. It returns what it ended (`RevokeUserResult`); a second run returns all zero. It does not stop the user from authorizing again, so change the `ClientAccess` rule first, then revoke. A JWT access token a resource server checks by signature alone stays valid there until it expires. `integration/revokeuser_test.go` pins each of these.
 
+`RevokeUserForResource(ctx, RevokeResourceRequest{UserID, Resource})` is the same for one person and one resource, at every client: with self-registered clients the operator knows the person and the API, not the client. It revokes every token row of the person issued for the resource (the access token and its refresh token; a token issued for several resources is revoked whole) and returns how many; a second run returns 0. Codes and consents stay: the next exchange asks `AccessRule` again. Change the rule first, then revoke. It is Go only, with no CLI command yet.
+
 `RevokeUserFamily(ctx, RevokeFamilyRequest{UserID, Family})` ends one of those sign-ins only: the tokens of one family (the code's tokens and every rotation of its refresh token), with one back-channel logout for its session. A family that is not the user's is `ErrTokenFamilyNotFound`, so a page listing the signed-in user's own sessions can pass their id and never reach another user's. `integration/revokefamily_test.go` pins it.
 
 ## Resource servers and MCP
 
-`RequireToken(RequireOptions{Resource, Scopes, JSONRPC, ChallengeScopes})` guards a resource server's routes. It verifies the bearer access token and every required scope, and puts the token in the context (`TokenFrom`). A missing or bad token gets 401, and a missing scope gets 403 `insufficient_scope` naming the missing scopes. Each refusal carries the `WWW-Authenticate: Bearer` challenge with `resource_metadata`, which is how an MCP client finds the authorization server. `JSONRPC` answers in the JSON-RPC 2.0 error envelope (`code -32000`, `id null`). `ChallengeScopes` names other scopes in a 401 challenge than the ones checked. An MCP setup is `ProtectedResource` plus `MCP()` plus `RequireToken` on the MCP endpoint.
+`RequireToken(RequireOptions{Resource, Scopes, JSONRPC, ChallengeScopes})` guards a resource server's routes. It verifies the bearer access token and every required scope, and puts the token in the context (`TokenFrom`). A missing or bad token gets 401, and a missing scope gets 403 `insufficient_scope` naming the missing scopes. Each refusal carries the `WWW-Authenticate: Bearer` challenge with `resource_metadata`, which is how an MCP client finds the authorization server. `JSONRPC` answers in the JSON-RPC 2.0 error envelope (`code -32000`, `id null`). `ChallengeScopes` names other scopes in a 401 challenge than the ones checked. An MCP setup is `ProtectedResource` plus `MCP()` plus `RequireToken` on the MCP endpoint. Which person may reach which MCP server, when every client registers itself, is `AccessRule` with `ResourceAllowList`; see [Access per person and resource](#access-per-person-and-resource).
 
 ## Resource indicators and JWT access tokens
 

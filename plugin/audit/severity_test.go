@@ -118,17 +118,20 @@ func TestMaskPII(t *testing.T) {
 }
 
 // TestRedact_KeepsTheFactsOfTheEvent: whatever a redactor returns, the
-// operation, outcome, code, severity and type of the event are restored, and
+// operation, outcome, code, severity, type, OAuth client and resources of the
+// event are restored, and
 // the personal fields it changed stay changed.
 func TestRedact_KeepsTheFactsOfTheEvent(t *testing.T) {
 	p := newPlugin(t, Redact(RedactorFunc(func(_ context.Context, e Event) Event {
 		e.Op, e.OK, e.Code, e.Severity, e.Type, e.ID = "forged", true, "forged", SeverityInfo, "forged", "forged"
 		e.IP, e.Identifier, e.UserAgent = "", "gone", ""
+		e.ClientID, e.Resources = "forged", "forged"
 		return e
 	})))
-	in := Event{ID: "aud_1", Op: "password.sign-in", Code: "auth.x", Severity: SeverityWarn, Type: TypeUserSignedIn, IP: "203.0.113.7", Identifier: "bob@example.com", UserAgent: "UA"}
+	in := Event{ID: "aud_1", Op: "password.sign-in", Code: "auth.x", Severity: SeverityWarn, Type: TypeUserSignedIn, IP: "203.0.113.7", Identifier: "bob@example.com", UserAgent: "UA",
+		ClientID: "oac_1", Resources: "https://docs.acme.example/mcp"}
 	out := p.redact(context.Background(), in)
-	if out.Op != in.Op || out.OK != in.OK || out.Code != in.Code || out.Severity != in.Severity || out.Type != in.Type || out.ID != in.ID {
+	if out.ClientID != in.ClientID || out.Resources != in.Resources || out.Op != in.Op || out.OK != in.OK || out.Code != in.Code || out.Severity != in.Severity || out.Type != in.Type || out.ID != in.ID {
 		t.Fatalf("facts changed: %+v", out)
 	}
 	if out.IP != "" || out.Identifier != "gone" || out.UserAgent != "" {

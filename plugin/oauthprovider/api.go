@@ -73,7 +73,7 @@ func (p *Plugin) IssueTokens(ctx context.Context, in IssueRequest) (TokenRespons
 	if err != nil {
 		return TokenResponse{}, err
 	}
-	is := issuance{grantType: in.GrantType, client: r, userID: in.UserID, sessionID: in.SessionID, scopes: dedupe(in.Scopes),
+	is := issuance{grantType: in.GrantType, stage: AccessStageIssueTokens, client: r, userID: in.UserID, sessionID: in.SessionID, scopes: dedupe(in.Scopes),
 		family: family, authTime: in.AuthTime, nonce: in.Nonce, resource: in.Resource, referenceID: in.ReferenceID}
 	if c := in.Confirmation; c != nil {
 		is.presetJKT = c.JKT

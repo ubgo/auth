@@ -209,7 +209,7 @@ var allowLists = map[string]oauthprovider.AllowList{
 A refusal goes to the no-access page, and the wiki gets nothing:
 
 <!-- ds:block id=oauthprovider-refuseaccess-fugdevc8 -->
-**Plugin.refuseAccess** · [`plugin/oauthprovider/access.go:144-154`](../../plugin/oauthprovider/access.go#L144-L154)
+**Plugin.refuseAccess** · [`plugin/oauthprovider/access.go:148-158`](../../plugin/oauthprovider/access.go#L148-L158)
 
 ```go
 func (p *Plugin) refuseAccess(z authzContext, in AuthorizeRequest, none bool, err error) (AuthorizeResult, error) {
@@ -245,13 +245,13 @@ browser: GET https://login.example.com/no-access
 Priya is on the list, so the login server issues a code. It asks the rule once more (whatever route led here), then stores the code with the client, the user, the session, the redirect URI, the `code_challenge` and the `nonce`, and an expiry:
 
 <!-- ds:block id=oauthprovider-issuecode-fyj9g3rp -->
-**Plugin.issueCode** · [`plugin/oauthprovider/authorize.go:708-732`](../../plugin/oauthprovider/authorize.go#L708-L732)
+**Plugin.issueCode** · [`plugin/oauthprovider/authorize.go:713-737`](../../plugin/oauthprovider/authorize.go#L713-L737)
 
 ```go
 func (p *Plugin) issueCode(ctx context.Context, c *auth.Call, z authzContext, scopes []string, ref string) (AuthorizeResult, error) {
 	// The last word before a code exists: whatever route led here, a user
-	// ClientAccess refuses gets none.
-	if err := p.accessAllowed(ctx, z.client.client(), c.User.ID); err != nil {
+	// ClientAccess or AccessRule refuses gets none.
+	if err := p.accessAllowed(ctx, z.client.client(), c.User.ID, accessCheck{stage: AccessStageCodeIssue, resources: z.in.Resource, scopes: scopes}); err != nil {
 		return AuthorizeResult{}, err
 	}
 	code := PrefixCode + auth.NewToken().Reveal()
@@ -274,7 +274,7 @@ func (p *Plugin) issueCode(ctx context.Context, c *auth.Call, z authzContext, sc
 	return AuthorizeResult{RedirectTo: p.redirectWith(z.redirect, z.in.State, url.Values{paramCode: {code}})}, nil
 }
 ```
-<!-- /ds:block hash=b60099 -->
+<!-- /ds:block hash=0738f1 -->
 
 Three things to notice. The database keeps only a hash of the code, not the code. The code lives for [ten minutes](ds:block?id=oauthprovider-defaultcodettl-r5m2qw8x) at most. And the `state` goes back unchanged: the login server does not check it, it only returns it.
 
@@ -388,7 +388,7 @@ wiki → login: POST https://login.example.com/oauth2/token
 On the login server, the code is spent first. The provider's store marks it used only if it was not used yet, in one step (one UPDATE in the SQL store); a second use of a spent code is a replay and revokes everything issued from it:
 
 <!-- ds:block id=oauthprovider-redeemcode-adngtvxm -->
-**Plugin.redeemCode** · [`plugin/oauthprovider/authorize.go:748-773`](../../plugin/oauthprovider/authorize.go#L748-L773)
+**Plugin.redeemCode** · [`plugin/oauthprovider/authorize.go:753-778`](../../plugin/oauthprovider/authorize.go#L753-L778)
 
 ```go
 func (p *Plugin) redeemCode(ctx context.Context, code string) (codeRow, error) {
@@ -423,7 +423,7 @@ func (p *Plugin) redeemCode(ctx context.Context, code string) (codeRow, error) {
 Then the code must belong to this client and this redirect URI, and the verifier must match the stored challenge. The login server hashes the verifier itself and compares:
 
 <!-- ds:block id=oauthprovider-checkpkce-jb5yqv5r -->
-**checkPKCE** · [`plugin/oauthprovider/authorize.go:780-794`](../../plugin/oauthprovider/authorize.go#L780-L794)
+**checkPKCE** · [`plugin/oauthprovider/authorize.go:785-799`](../../plugin/oauthprovider/authorize.go#L785-L799)
 
 ```go
 func checkPKCE(r codeRow, verifier string) error {
@@ -462,7 +462,7 @@ So a stolen code is useless on its own. Whoever takes it from the URL, a log or 
 A failed attempt spends the code. When the verifier, the `redirect_uri` or the client is wrong, or the client fails to authenticate, the request is refused and its transaction rolls back, and then a separate write marks the code used, so the rollback does not bring it back:
 
 <!-- ds:block id=oauthprovider-burncode-k4p9vz2h -->
-**Plugin.burnCode** · [`plugin/oauthprovider/authorize.go:845-859`](../../plugin/oauthprovider/authorize.go#L845-L859)
+**Plugin.burnCode** · [`plugin/oauthprovider/authorize.go:850-864`](../../plugin/oauthprovider/authorize.go#L850-L864)
 
 ```go
 func (p *Plugin) burnCode(ctx context.Context, code, family string, refusal error) error {

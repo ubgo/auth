@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/ubgo/auth"
-	"github.com/ubgo/auth/plugin/email"
 )
 
 // Per-client access: which signed-in users may use which client. An identity
@@ -57,30 +56,35 @@ func ClientAccess(fn ClientAccessFunc) Option {
 // on a trusted origin, checked at auth.New.
 func NoAccessPage(u string) Option { return func(p *Plugin) { p.noAccessPage = u } }
 
-// accessAllowed asks ClientAccess about userID and client; nil without a
-// rule. A user that no longer exists is refused like any other: a rule
-// cannot vouch for nobody.
-func (p *Plugin) accessAllowed(ctx context.Context, client Client, userID string) error {
+// accessAllowed asks ClientAccess, then AccessRule, about userID and client
+// for one browser step; nil without a rule. A user that no longer exists is
+// refused like any other: a rule cannot vouch for nobody.
+func (p *Plugin) accessAllowed(ctx context.Context, client Client, userID string, chk accessCheck) error {
+	if !p.gated() {
+		return nil
+	}
+	au, err := p.accessUser(ctx, userID)
+	if errors.Is(err, ErrNoAccess) {
+		p.annotateRefusal(ctx, client.ClientID, userID, chk.resources)
+	}
+	if err != nil {
+		return err
+	}
+	if err := p.clientAllows(ctx, client, au, chk); err != nil {
+		return err
+	}
+	return p.ruleAllows(ctx, client, au, chk)
+}
+
+// clientAllows asks ClientAccess about one person; nil without it. A refusal
+// is logged, annotated for the audit log and answered ErrNoAccess.
+func (p *Plugin) clientAllows(ctx context.Context, client Client, au AccessUser, chk accessCheck) error {
 	if p.clientAccess == nil {
 		return nil
 	}
-	u, err := p.core.User(ctx, userID)
-	if errors.Is(err, auth.ErrUserNotFound) {
-		return ErrNoAccess
-	}
-	if err != nil {
-		return err
-	}
-	ids, err := p.core.VerifiedIdentities(ctx, userID, email.KindEmail)
-	if err != nil {
-		return err
-	}
-	au := AccessUser{User: u, VerifiedEmails: make([]string, 0, len(ids))}
-	for _, id := range ids {
-		au.VerifiedEmails = append(au.VerifiedEmails, id.Value)
-	}
 	if err := p.clientAccess(ctx, client, au); err != nil {
-		p.core.Logger().InfoContext(ctx, "oauthprovider: client access refused", "client_id", client.ClientID, "user_id", userID)
+		p.core.Logger().InfoContext(ctx, "oauthprovider: client access refused", "client_id", client.ClientID, "user_id", au.User.ID)
+		p.annotateRefusal(ctx, client.ClientID, au.User.ID, chk.resources)
 		return ErrNoAccess
 	}
 	return nil
@@ -135,7 +139,7 @@ func AllowListAccess(lookup func(ctx context.Context, client Client) (AllowList,
 // normalizeAddress lowercases and trims an address or a domain.
 func normalizeAddress(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
 
-// refuseAccess answers a ClientAccess refusal at authorize, continue or
+// refuseAccess answers a ClientAccess or AccessRule refusal at authorize, continue or
 // consent: prompt=none goes back to the client as access_denied (no page
 // may be shown), otherwise the browser goes to NoAccessPage when there is
 // one, or the refusal is the answer. A database error is passed on as it is.

@@ -270,6 +270,8 @@ type Plugin struct {
 	// clientAccess is ClientAccess; noAccessPage is NoAccessPage (access.go).
 	clientAccess ClientAccessFunc
 	noAccessPage string
+	// accessRule is AccessRule (accessrule.go).
+	accessRule AccessRuleFunc
 	// trustedSpecs are TrustedClients; trusted their rows, built by Init.
 	trustedSpecs   []TrustedClient
 	trusted        map[string]clientRow

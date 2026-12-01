@@ -120,6 +120,7 @@ Options go to `oauthprovider.New`; the CIMD options go to `ClientIDMetadataDocum
 | Option | Default | What it decides or hears |
 |---|---|---|
 | `ClientAccess(fn)`, `NoAccessPage(url)` | everyone; a 403 | Who may use each client, asked before every code and every token (refresh included), and where a refused user lands |
+| `AccessRule(fn)` | off | Who may get a token for which resources and scopes through which client, asked with the whole request before every code and every token (refresh included) and at every token check |
 | `TokenResponseFields(fn)` | none | Extra members in the token response; an error fails the issuance |
 | `Claims(fn)`, `AccessTokenClaims(fn)` | none | The app's claims in ID tokens, userinfo and JWT access tokens |
 | [`ScopeClaims(map)`](ds:block?id=oauthprovider-scopeclaims-ukr5yn84) | OpenID Connect Core 5.4 | Which scope releases which built-in claim; nil is the default, an empty map releases none by scope |
