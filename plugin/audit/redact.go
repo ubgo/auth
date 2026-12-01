@@ -16,7 +16,8 @@ import (
 // enforces: only the personal fields can change (ActorID, SessionID,
 // SubjectID, ImpersonatorID, Identifier, IP, UserAgent, OrgID). ID, At, Op,
 // Plugin, Transport, OK, Code, Severity and Type are restored from the
-// original, so a redactor cannot make a failure look like a success or move
+// original, and so are ClientID and Resources (an app and its APIs, not a
+// person), so a redactor cannot make a failure look like a success or move
 // an event to another operation. It must be deterministic enough to run
 // twice safely and must not retain e.
 //
@@ -118,5 +119,6 @@ func (p *Plugin) redact(ctx context.Context, e Event) Event {
 	r := p.redactor.Redact(ctx, e)
 	r.ID, r.At, r.Op, r.Plugin, r.Transport = e.ID, e.At, e.Op, e.Plugin, e.Transport
 	r.OK, r.Code, r.Severity, r.Type = e.OK, e.Code, e.Severity, e.Type
+	r.ClientID, r.Resources = e.ClientID, e.Resources
 	return r
 }

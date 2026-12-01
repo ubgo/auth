@@ -501,6 +501,7 @@ var edgeRegistry = map[string]any{
 	"oauthprovider.PairwiseSecret":                   oauthprovider.PairwiseSecret,
 	"oauthprovider.PostLogin":                        oauthprovider.PostLogin,
 	"oauthprovider.ClientAccess":                     oauthprovider.ClientAccess,
+	"oauthprovider.AccessRule":                       oauthprovider.AccessRule,
 	"oauthprovider.NoAccessPage":                     oauthprovider.NoAccessPage,
 	"oauthprovider.ProtectedResource":                oauthprovider.ProtectedResource,
 	"oauthprovider.RateLimit":                        oauthprovider.RateLimit,

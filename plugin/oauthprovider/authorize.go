@@ -485,9 +485,14 @@ func (p *Plugin) authorizeFlow(ctx context.Context, c *auth.Call, in AuthorizeRe
 		}
 		return AuthorizeResult{RedirectTo: p.pageURL(p.loginPage, in, true, nil)}, nil
 	}
-	// ClientAccess before any gate or consent: a refused user is shown the
-	// no-access page (or ErrNoAccess), never a step that could lead on.
-	if err := p.accessAllowed(ctx, z.client.client(), c.User.ID); err != nil {
+	// ClientAccess and AccessRule before any gate or consent: a refused
+	// user is shown the no-access page (or ErrNoAccess), never a step that
+	// could lead on. Continue arrives here with a gate passed.
+	stage := AccessStageAuthorize
+	if done != (passed{}) {
+		stage = AccessStageContinue
+	}
+	if err := p.accessAllowed(ctx, z.client.client(), c.User.ID, accessCheck{stage: stage, resources: z.in.Resource, scopes: z.scopes}); err != nil {
 		return p.refuseAccess(z, in, none, err)
 	}
 	page, err := p.gate(ctx, c, z, done)
@@ -583,7 +588,7 @@ func (p *Plugin) doConsent(ctx context.Context, c *auth.Call, in ConsentRequest)
 	if err != nil {
 		return AuthorizeResult{}, err
 	}
-	if err := p.accessAllowed(ctx, z.client.client(), c.User.ID); err != nil {
+	if err := p.accessAllowed(ctx, z.client.client(), c.User.ID, accessCheck{stage: AccessStageConsent, resources: z.in.Resource, scopes: z.scopes}); err != nil {
 		return p.refuseAccess(z, req, false, err)
 	}
 	// The post-login decision is asked again here, as on authorize and
@@ -707,8 +712,8 @@ func (p *Plugin) recordConsent(ctx context.Context, userID, clientID string, sco
 //ds:def id=oauthprovider-issuecode-fyj9g3rp owner=@khanakia stability=stable
 func (p *Plugin) issueCode(ctx context.Context, c *auth.Call, z authzContext, scopes []string, ref string) (AuthorizeResult, error) {
 	// The last word before a code exists: whatever route led here, a user
-	// ClientAccess refuses gets none.
-	if err := p.accessAllowed(ctx, z.client.client(), c.User.ID); err != nil {
+	// ClientAccess or AccessRule refuses gets none.
+	if err := p.accessAllowed(ctx, z.client.client(), c.User.ID, accessCheck{stage: AccessStageCodeIssue, resources: z.in.Resource, scopes: scopes}); err != nil {
 		return AuthorizeResult{}, err
 	}
 	code := PrefixCode + auth.NewToken().Reveal()

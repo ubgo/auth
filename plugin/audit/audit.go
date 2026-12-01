@@ -51,11 +51,16 @@ const (
 	ColIP             = "ip"
 	ColUserAgent      = "user_agent"
 	ColOrgID          = "org_id"
+	ColClientID       = "client_id"
+	ColResources      = "resources"
 
 	// migrationName is the ledger entry for the table; permanent.
 	migrationName = "0001_audit_event"
 	// migrationOrg adds the organization an event belongs to; permanent.
 	migrationOrg = "0002_audit_event_org"
+	// migrationOAuth adds the OAuth client and resources a call acted
+	// for; permanent.
+	migrationOAuth = "0004_audit_event_oauth"
 	// orgIndexSuffix names the index of an organization's history.
 	orgIndexSuffix = "_org_idx"
 	// IDPrefixEvent starts every event id.
@@ -89,6 +94,8 @@ var (
 	EventIP             = sqlb.Col[string](TableEvent, ColIP)
 	EventUserAgent      = sqlb.Col[string](TableEvent, ColUserAgent)
 	EventOrgID          = sqlb.Col[string](TableEvent, ColOrgID)
+	EventClientID       = sqlb.Col[string](TableEvent, ColClientID)
+	EventResources      = sqlb.Col[string](TableEvent, ColResources)
 )
 
 // Limits.
@@ -119,6 +126,11 @@ const (
 	// a wrapped error's text never gets here, only its *auth.Error code or
 	// the fixed unknownCode.
 	maxCodeLength = 191
+	// maxClientIDLength fits the client column (VARCHAR(191) on MySQL).
+	maxClientIDLength = 191
+	// maxResourcesLength fits the resources column (VARCHAR(4096) on
+	// MySQL): a request names a handful of resource URLs, never more.
+	maxResourcesLength = 4096
 	// unknownCode is recorded for a failure that is not an *auth.Error, such
 	// as a database error: the operation failed for a reason the client was
 	// not told, and the log says that without copying the error's text, which
@@ -167,6 +179,13 @@ type Event struct {
 	// annotated (auth.AnnotationOrganization), else the one its input named
 	// (OrgScoped); "" otherwise.
 	OrgID string `json:"orgId,omitempty"`
+	// ClientID is the OAuth client the call acted for, and Resources the
+	// resources (RFC 8707 identifiers, space-separated) it asked a token
+	// for, as an OAuth provider annotated them (auth.AnnotationClient,
+	// auth.AnnotationResources) when it refused a person access; "" for
+	// every other call.
+	ClientID  string `json:"clientId,omitempty"`
+	Resources string `json:"resources,omitempty"`
 	// Severity ranks the event (DefaultSeverity, Severities, SeverityFunc),
 	// decided when it is recorded and stored, so the log can be read from the
 	// serious rows down. A caller of Plugin.Record may set it; "" is decided.
@@ -407,6 +426,10 @@ func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migrati
 		{Owner: PluginName, Name: migrationName, Statements: st},
 		{Owner: PluginName, Name: migrationOrg, Statements: org},
 		severityMigration(table, engine, t),
+		{Owner: PluginName, Name: migrationOAuth, Statements: []string{
+			"ALTER TABLE " + table + " ADD COLUMN " + ColClientID + " " + t.Key + " NOT NULL DEFAULT ''",
+			"ALTER TABLE " + table + " ADD COLUMN " + ColResources + " " + t.Long + " NOT NULL DEFAULT ''",
+		}},
 	}, nil
 }
 
@@ -518,6 +541,13 @@ func (p *Plugin) eventOf(c *auth.Call, err error) Event {
 	if e.Identifier == "" {
 		e.Identifier = auth.TruncateRunes(c.Annotation(auth.AnnotationIdentifier), maxIdentifierLength)
 	}
+	// The person a call was about when no one signed in to it (a token
+	// request an OAuth provider refused), unless the input named one.
+	if s := c.Annotation(auth.AnnotationSubject); e.SubjectID == "" && s != e.ActorID {
+		e.SubjectID = s
+	}
+	e.ClientID = auth.TruncateRunes(c.Annotation(auth.AnnotationClient), maxClientIDLength)
+	e.Resources = auth.TruncateRunes(c.Annotation(auth.AnnotationResources), maxResourcesLength)
 	// A session issued by the call names who signed in: for an anonymous
 	// sign-in that is the actor; for a signed-in call that issued a session
 	// for someone else (an impersonation) it is the subject.
@@ -598,6 +628,7 @@ func (p *Plugin) record(ctx context.Context, e Event) error {
 		sqlb.Set(EventActorID, e.ActorID), sqlb.Set(EventSessionID, e.SessionID), sqlb.Set(EventSubjectID, e.SubjectID),
 		sqlb.Set(EventImpersonatorID, e.ImpersonatorID), sqlb.Set(EventIdentifier, e.Identifier),
 		sqlb.Set(EventIP, e.IP), sqlb.Set(EventUserAgent, e.UserAgent), sqlb.Set(EventOrgID, e.OrgID), sqlb.Set(EventSeverity, string(e.Severity)),
+		sqlb.Set(EventClientID, e.ClientID), sqlb.Set(EventResources, e.Resources),
 	))
 	return err
 }
@@ -704,6 +735,7 @@ func (p *Plugin) Events(ctx context.Context, q Query) (Page, error) {
 		sqlb.Bind(EventActorID, &e.ActorID), sqlb.Bind(EventSessionID, &e.SessionID), sqlb.Bind(EventSubjectID, &e.SubjectID),
 		sqlb.Bind(EventImpersonatorID, &e.ImpersonatorID), sqlb.Bind(EventIdentifier, &e.Identifier),
 		sqlb.Bind(EventIP, &e.IP), sqlb.Bind(EventUserAgent, &e.UserAgent), sqlb.Bind(EventOrgID, &e.OrgID), sqlb.Bind(EventSeverity, &sev),
+		sqlb.Bind(EventClientID, &e.ClientID), sqlb.Bind(EventResources, &e.Resources),
 	).From(TableEvent)
 	count := p.core.Select().Columns(sqlb.Bind(sqlb.Count(), &out.Total)).From(TableEvent)
 	if len(where) > 0 {

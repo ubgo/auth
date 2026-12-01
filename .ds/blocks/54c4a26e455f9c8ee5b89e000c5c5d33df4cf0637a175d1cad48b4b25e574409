@@ -1,0 +1,31 @@
+func TestOAuthProvider_AccessRuleAcme(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		access := map[string]oauthprovider.AllowList{
+			acmeDocs:    {Emails: []string{alice, bobAddress}},
+			acmeBilling: {Emails: []string{bobAddress}},
+		}
+		x := newAccessEnv(t, e, oauthprovider.AccessRule(oauthprovider.ResourceAllowList(func(_ context.Context, r oauthprovider.Resource) (oauthprovider.AllowList, bool) {
+			l, ok := access[r.Identifier]
+			return l, ok
+		})))
+		docs, billing := x.mcpServer(t, acmeDocs), x.mcpServer(t, acmeBilling)
+
+		// Alice's client registers itself and gets a token for docs.
+		aliceClient := x.register(t)
+		tok := must[oauthprovider.TokenResponse](t)(x.exchange(aliceClient, x.codeFor(t, x.token, aliceClient, acmeDocs), ""))
+		if callMCP(t, docs, tok.AccessToken) != http.StatusNoContent || callMCP(t, billing, tok.AccessToken) != http.StatusUnauthorized {
+			t.Fatal("alice's docs token must reach docs only")
+		}
+		// Billing refuses her at authorize: no code, no token.
+		if _, err := x.op.Authorize(request(x.a, x.token), authzFor(aliceClient, acmeBilling)); !errors.Is(err, oauthprovider.ErrNoAccess) {
+			t.Fatalf("alice for billing: %v", err)
+		}
+
+		// Bob's client, a different one, gets one token for both.
+		bobClient := x.register(t)
+		both := must[oauthprovider.TokenResponse](t)(x.exchange(bobClient, x.codeFor(t, x.bobToken, bobClient, acmeDocs, acmeBilling), ""))
+		if callMCP(t, docs, both.AccessToken) != http.StatusNoContent || callMCP(t, billing, both.AccessToken) != http.StatusNoContent {
+			t.Fatal("bob's token must reach docs and billing")
+		}
+	})
+}

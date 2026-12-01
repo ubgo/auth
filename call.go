@@ -509,6 +509,24 @@ const (
 	// identifier, never a token.
 	//ds:def id=core-annotationidentifier-4v8nq2wd owner=@khanakia stability=stable
 	AnnotationIdentifier = "identifier"
+	// AnnotationSubject is the id of the user a call was about when no one
+	// is signed in to it and its input does not name that user: the person
+	// a client asked a token for at an OAuth provider's token endpoint. The
+	// audit log records it as the event's subject when the input names none
+	// (a Targeted input wins) and it is not the actor.
+	//ds:def id=core-annotationsubject-9t4kx2mw owner=@khanakia stability=stable
+	AnnotationSubject = "subject"
+	// AnnotationClient is the id of the OAuth client a call acted for, at
+	// an OAuth provider: the audit log records it beside the person, so a
+	// refusal names the app it refused.
+	//ds:def id=core-annotationclient-6h3vp8qz owner=@khanakia stability=stable
+	AnnotationClient = "client"
+	// AnnotationResources are the resources (RFC 8707 identifiers,
+	// space-separated) a call asked a token for, at an OAuth provider: the
+	// audit log records them beside the client and the person, so a refusal
+	// names what it refused.
+	//ds:def id=core-annotationresources-2n7cw5ry owner=@khanakia stability=stable
+	AnnotationResources = "resources"
 )
 
 // Annotate records a fact on the operation running in ctx, as Call.Annotate

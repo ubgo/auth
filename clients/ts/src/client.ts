@@ -316,6 +316,8 @@ export interface AuditEvent {
   ip?: string;
   userAgent?: string;
   orgId?: string;
+  clientId?: string;
+  resources?: string;
   severity: string;
   type: string;
 }
