@@ -113,6 +113,45 @@ func TestOAuthProvider_ClientAccessWithoutPage(t *testing.T) {
 	})
 }
 
+// ClientAccess gets the client as Client returns it, not only its stored
+// columns: an app keys its lists on ReferenceID (one client per tenant of the
+// app), and the redirect addresses and the owner are filled. Before this
+// the decision saw an empty ReferenceID and refused everyone on every route
+// (authorize, and the code exchange).
+//
+//ds:def id=testoauthprovider-clientaccessfullclient-k7v2qd9m owner=@khanakia stability=stable
+func TestOAuthProvider_ClientAccessSeesWholeClient(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		var seen []oauthprovider.Client
+		o := newOPEnv(t, e,
+			oauthprovider.ClientAccess(oauthprovider.AllowListAccess(func(_ context.Context, c oauthprovider.Client) (oauthprovider.AllowList, bool) {
+				seen = append(seen, c)
+				if c.ReferenceID != "tenant_1" {
+					return oauthprovider.AllowList{}, false
+				}
+				return oauthprovider.AllowList{Emails: []string{alice}}, true
+			})),
+			oauthprovider.NoAccessPage("/no-access"))
+		reg := o.client(t, oauthprovider.ClientSpec{SkipConsent: true, ReferenceID: "tenant_1"})
+		code := o.code(t, authzReq(reg.ClientID))
+		if _, err := o.op.Token(anon(o.a), exchange(reg, code, opVerifier)); err != nil {
+			t.Fatalf("exchange for a client allowed by its reference: %v", err)
+		}
+		want, err := o.op.Client(context.Background(), reg.ClientID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(seen) < 2 {
+			t.Fatalf("ClientAccess asked %d times; want authorize and the exchange", len(seen))
+		}
+		for i, c := range seen {
+			if c.ReferenceID != want.ReferenceID || !slices.Equal(c.RedirectURIs, want.RedirectURIs) || len(c.RedirectURIs) == 0 || c.OwnerID != want.OwnerID {
+				t.Fatalf("decision %d saw %+v; want the client as Client returns it", i, c)
+			}
+		}
+	})
+}
+
 // PatchClient changes the named fields and keeps every other one, refuses
 // an unknown client, and stores only what a whole update could.
 //
