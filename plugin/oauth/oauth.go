@@ -1976,6 +1976,7 @@ func (p *Plugin) validateProfile(ctx context.Context, c *auth.Call, ev ProfileEv
 // The ValidateProfile hooks run once the outcome is known and before any
 // write, with that outcome; the ProfileAction returned is what happened.
 func (p *Plugin) resolve(ctx context.Context, c *auth.Call, provider string, prof Profile, meta flowMeta) (CallbackResult, ProfileAction, error) {
+	annotateAddress(c, prof.Email)
 	if meta.LinkUser == "" {
 		if err := p.signInProfileRule(prof); err != nil {
 			return CallbackResult{}, "", err
@@ -2605,4 +2606,20 @@ func (p *Plugin) revoke(ctx context.Context, c *auth.Call, provider string, ts T
 	if err := r.Revoke(ctx, p.hc, ts); err != nil {
 		c.Auth.Logger().Warn("oauth: revoke failed", "provider", provider, "error", err)
 	}
+}
+
+// annotateAddress records the address the provider sent as the call's
+// identifier (auth.AnnotationIdentifier), normalized as the email identifier
+// stores it, so the audit log can say which address a callback named, on a
+// refusal (sign-up closed, a hook's no) as on a success. An address the
+// email kind does not accept, or none, records nothing.
+func annotateAddress(c *auth.Call, raw string) {
+	if raw == "" || !c.Auth.Config().HasIdentifier(email.KindEmail) {
+		return
+	}
+	addr, err := c.Auth.Normalize(email.KindEmail, raw)
+	if err != nil {
+		return
+	}
+	c.Annotate(auth.AnnotationIdentifier, addr)
 }

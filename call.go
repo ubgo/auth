@@ -500,7 +500,32 @@ const (
 	// organization, a team's or an invitation's) and the audit log records.
 	//ds:def id=core-annotationorganization-7w3kq9xm owner=@khanakia stability=stable
 	AnnotationOrganization = "organization"
+	// AnnotationIdentifier is the account a call named or acted on, as an
+	// identifier (an address, a number, a handle), when its input does not
+	// say it: the address a provider vouched for at an OAuth callback, the
+	// subject of a verified sign-in link, the member a removal was about.
+	// The audit log records it as the event's identifier when the input
+	// reports none (auth.Identified). Only what is safe to log goes in: an
+	// identifier, never a token.
+	//ds:def id=core-annotationidentifier-4v8nq2wd owner=@khanakia stability=stable
+	AnnotationIdentifier = "identifier"
 )
+
+// Annotate records a fact on the operation running in ctx, as Call.Annotate
+// does, for code that runs inside an operation but holds only its context:
+// a data hook, a plugin's lifecycle hook (an organization's member hooks), a
+// session hook. It reports false, and records nothing, when ctx is not
+// inside an operation (a direct Go call to the core API, a job).
+//
+//ds:def id=core-annotate-ctx-8k2wq5tm owner=@khanakia stability=stable
+func Annotate(ctx context.Context, key, value string) bool {
+	c, ok := callOf(ctx)
+	if !ok || c == nil {
+		return false
+	}
+	c.Annotate(key, value)
+	return true
+}
 
 // Annotate records a fact about this call for its After and Finally hooks,
 // such as the organization an operation resolved and acted on, which its
