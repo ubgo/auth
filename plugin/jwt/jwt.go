@@ -106,10 +106,11 @@ type Plugin struct {
 	core         *auth.Auth
 	// jwksPath is the key-set route (JWKSPath, else DefaultJWKSPath);
 	// remoteJWKS is RemoteJWKS's URL, which turns that route off;
-	// issueOnSession is IssueOnSession.
+	// issueOnSession is IssueOnSession; signOnly is SignOnly (no route).
 	jwksPath       string
 	remoteJWKS     string
 	issueOnSession bool
+	signOnly       bool
 
 	// templates are WithTemplate's, by name; templateErr is a name given
 	// twice, reported by Validate.
@@ -297,10 +298,13 @@ func (p *Plugin) Name() string { return PluginName }
 
 // Operations lists token and template (signed in) and jwks (public), for
 // the transports to mount; jwks is left out under RemoteJWKS, so its route
-// answers 404. The template route is served with no
+// answers 404, and SignOnly lists none. The template route is served with no
 // template registered too, answering ErrUnknownTemplate, so a client's
 // method exists before the app adds its first template.
 func (p *Plugin) Operations() []auth.Operation {
+	if p.signOnly {
+		return nil
+	}
 	if p.remoteJWKS != "" {
 		return []auth.Operation{p.token, p.template}
 	}
@@ -315,6 +319,9 @@ func (p *Plugin) Operations() []auth.Operation {
 func (p *Plugin) Validate(c *auth.Config) error {
 	if p.signer == nil {
 		return ErrNoKey
+	}
+	if p.signOnly && p.issueOnSession {
+		return ErrSignOnlyIssue
 	}
 	if r, ok := p.signer.(*rotatingSigner); ok {
 		if err := r.validate(p.ttl); err != nil {
