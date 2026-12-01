@@ -4,6 +4,10 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+### Added
+
+- plugin/jwt: `SignOnly()` **[security]** makes the plugin a signer for Go callers only: the token, template and key-set routes are not served (404), so a signed-in user can never mint a token under the key; `Sign`, `PublicKeys` and `Verifier` work as before. For an app whose only tokens are ones its own code signs, such as an OAuth provider's ID tokens (`plugin/oauthprovider` publishes the keys itself). `IssueOnSession` with it fails `auth.New` with `ErrSignOnlyIssue`. Without the option nothing changes. `TestSignOnly_ServesNoRouteAndStillSigns`.
+
 ## plugin/organization v0.1.5, 2026-11-29
 
 ### Fixed

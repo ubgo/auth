@@ -153,3 +153,30 @@ func TestSessionJWT_NoRequestNoToken(t *testing.T) {
 		t.Fatalf("SessionJWT outside a request = %q %v", tok, ok)
 	}
 }
+
+// TestSignOnly_ServesNoRouteAndStillSigns: under SignOnly the token,
+// template and key-set routes answer 404 (a signed-in user cannot mint a
+// token under the key), Go signing and the key set still work, and
+// IssueOnSession is refused.
+func TestSignOnly_ServesNoRouteAndStillSigns(t *testing.T) {
+	p := New(WithSigningKey(key(t)), SignOnly())
+	for _, path := range []string{"/auth/jwt/jwks", "/auth/jwt/token", "/auth/jwt/template"} {
+		if rec := serve(t, p, path); rec.Code != http.StatusNotFound {
+			t.Errorf("%s under SignOnly = %d", path, rec.Code)
+		}
+	}
+	if len(p.Operations()) != 0 {
+		t.Fatalf("operations %d", len(p.Operations()))
+	}
+	res, err := p.Sign(context.Background(), SignRequest{Subject: "u", Audience: []string{"client"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (Verifier{Keys: KeysFromJWKS(p.PublicKeys()), Audience: "client"}).Verify(res.Token); err != nil {
+		t.Fatal(err)
+	}
+	_, err = auth.New(auth.WithBaseURL("https://a.example"), auth.WithPlugins(signIn{}, New(WithSigningKey(key(t)), SignOnly(), IssueOnSession())))
+	if !errors.Is(err, ErrSignOnlyIssue) {
+		t.Fatalf("SignOnly with IssueOnSession: %v", err)
+	}
+}
