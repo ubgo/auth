@@ -4,6 +4,12 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## plugin/oauthprovider v0.1.11, 2026-12-01
+
+### Fixed
+
+- plugin/oauthprovider: `ClientAccess` **[security]** now gets the client as `Client` returns it. It was handed the stored columns only, so `ReferenceID`, `OwnerID`, `RedirectURIs` and the other derived fields were empty: a rule keyed on `ReferenceID` (one client per tenant of the app, the case `AllowListAccess` is made for) refused everyone at authorize and at the code exchange, and a rule keyed on the owner could not tell clients apart. The fault failed closed (nobody let on), never open. Rules keyed on `Name` or `ClientID` behave as before. Tested by `TestOAuthProvider_ClientAccessSeesWholeClient`.
+
 ## v0.1.5, 2026-12-01
 
 The core (`github.com/ubgo/auth`) is tagged v0.1.5; every other module is unchanged and still requires core v0.1.3, which keeps working for it. The jwt plugin gains one option; without it nothing changes.

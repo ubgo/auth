@@ -431,7 +431,7 @@ func (p *Plugin) issue(ctx context.Context, is issuance) (TokenResponse, error) 
 	// refresh. The refusal is invalid_grant, the token endpoint's word for a
 	// grant that no longer holds.
 	if is.userID != "" {
-		if err := p.accessAllowed(ctx, is.client.c, is.userID); err != nil {
+		if err := p.accessAllowed(ctx, is.client.client(), is.userID); err != nil {
 			if errors.Is(err, ErrNoAccess) {
 				return TokenResponse{}, ErrInvalidGrant
 			}
