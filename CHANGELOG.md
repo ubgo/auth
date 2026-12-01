@@ -4,6 +4,10 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## v0.1.5, 2026-12-01
+
+The core (`github.com/ubgo/auth`) is tagged v0.1.5; every other module is unchanged and still requires core v0.1.3, which keeps working for it. The jwt plugin gains one option; without it nothing changes.
+
 ### Added
 
 - plugin/jwt: `SignOnly()` **[security]** makes the plugin a signer for Go callers only: the token, template and key-set routes are not served (404), so a signed-in user can never mint a token under the key; `Sign`, `PublicKeys` and `Verifier` work as before. For an app whose only tokens are ones its own code signs, such as an OAuth provider's ID tokens (`plugin/oauthprovider` publishes the keys itself). `IssueOnSession` with it fails `auth.New` with `ErrSignOnlyIssue`. Without the option nothing changes. `TestSignOnly_ServesNoRouteAndStillSigns`.
