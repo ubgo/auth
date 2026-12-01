@@ -121,6 +121,17 @@ func (a *Auth) MigrationStatus(ctx context.Context) ([]MigrationState, error) {
 
 Check: `a.MigrationStatus(ctx)` lists every migration with `Applied` and `Changed`; nothing is `Changed` on a healthy database.
 
+### A database a newer release migrated
+
+`Migrate` skips ledger rows it was not given and says nothing, so an app moved back to its previous release after a failed upgrade cannot tell that the database holds changes its code was never written for. [`a.UnknownMigrations(ctx)`](ds:block?id=core-unknownmigrations-fd9xwjf6) returns those rows as `owner/name`, sorted, and changes nothing (no lock; a missing ledger table is an empty list, not a table created). Only rows of the core and of the plugins configured now are judged; the core's optional migrations (the database rate limit store, the delivery outbox) count as known whether or not they are on, and migrations derived from configuration (identity indexes, column extensions) are never judged, so a change of configuration is never taken for a newer release. An app that runs its older release on a newer database on purpose, because every change only adds, uses it to report what the newer release added and to leave such a ledger alone instead of calling `Migrate`.
+
+```go
+newer, err := a.UnknownMigrations(ctx)
+if len(newer) > 0 {
+	log.Printf("auth tables are newer than this release: %v", newer)
+}
+```
+
 ## Step 3 — Give the operator the commands
 
 `authcli` is a package, not a binary, because only your app knows its plugin list and the plugin list decides the migrations. Your `main` hands it the arguments after a word of your choosing:
