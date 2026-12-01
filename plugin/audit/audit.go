@@ -194,7 +194,9 @@ type Sink interface {
 // ErrNoQueryBackend. The query arrives with Page and Limit already resolved
 // (at least 1, at most MaxPageSize). Matching follows Query's rules: UserID
 // is the actor or the subject; Type matches the Type the event was recorded
-// with, which Record sets before the sink sees it, so storing it is enough.
+// with, which Record sets before the sink sees it, so storing it is enough;
+// Types is any of several such types; Before and BeforeID ask for the events
+// older than that one in newest-first order (Page is then 1).
 // An event returned with no Type gets one from the plugin's mapping.
 //
 //ds:def id=querier-h7c2m5qe owner=@khanakia stability=stable
@@ -239,6 +241,9 @@ type Plugin struct {
 	// mutations are, because queries change nothing and a session check per
 	// page view would fill the table with noise.
 	queries bool
+	// allSignIns records every operation marked auth.OpInfo.SignIn, a Query
+	// as well as a Mutation, refused as well as successful (AllSignIns).
+	allSignIns bool
 	// skip lists operations never recorded (Skip).
 	skip map[auth.EndpointID]bool
 	// types is the app's own operation-to-type mapping (Types); typeMap is
@@ -299,6 +304,18 @@ func Retention(d time.Duration) Option {
 // Queries records Query operations too (session reads, lists), not only
 // mutations. Expect many rows.
 func Queries() Option { return func(p *Plugin) { p.queries = true } }
+
+// AllSignIns records every sign-in, whatever its kind and outcome: each
+// operation marked auth.OpInfo.SignIn, a Query (an OAuth callback, a link
+// opened in the browser, a magic link) as well as a Mutation, refused as well
+// as successful. Without it a Query sign-in is recorded only when the OAuth
+// plugin annotated that it resolved a user, so a refused callback (sign-up
+// closed, a provider account nobody linked) or a refused link leaves no row,
+// and nobody can see who was turned away or why. A refusal before the input
+// was decoded is still not recorded, as for every operation.
+//
+//ds:def id=allsignins-audit-6q2wm8tk owner=@khanakia stability=stable
+func AllSignIns() Option { return func(p *Plugin) { p.allSignIns = true } }
 
 // Skip never records the listed operations, for a noisy one an app does not
 // care about, such as a profile edit.
@@ -407,7 +424,7 @@ func (p *Plugin) watches(op auth.OpInfo) bool {
 	if p.skip[op.ID] {
 		return false
 	}
-	return p.queries || op.Kind == auth.Mutation
+	return p.queries || op.Kind == auth.Mutation || (p.allSignIns && op.SignIn)
 }
 
 // changedAccount reports an OAuth sign-in that resolved a user: the
@@ -495,6 +512,11 @@ func (p *Plugin) eventOf(c *auth.Call, err error) Event {
 	}
 	if idf, ok := c.Input.(auth.Identified); ok {
 		e.Identifier = auth.TruncateRunes(idf.RateIdentifier(), maxIdentifierLength)
+	}
+	// What the operation learned itself (a provider's address, a link's
+	// subject, the member a removal was about) when the input named none.
+	if e.Identifier == "" {
+		e.Identifier = auth.TruncateRunes(c.Annotation(auth.AnnotationIdentifier), maxIdentifierLength)
 	}
 	// A session issued by the call names who signed in: for an anonymous
 	// sign-in that is the actor; for a signed-in call that issued a session
@@ -601,8 +623,20 @@ type Query struct {
 	// severity and above ("warn" is warn and alert).
 	Severity    Severity `json:"severity,omitempty"`
 	MinSeverity Severity `json:"minSeverity,omitempty"`
-	Page        int      `json:"page,omitempty,string"`
-	Limit       int      `json:"limit,omitempty,string"`
+	// Types narrows to any of these event types, beside Type (both apply
+	// when both are set). Go only, like Before.
+	Types []EventType `json:"-"`
+	// Before and BeforeID page by position instead of by number, for a
+	// reader that merges the log with another list or must not skip or
+	// repeat an event while new ones arrive: only events older than the
+	// event (Before, BeforeID) in the log's order (newest first, the id
+	// breaking ties), so the last event of one page is the cursor of the
+	// next. BeforeID empty means every event before the instant Before.
+	// With Before set, Page is ignored. Go only; the routes page by number.
+	Before   time.Time `json:"-"`
+	BeforeID string    `json:"-"`
+	Page     int       `json:"page,omitempty,string"`
+	Limit    int       `json:"limit,omitempty,string"`
 }
 
 // Page is one page of events, newest first, with the total for a pager and
@@ -648,6 +682,18 @@ func (p *Plugin) Events(ctx context.Context, q Query) (Page, error) {
 	}
 	if q.Type != "" {
 		where = append(where, p.typeFilter(q.Type))
+	}
+	if len(q.Types) > 0 {
+		oneOf := make([]sqlb.Predicate, 0, len(q.Types))
+		for _, t := range q.Types {
+			oneOf = append(oneOf, p.typeFilter(t))
+		}
+		where = append(where, sqlb.Or(oneOf...))
+	}
+	if !q.Before.IsZero() {
+		where = append(where, beforeFilter(q.Before, q.BeforeID))
+		page = 1
+		out.Page = page
 	}
 	where = append(where, severityFilters(q)...)
 	var e Event
@@ -708,4 +754,14 @@ func (p *Plugin) querySink(ctx context.Context, q Query, page, limit int) (Page,
 		}
 	}
 	return out, nil
+}
+
+// beforeFilter is the WHERE term of Query.Before: the events after (older
+// than) the event (at, id) in the log's order, newest first with the id
+// breaking ties; with no id, every event before the instant at.
+func beforeFilter(at time.Time, id string) sqlb.Predicate {
+	if id == "" {
+		return sqlb.Less(EventAt, at)
+	}
+	return sqlb.Or(sqlb.Less(EventAt, at), sqlb.And(sqlb.Eq(EventAt, at), sqlb.Less(EventID, id)))
 }

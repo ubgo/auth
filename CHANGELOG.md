@@ -4,6 +4,22 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## v0.1.5, 2026-12-01
+
+The core (`github.com/ubgo/auth`) is tagged v0.1.5; every other module is unchanged. An app whose people are added by an administrator rather than signing themselves up needs to see who was turned away at sign-in and why, and which member an administrator removed, even after that person's account is gone. Before this release a refused OAuth callback and a refused read-shaped sign-in left no audit row, a hook could not name the account an operation acted on, and a reader that merged the audit log with a list of its own had only page numbers, which skip or repeat events while new ones arrive.
+
+### Added
+
+- core: `auth.AnnotationIdentifier`, the account a call named or acted on when its input does not say it, and `auth.Annotate(ctx, key, value) bool`, which annotates the operation running in ctx from code that holds only the context (a data hook, an organization member hook); false outside an operation. `TestAuditSignIns_RefusedCallbacksAndTheirAddress`.
+- plugin/audit: `audit.AllSignIns()` records every operation marked `auth.OpInfo.SignIn`, a Query as well as a Mutation, refused as well as successful. Off by default, so an app that sets nothing records exactly what it did. `TestAuditSignIns_RefusedCallbacksAndTheirAddress`.
+- plugin/audit: an event's `identifier` falls back to the call's `auth.AnnotationIdentifier` when the input reports none (`auth.Identified` still wins). `TestAuditSignIns_RefusedCallbacksAndTheirAddress`.
+- plugin/audit: `Query.Types` (any of several event types) and `Query.Before` / `Query.BeforeID` (position paging: the events older than that one in the log's newest-first order, the id breaking ties; `Page` is then ignored). Go only; the routes and the TypeScript client are unchanged. A `Querier` sink receives the new fields. `TestAuditQuery_TypesAndKeysetPaging`.
+- plugin/oauth: a callback, id-token or provider-initiated sign-in annotates the provider's address (normalized) under `auth.AnnotationIdentifier` before it decides anything, so the audit row of a successful or refused sign-in names it. Recorded only where it was not before: a successful callback's row now carries the address in `identifier`.
+
+### Fixed
+
+- integration: the option registry of `TestConfigEdge` lists `jwt.SignOnly` (added in #8 without its line, which failed the gate).
+
 ## plugin/oauthprovider v0.1.11, 2026-12-01
 
 ### Fixed

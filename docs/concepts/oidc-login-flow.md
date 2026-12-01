@@ -251,7 +251,7 @@ Priya is on the list, so the login server issues a code. It asks the rule once m
 func (p *Plugin) issueCode(ctx context.Context, c *auth.Call, z authzContext, scopes []string, ref string) (AuthorizeResult, error) {
 	// The last word before a code exists: whatever route led here, a user
 	// ClientAccess refuses gets none.
-	if err := p.accessAllowed(ctx, z.client.c, c.User.ID); err != nil {
+	if err := p.accessAllowed(ctx, z.client.client(), c.User.ID); err != nil {
 		return AuthorizeResult{}, err
 	}
 	code := PrefixCode + auth.NewToken().Reveal()
@@ -274,7 +274,7 @@ func (p *Plugin) issueCode(ctx context.Context, c *auth.Call, z authzContext, sc
 	return AuthorizeResult{RedirectTo: p.redirectWith(z.redirect, z.in.State, url.Values{paramCode: {code}})}, nil
 }
 ```
-<!-- /ds:block hash=aa3324 -->
+<!-- /ds:block hash=b60099 -->
 
 Three things to notice. The database keeps only a hash of the code, not the code. The code lives for [ten minutes](ds:block?id=oauthprovider-defaultcodettl-r5m2qw8x) at most. And the `state` goes back unchanged: the login server does not check it, it only returns it.
 

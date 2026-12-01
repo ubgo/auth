@@ -413,7 +413,7 @@ curl -s -b cookies.txt localhost:8081/tokens
 From Go, for the signed-in user of the request in `ctx`:
 
 <!-- ds:block id=plugin-unlink-x4mcynf2 -->
-**Plugin.Unlink** · [`plugin/oauth/oauth.go:2540-2543`](../../plugin/oauth/oauth.go#L2540-L2543)
+**Plugin.Unlink** · [`plugin/oauth/oauth.go:2541-2544`](../../plugin/oauth/oauth.go#L2541-L2544)
 
 ```go
 func (p *Plugin) Unlink(ctx context.Context, provider string) error {
@@ -426,7 +426,7 @@ func (p *Plugin) Unlink(ctx context.Context, provider string) error {
 And for any user, for an admin page:
 
 <!-- ds:block id=plugin-accounts-2c9y8gse -->
-**Plugin.Accounts** · [`plugin/oauth/oauth.go:2421-2432`](../../plugin/oauth/oauth.go#L2421-L2432)
+**Plugin.Accounts** · [`plugin/oauth/oauth.go:2422-2433`](../../plugin/oauth/oauth.go#L2422-L2433)
 
 ```go
 func (p *Plugin) Accounts(ctx context.Context, userID string) ([]Account, error) {
@@ -582,7 +582,7 @@ func StoreTokens(key ...[]byte) Option {
 When the key must stay in a key service (Vault transit, AWS KMS), seal through an [`auth.Sealer`](ds:block?id=core-sealer-4kw9vn2t) instead: [`oauth.StoreTokensWith(s)`](ds:block?id=storetokenswith-8vk2nq5d) for this plugin, or `auth.WithSealer(s)` for every plugin that keeps secrets. The order is a `StoreTokens` key, then `StoreTokensWith`, then `auth.WithSealer`, then the key derived from `auth.WithSecret`. Each token is sealed with the account id as additional data; a seal error fails the sign-in that would have stored it, and an open error comes back from `Tokens` rather than an empty token. See [Security](../concepts/security.md#keys-in-a-kms-the-sealer).
 
 <!-- ds:block id=plugin-tokens-ue968772 -->
-**Plugin.Tokens** · [`plugin/oauth/oauth.go:2257-2270`](../../plugin/oauth/oauth.go#L2257-L2270)
+**Plugin.Tokens** · [`plugin/oauth/oauth.go:2258-2271`](../../plugin/oauth/oauth.go#L2258-L2271)
 
 ```go
 func (p *Plugin) Tokens(ctx context.Context, userID, provider string) (TokenSet, error) {
