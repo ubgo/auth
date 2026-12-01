@@ -43,7 +43,7 @@ Check: with `JWT_SIGNING_KEY` unset the example generates a key and logs `JWT_SI
 Name the audience (the service the tokens are for) and, if the other service needs more than the user id, add claims:
 
 <!-- ds:block id=withsigningkey-5f28debd -->
-**WithSigningKey** · [`plugin/jwt/jwt.go:142-158`](../../plugin/jwt/jwt.go#L142-L158)
+**WithSigningKey** · [`plugin/jwt/jwt.go:143-159`](../../plugin/jwt/jwt.go#L143-L159)
 
 ```go
 func WithSigningKey(k crypto.Signer) Option {
@@ -67,7 +67,7 @@ func WithSigningKey(k crypto.Signer) Option {
 <!-- /ds:block hash=241516 -->
 
 <!-- ds:block id=audience-rxjspxrf -->
-**Audience** · [`plugin/jwt/jwt.go:185-187`](../../plugin/jwt/jwt.go#L185-L187)
+**Audience** · [`plugin/jwt/jwt.go:186-188`](../../plugin/jwt/jwt.go#L186-L188)
 
 ```go
 func Audience(aud ...string) Option {
@@ -77,7 +77,7 @@ func Audience(aud ...string) Option {
 <!-- /ds:block hash=52f0b0 -->
 
 <!-- ds:block id=claims-w22bs5en -->
-**Claims** · [`plugin/jwt/jwt.go:222-229`](../../plugin/jwt/jwt.go#L222-L229)
+**Claims** · [`plugin/jwt/jwt.go:223-230`](../../plugin/jwt/jwt.go#L223-L230)
 
 ```go
 func Claims(fn func(ctx context.Context, u auth.User) map[string]any) Option {
@@ -137,7 +137,7 @@ curl -s -b ck.txt -X POST localhost:8081/auth/jwt/token -H 'Origin: http://local
 ```
 
 <!-- ds:block id=tokenresult-bjwxk5ww -->
-**TokenResult** · [`plugin/jwt/jwt.go:359-362`](../../plugin/jwt/jwt.go#L359-L362)
+**TokenResult** · [`plugin/jwt/jwt.go:366-369`](../../plugin/jwt/jwt.go#L366-L369)
 
 ```go
 type TokenResult struct {
@@ -162,7 +162,7 @@ echo "$JWT" | cut -d. -f2 | tr '_-' '/+' | base64 -d | jq -c .
 From Go, for the signed-in user of the request in `ctx`:
 
 <!-- ds:block id=plugin-token-zbw68s25 -->
-**Plugin.Token** · [`plugin/jwt/jwt.go:393-395`](../../plugin/jwt/jwt.go#L393-L395)
+**Plugin.Token** · [`plugin/jwt/jwt.go:400-402`](../../plugin/jwt/jwt.go#L400-L402)
 
 ```go
 func (p *Plugin) Token(ctx context.Context) (TokenResult, error) {
@@ -198,7 +198,7 @@ curl -s localhost:8081/auth/jwt/jwks
 ```
 
 <!-- ds:block id=jwk-abe7xa5t -->
-**JWK** · [`plugin/jwt/jwt.go:371-381`](../../plugin/jwt/jwt.go#L371-L381)
+**JWK** · [`plugin/jwt/jwt.go:378-388`](../../plugin/jwt/jwt.go#L378-L388)
 
 ```go
 type JWK struct {
@@ -216,7 +216,7 @@ type JWK struct {
 <!-- /ds:block hash=c9b36b -->
 
 <!-- ds:block id=plugin-publickeys-47hkqn9t -->
-**Plugin.PublicKeys** · [`plugin/jwt/jwt.go:402-414`](../../plugin/jwt/jwt.go#L402-L414)
+**Plugin.PublicKeys** · [`plugin/jwt/jwt.go:409-421`](../../plugin/jwt/jwt.go#L409-L421)
 
 ```go
 func (p *Plugin) PublicKeys() JWKS {
@@ -377,7 +377,7 @@ func newJWT(seed []byte, rsaKey crypto.Signer) *jwt.Plugin {
 The interval is at least [an hour](ds:block?id=minrotationinterval-h7zt2vcp), so the key set does not churn faster than verifiers refetch it.
 
 <!-- ds:block id=previouskeys-rek5vjkg -->
-**PreviousKeys** · [`plugin/jwt/jwt.go:166-173`](../../plugin/jwt/jwt.go#L166-L173)
+**PreviousKeys** · [`plugin/jwt/jwt.go:167-174`](../../plugin/jwt/jwt.go#L167-L174)
 
 ```go
 func PreviousKeys(keys ...crypto.PublicKey) Option {
@@ -494,7 +494,7 @@ Check: `TestRemoteKeys_FetchesCachesAndBoundsRefresh` in the plugin pins the ref
 Some tokens name no session: a service token for a nightly job, a token for a user the app looked up itself, a token a webhook receiver should verify. `jw.Sign(ctx, jwt.SignRequest{Subject: "job-7", Audience: []string{"reports"}, TTL: 10 * time.Minute, Claims: map[string]any{"role": "worker"}})` mints one under the plugin's key and issuer:
 
 <!-- ds:block id=signrequest-b7kx3nqm -->
-**SignRequest** · [`plugin/jwt/jwt.go:502-530`](../../plugin/jwt/jwt.go#L502-L530)
+**SignRequest** · [`plugin/jwt/jwt.go:509-537`](../../plugin/jwt/jwt.go#L509-L537)
 
 ```go
 type SignRequest struct {
@@ -624,7 +624,7 @@ Check: `TestAlgorithmKeys` and `TestAlgorithmKeys_Validate`; the example's `newJ
 `jwt.JWKSPath("/.well-known/jwks.json")` serves the key set at `GET /auth/jwt/.well-known/jwks.json`; the old path answers 404. The path starts with `/`, holds letters, digits and `-._~/` only, has no `..` or `//`, and is not `/token` or `/template`.
 
 <!-- ds:block id=jwkspath-c7n4wq8z -->
-**JWKSPath** · [`plugin/jwt/routes.go:64`](../../plugin/jwt/routes.go#L64-L64)
+**JWKSPath** · [`plugin/jwt/routes.go:67`](../../plugin/jwt/routes.go#L67-L67)
 
 ```go
 func JWKSPath(path string) Option { return func(p *Plugin) { p.jwksPath = path } }
@@ -634,7 +634,7 @@ func JWKSPath(path string) Option { return func(p *Plugin) { p.jwksPath = path }
 `jwt.RemoteJWKS(url)` says the key set lives elsewhere, typically at your KMS's own JWKS endpoint: the plugin stops serving its route (404) and `jw.JWKSURL()` returns the URL for you to configure in each verifier (`jwt.NewRemoteKeys(url, nil)`, jose's `createRemoteJWKSet`, an API gateway's issuer settings). No token names the URL: a `jku` header would let a forged token point the verifier at the forger's keys. The URL must be `https` (plain `http` only for a loopback host).
 
 <!-- ds:block id=remotejwks-r2k8vm5d -->
-**RemoteJWKS** · [`plugin/jwt/routes.go:78`](../../plugin/jwt/routes.go#L78-L78)
+**RemoteJWKS** · [`plugin/jwt/routes.go:81`](../../plugin/jwt/routes.go#L81-L81)
 
 ```go
 func RemoteJWKS(rawURL string) Option { return func(p *Plugin) { p.remoteJWKS = rawURL } }
@@ -648,7 +648,7 @@ Check: `TestJWKSPath_MovesTheRoute` and `TestRemoteJWKS_TurnsTheRouteOffAndPubli
 `jwt.IssueOnSession()` makes `GET /auth/session` (and `Auth.Session`, on every transport) hand out a fresh token in the `Set-Auth-JWT` response header, listed in `Access-Control-Expose-Headers` so a frontend on another origin can read it. It is the token `POST /auth/jwt/token` would return at that moment; a signed-out read answers 401 and carries none. From Go, read it with `jwt.SessionJWT(ctx)` after `a.Session(ctx)`. It is off by default because it hands a bearer token to every page that reads the session.
 
 <!-- ds:block id=issueonsession-h5q9wz3b -->
-**IssueOnSession** · [`plugin/jwt/routes.go:92`](../../plugin/jwt/routes.go#L92-L92)
+**IssueOnSession** · [`plugin/jwt/routes.go:95`](../../plugin/jwt/routes.go#L95-L95)
 
 ```go
 func IssueOnSession() Option { return func(p *Plugin) { p.issueOnSession = true } }
@@ -838,7 +838,7 @@ Check: `TestTemplates_OrganizationClaim` and `TestTemplates_PublicMetadataClaim`
 | `jwt.ClaimSource(fn)` | A claim comes from a lookup that can fail, such as `orgjwt.Claims(org)` (Step 15) |
 
 <!-- ds:block id=withttl-ddzbqhwd -->
-**WithTTL** · [`plugin/jwt/jwt.go:214`](../../plugin/jwt/jwt.go#L214-L214)
+**WithTTL** · [`plugin/jwt/jwt.go:215`](../../plugin/jwt/jwt.go#L215-L215)
 
 ```go
 func WithTTL(d time.Duration) Option { return func(p *Plugin) { p.ttl = d } }
@@ -846,7 +846,7 @@ func WithTTL(d time.Duration) Option { return func(p *Plugin) { p.ttl = d } }
 <!-- /ds:block hash=1a31a6 -->
 
 <!-- ds:block id=issuer-mcvvmqgb -->
-**Issuer** · [`plugin/jwt/jwt.go:178`](../../plugin/jwt/jwt.go#L178-L178)
+**Issuer** · [`plugin/jwt/jwt.go:179`](../../plugin/jwt/jwt.go#L179-L179)
 
 ```go
 func Issuer(iss string) Option { return func(p *Plugin) { p.issuer = iss } }
