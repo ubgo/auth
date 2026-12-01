@@ -205,7 +205,7 @@ func (p *Plugin) exchangeCode(ctx context.Context, client clientRow, in TokenReq
 		return TokenResponse{}, err
 	}
 	authTime := r.authTime
-	return p.issue(ctx, issuance{grantType: GrantAuthorizationCode, proof: in.DPoPProof, expectedJKT: deref(r.dpopJKT), client: client, userID: r.user, sessionID: r.session, scopes: strings.Fields(r.scopes), family: r.id, authTime: &authTime, nonce: deref(r.nonce), resource: resource, userInfoClaims: splitClaims(r.claims), referenceID: deref(r.refID)})
+	return p.issue(ctx, issuance{grantType: GrantAuthorizationCode, stage: AccessStageCodeExchange, proof: in.DPoPProof, expectedJKT: deref(r.dpopJKT), client: client, userID: r.user, sessionID: r.session, scopes: strings.Fields(r.scopes), family: r.id, authTime: &authTime, nonce: deref(r.nonce), resource: resource, userInfoClaims: splitClaims(r.claims), referenceID: deref(r.refID)})
 }
 
 // tokenRow is a stored token issuance.
@@ -304,7 +304,7 @@ func (p *Plugin) refresh(ctx context.Context, client clientRow, in TokenRequest)
 	if err != nil {
 		return TokenResponse{}, err
 	}
-	res, err := p.issue(ctx, issuance{grantType: GrantRefreshToken, proof: in.DPoPProof, expectedJKT: deref(r.jkt), client: client, userID: *r.user, sessionID: deref(r.session), scopes: scopes, family: r.family, authTime: r.authTime, refreshing: true, resource: resource, userInfoClaims: splitClaims(r.claims), referenceID: deref(r.refID)})
+	res, err := p.issue(ctx, issuance{grantType: GrantRefreshToken, stage: AccessStageRefresh, proof: in.DPoPProof, expectedJKT: deref(r.jkt), client: client, userID: *r.user, sessionID: deref(r.session), scopes: scopes, family: r.family, authTime: r.authTime, refreshing: true, resource: resource, userInfoClaims: splitClaims(r.claims), referenceID: deref(r.refID)})
 	if err != nil {
 		return TokenResponse{}, p.refuseRefresh(ctx, hash, err)
 	}
@@ -391,6 +391,9 @@ type issuance struct {
 	policy Resource
 	// grantType names the grant, for TokenResponseFields.
 	grantType string
+	// stage is where the access rules are asked for this issuance; unset
+	// for a grant that acts for no person (client_credentials).
+	stage AccessStage
 	// accessClaims and idClaims are an extension grant's per-issuance
 	// claims (GrantDecision).
 	accessClaims, idClaims map[string]any
@@ -429,13 +432,20 @@ func (p *Plugin) issue(ctx context.Context, is issuance) (TokenResponse, error) 
 	// Every token for a user asks ClientAccess again (the code exchange, a
 	// refresh, an extension grant), so access withdrawn stops the next
 	// refresh. The refusal is invalid_grant, the token endpoint's word for a
-	// grant that no longer holds.
-	if is.userID != "" {
-		if err := p.accessAllowed(ctx, is.client.client(), is.userID); err != nil {
-			if errors.Is(err, ErrNoAccess) {
-				return TokenResponse{}, ErrInvalidGrant
-			}
-			return TokenResponse{}, err
+	// grant that no longer holds. A client's own token (client_credentials)
+	// acts for nobody and is never asked.
+	gated := is.userID != "" && p.gated()
+	var au AccessUser
+	if gated {
+		var err error
+		if au, err = p.accessUser(ctx, is.userID); errors.Is(err, ErrNoAccess) {
+			p.annotateRefusal(ctx, is.client.c.ClientID, is.userID, is.resource)
+		}
+		if err == nil {
+			err = p.clientAllows(ctx, is.client.client(), au, accessCheck{stage: is.stage, resources: is.resource, scopes: is.scopes})
+		}
+		if err != nil {
+			return TokenResponse{}, accessGrantError(err)
 		}
 	}
 	// The resource is resolved again at every issuance (a code exchange, a
@@ -446,6 +456,14 @@ func (p *Plugin) issue(ctx context.Context, is issuance) (TokenResponse, error) 
 		return TokenResponse{}, err
 	}
 	is.scopes, is.policy = scopes, pol
+	// AccessRule after the resources resolved, so it sees the scopes as
+	// they will be granted; a resource the client may not ask for was
+	// invalid_target above, before anything about the person was decided.
+	if gated {
+		if err := p.ruleAllows(ctx, is.client.client(), au, accessCheck{stage: is.stage, resources: is.resource, scopes: is.scopes}); err != nil {
+			return TokenResponse{}, accessGrantError(err)
+		}
+	}
 	required := is.client.c.DPoPBoundAccessTokens || is.expectedJKT != "" || pol.DPoPRequired
 	if is.presetJKT != "" {
 		is.jkt = is.presetJKT
@@ -687,8 +705,8 @@ type AccessToken struct {
 func (t AccessToken) HasScope(scope string) bool { return slices.Contains(t.Scopes, scope) }
 
 // VerifyAccessToken checks an access token for a resource server: it exists,
-// is neither expired nor revoked, and its client is enabled. Every failure is
-// ErrInvalidToken.
+// is neither expired nor revoked, its client is enabled, and AccessRule (when
+// set) still lets its person on. Every failure is ErrInvalidToken.
 func (p *Plugin) VerifyAccessToken(ctx context.Context, token string) (AccessToken, error) {
 	if !strings.HasPrefix(token, PrefixAccessToken) && strings.Count(token, ".") != 2 {
 		return AccessToken{}, ErrInvalidToken
@@ -702,6 +720,13 @@ func (p *Plugin) VerifyAccessToken(ctx context.Context, token string) (AccessTok
 	}
 	r := tokenRowOf(rec)
 	if ok, err := p.active(ctx, r, false); err != nil {
+		return AccessToken{}, err
+	} else if !ok {
+		return AccessToken{}, ErrInvalidToken
+	}
+	// AccessRule is asked again for a token that acts for a person, so one
+	// removed from its resource is refused at once, not at its expiry.
+	if ok, err := p.tokenRuleAllows(ctx, r); err != nil {
 		return AccessToken{}, err
 	} else if !ok {
 		return AccessToken{}, ErrInvalidToken
@@ -963,6 +988,11 @@ func (p *Plugin) doIntrospect(ctx context.Context, _ *auth.Call, in IntrospectRe
 		return Introspection{Active: false}, nil
 	}
 	if ok, err := p.sessionAlive(ctx, r, refresh); err != nil {
+		return Introspection{}, err
+	} else if !ok {
+		return Introspection{Active: false}, nil
+	}
+	if ok, err := p.tokenRuleAllows(ctx, r); err != nil {
 		return Introspection{}, err
 	} else if !ok {
 		return Introspection{Active: false}, nil

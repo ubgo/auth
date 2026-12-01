@@ -54,6 +54,43 @@ func TestAllowListAccess(t *testing.T) {
 	}
 }
 
+// ResourceAllowList lets a person on only when every resource of the request
+// has a list naming one of their verified addresses: one resource refused
+// refuses the whole request, a resource the lookup does not know lets nobody
+// in, and a request for no resource is left to the audience check.
+func TestResourceAllowList(t *testing.T) {
+	const docs, billing, unknown = "https://docs.acme.example/mcp", "https://billing.acme.example/mcp", "https://new.acme.example/mcp"
+	lists := map[string]AllowList{docs: {Emails: []string{"alice@example.com", "bob@example.com"}}, billing: {Emails: []string{"bob@example.com"}}}
+	fn := ResourceAllowList(func(_ context.Context, r Resource) (AllowList, bool) { l, ok := lists[r.Identifier]; return l, ok })
+	alice, bob := AccessUser{VerifiedEmails: []string{"alice@example.com"}}, AccessUser{VerifiedEmails: []string{"bob@example.com"}}
+	req := func(u AccessUser, ids ...string) AccessRequest {
+		r := AccessRequest{User: u, Stage: AccessStageAuthorize}
+		for _, id := range ids {
+			r.Resources = append(r.Resources, Resource{Identifier: id})
+		}
+		return r
+	}
+	for name, c := range map[string]struct {
+		req  AccessRequest
+		want bool
+	}{
+		"alice docs":           {req(alice, docs), true},
+		"alice billing":        {req(alice, billing), false},
+		"alice docs+billing":   {req(alice, docs, billing), false},
+		"bob docs+billing":     {req(bob, docs, billing), true},
+		"bob unknown resource": {req(bob, unknown), false},
+		"no resource":          {req(alice), true},
+	} {
+		err := fn(context.Background(), c.req)
+		if (err == nil) != c.want || (err != nil && !errors.Is(err, ErrNoAccess)) {
+			t.Errorf("%s: %v, want allowed=%v", name, err, c.want)
+		}
+	}
+	if !req(bob, docs, billing).HasResource(billing) || req(bob, docs).HasResource(billing) {
+		t.Fatal("HasResource does not look at every resource")
+	}
+}
+
 // A patch leaves nil fields as they are, sets the others, and clears with
 // an empty value.
 func TestApplyClientPatch(t *testing.T) {

@@ -159,6 +159,10 @@ CREATE INDEX audit_event_org_idx ON audit_event (org_id, at);
 ALTER TABLE audit_event ADD COLUMN severity VARCHAR(191) NOT NULL DEFAULT 'info';
 CREATE INDEX audit_event_severity_idx ON audit_event (severity, at);
 
+-- audit 0004_audit_event_oauth
+ALTER TABLE audit_event ADD COLUMN client_id VARCHAR(191) NOT NULL DEFAULT '';
+ALTER TABLE audit_event ADD COLUMN resources VARCHAR(4096) NOT NULL DEFAULT '';
+
 -- emailchallenge 0001_email_challenge
 CREATE TABLE IF NOT EXISTS auth_email_challenge (id VARCHAR(191) NOT NULL PRIMARY KEY, identifier VARCHAR(4096) NOT NULL, approval_hash VARBINARY(32) NOT NULL UNIQUE, binding_hash VARBINARY(32) NOT NULL UNIQUE, status VARCHAR(191) NOT NULL, name VARCHAR(255) NOT NULL, scope VARCHAR(255) NOT NULL, ip VARCHAR(255) NOT NULL, user_agent VARCHAR(4096) NOT NULL, expires_at DATETIME(6) NOT NULL, approved_at DATETIME(6) NULL, created_at DATETIME(6) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 

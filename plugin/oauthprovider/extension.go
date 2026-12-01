@@ -135,7 +135,7 @@ func (p *Plugin) extensionGrant(ctx context.Context, g ExtensionGrant, client cl
 	if err != nil {
 		return TokenResponse{}, err
 	}
-	return p.issue(ctx, issuance{grantType: g.Type, client: client, userID: d.UserID, sessionID: d.SessionID, scopes: scopes, family: family, authTime: d.AuthTime, resource: d.Resource, accessClaims: d.AccessTokenClaims, idClaims: d.IDTokenClaims})
+	return p.issue(ctx, issuance{grantType: g.Type, stage: AccessStageExtensionGrant, client: client, userID: d.UserID, sessionID: d.SessionID, scopes: scopes, family: family, authTime: d.AuthTime, resource: d.Resource, accessClaims: d.AccessTokenClaims, idClaims: d.IDTokenClaims})
 }
 
 // AuthenticateClient checks a client's credentials as the token endpoint
