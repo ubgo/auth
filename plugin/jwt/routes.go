@@ -48,6 +48,9 @@ var (
 	// contains "..", "//" or a character outside RFC 3986's unreserved set,
 	// or is the token or template route's path.
 	ErrJWKSPath = errors.New(`jwt: JWKSPath must start with "/", hold only letters, digits and "-._~/", contain no ".." or "//", and not be "/token" or "/template"`)
+	// ErrSignOnlyIssue is SignOnly together with IssueOnSession: a plugin
+	// that serves no token must not hand one out on every session read.
+	ErrSignOnlyIssue = errors.New("jwt: SignOnly cannot be combined with IssueOnSession")
 	// ErrRemoteJWKS is a RemoteJWKS URL that is not an absolute https URL
 	// (http is allowed for a loopback host), or carries a fragment or user
 	// information.
@@ -90,6 +93,19 @@ func RemoteJWKS(rawURL string) Option { return func(p *Plugin) { p.remoteJWKS = 
 //
 //ds:def id=issueonsession-h5q9wz3b owner=@khanakia stability=stable
 func IssueOnSession() Option { return func(p *Plugin) { p.issueOnSession = true } }
+
+// SignOnly makes the plugin a signer for Go callers only: no route is
+// served (no token, no template, no key set; each answers 404), so a
+// signed-in user can never mint a token under the plugin's key. For an app
+// whose only tokens are ones its own code signs, such as an OAuth
+// provider's ID tokens (plugin/oauthprovider publishes the keys at its own
+// jwks endpoint from PublicKeys). Sign, PublicKeys and Verifier work as
+// before. IssueOnSession together with it fails auth.New with
+// ErrSignOnlyIssue, since that would hand a token out on every session
+// read.
+//
+//ds:def id=signonly-q8v2mt4k owner=@khanakia stability=stable
+func SignOnly() Option { return func(p *Plugin) { p.signOnly = true } }
 
 // JWKSURL is where verifiers fetch the key set when it is published
 // elsewhere: the RemoteJWKS URL, or "" when the plugin serves it itself, at
