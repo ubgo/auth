@@ -383,15 +383,16 @@ func TestNoDatabase_EveryEntryPointSaysSo(t *testing.T) {
 	}
 	ctx := context.Background()
 	checks := map[string]error{
-		"Tx":              a.Tx(ctx, func(context.Context, *sql.Tx) error { return nil }),
-		"Conn":            func() error { _, err := a.Conn(ctx); return err }(),
-		"User":            func() error { _, err := a.User(ctx, "u"); return err }(),
-		"Sweep":           func() error { _, err := a.Sweep(ctx, time.Hour); return err }(),
-		"Orphans":         func() error { _, err := a.Orphans(ctx); return err }(),
-		"Migrate":         func() error { _, err := a.Migrate(ctx); return err }(),
-		"MigrationStatus": func() error { _, err := a.MigrationStatus(ctx); return err }(),
-		"DeleteSession":   a.DeleteSession(ctx, "u", "s"),
-		"Identities":      func() error { _, err := a.Identities(ctx, "u"); return err }(),
+		"Tx":                a.Tx(ctx, func(context.Context, *sql.Tx) error { return nil }),
+		"Conn":              func() error { _, err := a.Conn(ctx); return err }(),
+		"User":              func() error { _, err := a.User(ctx, "u"); return err }(),
+		"Sweep":             func() error { _, err := a.Sweep(ctx, time.Hour); return err }(),
+		"Orphans":           func() error { _, err := a.Orphans(ctx); return err }(),
+		"Migrate":           func() error { _, err := a.Migrate(ctx); return err }(),
+		"MigrationStatus":   func() error { _, err := a.MigrationStatus(ctx); return err }(),
+		"UnknownMigrations": func() error { _, err := a.UnknownMigrations(ctx); return err }(),
+		"DeleteSession":     a.DeleteSession(ctx, "u", "s"),
+		"Identities":        func() error { _, err := a.Identities(ctx, "u"); return err }(),
 	}
 	for name, err := range checks {
 		if !errors.Is(err, ErrNoDatabase) {
@@ -499,10 +500,11 @@ func TestMigrations_AnEngineWithoutDDLIsRefusedEverywhere(t *testing.T) {
 	a := newScriptAuth(t, s, oddDialect{})
 	ctx := context.Background()
 	for name, err := range map[string]error{
-		"Migrations":      func() error { _, err := a.Migrations(); return err }(),
-		"MigrationSQL":    func() error { _, err := a.MigrationSQL(); return err }(),
-		"Migrate":         func() error { _, err := a.Migrate(ctx); return err }(),
-		"MigrationStatus": func() error { _, err := a.MigrationStatus(ctx); return err }(),
+		"Migrations":        func() error { _, err := a.Migrations(); return err }(),
+		"MigrationSQL":      func() error { _, err := a.MigrationSQL(); return err }(),
+		"Migrate":           func() error { _, err := a.Migrate(ctx); return err }(),
+		"MigrationStatus":   func() error { _, err := a.MigrationStatus(ctx); return err }(),
+		"UnknownMigrations": func() error { _, err := a.UnknownMigrations(ctx); return err }(),
 	} {
 		if !errors.Is(err, ErrEngineNotSupported) {
 			t.Errorf("%s: %v, want ErrEngineNotSupported", name, err)

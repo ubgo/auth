@@ -4,6 +4,14 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## v0.1.7, 2026-12-01
+
+The core (`github.com/ubgo/auth`) is tagged v0.1.7; every other module is unchanged.
+
+### Added
+
+- `Auth.UnknownMigrations(ctx)`: the ledger rows a newer release of the library, or of a configured plugin, wrote and this release does not know, as `owner/name`, without changing anything. Use case: a platform upgrades a service that calls `Migrate` at start and moves it back to the previous release when the new one fails its check; the previous release's `Migrate` skips the newer rows silently, so the service could not tell, log or report that it runs on a newer schema, nor choose to leave that ledger alone. Only the core and the plugins configured now are judged; the core's optional migrations count as known, and configuration-derived ones (identity indexes, column extensions) are never judged, so a change of configuration is not taken for a newer release. The guide's new section is "A database a newer release migrated" in [Migrations and maintenance](docs/concepts/migrations-and-maintenance.md).
+
 ## v0.1.6, 2026-12-01
 
 The core (`github.com/ubgo/auth`) is tagged v0.1.6; every other module is unchanged. An app whose people are added by an administrator rather than signing themselves up needs to see who was turned away at sign-in and why, and which member an administrator removed, even after that person's account is gone. Before this release a refused OAuth callback and a refused read-shaped sign-in left no audit row, a hook could not name the account an operation acted on, and a reader that merged the audit log with a list of its own had only page numbers, which skip or repeat events while new ones arrive.
