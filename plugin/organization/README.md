@@ -63,6 +63,7 @@ Tests: the `orgtest` package (`orgtest.New(env)`, `NewOrganization`, `SaveOrgani
 | `organization.InviteLink(func() string)` | The page the invitation mail links to; called per mail | `BaseURL` + `/invitations` ([`DefaultInvitePage`](ds:block?id=defaultinvitepage-ffc5fetf)) |
 | `organization.InviteBy(kinds...)` | Identifier kinds an invitation may be addressed to, such as `phone.KindPhone`; the first is used when a request names no kind. Each must be registered by a plugin that delivers messages ([`auth.Config.CanDeliver`](ds:block?id=core-config-candeliver-3wq8rn5t)), checked at `auth.New`; email requires the email plugin only when listed | `email.KindEmail` |
 | `organization.WithoutInvitations()` | Unmounts invite, invites, accept, invitation, reject, cancel and list-invitations, for members added from Go only | invitations on |
+| [`organization.JoinOnSignIn()`](ds:block?id=organization-joinonsignin-4kq7wn2x) | When a session is created for a user (every sign-in method; the full session after the second factor, not the pending one; never an impersonation), every invitation `accept` would take for them (pending, unexpired, addressed to a VERIFIED identity of theirs) is accepted as `accept` does it: same hooks, `MaxMembers`, team, status and audit record, in the sign-in's transaction. A refusal (a full organization, a hook) never refuses the sign-in: that invitation stays pending. With it `InviteLink` may point at any page a person can sign in from. Refused together with `WithoutInvitations` | off: an invitation waits for `accept` |
 | `organization.InviteMessage(func(InviteMail) (subject, text string))` | Words the invitation mail from the invitation, the organization, the inviter and the link; an `email.Templates` case for `PurposeInvite` still wins | the plugin's generic wording |
 | `organization.InviteLimit(n, window)` | Invitations allowed per client address per window | [50](ds:block?id=invitelimit-6wd9gmj5) per [hour](ds:block?id=invitewindow-fhrf25ap) (`DefaultInviteLimit`, `DefaultInviteWindow`) |
 | `organization.ReplacePendingInvites()` | Inviting an address again withdraws its pending invitations to that organization first, so one invitation and one fresh mail stand | off: every invite adds a pending invitation |
@@ -222,6 +223,8 @@ A missing access control is a configuration error, refused by `Validate` at star
 
 ## Security notes
 
+Joining at sign-in (`JoinOnSignIn`) changes when an invitation is accepted, never who may accept it: the match is `accept`'s own, a VERIFIED identity of the same kind and value as the invitation, so typing an invited address into a sign-up joins nothing. An app that invites by a kind must keep that kind's verification on. The invitee no longer chooses: every pending invitation addressed to them is accepted at their next sign-in, so use `accept` and `reject-invitation` instead where joining must be the invitee's decision. An address verified while already signed in joins at the next sign-in; `accept` works in between.
+
 | Property | Pinned by |
 |---|---|
 | An invitation is accepted only by a user who has VERIFIED the invited address; typing the address into an account is not enough | `TestOrganization_InviteNeedsAVerifiedAddress`, `TestPendingInvitesQuery_RequiresVerifiedIdentity` |
@@ -232,6 +235,12 @@ A missing access control is a configuration error, refused by `Validate` at star
 | Accepting an invitation as an existing member does not change their role | `TestOrgCov_AcceptingAsAMemberKeepsTheRole` |
 | An admin cannot invite above their own role or remove an owner; only an owner changes roles; the last owner stays | `TestOrgCov_RefusalsAndRoleRules`, `TestOrganization_RolesAndRemoval` |
 | A stranger gets 404, not 403, from `RequireRole` and from every operation | `TestMiddleware_ScopeAndRole`, `TestOrgCov_RequireRoleRefusals` |
+| With `JoinOnSignIn`, someone invited before they had an account is a member on their first sign-in with the address verified, with the invited role, the accept and member hooks run once and one `organization.accept` audit record naming their session; an unverified address joins nothing; a second sign-in accepts nothing more | `TestOrgJoinOnSignIn_InvitedBeforeSignUp` |
+| Without the option a sign-in accepts nothing | `TestOrgJoinOnSignIn_OffByDefault` |
+| A sign-in accepts only what `accept` would: not an expired or canceled invitation, not one to an address the user holds unverified | `TestOrgJoinOnSignIn_OnlyWhatAcceptWouldTake` |
+| A refusal never refuses the sign-in: a full organization (`MaxMembers`) leaves the invitation pending and the user signed in; a refusal after the writes (an After hook) is undone to the savepoint, the membership and status with it, and the next invitation of the same sign-in is still accepted; an error that is not a refusal fails the sign-in and leaves no membership | `TestOrgJoinOnSignIn_AFullOrganizationNeverRefusesTheSignIn`, `TestOrgJoinOnSignIn_ARefusalAfterTheWritesIsUndone`, `TestOrgJoinOnSignIn_AnErrorThatIsNoRefusalFailsTheSignIn` |
+| An impersonation joins nothing, and neither does a session still owing its second factor or a session task; the full session that replaces it does | `TestOrgJoinOnSignIn_NotForASessionThatSignsNobodyIn`, `TestOrgJoinOnSignIn_AfterASessionTask` |
+| `JoinOnSignIn` with `WithoutInvitations` stops `auth.New`; every database failure of a sign-in that accepts an invitation fails the sign-in | `TestOrgJoinOnSignIn_RefusedWithoutInvitations`, `TestOrgJoinOnSignIn_EveryDatabaseFailureSurfaces` |
 | A member's email address is in a members result only under `MemberEmails`; without it the JSON has no `email` key | `TestOrg_MemberEmails`, `TestOrg_MemberEmailsOffByDefault` |
 | The org id in `UserJoin` is bound, never interpolated | `TestUserJoin_BindsOrgIDRatherThanInterpolating` |
 | Every database failure in every operation reaches the caller | `TestOrgCov_EveryDatabaseFailureSurfaces`, `TestR30_FaultSweep` |
@@ -252,4 +261,5 @@ Limits: an organization's name is not validated beyond trimming. Invitations are
 
 - Runnable recipe: [`examples/organizations`](../../examples/organizations/) (`go run ./organizations` from `examples/`).
 - Verified domains: [`examples/org-domains`](../../examples/org-domains/) (`go run ./org-domains`).
+- Invited before the first sign-in, a member at once: [`examples/org-join-on-sign-in`](../../examples/org-join-on-sign-in/) (`go run ./org-join-on-sign-in`).
 - API reference: https://pkg.go.dev/github.com/ubgo/auth/plugin/organization

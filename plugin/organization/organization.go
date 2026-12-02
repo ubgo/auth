@@ -655,6 +655,11 @@ type Plugin struct {
 	// operations off (WithoutInvitations).
 	inviteKinds   []auth.IdentifierKindName
 	noInvitations bool
+	// joinOnSignIn accepts a user's pending invitations when a session is
+	// created for them (JoinOnSignIn); recorder is the registered audit
+	// log's write side, found at Init, nil when none is registered.
+	joinOnSignIn bool
+	recorder     eventRecorder
 
 	// creatorRole is the role a creator gets, and the role the owner
 	// protections guard (CreatorRole); RoleOwner by default.
@@ -852,6 +857,40 @@ func InviteBy(kinds ...auth.IdentifierKindName) Option {
 // (AddMember, AddMemberWith). No identifier plugin, invitation link or
 // BaseURL is then required.
 func WithoutInvitations() Option { return func(p *Plugin) { p.noInvitations = true } }
+
+// JoinOnSignIn accepts a user's pending invitations the moment they sign in,
+// so someone invited before they ever signed up (bob@example.com, invited to
+// acme) is a member on their first sign-in with that address verified,
+// without opening an invitations page. Off by default: an invitation then
+// waits for accept, as before.
+//
+// It runs when a session is created for a user, whatever the sign-in method
+// (a password, a code, a link, a passkey, a provider, the full session that
+// replaces a pending one after the second factor), inside the transaction
+// that creates the session. It does not run for a session that signs nobody
+// in yet (one still waiting for its second factor, or with session tasks
+// left: the session that replaces it runs it) nor for an impersonation,
+// which is an admin acting and not the user arriving.
+//
+// Every invitation accept would take is accepted, exactly as accept does it:
+// pending, unexpired, and addressed to a VERIFIED identity of the user
+// (PendingInvitesQuery), with the same hooks (BeforeAcceptInvitation,
+// BeforeAddMember, AfterAddMember, AfterAcceptInvitation), MaxMembers, team
+// and status, and an EndpointAccept record in the audit log when one is
+// registered. An unverified address joins nothing, so an app must keep
+// verification on for a kind it invites by.
+//
+// A refusal never refuses the sign-in: when the organization is full or a
+// hook says no, that one invitation is left exactly as it was (pending, to
+// be accepted later through accept), the refusal is logged, and the others
+// are still tried. A database error does fail the sign-in, like any other
+// in its transaction. With this option the invitation link is only a way to
+// bring the invitee to the app: InviteLink may point anywhere a person can
+// sign in, since no page has to call accept. auth.New refuses it together
+// with WithoutInvitations.
+//
+//ds:def id=organization-joinonsignin-4kq7wn2x owner=@khanakia stability=stable
+func JoinOnSignIn() Option { return func(p *Plugin) { p.joinOnSignIn = true } }
 
 // CreatorRole sets the role the creator of an organization gets
 // (creatorRole). It is also the role the owner protections
@@ -1068,6 +1107,9 @@ func (p *Plugin) Validate(c *auth.Config) error {
 			return err
 		}
 	}
+	if p.joinOnSignIn && p.noInvitations {
+		return errors.New("organization: JoinOnSignIn accepts invitations, which WithoutInvitations turns off; give one or the other")
+	}
 	if p.ac == nil {
 		return errors.New("organization: WithAccessControl needs an access control")
 	}
@@ -1137,6 +1179,9 @@ func (p *Plugin) Init(a *auth.Auth) error {
 	if p.links == nil {
 		base := strings.TrimSuffix(a.Config().BaseURL, "/")
 		p.links = func() string { return base + DefaultInvitePage }
+	}
+	if er, err := auth.PluginOf[eventRecorder](a); err == nil && auth.Plugin(er) != auth.Plugin(p) {
+		p.recorder = er
 	}
 	return nil
 }
@@ -2187,42 +2232,52 @@ func (p *Plugin) doAccept(ctx context.Context, c *auth.Call, in AcceptRequest) (
 		return Org{}, err
 	}
 	c.Annotate(auth.AnnotationOrganization, inv.OrgID)
-	row, err := p.invitationRow(ctx, inv.ID)
-	if err != nil {
+	if err := p.acceptInvitation(ctx, *inv, *c.User); err != nil {
 		return Org{}, err
 	}
+	return p.org(ctx, inv.OrgID)
+}
+
+// acceptInvitation makes user a member by inv, an invitation
+// PendingInvitesQuery matched to a verified identity of theirs: the accept
+// hooks, the status, the membership (join: MaxMembers and the member hooks)
+// and the invitation's team. accept and JoinOnSignIn share it, so the two
+// cannot drift. It runs in the caller's transaction.
+func (p *Plugin) acceptInvitation(ctx context.Context, inv Invite, user auth.User) error {
+	row, err := p.invitationRow(ctx, inv.ID)
+	if err != nil {
+		return err
+	}
 	if h := p.hooks.BeforeAcceptInvitation; h != nil {
-		if err := h(ctx, row, *c.User); err != nil {
-			return Org{}, err
+		if err := h(ctx, row, user); err != nil {
+			return err
 		}
 	}
-	now := c.Auth.Now()
-	upd := sqlb.NewUpdate(c.Auth.Dialect()).Table(TableInvite).Set(sqlb.Set(InviteAccepted, &now), sqlb.Set(InviteStatusCol, StatusAccepted)).
+	now := p.core.Now()
+	upd := sqlb.NewUpdate(p.core.Dialect()).Table(TableInvite).Set(sqlb.Set(InviteAccepted, &now), sqlb.Set(InviteStatusCol, StatusAccepted)).
 		Where(sqlb.Eq(InviteID, inv.ID), sqlb.IsNull(InviteAccepted), sqlb.Eq(InviteStatusCol, StatusPending))
 	n, err := p.core.Exec(ctx, upd)
 	if err != nil {
-		return Org{}, err
+		return err
 	}
 	if n != 1 {
-		return Org{}, ErrInviteInvalid // accepted by a concurrent request
+		return ErrInviteInvalid // accepted by a concurrent request
 	}
 	// Someone already in the organization keeps their role: an invitation
 	// never demotes or promotes.
-	if err := p.join(ctx, inv.OrgID, c.User.ID, inv.Role, nil); err != nil {
-		return Org{}, err
+	if err := p.join(ctx, inv.OrgID, user.ID, inv.Role, nil); err != nil {
+		return err
 	}
 	if row.TeamID != nil && p.teams != nil {
-		if err := p.joinTeam(ctx, inv.OrgID, *row.TeamID, c.User.ID); err != nil && !errors.Is(err, ErrTeamNotFound) {
-			return Org{}, err
+		if err := p.joinTeam(ctx, inv.OrgID, *row.TeamID, user.ID); err != nil && !errors.Is(err, ErrTeamNotFound) {
+			return err
 		}
 	}
 	row.Status = StatusAccepted
 	if h := p.hooks.AfterAcceptInvitation; h != nil {
-		if err := h(ctx, row, *c.User); err != nil {
-			return Org{}, err
-		}
+		return h(ctx, row, user)
 	}
-	return p.org(ctx, inv.OrgID)
+	return nil
 }
 
 func (p *Plugin) org(ctx context.Context, id string) (Org, error) {

@@ -53,8 +53,9 @@ type AccessRequest struct {
 	// for a role and nobody in particular.
 	UserID string
 	// Roles are UserID's admin roles as the plugin resolved them: the stored
-	// admin_role, the first of AdminRoles for a user the staff flag or
-	// AdminIDs makes an admin, or DefaultRole when that leaves none. A model
+	// admin_role, the first of AdminRoles for a user the staff flag,
+	// AdminIDs or AdminEmails makes an admin, or DefaultRole when that
+	// leaves none. A model
 	// that does not use roles ignores them.
 	Roles []string
 	// Permissions are what is asked for; every action of a resource is

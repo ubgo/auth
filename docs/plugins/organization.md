@@ -178,7 +178,7 @@ curl -s -b bob.txt localhost:8081/auth/organization/list
 Accepting as someone who is already a member changes nothing: an invitation never promotes or demotes. Invitations expire after [a week](ds:block?id=defaultinvitettl-q2vrh7rg) (`organization.WithInviteTTL` changes it); `auth sweep` deletes expired unaccepted ones through the plugin's `Sweep`, together with the active-organization selections of expired sessions, and accepted ones stay as a record of who invited whom.
 
 <!-- ds:block id=plugin-sweep-3qf5nypp -->
-**Plugin.Sweep** · [`plugin/organization/organization.go:2630-2639`](../../plugin/organization/organization.go#L2630-L2639)
+**Plugin.Sweep** · [`plugin/organization/organization.go:2685-2694`](../../plugin/organization/organization.go#L2685-L2694)
 
 ```go
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
@@ -275,7 +275,7 @@ From Go: `org.SetRole(ctx, organization.SetRoleRequest{…})`, `org.RemoveMember
 `RequireRole` is middleware for the app's routes. It takes a function that finds the organization in the request (a path value, a header, a subdomain) and the least role allowed, and it must sit inside `authhttp.Middleware`. A stranger gets 404, a lower role 403:
 
 <!-- ds:block id=plugin-requirerole-nk7tdwhr -->
-**Plugin.RequireRole** · [`plugin/organization/organization.go:2648-2663`](../../plugin/organization/organization.go#L2648-L2663)
+**Plugin.RequireRole** · [`plugin/organization/organization.go:2703-2718`](../../plugin/organization/organization.go#L2703-L2718)
 
 ```go
 func (p *Plugin) RequireRole(orgID func(r *http.Request) string, role Role) func(http.Handler) http.Handler {
@@ -349,7 +349,7 @@ Everything of yours that belongs to a workspace references `auth_org.id`, the wa
 To bring one organization's membership into a composite user query, join with `UserJoin` and bind with `UserBindings`. The join is LEFT, so a non-member still comes back, with an empty role and a nil `JoinedAt`:
 
 <!-- ds:block id=userjoin-m9umxmfp -->
-**UserJoin** · [`plugin/organization/organization.go:2599-2608`](../../plugin/organization/organization.go#L2599-L2608)
+**UserJoin** · [`plugin/organization/organization.go:2654-2663`](../../plugin/organization/organization.go#L2654-L2663)
 
 ```go
 func UserJoin(orgID string) sqlb.Join {
@@ -366,7 +366,7 @@ func UserJoin(orgID string) sqlb.Join {
 <!-- /ds:block hash=5f6400 -->
 
 <!-- ds:block id=usermembership-2dd9ujgq -->
-**UserMembership** · [`plugin/organization/organization.go:2565-2579`](../../plugin/organization/organization.go#L2565-L2579)
+**UserMembership** · [`plugin/organization/organization.go:2620-2634`](../../plugin/organization/organization.go#L2620-L2634)
 
 ```go
 type UserMembership struct {
@@ -388,7 +388,7 @@ type UserMembership struct {
 <!-- /ds:block hash=7185a9 -->
 
 <!-- ds:block id=userbindings-dcvjmyv7 -->
-**UserBindings** · [`plugin/organization/organization.go:2618-2623`](../../plugin/organization/organization.go#L2618-L2623)
+**UserBindings** · [`plugin/organization/organization.go:2673-2678`](../../plugin/organization/organization.go#L2673-L2678)
 
 ```go
 func UserBindings(dst *UserMembership) []sqlb.Binding {
@@ -771,6 +771,76 @@ curl -s -b bob.txt localhost:8081/auth/organization/list
 
 People who verified an `acme.com` address before the domain was proved are not enrolled retroactively; suggestions are worked out when listed, so they do see those. Enrollment that the organization's own rules refuse (`MaxMembers`, a `BeforeAddMember` hook) is logged and skipped rather than failing the user's verification. Removing a domain drops its pending requests; invitations it created stay until canceled or expired.
 
+## Step 17 — Join at sign-in, with no accept step
+
+Use this when an invitee should simply be in: bob@example.com is invited to Acme before he has an account, and the first time he signs in with that address verified he is a member, without opening an invitations page. `organization.JoinOnSignIn()` accepts a user's pending invitations inside the sign-in itself. It is off by default; an invitation then waits for `accept` (Step 4).
+
+<!-- ds:block id=orgjoin-newauth-7m2qk4xw -->
+**newAuth** · [`examples/org-join-on-sign-in/main.go:116-129`](../../examples/org-join-on-sign-in/main.go#L116-L129)
+
+```go
+func newAuth(db *sql.DB, m email.Mailer) (*auth.Auth, error) {
+	return auth.New(
+		auth.WithDB(db, sqlb.SQLiteDialect{}),
+		auth.WithBaseURL(baseURL),
+		auth.WithPlugins(
+			email.New(email.Login(), email.Recover(), email.WithMailer(m), email.Templates(mailTemplates)),
+			magiclink.New(magiclink.SignUp()),
+			organization.New(
+				organization.JoinOnSignIn(),
+				organization.InviteLink(func() string { return baseURL + signInPage }),
+			),
+		),
+	)
+}
+```
+<!-- /ds:block hash=1cf67f -->
+
+Here a mailed link is the sign-in, so an account it creates holds its address verified from the first session. The invitation mail links to the sign-in page: with this option the link only has to bring the invitee to the app, so `InviteLink` may point anywhere a person can sign in. The app's first page finds the membership already there:
+
+<!-- ds:block id=orgjoin-home-3x8wn5qd -->
+**home** · [`examples/org-join-on-sign-in/main.go:166-176`](../../examples/org-join-on-sign-in/main.go#L166-L176)
+
+```go
+func home(orgs *organization.Plugin) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		list, err := orgs.List(r.Context())
+		if err != nil {
+			authhttp.WriteErrorFor(w, r, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(homeResponse{User: authhttp.MustUser(r).ID, Organizations: list}) // a client that hung up cannot be told
+	}
+}
+```
+<!-- /ds:block hash=74c13f -->
+
+```sh
+curl -s -b alice.txt -X POST localhost:8081/auth/organization/invite -H "$O" \
+  -d '{"orgId":"org_ueeh2ns7mr4oy3aerf77lnmv","email":"bob@example.com","role":"admin"}'
+curl -s -c bob.txt -X POST localhost:8081/auth/magiclink/sign-in -H "$O" -d '{"token":"…"}'
+curl -s -b bob.txt localhost:8081/home
+curl -s -b bob.txt localhost:8081/auth/organization/invites
+```
+
+```json
+{"ok":true}
+{"user":{"id":"usr_5nqjb2yep7cdj6zfzi7bet6o","name":"","image":""},"created":true,"secondFactorRequired":false}
+{"user":"usr_5nqjb2yep7cdj6zfzi7bet6o","organizations":[{"id":"org_ueeh2ns7mr4oy3aerf77lnmv","slug":"acme","name":"Acme","createdAt":"2026-12-02T07:50:31.172674Z","role":"admin"}]}
+{"invites":[]}
+```
+
+What it does, exactly:
+
+- It runs when a session is created for a user, on every sign-in method (a password, a code, a link, a passkey, a provider), in the transaction that creates the session. A sign-in that still owes its second factor, or whose session has a [task](../concepts/session-tasks.md) left, joins nothing yet; the full session that replaces it does. An admin impersonating the user joins nothing.
+- It accepts what `accept` would and nothing else: an invitation that is pending, unexpired and addressed to a VERIFIED identity of the user. Each is accepted as `accept` does it: `BeforeAcceptInvitation`, `MaxMembers`, `BeforeAddMember`, `AfterAddMember`, the invitation's team, `AfterAcceptInvitation`, status `accepted`, and an `organization.accept` record in the [audit log](audit.md) with the user as actor when one is registered.
+- A refusal never refuses the sign-in. When the organization is full (`409 organization.members_limit` from `accept`) or a hook answers an `*auth.Error`, that invitation is rolled back to how it was, pending, and logged (`organization: join on sign-in skipped`); the user is signed in, the other invitations are still tried, and `accept` gives the reason later. An error that is not a refusal (the database, a hook's plain error) fails the sign-in, as it would fail `accept`.
+- An address verified while already signed in (a password sign-up that verifies afterwards) joins at the next sign-in; `invites` and `accept` work in between.
+- The invitee no longer chooses. Where joining must be their decision, leave the option off and keep the invitations page.
+
+Check: `auth.New` refuses the option beside `WithoutInvitations` (`organization: JoinOnSignIn accepts invitations, which WithoutInvitations turns off; give one or the other`). `TestOrgJoinOnSignIn_InvitedBeforeSignUp` and its neighbours run each point on the three engines; [`examples/org-join-on-sign-in`](../../examples/org-join-on-sign-in) is the runnable program.
+
 ## Options you may want
 
 | Option | What it does | Default |
@@ -779,6 +849,7 @@ People who verified an `acme.com` address before the domain was proved are not e
 | `organization.InviteLink(func() string)` | The page the mail links to; called per mail | `BaseURL` + `/invitations` |
 | `organization.InviteBy(kinds...)` | The identifier kinds an invitation may be addressed to, such as `phone.KindPhone`; the first is used when a request names no kind | email |
 | `organization.WithoutInvitations()` | No invitation routes; members are added from Go only (`AddMember`). Requires no identifier plugin | invitations on |
+| `organization.JoinOnSignIn()` | A sign-in accepts every pending invitation addressed to a verified address of the user, as `accept` would (Step 17); the invitation link can then point at any sign-in page | off: an invitation waits for `accept` |
 | `organization.InviteMessage(func(organization.InviteMail) (subject, text string))` | Word the mail yourself from the invitation, the organization, the inviter and the link ("Alice invited you to Acme") | the plugin's wording |
 | `email.Templates(fn)` on the email plugin | Your own wording for `organization.PurposeInvite`, which wins over `InviteMessage`; `m.Data.(organization.InvitationData)` gives it the invitation's fields | the plugin's wording |
 | `organization.InviteLimit(n, window)` | How many invitations one client address may send per window | 50 per hour |
@@ -853,7 +924,7 @@ func people(ctx context.Context, ad *admin.Plugin, orgs *organization.Plugin, in
 
 Check: `TestPeoplePage_ListsEachPersonsOrganizations` (Alice: owner of Acme, admin of Widgets; Bob: member of Acme, owner of Widgets; Carol, in no organization, has an empty list) and `TestPeoplePage_OnlyAnAdminSeesIt` in the example.
 
-The `/invitations` page is yours to build: it lists `GET /auth/organization/invites` and posts the chosen id to `accept`.
+The `/invitations` page is yours to build: it lists `GET /auth/organization/invites` and posts the chosen id to `accept`. With `JoinOnSignIn` (Step 17) it is optional: point `InviteLink` at your sign-in page instead.
 
 ## Test fixtures
 
@@ -1018,6 +1089,8 @@ Every method with its route and types: [TypeScript client reference › organiza
 - A colleague at the domain was not enrolled — their address is not verified yet, the domain is not verified (`verified: false` in `list-domains`), the mode is `manual_invitation`, or they verified before the domain was proved (they still see it as a suggestion in suggestion mode).
 - `auth: plugin "organization": organization: CreatorRole "…" is not a static role`, `organization: role "…": access: unknown resource …` — a creator role or a `WithRoles` role that does not fit the access control.
 - A hook's own error — a `Before` or `After` hook returned it, and the whole operation was rolled back. An `*auth.Error` keeps its code and status (`400 app.team_name_reserved` in the example); any other error is answered `500 auth.internal` with no detail, so give a refusal the client should see an `auth.NewError` code.
+- `auth: plugin "organization": organization: JoinOnSignIn accepts invitations, which WithoutInvitations turns off; give one or the other` — both options were given (Step 17).
+- With `JoinOnSignIn`, an invited user signed in and is not a member — their address is not verified yet (verify, then the next sign-in joins, or call `accept`), the invitation expired or was canceled, or the organization refused (`MaxMembers`, a hook): the log line `organization: join on sign-in skipped` carries the code, and `accept` answers it.
 - The invited user sees no invitation — their address is not verified yet, or it differs from the invited one after normalization. Verification first, then the list fills.
 
 ## Next

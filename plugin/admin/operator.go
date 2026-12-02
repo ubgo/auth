@@ -19,9 +19,10 @@ import (
 // auth_session) agree with the plugin about who is an admin and who is banned.
 
 // IsAdmin reports whether userID is an admin by the plugin's own rule: the
-// staff flag (admin_granted_at), AdminIDs, or one of AdminRoles. It is the
-// check an app's own admin-only route makes, so the route and the plugin never
-// disagree about who an admin is. An unknown user is auth.ErrUserNotFound.
+// staff flag (admin_granted_at), AdminIDs, a verified address in AdminEmails,
+// or one of AdminRoles. It is the check an app's own admin-only route makes,
+// so the route and the plugin never disagree about who an admin is. An
+// unknown user is auth.ErrUserNotFound.
 //
 //ds:def id=plugin-isadmin-r4m8vq2k owner=@khanakia stability=stable
 func (p *Plugin) IsAdmin(ctx context.Context, userID string) (bool, error) {
@@ -29,7 +30,7 @@ func (p *Plugin) IsAdmin(ctx context.Context, userID string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return p.isAdmin(userID, r.cols), nil
+	return r.admin(p), nil
 }
 
 // BanOf returns the ban in force on userID, and false when there is none:
@@ -78,11 +79,12 @@ func (p *Plugin) UnbanFor(ctx context.Context, userID string) error {
 // dropped (the user keeps DefaultRole when no role is left), and the last
 // admin keeps their rights (ErrLastAdmin), so the app is never left with
 // nobody who can grant them back. A user who is not an admin is no error. A
-// user listed by AdminIDs stays an admin: the option is configuration, not
-// data. When an audit log is registered (EventRecorder) a change is recorded
-// under EndpointSetAdmin with no actor and the user as subject, in the same
-// transaction. It runs in one transaction, or joins the one in ctx; an
-// unknown user is auth.ErrUserNotFound.
+// user listed by AdminIDs, or holding an AdminEmails address verified, stays
+// an admin: the options are configuration, not data. When an audit log is
+// registered (EventRecorder) a change is recorded under EndpointSetAdmin with
+// no actor and the user as subject, in the same transaction. It runs in one
+// transaction, or joins the one in ctx; an unknown user is
+// auth.ErrUserNotFound.
 //
 //ds:def id=plugin-revokeadmin-q5t8mz3c owner=@khanakia stability=stable
 func (p *Plugin) RevokeAdmin(ctx context.Context, userID string) error {
@@ -97,9 +99,12 @@ func (p *Plugin) RevokeAdmin(ctx context.Context, userID string) error {
 
 // AdminUserIDs lists the ids of every admin, sorted, never nil: exactly the
 // users IsAdmin answers true for (the staff flag, or a stored role that is one
-// of AdminRoles), plus the ids AdminIDs lists. It is for an operator's "who are
+// of AdminRoles), plus the ids AdminIDs lists and the users who hold an
+// AdminEmails address verified right now. It is for an operator's "who are
 // the admins" command. An AdminIDs entry is listed even when no such user
-// exists yet, because the option makes that id an admin the moment it does.
+// exists yet, because the option makes that id an admin the moment it does;
+// an AdminEmails address nobody holds verified yet names no user and adds
+// nothing.
 //
 //ds:def id=plugin-adminuserids-w6c2xn8j owner=@khanakia stability=stable
 func (p *Plugin) AdminUserIDs(ctx context.Context) ([]string, error) {
@@ -115,16 +120,22 @@ func (p *Plugin) AdminUserIDs(ctx context.Context) ([]string, error) {
 	}
 	q := p.core.Select().Columns(append([]sqlb.Binding{sqlb.Bind(auth.UserID, &id)}, Bindings(&c)...)...).
 		From(auth.TableUser).Where(sqlb.Or(candidates...))
+	// Read before the rows: a query inside Each would run while its cursor
+	// is open.
+	fixed, err := p.fixedAdmins(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := []string{}
 	if err := p.core.Each(ctx, q, func() error {
-		if p.isAdmin(id, c) {
+		if p.isAdmin(c, fixed[id]) {
 			out = append(out, id)
 		}
 		return nil
 	}); err != nil {
 		return nil, err
 	}
-	for listed := range p.adminIDs {
+	for listed := range fixed {
 		if !slices.Contains(out, listed) {
 			out = append(out, listed)
 		}

@@ -1149,15 +1149,26 @@ func (p *Plugin) decideRequest(ctx context.Context, c *auth.Call, id string, sta
 	return err
 }
 
-// DataHooks enroll a user when one of their emails becomes verified: an
+// DataHooks are the plugin's hooks on the core tables: with JoinOnSignIn, a
+// created session accepts its user's pending invitations (joinPending);
+// with Domains, a verified email enrolls its user. None without either.
+func (p *Plugin) DataHooks() auth.DataHooks {
+	var h auth.DataHooks
+	if p.joinOnSignIn {
+		h.Session.AfterCreate = p.joinPending
+	}
+	if p.domains != nil {
+		h.Identity = p.enrollHooks()
+	}
+	return h
+}
+
+// enrollHooks enroll a user when one of their emails becomes verified: an
 // identity created verified (a sign-up through a provider that vouches for
 // the address) or one whose verified_at is set. Nothing else enrolls, so an
-// unverified address never does. Off unless Domains is on.
-func (p *Plugin) DataHooks() auth.DataHooks {
-	if p.domains == nil {
-		return auth.DataHooks{}
-	}
-	return auth.DataHooks{Identity: auth.TableHooks[auth.Identity]{
+// unverified address never does.
+func (p *Plugin) enrollHooks() auth.TableHooks[auth.Identity] {
+	return auth.TableHooks[auth.Identity]{
 		AfterCreate: func(ctx context.Context, _ sqlb.DBTX, idn *auth.Identity) error {
 			return p.enroll(ctx, *idn)
 		},
@@ -1167,7 +1178,7 @@ func (p *Plugin) DataHooks() auth.DataHooks {
 			}
 			return p.enroll(ctx, *idn)
 		},
-	}}
+	}
 }
 
 // enroll applies the verified domain of idn, a just-verified email, inside
