@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"errors"
+	"fmt"
 	"io"
 	"regexp"
 	"slices"
@@ -38,8 +39,10 @@ type scriptAnswer struct {
 // a list, so the engine-specific SQL the core writes can be read back and its
 // failure branches driven. failOn fails any Exec whose text contains it.
 type script struct {
-	mu      sync.Mutex
-	log     []string
+	mu  sync.Mutex
+	log []string
+	// argLog holds each query's arguments as text, beside log.
+	argLog  map[int][]string
 	answers []scriptAnswer
 	failOn  string
 }
@@ -57,6 +60,32 @@ func (s *script) record(q string) {
 	s.mu.Lock()
 	s.log = append(s.log, q)
 	s.mu.Unlock()
+}
+
+// recordArgs keeps args as the arguments of the statement just recorded.
+func (s *script) recordArgs(args []driver.NamedValue) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.argLog == nil {
+		s.argLog = map[int][]string{}
+	}
+	out := make([]string, len(args))
+	for i, a := range args {
+		out[i] = fmt.Sprint(a.Value)
+	}
+	s.argLog[len(s.log)-1] = out
+}
+
+// lastArgs returns the arguments of the last query containing sub.
+func (s *script) lastArgs(sub string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := len(s.log) - 1; i >= 0; i-- {
+		if strings.Contains(s.log[i], sub) {
+			return s.argLog[i]
+		}
+	}
+	return nil
 }
 
 func (s *script) statements() []string {
@@ -94,8 +123,9 @@ func (c *scriptConn) ExecContext(_ context.Context, q string, _ []driver.NamedVa
 	return driver.RowsAffected(1), nil
 }
 
-func (c *scriptConn) QueryContext(_ context.Context, q string, _ []driver.NamedValue) (driver.Rows, error) {
+func (c *scriptConn) QueryContext(_ context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
 	c.s.record(q)
+	c.s.recordArgs(args)
 	for _, a := range c.s.answers {
 		if strings.Contains(q, a.match) {
 			if a.err != nil {
@@ -157,9 +187,57 @@ func indexOf(log []string, sub string) int {
 	return slices.IndexFunc(log, func(q string) bool { return strings.Contains(q, sub) })
 }
 
-func TestMigrate_PostgresHoldsAnAdvisoryLockAndCommitsEachMigration(t *testing.T) {
+// TestMigrate_PostgresTakesTheTransactionLockInEveryTransaction pins the
+// default on Postgres: no session lock at all, and every transaction Migrate
+// opens takes pg_advisory_xact_lock as its first statement and reads the
+// ledger after it, so every DDL statement runs under the lock of the
+// transaction it is in, and each migration commits with its ledger row.
+func TestMigrate_PostgresTakesTheTransactionLockInEveryTransaction(t *testing.T) {
 	s := &script{}
 	a := newScriptAuth(t, s, sqlb.PostgresDialect{})
+	done, err := a.Migrate(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(done) != 8 {
+		t.Fatalf("applied %v, want the eight core migrations", done)
+	}
+	log := s.statements()
+	if indexOf(log, "pg_advisory_lock") >= 0 || indexOf(log, "pg_advisory_unlock") >= 0 {
+		t.Fatalf("the default takes no session lock: %v", log)
+	}
+	begins := 0
+	inTx := false
+	for i, q := range log {
+		switch {
+		case q == scriptBegin:
+			begins++
+			inTx = true
+			if i+1 >= len(log) || log[i+1] != "SELECT pg_advisory_xact_lock($1)" {
+				t.Fatalf("statement %d: a transaction must take the lock first: %v", i, log)
+			}
+			if i+2 >= len(log) || !strings.Contains(log[i+2], "auth_migrations") {
+				t.Fatalf("statement %d: a transaction must read the ledger right after the lock: %v", i, log)
+			}
+		case q == scriptCommit:
+			inTx = false
+		case strings.HasPrefix(q, "CREATE") || strings.HasPrefix(q, "ALTER") || strings.HasPrefix(q, "INSERT"):
+			if !inTx {
+				t.Fatalf("statement %d ran outside a locked transaction: %q", i, q)
+			}
+		}
+	}
+	if begins != len(done)+1 {
+		t.Fatalf("%d transactions, want one for the ledger and one per migration (%d)", begins, len(done)+1)
+	}
+}
+
+// TestMigrate_PostgresSessionLockHoldsAnAdvisoryLockAndCommitsEachMigration
+// pins LockSession, the lock of v0.1.11 and earlier: one session lock
+// wrapping the whole run.
+func TestMigrate_PostgresSessionLockHoldsAnAdvisoryLockAndCommitsEachMigration(t *testing.T) {
+	s := &script{}
+	a := newScriptAuth(t, s, sqlb.PostgresDialect{}, WithMigrationLock(LockConfig{Kind: LockSession}))
 	done, err := a.Migrate(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -182,13 +260,21 @@ func TestMigrate_PostgresHoldsAnAdvisoryLockAndCommitsEachMigration(t *testing.T
 }
 
 func TestMigrate_PostgresLockFailureStopsTheRun(t *testing.T) {
-	s := &script{failOn: "pg_advisory_lock"}
-	a := newScriptAuth(t, s, sqlb.PostgresDialect{})
-	if _, err := a.Migrate(context.Background()); !errors.Is(err, errScript) || !strings.Contains(err.Error(), "take migration lock") {
-		t.Fatalf("err = %v, want the lock failure", err)
-	}
-	if indexOf(s.statements(), "CREATE TABLE") >= 0 {
-		t.Fatal("no DDL may run without the lock")
+	for _, tc := range []struct {
+		fail string
+		opts []Option
+	}{
+		{"pg_advisory_xact_lock", nil},
+		{"pg_advisory_lock", []Option{WithMigrationLock(LockConfig{Kind: LockSession})}},
+	} {
+		s := &script{failOn: tc.fail}
+		a := newScriptAuth(t, s, sqlb.PostgresDialect{}, tc.opts...)
+		if _, err := a.Migrate(context.Background()); !errors.Is(err, errScript) || !strings.Contains(err.Error(), "take migration lock") {
+			t.Fatalf("%s: err = %v, want the lock failure", tc.fail, err)
+		}
+		if indexOf(s.statements(), "CREATE TABLE") >= 0 {
+			t.Fatalf("%s: no DDL may run without the lock", tc.fail)
+		}
 	}
 }
 

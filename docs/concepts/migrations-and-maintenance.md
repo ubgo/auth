@@ -12,7 +12,7 @@ The library creates and upgrades its own tables, keeps a ledger of what it appli
 `a.Migrate(ctx)` applies every migration not yet in the ledger — the core's, then each plugin's in list order — and returns their names. Run it at start-up, as most examples do, or from a deploy step with `authcli`. A second run finds nothing to do, so it is safe in every deploy.
 
 <!-- ds:block id=core-migrate-p4m2kwpk -->
-**Auth.Migrate** · [`migrate.go:198-233`](../../migrate.go#L198-L233)
+**Auth.Migrate** · [`migrate.go:204-243`](../../migrate.go#L204-L243)
 
 ```go
 func (a *Auth) Migrate(ctx context.Context) ([]string, error) {
@@ -23,14 +23,18 @@ func (a *Auth) Migrate(ctx context.Context) ([]string, error) {
 	defer conn.Close()
 
 	engine := a.Engine()
-	unlock, err := lockMigrations(ctx, conn, engine)
+	ledger := a.TableName(TableMigrations)
+	t := a.typesFor(engine)
+	if tl, ok := a.migrationLock.(TxLocker); ok && engine != EngineMySQL {
+		return a.migrateTx(ctx, conn, tl, ms, engine, ledger, t)
+	}
+	unlock, err := holdLock(ctx, conn, a.migrationLock, "migration")
 	if err != nil {
 		return nil, err
 	}
 	defer unlock()
 
-	ledger := a.TableName(TableMigrations)
-	applied, err := readLedger(ctx, conn, a.typesFor(engine), ledger)
+	applied, err := readLedger(ctx, conn, t, ledger)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +56,7 @@ func (a *Auth) Migrate(ctx context.Context) ([]string, error) {
 	return done, nil
 }
 ```
-<!-- /ds:block hash=ab5c22 -->
+<!-- /ds:block hash=1df59d -->
 
 ```text
 2026/10/01 09:48:00 migrated core/0001_core_tables
@@ -63,7 +67,7 @@ func (a *Auth) Migrate(ctx context.Context) ([]string, error) {
 2026/10/01 09:48:00 migrated password/0001_password
 ```
 
-One connection holds a lock for the whole run (an advisory lock on Postgres, a named lock on MySQL; SQLite has one writer anyway), so two instances starting at once do not race. On Postgres and SQLite each migration and its ledger row commit together; MySQL commits every DDL statement by itself, so a failure part-way leaves earlier statements applied and no row, and the error names the migration for you to repair before running again.
+Two instances starting at once do not race: a cross-process lock serializes them. On Postgres it is the transaction-level advisory lock [`pg_advisory_xact_lock`](ds:block?id=core-postgresxactlock-4k8nds3w), taken as the first statement of every transaction `Migrate` opens (one that creates and reads the ledger, then one per pending migration, which reads the ledger again and skips what the other instance applied meanwhile) and ended by the server with that transaction, so it works behind a connection pooler in transaction mode as well as directly ([connection poolers](connection-poolers.md)); on MySQL a named lock held for the whole run; SQLite has one writer anyway. [Choose the locks](#choose-the-locks) for another kind, a wait, or a lock of your own. On Postgres and SQLite each migration and its ledger row commit together, in a transaction of their own; MySQL commits every DDL statement by itself, so a failure part-way leaves earlier statements applied and no row, and the error names the migration for you to repair before running again.
 
 Check: `select owner, name from auth_migrations` lists every applied migration; running `Migrate` again returns an empty list.
 
@@ -72,7 +76,7 @@ Check: `select owner, name from auth_migrations` lists every applied migration; 
 The ledger, `auth_migrations`, records each migration by `owner/name` with the checksum of its statements. A migration whose statements changed after it ran stops `Migrate` with `auth: a migration changed after it was applied`, because silently skipping it or running it again would both be wrong. This is also why a plugin never edits a shipped migration: a change is a new migration with a new name.
 
 <!-- ds:block id=core-errchecksum-brj9fryp -->
-**ErrChecksumMismatch** · [`migrate.go:63`](../../migrate.go#L63-L63)
+**ErrChecksumMismatch** · [`migrate.go:62`](../../migrate.go#L62-L62)
 
 ```go
 	ErrChecksumMismatch   = errors.New("auth: a migration changed after it was applied")
@@ -80,7 +84,7 @@ The ledger, `auth_migrations`, records each migration by `owner/name` with the c
 <!-- /ds:block hash=9c6fab -->
 
 <!-- ds:block id=core-migrationstate-49ja73xz -->
-**MigrationState** · [`migrate.go:238-246`](../../migrate.go#L238-L246)
+**MigrationState** · [`migrate.go:248-256`](../../migrate.go#L248-L256)
 
 ```go
 type MigrationState struct {
@@ -96,7 +100,7 @@ type MigrationState struct {
 <!-- /ds:block hash=a3abdf -->
 
 <!-- ds:block id=core-migrationstatus-um9ygmfn -->
-**Auth.MigrationStatus** · [`migrate.go:252-268`](../../migrate.go#L252-L268)
+**Auth.MigrationStatus** · [`migrate.go:262-278`](../../migrate.go#L262-L278)
 
 ```go
 func (a *Auth) MigrationStatus(ctx context.Context) ([]MigrationState, error) {
@@ -231,7 +235,7 @@ Check: `myapp auth migrate --dry-run` on production before a deploy shows exactl
 `a.MigrationSQL()` and `myapp auth migrate sql` print every migration as one script in the engine's dialect. A team that applies schema changes through its own migration tool reviews or imports it; the ledger is then not written, so `Migrate` must not run as well, or it would apply everything again.
 
 <!-- ds:block id=core-migrationsql-8w4m33nv -->
-**Auth.MigrationSQL** · [`migrate.go:140-155`](../../migrate.go#L140-L155)
+**Auth.MigrationSQL** · [`migrate.go:139-154`](../../migrate.go#L139-L154)
 
 ```go
 func (a *Auth) MigrationSQL() (string, error) {
@@ -256,7 +260,7 @@ func (a *Auth) MigrationSQL() (string, error) {
 It needs no database: `auth.WithDialect` names the engine, so CI can print the Postgres script from a build that never reaches a server. `examples/core-options` does exactly that, with the column types it overrides:
 
 <!-- ds:block id=postgresmigrationsql-3nd8kq5v -->
-**postgresMigrationSQL** · [`examples/core-options/main.go:209-222`](../../examples/core-options/main.go#L209-L222)
+**postgresMigrationSQL** · [`examples/core-options/main.go:243-256`](../../examples/core-options/main.go#L243-L256)
 
 ```go
 func postgresMigrationSQL() (string, error) {
@@ -355,7 +359,7 @@ Check: after a day with sign-ins and a few expired sessions, `myapp auth sweep` 
 An app without cron (a single binary, several copies of it behind a load balancer) wants the sweep to run once a day whichever copy looks first, and to know when it last ran. [`auth.WithSweepSchedule()`](ds:block?id=opt-withsweepschedule-7n4kx2qm) creates the one-row table `auth_sweep_run`, and `a.SweepIfDue(ctx, every, retention)` runs `Sweep` when the last run was `every` ago or longer, or never, and records it:
 
 <!-- ds:block id=membersonly-sweeponce-9q3tk6wm -->
-**sweepOnce** · [`examples/members-only/main.go:197-199`](../../examples/members-only/main.go#L197-L199)
+**sweepOnce** · [`examples/members-only/main.go:209-211`](../../examples/members-only/main.go#L209-L211)
 
 ```go
 func sweepOnce(ctx context.Context, a *auth.Auth) (auth.SweepOutcome, error) {
@@ -364,12 +368,75 @@ func sweepOnce(ctx context.Context, a *auth.Auth) (auth.SweepOutcome, error) {
 ```
 <!-- /ds:block hash=442236 -->
 
-Call it from your own loop, at any interval shorter than `every`; the library still starts no timer. The [`SweepOutcome`](ds:block?id=core-sweepoutcome-3v9tq6wd) says whether this call ran (`Ran`), when the sweep last ran (`LastRanAt`: now, or the recorded time), and what it deleted (`Deleted`, `Total()`).
+Call it from your own loop, at any interval shorter than `every`; the library still starts no timer. The [`SweepOutcome`](ds:block?id=core-sweepoutcome-3v9tq6wd) says whether this call ran (`Ran`), when the sweep last ran (`LastRanAt`: now, or the recorded time), and what it deleted (`Deleted`, `Total()`), and, under `auth.WithSweepLock`'s `LockTimeoutSkip`, whether it skipped because another process held the lock (`Skipped`).
 
-- The decision and the run happen under a lock: of several callers at once exactly one sweeps and the others find it done. Within a process it is a mutex; across processes the mechanism `Migrate` uses, a Postgres advisory lock or MySQL `GET_LOCK`, under a name of its own so a sweep never makes a deployment's `Migrate` wait. The lock holds a connection of its own for the run, so the pool needs a second one for the sweep itself. On SQLite there is no cross-process lock, as for `Migrate`: two processes on one file may both sweep, which is harmless, since `Sweep` is idempotent. On MySQL a caller that has waited a minute for another process's sweep gives up with an error and looks again at its next turn.
+- The decision and the run happen under a lock: of several callers at once exactly one sweeps and the others find it done. Within a process it is a mutex; across processes the sweep lock, under a name of its own so a sweep never makes a deployment's `Migrate` wait. On Postgres it is `pg_advisory_xact_lock` in a transaction of the sweep's own, which reads the last run, stays open while `Sweep` runs on other connections, and records the run before it commits, so it works behind a connection pooler in transaction mode and ends the moment a killed process's connection does; on MySQL it is `GET_LOCK`. The lock holds a connection of its own for the run, so the pool needs a second one for the sweep itself. On SQLite there is no cross-process lock, as for `Migrate`: two processes on one file may both sweep, which is harmless, since `Sweep` is idempotent. On MySQL a caller that has waited a minute for another process's sweep gives up with an error and looks again at its next turn. [`auth.WithSweepLock`](ds:block?id=opt-withsweeplock-2d7kfm9s) changes the wait and can make a caller skip instead of failing (below).
 - The run is recorded only after `Sweep` succeeded. A failed sweep leaves the last run as it was, and the next call tries again.
 - An `every` of zero or less is always due. The time is the library's clock (`auth.WithClock` in tests).
 - Without the option `SweepIfDue` answers [`auth.ErrSweepScheduleOff`](ds:block?id=core-sweepifdue-8k3wm5tq) and no migration creates the table: an app that sweeps from cron needs neither.
+
+### Choose the locks
+
+The default needs no option: on Postgres the transaction-level lock for both `Migrate` and `SweepIfDue`, waiting until the context ends; on MySQL `GET_LOCK` for a minute; on SQLite none. [`auth.WithMigrationLock`](ds:block?id=opt-withmigrationlock-6r8vbx4n) and [`auth.WithSweepLock`](ds:block?id=opt-withsweeplock-2d7kfm9s) each take an [`auth.LockConfig`](ds:block?id=core-lockconfig-8m3dkt6x):
+
+| Field | Meaning | Default |
+|---|---|---|
+| `Kind` | [`auth.LockKind`](ds:block?id=core-lockkind-q7w2zn4c): `LockTransaction`, `LockSession` (the session lock of v0.1.11 and earlier, for a direct connection only) or `LockNone` (the app serializes its own way) | `LockTransaction` |
+| `Locker` | a lock of the app's own, used instead of a built-in one: an [`auth.Locker`](ds:block?id=core-locker-6t4rbw8n) is held for the whole run, an [`auth.TxLocker`](ds:block?id=core-txlocker-9c2fyh5m) is taken inside the transaction that does the work | none |
+| `Name` | the lock's name: on Postgres the key through `auth.AdvisoryKey`, on MySQL `GET_LOCK`'s name | `ubgo_auth_migrate`, `ubgo_auth_sweep` |
+| `Wait` | how long to wait for another process's lock; `auth.LockNoWait` tries once | Postgres until the context ends, MySQL 60 seconds |
+| `OnTimeout` | [`auth.LockTimeout`](ds:block?id=core-locktimeout-5hc8vr2e): `LockTimeoutFail` (an error wrapping [`auth.ErrLocked`](ds:block?id=core-errlocked-2v6pxk9h)) or, for the sweep only, `LockTimeoutSkip` (`SweepOutcome.Skipped`, no error) | `LockTimeoutFail` |
+
+| Kind | Postgres | MySQL | SQLite |
+|---|---|---|---|
+| `LockTransaction` | `pg_advisory_xact_lock` inside each transaction | `GET_LOCK` for the whole run | none |
+| `LockSession` | `pg_advisory_lock` for the whole run; direct connections only | `GET_LOCK` for the whole run | none |
+| `LockNone` | none | none | none |
+
+A start that waits at most two minutes for another start's migrations, then fails with `auth.ErrLocked` (from `examples/core-options`):
+
+<!-- ds:block id=coreoptions-migrationlock-7j3xq9vd -->
+**migrationLock** · [`examples/core-options/main.go:162-164`](../../examples/core-options/main.go#L162-L164)
+
+```go
+func migrationLock() auth.Option {
+	return auth.WithMigrationLock(auth.LockConfig{Wait: 2 * time.Minute})
+}
+```
+<!-- /ds:block hash=6892d5 -->
+
+Several copies where one that finds another sweeping skips its turn instead of waiting (from `examples/members-only`):
+
+<!-- ds:block id=membersonly-sweeplock-4w9kq2xd -->
+**sweepLock** · [`examples/members-only/main.go:177-179`](../../examples/members-only/main.go#L177-L179)
+
+```go
+func sweepLock() auth.Option {
+	return auth.WithSweepLock(auth.LockConfig{Wait: auth.LockNoWait, OnTimeout: auth.LockTimeoutSkip})
+}
+```
+<!-- /ds:block hash=4b5301 -->
+
+A lock of the app's own is any type with `Lock` and `Unlock`; one that also has `LockTx(ctx, sqlb.DBTX)` is taken inside each transaction instead. Its method sets are the ones of `sqlb/contrib/migrate`'s `Locker` and `TxLocker`, so one type can serve both libraries:
+
+<!-- ds:block id=coreoptions-releasejoblock-5m8wz2kc -->
+**releaseJobLock** · [`examples/core-options/main.go:175-184`](../../examples/core-options/main.go#L175-L184)
+
+```go
+type releaseJobLock struct{}
+
+// Lock takes the lease; the release job already holds it.
+func (releaseJobLock) Lock(context.Context, *sql.Conn) error { return nil }
+
+// Unlock gives the lease back.
+func (releaseJobLock) Unlock(context.Context, *sql.Conn) error { return nil }
+
+// releaseJobLock is an auth.Locker; the compiler checks it here.
+var _ auth.Locker = releaseJobLock{}
+```
+<!-- /ds:block hash=5fc475 -->
+
+`New` refuses `LockTimeoutSkip` on the migration lock (a start that skipped its migrations would run on a schema it was not written for), an unknown kind or timeout, and `WithSweepLock` without `WithSweepSchedule`. The built-in locks are exported for a custom lock to wrap: [`auth.PostgresXactLock`](ds:block?id=core-postgresxactlock-4k8nds3w), [`auth.PostgresAdvisoryLock`](ds:block?id=core-postgresadvisorylock-7w5ejq2r) and [`auth.MySQLNamedLock`](ds:block?id=core-mysqlnamedlock-3p9gzc6v), each with its `Wait`. What each choice means behind a pooler, with long migrations, timeouts, two starts at once and a process killed mid-migration, is on [connection poolers](connection-poolers.md).
 
 Check: `TestSweepIfDue` lets four callers look at once and finds exactly one run, then a look within the interval that does nothing and one an interval later that sweeps, on the three engines; `TestSweep_RunsOnceADay` in [examples/members-only](../../examples/members-only) is the same day in an app.
 

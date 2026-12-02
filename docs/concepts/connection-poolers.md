@@ -1,0 +1,63 @@
+# Connection poolers
+
+`Migrate` and `SweepIfDue` work behind a connection pooler in transaction mode (PgBouncer with `pool_mode = transaction`, the usual setting of a shared host) and on a direct connection alike, from v0.1.12 on. Requests always did; this page is about the two calls that take a cross-process lock: why they did not work behind such a pooler before, what they do now, and what each engine and option means there.
+
+## Before you start
+
+You have an app on `ubgo/auth` with Postgres reached through a pooler, or you are about to put one in front of it. Nothing needs configuring: the default lock is the one that works through the pooler. Read [Migrations and maintenance](migrations-and-maintenance.md) first for what `Migrate` and `SweepIfDue` do.
+
+## What went wrong
+
+A pooler in transaction mode lends a client a server connection for one transaction at a time; a statement outside a transaction goes to whichever server connection is free. A `*sql.Conn` pins the client's connection to the pooler, not the pooler's connection to Postgres.
+
+Up to v0.1.11 `Migrate` and `SweepIfDue` took `pg_advisory_lock`, a session-level lock, on a pinned connection, and released it with `pg_advisory_unlock` on the same connection. Behind a transaction pooler the lock ran on one server connection and the unlock on another, where it is a no-op that returns false. The lock then stayed held by a pooled server connection that no client owned. The next start's `Migrate` waited for it until the pooler happened to close that connection, often for ever, and the next `SweepIfDue` the same, so the sweep stopped running. Nothing reported it. When a start happened to land on the holding connection the lock was granted at once (session locks are re-entrant), which hid the fault; two starts could then even migrate at the same time.
+
+## What the library does now
+
+The default on Postgres is the transaction-level advisory lock, [`pg_advisory_xact_lock`](ds:block?id=core-postgresxactlock-4k8nds3w), held for exactly the transaction that does the work. The server ends it when that transaction commits or rolls back, or when its connection ends, never on a statement of the client's; a pooler gives one transaction one server connection, so the lock is taken and ended on the same one and cannot be left held.
+
+**`Migrate`** opens one transaction that takes the lock, creates the ledger if it is missing and reads it, then one transaction per pending migration that takes the lock, reads the ledger again, skips the migration if another process applied it meanwhile, and otherwise runs the migration's statements and its ledger row, and commits. Each migration still commits on its own with its row, exactly as before: a failure keeps the migrations before it applied and leaves the failed one neither applied nor recorded. What changed is only where the lock lives: a second start no longer waits once for the whole run, it waits at each transaction and then finds the work done. Two starts of different releases stay correct too, since every migration is judged on the ledger as it is under the lock.
+
+**`SweepIfDue`** opens one transaction on a connection of its own that takes the lock and reads the last run; `Sweep` then runs on the pool's other connections, its statements committing as they always did; the run is recorded in the lock's transaction, and its commit ends the lock. A failed sweep rolls the transaction back and records nothing, so the next call tries again, as before.
+
+## Each engine
+
+| Engine | Lock | Behind a transaction pooler |
+|---|---|---|
+| Postgres | `pg_advisory_xact_lock` inside the transaction that does the work | safe |
+| Postgres, `LockSession` | `pg_advisory_lock` on a pinned connection for the whole run, the lock of v0.1.11 | unsafe: direct connections and session pools only |
+| MySQL | `GET_LOCK` on a pinned connection for the whole run | unchanged; MySQL has no transaction-level lock, and its DDL commits implicitly, so there is no transaction to hold one |
+| SQLite | none | unchanged; SQLite has one writer at a time and no pooler |
+
+MySQL and SQLite behave exactly as before, whatever the kind.
+
+## Questions a deploy raises
+
+**Two starts at once.** Each takes the lock in turn, migration by migration; the one that loses a race reads the ledger again under the lock and skips what the other applied. Exactly one of them applies each migration. Of several sweeps at once exactly one runs; the others wait and find it done, or, with `LockTimeoutSkip`, skip.
+
+**A process killed mid-migration or mid-sweep.** Its transaction ends with its connection: the pooler closes the server connection a client abandoned inside a transaction, Postgres rolls the transaction back, and the lock goes with it. A cancelled context rolls the transaction back the same way. A migration it was running is neither applied nor recorded, and the next start runs it; a sweep it was running is not recorded, and the next call sweeps again, which `Sweep`'s idempotence makes harmless.
+
+**Long migrations and timeouts.** A migration holds its transaction, and the lock, for as long as it runs, and is active the whole time, so `idle_in_transaction_session_timeout` on the server and PgBouncer's `idle_transaction_timeout` do not end it; `statement_timeout` applies to each statement as before. The sweep's lock transaction is different: it sits idle while `Sweep` runs on other connections, so a server `idle_in_transaction_session_timeout` shorter than a sweep ends it; the rows are deleted, the run is not recorded, `SweepIfDue` returns the commit's error, and the next call sweeps again. Keep that timeout longer than a sweep takes, or unset for the app's role. A waiting process waits in `pg_advisory_xact_lock`, which the server's `lock_timeout`, if set, ends with an error; `LockConfig.Wait` chooses the wait instead (it tries `pg_try_advisory_xact_lock` until the wait runs out, leaving `lock_timeout` to the work's own statements) and fails with `auth.ErrLocked`. A waiting process holds one server connection of the pool while it waits; PgBouncer's `query_wait_timeout` limits how long a client waits for a server connection, not for a lock.
+
+**Migrations that cannot run in a transaction.** None: every migration of the core and of the plugins in this repository runs in one transaction on Postgres and SQLite, so the transaction's lock covers all of it. A plugin of your own cannot ask for a statement outside a transaction (a `Migration` is a list of statements `Migrate` runs in one transaction); run such a statement, `CREATE INDEX CONCURRENTLY` for example, from your own deploy step.
+
+**The pool size.** `SweepIfDue` holds one connection for its lock and needs another for `Sweep`, as before; `Migrate` needs one.
+
+## Choosing the lock
+
+The default needs no option. `auth.WithMigrationLock` and `auth.WithSweepLock` take an [`auth.LockConfig`](ds:block?id=core-lockconfig-8m3dkt6x) (kind, a lock of your own, name, wait, and for the sweep what to do on a timeout); the table, the snippets and the refusals are in [Migrations and maintenance › Choose the locks](migrations-and-maintenance.md#choose-the-locks). `sqlb/contrib/migrate` has the same names and shape for its migration ledger, so an app that uses both configures them alike.
+
+## Check
+
+`integration/pooler_test.go` starts Postgres 17 and PgBouncer 1.25 in Docker, with a shared host's pooler settings (transaction mode, `max_prepared_statements = 200`, its pool sizes and timeouts) and other traffic running through the same pooler:
+
+- three rounds of three processes starting at once on a fresh database, each with its own pool: every migration applied exactly once; then three sweeps at once: exactly one runs;
+- a start cancelled while its migration waits on a table lock, one killed (a child process, `SIGKILL`) at the same point, and a sweep killed inside its work;
+- after each, `pg_locks` holds no advisory lock, granted or waited for, and the next start or sweep finishes within fifteen seconds.
+
+With the session lock of v0.1.11 put back, the concurrent starts collide (two apply the same migration) and the lock is left held by an idle pooled connection. `TestLocks_OnPostgres` covers the session kind on a direct connection, `LockNone`, the waits, a context deadline and a sweep that tries once and skips. Run it with `task test:pooler` (Docker required; it skips without).
+
+## Next
+
+- [Migrations and maintenance](migrations-and-maintenance.md): the ledger, the commands, the sweep.
+- [Databases](databases.md): the engines and the connection settings.

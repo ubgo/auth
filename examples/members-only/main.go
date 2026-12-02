@@ -163,7 +163,19 @@ func plugins(m email.Mailer) []auth.Plugin {
 // options are the core options, shared with the test's harness.
 // WithSweepSchedule creates the table SweepIfDue keeps its last run in.
 func options() []auth.Option {
-	return []auth.Option{auth.WithSweepSchedule()}
+	return []auth.Option{auth.WithSweepSchedule(), sweepLock()}
+}
+
+// sweepLock makes a copy that finds another copy sweeping skip its turn
+// instead of waiting for it: SweepIfDue tries the lock once and, when it is
+// held, returns an outcome with Skipped set and no error. The lock itself is
+// the default, Postgres's transaction-level advisory lock, which works
+// behind a connection pooler in transaction mode (none on SQLite, which this
+// example uses).
+//
+//ds:def id=membersonly-sweeplock-4w9kq2xd owner=@khanakia stability=stable
+func sweepLock() auth.Option {
+	return auth.WithSweepLock(auth.LockConfig{Wait: auth.LockNoWait, OnTimeout: auth.LockTimeoutSkip})
 }
 
 // newAuth wires the library.

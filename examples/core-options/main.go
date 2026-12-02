@@ -1,8 +1,9 @@
-// Command core-options shows five core options of auth.New that no other
+// Command core-options shows six core options of auth.New that no other
 // example uses: an operation switched off (WithDisabledOperations), the SQL
 // dialect found from the driver (WithDBAuto), ids from the app's own
 // generator (WithIDs), column types changed for one engine (WithSQLTypes),
-// and the Sec-Fetch-Site check on sign-in (WithFetchMetadata).
+// the Sec-Fetch-Site check on sign-in (WithFetchMetadata), and how long a
+// start waits for another start's migrations (WithMigrationLock).
 //
 //	go run ./core-options       # serves on localhost:8081 ($PORT to change)
 //	go run ./core-options sql   # prints the Postgres migrations with UUID ids
@@ -120,7 +121,7 @@ type app struct {
 // example is about. The test builds the app with the same function.
 func newApp(db *sql.DB) (*app, error) {
 	pw := password.New()
-	a, err := auth.New(append(coreOptions(db), auth.WithPlugins(email.New(email.Login(), email.Recover(), email.WithMailer(logMailer{})), pw))...)
+	a, err := auth.New(append(coreOptions(db), migrationLock(), auth.WithPlugins(email.New(email.Login(), email.Recover(), email.WithMailer(logMailer{})), pw))...)
 	if err != nil {
 		return nil, err
 	}
@@ -148,6 +149,39 @@ func coreOptions(db *sql.DB) []auth.Option {
 		auth.WithFetchMetadata(),
 	}
 }
+
+// migrationLock bounds how long a start waits for another start's
+// migrations: two minutes, then Migrate fails with an error wrapping
+// auth.ErrLocked instead of waiting until the context ends. The lock is the
+// default kind, Postgres's transaction-level advisory lock, taken inside
+// each of Migrate's transactions, so it works behind a connection pooler in
+// transaction mode as well as directly; MySQL keeps its named lock and
+// SQLite takes none.
+//
+//ds:def id=coreoptions-migrationlock-7j3xq9vd
+func migrationLock() auth.Option {
+	return auth.WithMigrationLock(auth.LockConfig{Wait: 2 * time.Minute})
+}
+
+// releaseJobLock is a lock of the app's own for Migrate: here a deployment
+// whose migrations only ever run from one release job, so the job's
+// scheduler is the lock and Migrate takes none of its own. A real one would
+// take a lease from a coordination service in Lock and return an error
+// wrapping auth.ErrLocked when another holder has it. Passed as
+// auth.LockConfig{Locker: releaseJobLock{}}; auth.LockConfig{Kind:
+// auth.LockNone} says the same without a type.
+//
+//ds:def id=coreoptions-releasejoblock-5m8wz2kc span=+9
+type releaseJobLock struct{}
+
+// Lock takes the lease; the release job already holds it.
+func (releaseJobLock) Lock(context.Context, *sql.Conn) error { return nil }
+
+// Unlock gives the lease back.
+func (releaseJobLock) Unlock(context.Context, *sql.Conn) error { return nil }
+
+// releaseJobLock is an auth.Locker; the compiler checks it here.
+var _ auth.Locker = releaseJobLock{}
 
 // Layout of a UUIDv7 (RFC 9562 §5.7): a 48-bit Unix millisecond timestamp,
 // then random bits, with the version and variant bits set in place.

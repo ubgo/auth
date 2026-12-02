@@ -2,8 +2,6 @@ package auth
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -36,16 +34,10 @@ const (
 	sweepRunMigrationName = "0010_sweep_run"
 	// sweepLockName serializes SweepIfDue across processes, the way
 	// migrationLockName does Migrate, under a name of its own so a sweep
-	// never makes a deployment's Migrate wait.
+	// never makes a deployment's Migrate wait. WithSweepLock can name
+	// another.
 	sweepLockName = "ubgo_auth_sweep"
 )
-
-// sweepLockKey is sweepLockName as a Postgres advisory lock key; see
-// migrationLockKey.
-var sweepLockKey = func() int64 {
-	sum := sha256.Sum256([]byte(sweepLockName))
-	return int64(binary.BigEndian.Uint64(sum[:]))
-}()
 
 // TableSweepRun declares the table of SweepIfDue's last run, so an app can
 // rename it (RenameTable) and name it in its own queries. It exists only
@@ -88,6 +80,10 @@ type SweepOutcome struct {
 	LastRanAt time.Time
 	// Deleted is Sweep's result, by its owner.table keys; only when Ran.
 	Deleted SweepResult
+	// Skipped is true when another process held the sweep's lock and this
+	// call, under WithSweepLock's LockTimeoutSkip, did nothing instead of
+	// failing; Ran is false and LastRanAt is the zero time.
+	Skipped bool
 }
 
 // Total is the number of rows the sweep removed, over every key of Deleted.
@@ -106,13 +102,20 @@ func (o SweepOutcome) Total() int64 {
 //
 // The decision and the run happen under a lock, so of several callers at
 // once exactly one sweeps and the others find it done: within a process a
-// mutex, across processes the database lock Migrate uses (a Postgres
-// advisory lock, MySQL GET_LOCK), held on a connection of its own for the
-// whole run, so the pool needs a second connection for the sweep itself. On
-// SQLite there is no cross-process lock, as for Migrate: two processes on
-// one file may both sweep, which is harmless, since Sweep is idempotent. On
-// MySQL a caller that waits a minute for another process's sweep gives up
-// with an error and looks again at its next turn.
+// mutex, across processes the sweep lock (WithSweepLock), held on a
+// connection of its own for the whole run, so the pool needs a second
+// connection for the sweep itself. On Postgres the default is
+// pg_advisory_xact_lock, taken in a transaction of the sweep's own that
+// reads the last run, stays open while Sweep runs on other connections, and
+// records the run before it commits; the server ends the lock with that
+// transaction, so it works behind a connection pooler in transaction mode
+// and is gone the moment a killed process's connection is. On MySQL it is
+// GET_LOCK held on the connection for the whole run (a caller that waits a
+// minute gives up), and LockSession on Postgres is pg_advisory_lock held the
+// same way. On SQLite there is no cross-process lock, as for Migrate: two
+// processes on one file may both sweep, which is harmless, since Sweep is
+// idempotent. A lock not got in time is an error wrapping ErrLocked, or,
+// under LockTimeoutSkip, an outcome with Skipped set and no error.
 //
 // The run is recorded only after Sweep succeeded: a failed sweep leaves the
 // last run as it was, so the next call tries again. The library starts no
@@ -130,23 +133,64 @@ func (a *Auth) SweepIfDue(ctx context.Context, every, retention time.Duration) (
 	}
 	a.sweepMu.Lock()
 	defer a.sweepMu.Unlock()
-	if engine := a.Engine(); engine != EngineSQLite {
-		conn, err := a.db.Conn(ctx)
-		if err != nil {
-			return out, fmt.Errorf("auth: sweep schedule: a connection: %w", err)
-		}
-		defer conn.Close()
-		unlock, err := lockNamed(ctx, conn, engine, sweepLockName, sweepLockKey, "sweep")
-		if err != nil {
-			return out, err
-		}
-		defer unlock()
+	if a.sweepLock == nil {
+		return a.sweepDue(ctx, ctx, every, retention)
 	}
+	conn, err := a.db.Conn(ctx)
+	if err != nil {
+		return out, fmt.Errorf("auth: sweep schedule: a connection: %w", err)
+	}
+	defer conn.Close()
+	busy := func(err error) (SweepOutcome, error) {
+		if a.sweepSkip && errors.Is(err, ErrLocked) {
+			return SweepOutcome{Skipped: true}, nil
+		}
+		return out, fmt.Errorf("auth: take sweep lock: %w", err)
+	}
+	tl, ok := a.sweepLock.(TxLocker)
+	if !ok {
+		if err := a.sweepLock.Lock(ctx, conn); err != nil {
+			return busy(err)
+		}
+		defer func() { _ = a.sweepLock.Unlock(context.WithoutCancel(ctx), conn) }()
+		return a.sweepDue(ctx, ctx, every, retention)
+	}
+	// The lock's transaction: it reads the last run and records this one,
+	// and its commit ends the lock; Sweep itself runs outside it.
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return out, fmt.Errorf("auth: sweep schedule: begin: %w", err)
+	}
+	if err := tl.LockTx(ctx, tx); err != nil {
+		_ = tx.Rollback()
+		return busy(err)
+	}
+	out, err = a.sweepDue(ctx, context.WithValue(ctx, txKey{}, &txState{tx: tx}), every, retention)
+	if err != nil {
+		_ = tx.Rollback()
+		return out, err
+	}
+	if err := tx.Commit(); err != nil {
+		// The server ended the transaction under the sweep, for example
+		// with idle_in_transaction_session_timeout: the rows are deleted,
+		// the run is not recorded, and the next call sweeps again, which
+		// Sweep's idempotence makes harmless.
+		return out, fmt.Errorf("auth: sweep schedule: record the run: %w", err)
+	}
+	return out, nil
+}
+
+// sweepDue is SweepIfDue under its lock: it reads the last run and records
+// this one on rec, which holds the lock's transaction under a TxLocker, and
+// runs Sweep on ctx, outside that transaction, so the sweep's own statements
+// commit as Sweep commits them.
+func (a *Auth) sweepDue(ctx, rec context.Context, every, retention time.Duration) (SweepOutcome, error) {
+	var out SweepOutcome
 	now := a.now()
 	var last time.Time
 	q := a.Select().Columns(sqlb.Bind(sweepRunLastRanAt, &last)).From(TableSweepRun).Where(sqlb.Eq(sweepRunNameCol, sweepRunName))
 	recorded := true
-	switch err := a.One(ctx, q); {
+	switch err := a.One(rec, q); {
 	case err == nil:
 		out.LastRanAt = last.UTC()
 		if now.Sub(last) < every {
@@ -173,7 +217,7 @@ func (a *Auth) SweepIfDue(ctx context.Context, every, retention time.Duration) (
 		st = sqlb.NewUpdate(d).Table(TableSweepRun).Set(sqlb.Set(sweepRunLastRanAt, now), sqlb.Set(sweepRunDeleted, out.Total()),
 			sqlb.Set(sweepRunCounts, string(counts))).Where(sqlb.Eq(sweepRunNameCol, sweepRunName))
 	}
-	if _, err := a.Exec(ctx, st); err != nil {
+	if _, err := a.Exec(rec, st); err != nil {
 		return out, fmt.Errorf("auth: sweep schedule: record the run: %w", err)
 	}
 	return out, nil
