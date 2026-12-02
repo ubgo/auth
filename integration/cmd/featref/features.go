@@ -240,6 +240,7 @@ var areas = []area{
 			{Feature: "Teams", Package: "plugin/organization", Guide: "plugins/organization.md|Step 12", Example: "org-teams", Uses: `set-active-team|CreateTeam|/auth/organization/(create-team|add-team-member)`},
 			{Feature: "Roles created at run time", Package: "plugin/organization", Guide: "plugins/organization.md|Step 13", Example: "org-teams", Uses: `DynamicRoles|dynamic|create-role|CreateRole`},
 			{Feature: "Organization hooks and extra columns", Package: "plugin/organization", Guide: "plugins/organization.md|Step 14", Example: "org-teams", Uses: `WithHooks`},
+			{Feature: "Every organization, and any user's organizations, for an operator's admin screen (`ListAll`, `UserOrgsFor`, `GetFor`, `MembersFor` and the other `*For` calls)", Package: "plugin/organization", Guide: "plugins/organization.md|Options you may want", Example: "org-workspace", Uses: `ListAll`},
 			{Feature: "Organization test fixtures", Package: "plugin/organization/orgtest", Guide: "plugins/organization.md|Test fixtures", Example: "org-workspace", Uses: `orgtest`},
 			{Feature: "Verified domains: auto-invite, suggest or auto-join users at a DNS-proved email domain", Package: "plugin/organization", Guide: "plugins/organization.md|Step 16", Example: "org-domains", Uses: `organization\.Domains`},
 			{Feature: "Grant the first admin", Package: "plugin/admin", Guide: "plugins/admin.md|Step 2", Example: "admin-ops", Uses: `admin\.New`},

@@ -79,6 +79,38 @@ func (p *Plugin) ListAll(ctx context.Context, in AllOrgsRequest) (AllOrgsResult,
 	return out, p.core.One(ctx, cq)
 }
 
+// UserOrgsFor lists the organizations of each of userIDs, with their role
+// in each, in one query: what List gives the signed-in user, for a page of
+// users of an admin screen. The map is keyed by user id and each list is
+// ordered by name; a user in no organization, or an id no user has, is not
+// in the map, and no ids give an empty map. More than MaxMembersPage
+// distinct ids is ErrBadQuery; repeated ids count once.
+func (p *Plugin) UserOrgsFor(ctx context.Context, userIDs ...string) (map[string][]OrgWithRole, error) {
+	ids := make([]string, 0, len(userIDs))
+	seen := make(map[string]bool, len(userIDs))
+	for _, id := range userIDs {
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	out := map[string][]OrgWithRole{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	if len(ids) > MaxMembersPage {
+		return nil, ErrBadQuery
+	}
+	order := []sqlb.OrderTerm{sqlb.OrderBy(OrgName, sqlb.SortAsc), sqlb.OrderBy(OrgID, sqlb.SortAsc)}
+	err := p.memberOrgs(ctx, sqlb.In(MemberUserID, ids...), order, func(userID string, o OrgWithRole) {
+		out[userID] = append(out[userID], o)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // GetFor reads any organization by id; ErrNotMember when there is none, the
 // code every other read gives for an unknown organization.
 func (p *Plugin) GetFor(ctx context.Context, orgID string) (Org, error) {

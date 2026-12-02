@@ -82,7 +82,8 @@ const (
 var FilterOperatorValues = []FilterOperator{OpEq, OpNe, OpIn, OpNotIn, OpContains, OpStartsWith, OpEndsWith, OpLt, OpLte, OpGt, OpGte}
 
 // ErrBadQuery is a sort key, direction, filter field or operator the
-// members list does not support.
+// members list does not support, or more user ids than UserOrgsFor takes
+// at once.
 var ErrBadQuery = auth.NewError("organization.bad_query", http.StatusBadRequest, "This sort or filter is not supported.")
 
 // memberRoleText is the role column as text, for the fragment operators.

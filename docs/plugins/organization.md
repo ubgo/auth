@@ -178,7 +178,7 @@ curl -s -b bob.txt localhost:8081/auth/organization/list
 Accepting as someone who is already a member changes nothing: an invitation never promotes or demotes. Invitations expire after [a week](ds:block?id=defaultinvitettl-q2vrh7rg) (`organization.WithInviteTTL` changes it); `auth sweep` deletes expired unaccepted ones through the plugin's `Sweep`, together with the active-organization selections of expired sessions, and accepted ones stay as a record of who invited whom.
 
 <!-- ds:block id=plugin-sweep-3qf5nypp -->
-**Plugin.Sweep** · [`plugin/organization/organization.go:2620-2629`](../../plugin/organization/organization.go#L2620-L2629)
+**Plugin.Sweep** · [`plugin/organization/organization.go:2630-2639`](../../plugin/organization/organization.go#L2630-L2639)
 
 ```go
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
@@ -275,7 +275,7 @@ From Go: `org.SetRole(ctx, organization.SetRoleRequest{…})`, `org.RemoveMember
 `RequireRole` is middleware for the app's routes. It takes a function that finds the organization in the request (a path value, a header, a subdomain) and the least role allowed, and it must sit inside `authhttp.Middleware`. A stranger gets 404, a lower role 403:
 
 <!-- ds:block id=plugin-requirerole-nk7tdwhr -->
-**Plugin.RequireRole** · [`plugin/organization/organization.go:2638-2653`](../../plugin/organization/organization.go#L2638-L2653)
+**Plugin.RequireRole** · [`plugin/organization/organization.go:2648-2663`](../../plugin/organization/organization.go#L2648-L2663)
 
 ```go
 func (p *Plugin) RequireRole(orgID func(r *http.Request) string, role Role) func(http.Handler) http.Handler {
@@ -349,7 +349,7 @@ Everything of yours that belongs to a workspace references `auth_org.id`, the wa
 To bring one organization's membership into a composite user query, join with `UserJoin` and bind with `UserBindings`. The join is LEFT, so a non-member still comes back, with an empty role and a nil `JoinedAt`:
 
 <!-- ds:block id=userjoin-m9umxmfp -->
-**UserJoin** · [`plugin/organization/organization.go:2589-2598`](../../plugin/organization/organization.go#L2589-L2598)
+**UserJoin** · [`plugin/organization/organization.go:2599-2608`](../../plugin/organization/organization.go#L2599-L2608)
 
 ```go
 func UserJoin(orgID string) sqlb.Join {
@@ -366,7 +366,7 @@ func UserJoin(orgID string) sqlb.Join {
 <!-- /ds:block hash=5f6400 -->
 
 <!-- ds:block id=usermembership-2dd9ujgq -->
-**UserMembership** · [`plugin/organization/organization.go:2555-2569`](../../plugin/organization/organization.go#L2555-L2569)
+**UserMembership** · [`plugin/organization/organization.go:2565-2579`](../../plugin/organization/organization.go#L2565-L2579)
 
 ```go
 type UserMembership struct {
@@ -388,7 +388,7 @@ type UserMembership struct {
 <!-- /ds:block hash=7185a9 -->
 
 <!-- ds:block id=userbindings-dcvjmyv7 -->
-**UserBindings** · [`plugin/organization/organization.go:2608-2613`](../../plugin/organization/organization.go#L2608-L2613)
+**UserBindings** · [`plugin/organization/organization.go:2618-2623`](../../plugin/organization/organization.go#L2618-L2623)
 
 ```go
 func UserBindings(dst *UserMembership) []sqlb.Binding {
@@ -803,7 +803,7 @@ Three more reads help a frontend: `GET /auth/organization/check-slug?slug=` answ
 
 From Go only, for a seed or an import: `org.CreateFor(ctx, userID, organization.CreateRequest{…})` creates an organization owned by a user without the gate or the cap, and `org.AddMember(ctx, orgID, userID, role)` adds a member without an invitation (an existing member keeps their role; `MaxMembers` and the hooks apply). Each runs in one transaction, joining the caller's when there is one.
 
-For an operator's own admin screen, over every organization of the app: `org.ListAll(ctx, organization.AllOrgsRequest{Page, Limit, Search})` pages through all organizations with their member counts, and `GetFor`, `UpdateFor`, `DeleteFor`, `MembersFor`, `SetRoleFor`, `RemoveMemberFor`, `InvitationsFor` and `CancelFor` act on any one of them. They check no session or membership, so put them behind your admin check (the admin plugin's `RequireAdmin`, for example); the last owner still cannot be demoted or removed, and the hooks run.
+For an operator's own admin screen, over every organization of the app: `org.ListAll(ctx, organization.AllOrgsRequest{Page, Limit, Search})` pages through all organizations with their member counts, `org.UserOrgsFor(ctx, userIDs...)` gives the organizations of each of a page of users with their role in each (a map by user id, each list ordered by name, one query; a user in none is absent; at most `MaxMembersPage` ids, more is `organization.bad_query`), and `GetFor`, `UpdateFor`, `DeleteFor`, `MembersFor`, `SetRoleFor`, `RemoveMemberFor`, `InvitationsFor` and `CancelFor` act on any one of them. They check no session or membership, so put them behind your admin check (the admin plugin's `RequireAdmin`, for example); the last owner still cannot be demoted or removed, and the hooks run.
 
 The `/invitations` page is yours to build: it lists `GET /auth/organization/invites` and posts the chosen id to `accept`.
 
