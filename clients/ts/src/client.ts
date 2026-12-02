@@ -850,6 +850,8 @@ export interface OauthLogoutResult {
 export interface OauthProviderInfo {
   id: string;
   name: string;
+  icon?: string;
+  development?: boolean;
 }
 
 /** The JSON of Go type oauth.ProvidersResult. */

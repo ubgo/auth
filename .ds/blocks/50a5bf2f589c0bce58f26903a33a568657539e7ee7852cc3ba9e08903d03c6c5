@@ -1,0 +1,8 @@
+type ProviderInfo struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Icon is the key of the provider's mark, "" when it names none.
+	Icon string `json:"icon,omitempty"`
+	// Development is true for a development stand-in only.
+	Development bool `json:"development,omitempty"`
+}

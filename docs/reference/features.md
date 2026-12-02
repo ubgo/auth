@@ -163,6 +163,10 @@ Every way in is a plugin; wire the ones you want.
 | Bring your own provider, or a goth one | `plugin/oauth`, `contrib/goth` | [oauth › Step 14](../plugins/oauth.md#step-14--bring-your-own-provider-or-a-goth-one) | [oauth-providers](../../examples/oauth-providers/) |
 | Keep signing in when an issuer is down (`SkipBrokenProviders`) | `plugin/oauth` | [oauth › Step 15](../plugins/oauth.md#step-15--keep-signing-in-when-an-issuer-is-down) | [oauth-providers](../../examples/oauth-providers/) |
 | Identity-provider-initiated sign-in | `plugin/oauth` | [oauth › Step 16](../plugins/oauth.md#step-16--let-the-identity-provider-start-the-sign-in) | [oauth-rules](../../examples/oauth-rules/) |
+| Who may sign in through a provider: allowed email domains and addresses, one Google Workspace (`oauth.AllowList`) | `plugin/oauth` | [oauth › Step 17](../plugins/oauth.md#step-17--say-who-may-sign-in) | [gated-app](../../examples/gated-app/) |
+| Providers built from settings, with icon keys and a development mark for the sign-in page (`oauth.FromSettings`, `ProviderInfo.Icon`, `RedirectURI`) | `plugin/oauth` | [oauth › Step 18](../plugins/oauth.md#step-18--build-the-providers-from-settings-and-draw-their-buttons) | [gated-app](../../examples/gated-app/) |
+| A stand-in provider for development, built only when the app says it runs in development (`oauthdev`) | `plugin/oauth/oauthdev` | [oauth › Step 19](../plugins/oauth.md#step-19--sign-in-with-a-stand-in-provider-in-development) | [gated-app](../../examples/gated-app/) |
+| The redirect URI on another origin of the same app, relayed to the base URL (`oauth.CallbackOrigin`, `CallbackRelay`) | `plugin/oauth` | [oauth › Step 20](../plugins/oauth.md#step-20--register-the-redirect-uri-on-another-origin) | [gated-app](../../examples/gated-app/) |
 | Sign in in a popup | `plugin/oauthproxy/oauthpopup` | [oauthpopup › Step 1](../plugins/oauthpopup.md#step-1--mount-the-handler-and-trust-the-embedding-origin) | [oauth-popup](../../examples/oauth-popup/) |
 | OAuth on preview deployments through production's callback | `plugin/oauthproxy` | [oauthproxy › Step 1](../plugins/oauthproxy.md#step-1--wrap-the-providers-and-register-the-plugin) | [oauth-preview](../../examples/oauth-preview/) |
 | Guest sessions that become an account | `plugin/anonymous` | [anonymous › Step 2](../plugins/anonymous.md#step-2--start-a-guest-session) | [guest-sessions](../../examples/guest-sessions/) |
@@ -351,6 +355,7 @@ One pipeline behind every entry point.
 |---|---|---|---|
 | net/http handler (and chi, as it is) | `authhttp` | [net-http › Step 1](../integrations/net-http.md#step-1--mount-the-handler) | [chi](../../examples/chi/) |
 | Deny by default (`RequireUser`, `RequireUserExcept`) | `authhttp` | [net-http › Step 3](../integrations/net-http.md#step-3--protect-a-whole-tree-deny-by-default) | [quickstart](../../examples/quickstart/) |
+| One gate in front of every route, the library's included, with a public list that gives a reason per entry (`authhttp.Gate`) | `authhttp` | [net-http › Step 10](../integrations/net-http.md#step-10--put-one-gate-in-front-of-every-route) | [gated-app](../../examples/gated-app/) |
 | Guard routes by scope or your own rule (`RequireScope`, `RequireFunc`) | `authhttp` | [net-http › Step 4](../integrations/net-http.md#step-4--guard-routes-by-scope-or-by-your-own-rule) | [admin-plan](../../examples/admin-plan/) |
 | Cookies and `CookieDomain` | `authhttp` | [net-http › Step 5](../integrations/net-http.md#step-5--know-the-cookies) | [gqlgen](../../contrib/gqlgen/example/) |
 | Bearer headers | `authhttp` | [net-http › Step 6](../integrations/net-http.md#step-6--know-the-bearer-headers) | [spa-cross-origin](../../examples/spa-cross-origin/) |

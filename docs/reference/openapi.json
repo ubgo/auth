@@ -2066,6 +2066,12 @@
       },
       "oauth.ProviderInfo": {
         "properties": {
+          "development": {
+            "type": "boolean"
+          },
+          "icon": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },

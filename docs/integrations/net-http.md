@@ -398,6 +398,87 @@ Example auth API
 
 The form-encoded sign-up in Step 8 works because of `AcceptForms`; without it the same request answers `auth.bad_request`. Check: `TestBehindProxy_PlatformRoutes` reads the health route and the OpenAPI paths and signs out through a trailing slash.
 
+## Step 10 — Put one gate in front of every route
+
+Use this when the whole app is for signed-in people: an install for one company, an internal tool, a product whose API is GraphQL behind one endpoint. `RequireUserExcept` (Step 3) guards the app's own tree by path; `authhttp.Gate` goes in front of everything, the library's routes included, and its exceptions are written down with their reasons:
+
+<!-- ds:block id=authhttp-public-4wq8nk3x -->
+**Public** · [`authhttp/gate.go:18-26`](../../authhttp/gate.go#L18-L26)
+
+```go
+type Public struct {
+	// Pattern is a net/http ServeMux pattern with its method:
+	// "GET /auth/oauth/{provider}/start", "POST /auth/sign-out",
+	// "GET /healthz". A pattern without a method opens every method.
+	Pattern string
+	// Reason says why an anonymous caller must reach it. Required: an
+	// entry nobody can justify does not belong on the list.
+	Reason string
+}
+```
+<!-- /ds:block hash=912d5b -->
+
+The list is the app's. Every entry answers "why must a signed-out caller reach this", and an entry with no answer fails start-up:
+
+<!-- ds:block id=gatedapp-publicroutes-2kq9wn6x -->
+**app.publicRoutes** · [`examples/gated-app/main.go:259-272`](../../examples/gated-app/main.go#L259-L272)
+
+```go
+func (p *app) publicRoutes() []authhttp.Public {
+	list := []authhttp.Public{
+		{Pattern: "GET " + signInPage, Reason: "the sign-in page itself"},
+		{Pattern: "GET " + routeSignIn, Reason: "the signed-out sign-in page reads which buttons to draw and the refusal sentence; it holds no secret"},
+		{Pattern: "GET " + authPrefix + "/oauth/{provider}/start", Reason: "sign-in start: a signed-out browser begins the flow here"},
+		{Pattern: "GET " + authPrefix + "/oauth/{provider}/callback", Reason: "the provider sends a not-yet-signed-in browser back here; the library checks the state"},
+		{Pattern: "POST " + authPrefix + "/sign-out", Reason: "sign-out must work for an expired session too"},
+		{Pattern: "GET " + routeHealth, Reason: "liveness probe"},
+	}
+	if p.dev != nil {
+		list = append(list, p.dev.Public()...)
+	}
+	return list
+}
+```
+<!-- /ds:block hash=d1c2fc -->
+
+Wrap the whole handler tree with the function `Gate` returns, and give it the options `Handler` gets, so it knows which routes are the library's:
+
+<!-- ds:block id=gatedapp-handler-8wk3nq5x -->
+**app.handler** · [`examples/gated-app/main.go:282-299`](../../examples/gated-app/main.go#L282-L299)
+
+```go
+func (p *app) handler() (http.Handler, error) {
+	opts := []authhttp.Option{authhttp.Prefix(authPrefix)}
+	mux := http.NewServeMux()
+	mux.Handle(authPrefix+"/", authhttp.Handler(p.auth, opts...))
+	if p.dev != nil {
+		mux.Handle(oauthdev.PathPrefix+"/", p.dev)
+	}
+	mux.HandleFunc("GET "+signInPage, signIn)
+	mux.HandleFunc("GET "+routeSignIn, p.signInInfo)
+	mux.HandleFunc("GET "+routeMe, me)
+	mux.HandleFunc("GET "+routeHealth, health)
+
+	gate, err := authhttp.Gate(p.auth, p.publicRoutes(), opts...)
+	if err != nil {
+		return nil, err
+	}
+	return p.oauth.CallbackRelay(gate(mux)), nil
+}
+```
+<!-- /ds:block hash=f1bc31 -->
+
+What it does with a request:
+
+- On the list: it passes untouched. A pattern is a `net/http` ServeMux pattern and is matched as ServeMux matches it, method included, so `GET /healthz` being public says nothing about `POST /healthz`, and `GET /auth/oauth/{provider}/start` opens every provider's start and nothing deeper.
+- Not on the list, no signed-in user: `401 auth.signed_out` (or `403 auth.session_task_pending` for a session with tasks left), in the library's error shape, and nothing behind the gate runs. This holds for the library's own routes: an operation that is public for the library, such as a sign-up route, is closed until the app lists it.
+- Signed in, one of the app's routes, wherever it is mounted: what `Middleware` gives, so `auth.CurrentUser(ctx)` and `authhttp.MustUser(r)` work in the handler with no `RequireUser` of its own.
+- Signed in, one of the library's operations: the gate only looks at the session ([`auth.Peek`](ds:block?id=core-peek-6wq2nk8x): the expiry does not slide, the token is not rotated, nothing is recorded) and hands the request on as it arrived. The library's handler then resolves it exactly as it would with no gate in front, and its cookie effects are applied once.
+
+Handlers keep their own checks (who may see which row) as the second layer; the gate is the first, and the one that protects the route somebody adds next month.
+
+Check: behind the gate `curl -s localhost:8081/a-route-added-tomorrow` answers `401 auth.signed_out`. `TestGate_DenyByDefault` (integration) runs the list above on the three engines, `TestGate_LibraryRouteEffectsAppliedOnce` and `TestGate_LibraryRouteUnderTokenRotation` pin that the gate's look changes nothing, and [`examples/gated-app`](../../examples/gated-app) is the runnable program.
+
 ## Options you may want
 
 | Option | What it does |
@@ -413,6 +494,7 @@ The form-encoded sign-up in Step 8 works because of `AcceptForms`; without it th
 | `OpenAPI(info)`, [`Reference(opts)`](ds:block?id=authhttp-reference-2kx7mv9q) | `OpenAPI` adds `GET <prefix>/openapi.json`, the OpenAPI 3.1 document of the routes this handler serves; `Reference` adds `GET <prefix>` + [`ReferencePath`](ds:block?id=authhttp-referencepath-3nk8wq5m) (`/reference`), a page that renders that document with Scalar, loaded from a pinned CDN URL ([`DefaultReferenceScript`](ds:block?id=authhttp-defaultreferencescript-9vt2px6r)) or from [`ReferenceOptions`](ds:block?id=authhttp-referenceoptions-5wq8mn2k)`.ScriptURL` when the app serves the viewer itself, with `Nonce` for a CSP that allows scripts by nonce and `Theme` for one of the viewer's themes. Both opt-in; `Reference` needs `OpenAPI` and `Handler` panics at start-up without it. A development convenience: mount it behind your own guard, or not in production. |
 | [`Health()`](ds:block?id=authhttp-health-x3vd7npa) | Adds `GET <prefix>` + [`HealthPath`](ds:block?id=authhttp-healthpath-9kq2mwer) (`/ok`) answering `{"ok":true}` for a liveness probe or a post-deploy smoke test. Opt-in, so an existing route table is unchanged; it reads no database, so green means mounted and running, not ready. |
 | `authhttp.WriteError(w, err)` | Answer an error from your own handler in the library's JSON, with `Retry-After` for a rate limit. `authhttp.WriteErrorFor(w, r, err)` does the same in the request's locale and in the `EncodeErrors` shape the `Middleware` in front was given. |
+| `authhttp.Gate(a, public, opts...)` | One check in front of every route, the library's included: deny by default, a public list with a reason per entry; Step 10. |
 | `authhttp.OperationHandler(a, op)` | One operation as an `http.Handler`, for a router that registers each route itself. |
 | [`authhttp.HTTPRequest(ctx)`](ds:block?id=authhttp-httprequest-8kq3nw5x) | The raw `*http.Request` inside an operation, a hook or a handler behind `Middleware`; false for a direct Go call. |
 
@@ -433,6 +515,8 @@ A request body is capped at [1 MiB](ds:block?id=maxbodybytes-u79t9fxq) (`maxBody
 | The right IP in your handlers but the proxy's in sessions, or errors in two shapes | The options were passed to `Middleware` but not to `Handler`, or the other way round; each reads the request itself. | Build the options once, as `transportOptions` does, and pass the same list to `Handler`, `Middleware` and every adapter. |
 | `auth.bad_request` (400) on a form post | A form-encoded body without `AcceptForms`. | Add `AcceptForms()`, or send JSON. |
 | Messages stay in English although `auth_locale` is set | No catalogue, or `LocaleCookie` was not passed. The locale picks among translations; it does not supply them. | `auth.WithMessages(i18n.Messages())` and `LocaleCookie("")`. |
+| `authhttp.Gate: a public entry has no reason: "GET /x"` at start-up | A `Public` entry without a `Reason`. | Write why a signed-out caller must reach it, or remove the entry. |
+| `auth.signed_out` (401) on a library route such as `/auth/password/sign-in` behind `Gate` | The gate is deny by default for the library's routes too. | List the routes a signed-out person needs, each with its reason (Step 10). |
 | `panic: authhttp: Reference needs OpenAPI: …` at start-up | `Reference` renders the document `OpenAPI` serves. | Pass `OpenAPI(info)` too. |
 
 ## Next

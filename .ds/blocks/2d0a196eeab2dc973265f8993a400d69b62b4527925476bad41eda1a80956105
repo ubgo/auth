@@ -1,0 +1,13 @@
+func (p *Plugin) Providers() []ProviderInfo {
+	live := p.live()
+	out := make([]ProviderInfo, 0, len(live))
+	for _, prov := range live {
+		info := ProviderInfo{ID: prov.Name(), Name: labelOf(prov)}
+		if d, ok := prov.(Describer); ok {
+			desc := d.Describe()
+			info.Icon, info.Development = desc.Icon, desc.Development
+		}
+		out = append(out, info)
+	}
+	return out
+}

@@ -61,7 +61,7 @@ Check: the provider console shows the redirect URL with the right scheme, host, 
 Pass the providers to `oauth.New`. The constructors are one line each:
 
 <!-- ds:block id=google-gp5b6e58 -->
-**Google** · [`plugin/oauth/provider.go:928-934`](../../plugin/oauth/provider.go#L928-L934)
+**Google** · [`plugin/oauth/provider.go:942-948`](../../plugin/oauth/provider.go#L942-L948)
 
 ```go
 func Google(clientID, clientSecret string) *OAuth2 {
@@ -75,7 +75,7 @@ func Google(clientID, clientSecret string) *OAuth2 {
 <!-- /ds:block hash=c8822c -->
 
 <!-- ds:block id=github-xhq2md6c -->
-**GitHub** · [`plugin/oauth/provider.go:1018-1024`](../../plugin/oauth/provider.go#L1018-L1024)
+**GitHub** · [`plugin/oauth/provider.go:1032-1038`](../../plugin/oauth/provider.go#L1032-L1038)
 
 ```go
 func GitHub(clientID, clientSecret string) *OAuth2 {
@@ -89,7 +89,7 @@ func GitHub(clientID, clientSecret string) *OAuth2 {
 <!-- /ds:block hash=f2d295 -->
 
 <!-- ds:block id=oidc-eb7uu7dy -->
-**OIDC** · [`plugin/oauth/oidc.go:152-155`](../../plugin/oauth/oidc.go#L152-L155)
+**OIDC** · [`plugin/oauth/oidc.go:155-158`](../../plugin/oauth/oidc.go#L155-L158)
 
 ```go
 func OIDC(name, issuer, clientID, clientSecret string) *OIDCProvider {
@@ -176,7 +176,7 @@ var homePage = template.Must(template.New("home").Parse(`<!doctype html>
 The input the start route reads from the query string:
 
 <!-- ds:block id=startrequest-q2z8uxqk -->
-**StartRequest** · [`plugin/oauth/oauth.go:1339-1374`](../../plugin/oauth/oauth.go#L1339-L1374)
+**StartRequest** · [`plugin/oauth/oauth.go:1357-1392`](../../plugin/oauth/oauth.go#L1357-L1392)
 
 ```go
 type StartRequest struct {
@@ -220,20 +220,24 @@ type StartRequest struct {
 
 Check: `GET /auth/oauth/corp/start?returnTo=/me` answers `302` to the provider, with a `__Host-auth_flow` cookie. A `returnTo` that is neither a path nor a trusted origin (`https://evil.example`, `//evil.example`) answers `400 oauth.bad_return_to`.
 
-A page that draws one button per provider need not hard-code the list: `GET /auth/oauth/providers` answers every configured provider's id (the route segment of its start link) and display name, in configuration order, and nothing secret: `{"providers":[{"id":"google","name":"Google"},{"id":"corp","name":"corp"}]}`. Every preset sets a display name (`Google`, `GitHub`, `Hugging Face`, `Amazon Cognito`, …); set `DisplayName` on your own `*oauth.OAuth2` or `*oauth.OIDCProvider` (`"Acme SSO"`), or the id is used. From Go, [`(*Plugin).Providers()`](ds:block?id=plugin-providers-q4wm8xkn) returns the same list.
+A page that draws one button per provider need not hard-code the list: `GET /auth/oauth/providers` answers every configured provider's id (the route segment of its start link) and display name, in configuration order, and nothing secret: `{"providers":[{"id":"google","name":"Google"},{"id":"corp","name":"corp"}]}`. A provider that names an icon key or is a development stand-in adds `"icon"` and `"development"` to its entry (Step 18); one that does neither is listed as shown. Every preset sets a display name (`Google`, `GitHub`, `Hugging Face`, `Amazon Cognito`, …); set `DisplayName` on your own `*oauth.OAuth2` or `*oauth.OIDCProvider` (`"Acme SSO"`), or the id is used. From Go, [`(*Plugin).Providers()`](ds:block?id=plugin-providers-q4wm8xkn) returns the same list.
 
 The plugin also offers those buttons itself to pages that render sign-in methods, the ready-made [authui pages](../integrations/ready-made-pages.md) among them: it implements `authhttp.UIMethod`, and [`(*Plugin).SignInMethods()`](ds:block?id=oauth-signinmethods-8kd3wv5q) lists one `authhttp.SignInMethod` per provider in configuration order, with ID `oauth.<provider>`, Kind `oauth`, label "Continue with <display name>" and the provider's `GET` start route. A provider `SkipBrokenProviders` left out, or whose start operation `auth.WithDisabledOperations` switched off, gets no button. An app that wants another label passes its own method with the same ID to `authui.Methods`, which replaces the plugin's in place.
 
 <!-- ds:block id=providerinfo-x2kt7wnq -->
-**ProviderInfo** · [`plugin/oauth/display.go:24-27`](../../plugin/oauth/display.go#L24-L27)
+**ProviderInfo** · [`plugin/oauth/display.go:61-68`](../../plugin/oauth/display.go#L61-L68)
 
 ```go
 type ProviderInfo struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Icon is the key of the provider's mark, "" when it names none.
+	Icon string `json:"icon,omitempty"`
+	// Development is true for a development stand-in only.
+	Development bool `json:"development,omitempty"`
 }
 ```
-<!-- /ds:block hash=eeb08a -->
+<!-- /ds:block hash=50a5bf -->
 
 ## Step 4 — Follow the flow once with curl
 
@@ -306,7 +310,7 @@ The callback decides whose account this is, in this order. It never guesses from
 The result of a callback, which the Go API returns and the HTTP transport turns into a redirect:
 
 <!-- ds:block id=callbackresult-2a98g7rq -->
-**CallbackResult** · [`plugin/oauth/oauth.go:1418-1446`](../../plugin/oauth/oauth.go#L1418-L1446)
+**CallbackResult** · [`plugin/oauth/oauth.go:1436-1464`](../../plugin/oauth/oauth.go#L1436-L1464)
 
 ```go
 type CallbackResult struct {
@@ -413,7 +417,7 @@ curl -s -b cookies.txt localhost:8081/tokens
 From Go, for the signed-in user of the request in `ctx`:
 
 <!-- ds:block id=plugin-unlink-x4mcynf2 -->
-**Plugin.Unlink** · [`plugin/oauth/oauth.go:2541-2544`](../../plugin/oauth/oauth.go#L2541-L2544)
+**Plugin.Unlink** · [`plugin/oauth/oauth.go:2559-2562`](../../plugin/oauth/oauth.go#L2559-L2562)
 
 ```go
 func (p *Plugin) Unlink(ctx context.Context, provider string) error {
@@ -426,7 +430,7 @@ func (p *Plugin) Unlink(ctx context.Context, provider string) error {
 And for any user, for an admin page:
 
 <!-- ds:block id=plugin-accounts-2c9y8gse -->
-**Plugin.Accounts** · [`plugin/oauth/oauth.go:2422-2433`](../../plugin/oauth/oauth.go#L2422-L2433)
+**Plugin.Accounts** · [`plugin/oauth/oauth.go:2440-2451`](../../plugin/oauth/oauth.go#L2440-L2451)
 
 ```go
 func (p *Plugin) Accounts(ctx context.Context, userID string) ([]Account, error) {
@@ -565,7 +569,7 @@ Check: `TestOAuthReauthIDToken_OnlyALinkedAccountOfThisUser`, `TestOAuthReauthID
 Without `oauth.StoreTokens` the plugin throws the provider's tokens away after reading the profile. With it, each account's access and refresh token are kept sealed (AES-256-GCM, bound to the account row) and read back with `Tokens`; the sealing key is the one you pass, or with `oauth.StoreTokens()` and no key the one derived from `auth.WithSecret`, so a rotated secret (`auth.WithSecret(new, old)`) still opens the tokens sealed under the old one:
 
 <!-- ds:block id=storetokens-3srdantg -->
-**StoreTokens** · [`plugin/oauth/oauth.go:582-589`](../../plugin/oauth/oauth.go#L582-L589)
+**StoreTokens** · [`plugin/oauth/oauth.go:591-598`](../../plugin/oauth/oauth.go#L591-L598)
 
 ```go
 func StoreTokens(key ...[]byte) Option {
@@ -582,7 +586,7 @@ func StoreTokens(key ...[]byte) Option {
 When the key must stay in a key service (Vault transit, AWS KMS), seal through an [`auth.Sealer`](ds:block?id=core-sealer-4kw9vn2t) instead: [`oauth.StoreTokensWith(s)`](ds:block?id=storetokenswith-8vk2nq5d) for this plugin, or `auth.WithSealer(s)` for every plugin that keeps secrets. The order is a `StoreTokens` key, then `StoreTokensWith`, then `auth.WithSealer`, then the key derived from `auth.WithSecret`. Each token is sealed with the account id as additional data; a seal error fails the sign-in that would have stored it, and an open error comes back from `Tokens` rather than an empty token. See [Security](../concepts/security.md#keys-in-a-kms-the-sealer).
 
 <!-- ds:block id=plugin-tokens-ue968772 -->
-**Plugin.Tokens** · [`plugin/oauth/oauth.go:2258-2271`](../../plugin/oauth/oauth.go#L2258-L2271)
+**Plugin.Tokens** · [`plugin/oauth/oauth.go:2276-2289`](../../plugin/oauth/oauth.go#L2276-L2289)
 
 ```go
 func (p *Plugin) Tokens(ctx context.Context, userID, provider string) (TokenSet, error) {
@@ -935,7 +939,7 @@ Check: `TestTokensOAuth_ServerContextCrossesTheRedirect`, `TestTokensOAuth_Serve
 Two decisions are the app's, not the plugin's: whether a provider account may sign in at all (an allow-list of Workspace domains, a refusal of addresses from a provider you do not trust), and what to copy from the provider into your own user columns (a login handle, a locale, an employee id). Both see the provider's answer, which no `DataHooks` hook does. `oauth.ValidateProfile` runs once the plugin knows what it is about to do and before it writes anything:
 
 <!-- ds:block id=profilehook-y8rm2vkn -->
-**ProfileHook** · [`plugin/oauth/oauth.go:802`](../../plugin/oauth/oauth.go#L802-L802)
+**ProfileHook** · [`plugin/oauth/oauth.go:811`](../../plugin/oauth/oauth.go#L811-L811)
 
 ```go
 type ProfileHook func(ctx context.Context, c *auth.Call, ev ProfileEvent) error
@@ -943,7 +947,7 @@ type ProfileHook func(ctx context.Context, c *auth.Call, ev ProfileEvent) error
 <!-- /ds:block hash=e7051a -->
 
 <!-- ds:block id=profileevent-n3kw7xqt -->
-**ProfileEvent** · [`plugin/oauth/oauth.go:769-793`](../../plugin/oauth/oauth.go#L769-L793)
+**ProfileEvent** · [`plugin/oauth/oauth.go:778-802`](../../plugin/oauth/oauth.go#L778-L802)
 
 ```go
 type ProfileEvent struct {
@@ -979,7 +983,7 @@ type ProfileEvent struct {
 `oauth.OnResolved` runs after the flow resolved its user, inside the same transaction and before the session is issued, with the user id, `Created` and `Linked`:
 
 <!-- ds:block id=resolvedhook-c2nv8mkt -->
-**ResolvedHook** · [`plugin/oauth/oauth.go:834`](../../plugin/oauth/oauth.go#L834-L834)
+**ResolvedHook** · [`plugin/oauth/oauth.go:843`](../../plugin/oauth/oauth.go#L843-L843)
 
 ```go
 type ResolvedHook func(ctx context.Context, c *auth.Call, ev ResolvedEvent) error
@@ -1206,7 +1210,7 @@ An OpenID Connect provider reads its endpoints from the issuer's discovery docum
 The conformance kit runs an issuer that publishes no discovery document at all, so every case runs on the fallback:
 
 <!-- ds:block id=testconformance-oidcfallback-9hh5cuuv -->
-**TestConformance_OIDCFallback** · [`plugin/oauth/oauthtest/providers_test.go:189-196`](../../plugin/oauth/oauthtest/providers_test.go#L189-L196)
+**TestConformance_OIDCFallback** · [`plugin/oauth/oauthtest/providers_test.go:203-210`](../../plugin/oauth/oauthtest/providers_test.go#L203-L210)
 
 ```go
 func TestConformance_OIDCFallback(t *testing.T) {
@@ -1223,7 +1227,7 @@ func TestConformance_OIDCFallback(t *testing.T) {
 The fields:
 
 <!-- ds:block id=oidc-endpoints-r6tw2nqk -->
-**Endpoints** · [`plugin/oauth/oidc.go:113-126`](../../plugin/oauth/oidc.go#L113-L126)
+**Endpoints** · [`plugin/oauth/oidc.go:116-129`](../../plugin/oauth/oidc.go#L116-L129)
 
 ```go
 type Endpoints struct {
@@ -1254,7 +1258,7 @@ A company identity provider (Okta, Entra ID, Google Workspace) has a dashboard o
 `oauth.RestartProviderInitiated("okta")` is the one to reach for first: the tile's code is dropped unread and the callback answers an ordinary start in its place, a fresh state bound to this browser plus PKCE. The browser goes back to the provider, which signs a person who is signed in there straight through (a provider that shows a consent or account-picker page shows it again), and the callback that follows is checked like any other, landing on `/`. Because the forged code is never exchanged, nobody can sign someone else's browser in this way; it works for every provider, at the price of one more round trip.
 
 <!-- ds:block id=restartproviderinitiated-q3wn8xkt -->
-**RestartProviderInitiated** · [`plugin/oauth/oauth.go:983-985`](../../plugin/oauth/oauth.go#L983-L985)
+**RestartProviderInitiated** · [`plugin/oauth/oauth.go:992-994`](../../plugin/oauth/oauth.go#L992-L994)
 
 ```go
 func RestartProviderInitiated(provider string, more ...string) Option {
@@ -1273,7 +1277,7 @@ On that path the code is exchanged without PKCE, and the sign-in is accepted onl
 - the browser lands on `/`.
 
 <!-- ds:block id=allowproviderinitiated-t8kw3nqm -->
-**AllowProviderInitiated** · [`plugin/oauth/oauth.go:965-967`](../../plugin/oauth/oauth.go#L965-L967)
+**AllowProviderInitiated** · [`plugin/oauth/oauth.go:974-976`](../../plugin/oauth/oauth.go#L974-L976)
 
 ```go
 func AllowProviderInitiated(provider string, more ...string) Option {
@@ -1308,6 +1312,282 @@ Try it: `go run ./oauth-rules`, then `curl -si -c tile.txt localhost:8083/tile` 
 
 Check: `TestRules_DashboardTileRestartsAFlow` in the example walks the restart over HTTP; `TestTokensOAuth_RestartProviderInitiated` proves the restart answers a flow bound to the browser and signs in on its callback; `TestTokensOAuth_ProviderInitiatedSignIn` proves that a provider you did not name still refuses a state-less callback, that the opted-in one signs up, signs in through the linked subject, replaces another person's session and never links by address; `TestExchangeInitiated_*` and `TestVerifyInitiated_NonceRules` prove the ID-token checks.
 
+## Step 17 — Say who may sign in
+
+Use this when the app is for some people and its client at the provider is reachable by everyone the provider knows: an app installed for one company with a Google client (any Google account can reach it), an internal tool behind a shared issuer. Without a rule, the first callback of any such account creates a user. `oauth.AllowList` is that rule as one value:
+
+<!-- ds:block id=oauth-allow-4kx9wq2m -->
+**Allow** · [`plugin/oauth/allowlist.go:37-58`](../../plugin/oauth/allowlist.go#L37-L58)
+
+```go
+type Allow struct {
+	// Domains are the email domains admitted ("example.com").
+	Domains []string
+	// Emails are the single addresses admitted ("alice@example.com").
+	Emails []string
+	// Anyone turns the lists off on purpose (a public demo): every profile
+	// of every provider is admitted, and Domains and Emails are ignored.
+	Anyone bool
+	// Exempt are provider names (route ids) never held to the list, such as
+	// a development stand-in that signs in made-up people.
+	Exempt []string
+	// Contact is whom a refused person should ask ("it@example.com", "the
+	// data team"). Optional; RefusalMessage and the refusal's message name
+	// it.
+	Contact string
+	// Development says the app runs in development, where a list that
+	// names nobody is not a mistake: auth.New starts, and every sign-in
+	// through a provider that is not exempt is refused until someone is
+	// named. Outside development (the default) auth.New refuses such a
+	// list with ErrAllowNobody.
+	Development bool
+}
+```
+<!-- /ds:block hash=71056c -->
+
+The app reads its lists from settings and hands them over as they are; entries are trimmed, compared in lower case, and empty ones dropped, so a comma-separated variable needs no cleaning:
+
+<!-- ds:block id=gatedapp-configfromenv-4kq8wn2x -->
+**configFromEnv** · [`examples/gated-app/main.go:137-159`](../../examples/gated-app/main.go#L137-L159)
+
+```go
+func configFromEnv(getenv func(string) string) config {
+	cfg := config{
+		Development: getenv(envEnv) == envDevelopment,
+		Allow: oauth.Allow{
+			Domains: strings.Split(getenv(envAllowedDomains), listSeparator),
+			Emails:  strings.Split(getenv(envAllowedEmails), listSeparator),
+			Anyone:  getenv(envAllowAnyone) == "true",
+			Contact: getenv(envContact),
+		},
+		CallbackOrigin: getenv(envCallbackOrigin),
+		BackendURL:     getenv(envBackendURL),
+	}
+	if id := getenv(envGoogleID); id != "" {
+		cfg.Providers = append(cfg.Providers, oauth.Settings{Kind: oauth.KindGoogle, ClientID: id, ClientSecret: getenv(envGoogleSecret)})
+	}
+	if id := getenv(envOIDCID); id != "" {
+		cfg.Providers = append(cfg.Providers, oauth.Settings{
+			Kind: oauth.KindOIDC, Title: getenv(envOIDCName),
+			Issuer: getenv(envOIDCIssuer), ClientID: id, ClientSecret: getenv(envOIDCSecret),
+		})
+	}
+	return cfg
+}
+```
+<!-- /ds:block hash=6e36dd -->
+
+What the rule does, in order:
+
+- A provider named in `Exempt` is not held to the list. It is for a development stand-in (Step 19), whose people are made up.
+- `Anyone: true` admits every profile, verified or not, and ignores the lists. It exists so that "open to everyone" is written down, not arrived at by leaving a setting empty.
+- Otherwise the provider must vouch for the address (a verified email), and the address must be in `Emails` or its domain in `Domains`. A subdomain is not its parent: `eu.example.com` must be listed itself.
+- With exactly one domain and no address, a Google account must also belong to that Google Workspace (its `hd` claim, [`HostedDomain`](ds:block?id=oauth-allow-hosteddomain-2wk8nq5x)): a personal Google account that carries the domain's address is refused. The plugin also narrows Google's account chooser to the domain, unless the provider's `AuthParams` already carry an `hd`; that is only a hint, the claim check is the enforcement.
+
+It is a `ValidateProfile` hook (Step 11), so it runs before anything is written and at every sign-up, sign-in, link and re-authentication, for the redirect flow and for ID tokens alike. A person the list stops naming is refused at their next sign-in; a session they already hold lives until it ends.
+
+A refused flow answers `403 oauth.email_not_allowed` ([`CodeEmailNotAllowed`](ds:block?id=oauth-codeemailnotallowed-7nq3wk5x)). With `oauth.ErrorURL("/sign-in")` the browser lands on `/sign-in?error=oauth.email_not_allowed`, and the page shows a sentence for the code. [`Allow.RefusalMessage()`](ds:block?id=oauth-allow-refusalmessage-5nk2wq8x) is the library's sentence, which names `Contact` when one is set ("Ask it@example.com to add your address or its domain."); it is also the message of the JSON error.
+
+`auth.New` refuses the configurations that are mistakes, naming the option:
+
+- A list that names nobody while a provider is held to it (`oauth.ErrAllowNobody`): either nobody could sign in, or the list was forgotten. `Anyone` is the way to say "everyone"; `Development: true` is the way to say "this is a development run": it starts, and admits nobody through a provider that is not exempt.
+- Two `AllowList` options (`oauth.ErrAllowListTwice`): who may sign in has one answer.
+
+Check: with `ALLOWED_EMAIL_DOMAINS=example.com`, `mallory@example.net` lands on `/sign-in?error=oauth.email_not_allowed` and has no session, and `alice@example.com` is signed in. `TestOAuthAllowList_WhoMaySignIn`, `TestOAuthAllowList_EverySignInIsHeld`, `TestOAuthAllowList_HostedDomainExemptAndAnyone` and `TestOAuthAllowList_RefusedAtNew` run every point above on the three engines; [`examples/gated-app`](../../examples/gated-app) is the runnable program.
+
+## Step 18 — Build the providers from settings, and draw their buttons
+
+Use this when which providers an install offers is configuration, not code: Google when its client is set, the customer's own single sign-on when its issuer is set. [`oauth.Settings`](ds:block?id=oauth-settings-7wk3nq9x) is one provider as strings, and `oauth.FromSettings` turns a list of them into providers, in the order given, which is the order of the buttons:
+
+<!-- ds:block id=oauth-fromsettings-9wq2nk6x -->
+**FromSettings** · [`plugin/oauth/settings.go:142-160`](../../plugin/oauth/settings.go#L142-L160)
+
+```go
+func FromSettings(list ...Settings) ([]Provider, error) {
+	out := make([]Provider, 0, len(list))
+	seen := make([]string, 0, len(list))
+	for _, s := range list {
+		prov, err := s.build()
+		if err != nil {
+			return nil, err
+		}
+		if slices.Contains(seen, prov.Name()) {
+			return nil, fmt.Errorf("%w: the provider id %q is used twice", ErrSettings, prov.Name())
+		}
+		if err := ValidateProvider(prov); err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrSettings, err)
+		}
+		seen = append(seen, prov.Name())
+		out = append(out, prov)
+	}
+	return out, nil
+}
+```
+<!-- /ds:block hash=349874 -->
+
+| Kind | Needs | Name (route id) | Display name |
+|---|---|---|---|
+| `oauth.KindGoogle` | `ClientID`, `ClientSecret` | `google` | Google |
+| `oauth.KindOIDC` | `Issuer`, `ClientID`, `ClientSecret`; optional `ID`, `Title` | `ID`, or [`sso`](ds:block?id=oauth-settingsdefaults-2kq7wn4x) | `Title`, or "Single sign-on" |
+
+A refusal wraps `oauth.ErrSettings` and says which kind lacks what, never a value, so a client secret cannot reach a log through a start-up error: a provider with a client id and no secret, an issuer that is not an `http(s)` URL, an OIDC id that is `google` or `dev` or not a route-safe name, a name used twice, an unknown kind. No settings at all is an empty list and no error. [`Settings.RouteID()`](ds:block?id=oauth-settings-routeid-4nq8wk2x) is the provider's name before it is built; accounts are stored under it, so it must not change for a provider in use.
+
+The whole wiring, with the stand-in of Step 19 added in development and the rule of Step 17:
+
+<!-- ds:block id=gatedapp-newapp-7wn3kq5x -->
+**newApp** · [`examples/gated-app/main.go:219-251`](../../examples/gated-app/main.go#L219-L251)
+
+```go
+func newApp(db *sql.DB, base string, cfg config) (*app, error) {
+	providers, err := oauth.FromSettings(cfg.Providers...)
+	if err != nil {
+		return nil, err
+	}
+	var dev *oauthdev.Issuer
+	if cfg.Development {
+		dev, err = oauthdev.New(base, oauthdev.Development(cfg.Development), oauthdev.BackendURL(cfg.BackendURL))
+		if err != nil {
+			return nil, err
+		}
+		providers = append(providers, dev.Provider())
+	}
+	allow := cfg.Allow
+	allow.Exempt = []string{oauthdev.ProviderID}
+	allow.Development = cfg.Development
+
+	op := oauth.New(
+		oauth.WithProviders(providers...),
+		oauth.AllowList(allow),
+		oauth.CallbackOrigin(cfg.CallbackOrigin, oauthdev.ProviderID),
+		oauth.ErrorURL(signInPage),
+	)
+	a, err := auth.New(
+		auth.WithDB(db, sqlb.SQLiteDialect{}),
+		auth.WithBaseURL(base),
+		auth.WithPlugins(email.New(email.WithMailer(logMailer{})), op),
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &app{auth: a, oauth: op, dev: dev, allow: allow}, nil
+}
+```
+<!-- /ds:block hash=b69ce2 -->
+
+For the sign-in page, the providers list now says what a button needs beyond its name. `op.Providers()` and `GET /auth/oauth/providers` answer each provider's id, display name, icon key and whether it is a development stand-in:
+
+<!-- ds:block id=providerinfo-x2kt7wnq -->
+**ProviderInfo** · [`plugin/oauth/display.go:61-68`](../../plugin/oauth/display.go#L61-L68)
+
+```go
+type ProviderInfo struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Icon is the key of the provider's mark, "" when it names none.
+	Icon string `json:"icon,omitempty"`
+	// Development is true for a development stand-in only.
+	Development bool `json:"development,omitempty"`
+}
+```
+<!-- /ds:block hash=50a5bf -->
+
+```json
+{"providers":[{"id":"google","name":"Google","icon":"google"},{"id":"sso","name":"Acme SSO","icon":"sso"},{"id":"dev","name":"Dev sign-in","icon":"sso","development":true}]}
+```
+
+An icon is a key ([`oauth.IconGoogle`, `oauth.IconSSO`](ds:block?id=oauth-iconkeys-8kq2wn5x), or one of the app's own), never a picture: the page maps it and falls back to a generic mark. `FromSettings` sets them; a provider built by hand sets `Icon` and `Development` on `*oauth.OAuth2` or `*oauth.OIDCProvider`, and a provider of the app's own type implements [`oauth.Describer`](ds:block?id=oauth-describer-3wq8nk5x). A provider that sets neither is listed exactly as before, with neither field in the JSON.
+
+The address to register at a provider is [`op.RedirectURI(provider)`](ds:block?id=oauth-redirecturi-5kq9wn3x): what the plugin sends, whatever sets it (the default, `CallbackURL`, or `CallbackOrigin` of Step 20). It answers for any provider name, so a setup page can show the address before the provider is configured.
+
+Check: `go run ./gated-app` with `GOOGLE_CLIENT_ID` set logs `register this redirect URI for Google: …`, and `curl -s localhost:8081/api/sign-in` lists the button. `TestOAuthFromSettings_BuildsProvidersInOrder`, `TestOAuthFromSettings_Refusals`, `TestOAuthProviders_IconAndDevelopment`, `TestOAuthRedirectURI` and `TestConformance_FromSettings` (the conformance kit against the built OIDC provider) pin it.
+
+## Step 19 — Sign in with a stand-in provider in development
+
+Use this to run the whole provider sign-in (start, redirect, consent, code, token exchange, profile, callback, session) on a laptop and in browser tests with no client registered anywhere. [`plugin/oauth/oauthdev`](../../plugin/oauth/oauthdev) is a provider the app serves itself: its consent page lists a few made-up people, and a click signs in as one.
+
+It approves whoever clicks, so it is guarded. [`oauthdev.New`](ds:block?id=oauthdev-new-4wk9nq3x) builds it only when the app states it runs in development, and refuses with `oauthdev.ErrNotDevelopment` otherwise. Pass the app's own environment setting, never the constant `true`, so that the same line in production is a start-up error:
+
+```go
+dev, err := oauthdev.New(baseURL, oauthdev.Development(cfg.Env == "dev"))
+```
+
+Mount its pages, give its provider to the plugin after the real ones, and open its three request shapes when the app sits behind a gate:
+
+<!-- ds:block id=gatedapp-handler-8wk3nq5x -->
+**app.handler** · [`examples/gated-app/main.go:282-299`](../../examples/gated-app/main.go#L282-L299)
+
+```go
+func (p *app) handler() (http.Handler, error) {
+	opts := []authhttp.Option{authhttp.Prefix(authPrefix)}
+	mux := http.NewServeMux()
+	mux.Handle(authPrefix+"/", authhttp.Handler(p.auth, opts...))
+	if p.dev != nil {
+		mux.Handle(oauthdev.PathPrefix+"/", p.dev)
+	}
+	mux.HandleFunc("GET "+signInPage, signIn)
+	mux.HandleFunc("GET "+routeSignIn, p.signInInfo)
+	mux.HandleFunc("GET "+routeMe, me)
+	mux.HandleFunc("GET "+routeHealth, health)
+
+	gate, err := authhttp.Gate(p.auth, p.publicRoutes(), opts...)
+	if err != nil {
+		return nil, err
+	}
+	return p.oauth.CallbackRelay(gate(mux)), nil
+}
+```
+<!-- /ds:block hash=f1bc31 -->
+
+What to know:
+
+- The provider is named [`dev`](ds:block?id=oauthdev-names-6wq3nk8x) and a persona's account is stored under the subject `dev|<key>`, so its accounts never collide with a real provider's in the same database. The address is reported as verified.
+- The people are [`DefaultPersonas()`](ds:block?id=oauthdev-defaultpersonas-8wk2nq4x): alice, bob, carol and erin at `example.com`. [`oauthdev.Personas(…)`](ds:block?id=oauthdev-personas-2wq7nk9x) replaces them. Each consent button carries `data-persona="<key>"`, which is what a browser test clicks.
+- The only redirect URI it accepts is the app's own callback for it, on the base URL, so it cannot send a browser to another site. With `CallbackOrigin` (Step 20), keep it on the base URL: `oauth.CallbackOrigin(origin, oauthdev.ProviderID)`.
+- [`oauthdev.BackendURL(u)`](ds:block?id=oauthdev-backendurl-9kq3wn6x) is where the server reaches itself for the token exchange when it cannot use its public URL (an app behind a development proxy whose name the server cannot resolve).
+- It is in the providers list with `"development": true`, so a page can show it apart. With an allow list (Step 17), name it in `Exempt`.
+- Codes and tokens live in memory; a restart only cancels sign-ins in flight.
+
+Check: `APP_ENV=dev go run ./gated-app`, open `http://localhost:8081/sign-in`, click the development button, pick Alice: `/api/me` answers her. `TestOAuthDev_SignsInThroughTheRealFlow` signs personas in through the plugin's own flow on the three engines, and the package's tests pin every refusal (not development, another client, another redirect URI, an unknown persona, a spent code).
+
+## Step 20 — Register the redirect URI on another origin
+
+Use this when a provider refuses the app's own origin as a redirect URI. The usual case is a local clone served on a `.localhost` name (`https://acme.localhost`), which Google does not accept; registering `http://localhost:8081/auth/oauth/google/callback` works, but the flow began on the other origin and its cookie lives there. An app behind a gateway can need the same.
+
+Two halves. [`oauth.CallbackOrigin(origin, keep...)`](ds:block?id=oauth-callbackorigin-3nq7wk5x) makes the plugin send `origin + /auth/oauth/<provider>/callback` as the redirect URI. The relay, mounted in front of every route, answers a callback that arrives on that origin with a redirect to the same path and query on the base URL, where the library's own callback runs:
+
+<!-- ds:block id=oauth-callbackrelay-8wk2nq4x -->
+**Plugin.CallbackRelay** · [`plugin/oauth/callbackorigin.go:137-152`](../../plugin/oauth/callbackorigin.go#L137-L152)
+
+```go
+func (p *Plugin) CallbackRelay(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		relay := p.relay
+		if relay == nil || r.Method != http.MethodGet || !isCallbackPath(r.URL.Path) || !strings.EqualFold(relayHost(r), relay.callback.Host) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		to := *relay.base
+		to.Path = r.URL.Path
+		to.RawQuery = r.URL.RawQuery
+		// No caching: a code is single-use and must not be replayed from a
+		// cached redirect.
+		w.Header().Set("Cache-Control", "no-store")
+		http.Redirect(w, r, to.String(), http.StatusFound)
+	})
+}
+```
+<!-- /ds:block hash=2392be -->
+
+- Only a `GET` of a provider's callback path that arrives on the callback origin's host is relayed; every other request goes through untouched. The host is the first `X-Forwarded-Host` when a proxy set one, else `Host`.
+- It redirects nowhere but the base URL given to `auth.WithBaseURL`, with `Cache-Control: no-store` because a code works once. It cannot send a browser to another site.
+- `origin` is an `http(s)` origin with no path, on another host than the base URL. An empty origin, or the base URL itself, turns the option off: the relay then passes everything, so an app wires both unconditionally and sets the origin only where it is needed.
+- The providers named in `keep` stay on the base URL. Name the development stand-in there (Step 19).
+- `auth.New` refuses, naming the option (`oauth.ErrCallbackOrigin`): an origin that is not one, the base URL's own host, a base URL that is not an origin, and `CallbackURL` beside it.
+
+This is not [`oauthproxy`](oauthproxy.md), which serves preview deployments with separate databases through production's callback and a shared secret. Here one app answers on two origins.
+
+Check: with `CALLBACK_ORIGIN=http://127.0.0.1:8081`, `curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' 'http://127.0.0.1:8081/auth/oauth/google/callback?code=c&state=s'` prints `302 http://localhost:8081/auth/oauth/google/callback?code=c&state=s`. `TestOAuthCallbackOrigin_RelayAndFlow` and `TestOAuthCallbackOrigin_OffAndRefusals` pin the relay, the redirect URI at the start and at the exchange, and every refusal.
+
 ## Options you may want
 
 | Option | Use it when |
@@ -1326,6 +1606,10 @@ Check: `TestRules_DashboardTileRestartsAFlow` in the example walks the restart o
 | `/start?data=…` | A referral code or source should come back in `CallbackResult.Data` (at most [1024](ds:block?id=maxflowdatalength-q9tz3nwm) characters) |
 | `oauth.WithStateTTL(d)` | People need more or less than [10 minutes](ds:block?id=defaultstatettl-zsf722py) at the provider before the callback is refused as expired |
 | `oauth.CallbackURL(fn)` | The handler is not mounted at `/auth`, or the callback host differs from the base URL |
+| `oauth.CallbackOrigin(origin, keep...)` with `op.CallbackRelay(next)` | A provider refuses the app's own origin as a redirect URI, so it is registered on another origin of the same app and relayed (Step 20) |
+| `oauth.AllowList(oauth.Allow{…})` | Only listed email domains and addresses may sign in through the providers (Step 17) |
+| `oauth.FromSettings(settings...)` | The providers are configuration: Google and an OpenID Connect issuer from strings (Step 18) |
+| `oauthdev.New(baseURL, oauthdev.Development(isDev))` | Development needs a provider with no client registered anywhere (Step 19) |
 | `oauth.WithHTTPClient(hc)` | Provider calls need a proxy, a CA bundle or a timeout other than 10 seconds |
 | `oauth.WithIDTokenReplayGuard(g)` | ID-token claims should live somewhere other than the verification store, such as a shared cache ([replay protection](#replay-protection)) |
 | `oauth.AllowIDTokenReplay()` | A native client must post one ID token more than once and cannot ask the SDK for another; a captured token then works until it expires |
@@ -1395,7 +1679,7 @@ type Provider interface {
 The option signatures:
 
 <!-- ds:block id=withstatettl-chn8ez43 -->
-**WithStateTTL** · [`plugin/oauth/oauth.go:571`](../../plugin/oauth/oauth.go#L571-L571)
+**WithStateTTL** · [`plugin/oauth/oauth.go:580`](../../plugin/oauth/oauth.go#L580-L580)
 
 ```go
 func WithStateTTL(d time.Duration) Option { return func(p *Plugin) { p.stateTTL = d } }
@@ -1403,7 +1687,7 @@ func WithStateTTL(d time.Duration) Option { return func(p *Plugin) { p.stateTTL 
 <!-- /ds:block hash=9289db -->
 
 <!-- ds:block id=callbackurl-drghsqqe -->
-**CallbackURL** · [`plugin/oauth/oauth.go:655-662`](../../plugin/oauth/oauth.go#L655-L662)
+**CallbackURL** · [`plugin/oauth/oauth.go:664-671`](../../plugin/oauth/oauth.go#L664-L671)
 
 ```go
 func CallbackURL(fn func(provider string) string) Option {
@@ -1418,7 +1702,7 @@ func CallbackURL(fn func(provider string) string) Option {
 <!-- /ds:block hash=880a6e -->
 
 <!-- ds:block id=withhttpclient-yfjw32mp -->
-**WithHTTPClient** · [`plugin/oauth/oauth.go:497`](../../plugin/oauth/oauth.go#L497-L497)
+**WithHTTPClient** · [`plugin/oauth/oauth.go:506`](../../plugin/oauth/oauth.go#L506-L506)
 
 ```go
 func WithHTTPClient(hc *http.Client) Option { return func(p *Plugin) { p.hc = refuseRedirects(hc) } }
@@ -1428,7 +1712,7 @@ func WithHTTPClient(hc *http.Client) Option { return func(p *Plugin) { p.hc = re
 A provider that can also refresh tokens, and one that must discover its endpoints first:
 
 <!-- ds:block id=refresher-vxfv33e5 -->
-**Refresher** · [`plugin/oauth/provider.go:605-607`](../../plugin/oauth/provider.go#L605-L607)
+**Refresher** · [`plugin/oauth/provider.go:619-621`](../../plugin/oauth/provider.go#L619-L621)
 
 ```go
 type Refresher interface {
@@ -1569,6 +1853,11 @@ Every method with its route and types: [TypeScript client reference › oauth](.
 ## What can go wrong
 
 - `403 oauth.sign_up_not_requested` "No account is linked to this provider account. Use sign-up to create one." — `oauth.ExplicitSignUp` applies and the start had no `signUp=true` (or the id-token request no `"signUp": true`).
+- `403 oauth.email_not_allowed` "This email address is not allowed to sign in. Ask … to add your address or its domain." — `oauth.AllowList` does not admit the profile: the address is on neither list, the provider did not mark it verified, or (one domain, no address) the Google account is not in that Workspace (Step 17).
+- `auth.New` fails with "oauth.AllowList: a provider is set but nobody is named who may sign in: …" — the list is empty outside development; name a domain or an address, or set `Anyone` on purpose.
+- `oauth.FromSettings: OIDC needs an issuer, a client id and a client secret` at start-up — a provider's settings are half filled (Step 18).
+- `oauthdev: the stand-in provider approves anyone, so it is built only for an app that states it runs in development: …` at start-up — `oauthdev.New` without `Development(true)`; in production that is the point (Step 19).
+- `400 unknown client or redirect_uri` on the stand-in's consent page — `CallbackOrigin` moved the stand-in's redirect URI too; keep it on the base URL with `oauth.CallbackOrigin(origin, oauthdev.ProviderID)`.
 - `403 oauth.profile_refused` "This account cannot sign in here." — a `ValidateProfile` hook refused with a plain error; the reason is in the log. A hook that returns an `*auth.Error` is answered with that error instead.
 - `404 oauth.cannot_refresh` from `Refresh` — the account has no refresh token, or the provider is not an `oauth.Refresher`.
 - `404 oauth.profile_unsupported` from `Profile` — the provider is not an `oauth.ProfileFetcher`, or its profile exists only in the exchange's ID token.
