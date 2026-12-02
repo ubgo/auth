@@ -799,11 +799,59 @@ People who verified an `acme.com` address before the domain was proved are not e
 | `organization.WithHooksFrom(func(a *auth.Auth) organization.Hooks)` | The same hooks, built once at start-up with the `*auth.Auth`, for hooks that write through `a.Conn(ctx)`; not with `WithHooks` | none |
 | `organization.WithFields(organization.FieldsConfig{…})` | Extra columns on the plugin's tables (Step 15) | none |
 
+A Members page that shows "alice@example.com" beside each name and role sets `organization.MemberEmails()`; the address then arrives with every members result, loaded for the whole page in one query, and the page looks nothing up:
+
+<!-- ds:block id=orgadminscreen-neworganizations-4q7mx2vk -->
+**newOrganizations** · [`examples/org-admin-screen/main.go:113-115`](../../examples/org-admin-screen/main.go#L113-L115)
+
+```go
+func newOrganizations() *organization.Plugin {
+	return organization.New(organization.MemberEmails())
+}
+```
+<!-- /ds:block hash=7967e7 -->
+
+Check: `TestMembersPage_CarriesEachMembersAddress` in [examples/org-admin-screen](../../examples/org-admin-screen) reads `members` as an ordinary member and finds both addresses; `TestOrg_MemberEmailsOffByDefault` pins that the JSON has no `email` key without the option.
+
 Three more reads help a frontend: `GET /auth/organization/check-slug?slug=` answers `{slug, available}` before the create form submits; `GET /auth/organization/role?orgId=` is the caller's own role; `GET /auth/organization/invite?inviteId=` is one of the caller's pending invitations, for an accept page. `members` takes `page` and `limit` (default 50, at most 200) and returns `total` (each member carries `email` too under `organization.MemberEmails()`), and orders and narrows with `sortBy` (`joinedAt` or its other name `createdAt`, `name`, `role`, `userId`), `sortDirection` (`asc`, `desc`), `filterField`, `filterOperator` and `filterValue`: on `role`, `userId` and `name` the operators `eq`, `ne`, `in` and `not_in` (comma-separated values), `contains`, `starts_with` and `ends_with`, which keep case on every engine; on `joinedAt` or `createdAt` an RFC 3339 time with `eq`, `ne`, `lt`, `lte`, `gt` and `gte` ("members who joined after the first of October"); anything else is `400 organization.bad_query`; `remove-member` takes `email` instead of `userId` for a page that lists addresses, or `kind` and `identifier` for any other verified identifier.
 
 From Go only, for a seed or an import: `org.CreateFor(ctx, userID, organization.CreateRequest{…})` creates an organization owned by a user without the gate or the cap, and `org.AddMember(ctx, orgID, userID, role)` adds a member without an invitation (an existing member keeps their role; `MaxMembers` and the hooks apply). Each runs in one transaction, joining the caller's when there is one.
 
 For an operator's own admin screen, over every organization of the app: `org.ListAll(ctx, organization.AllOrgsRequest{Page, Limit, Search})` pages through all organizations with their member counts, `org.UserOrgsFor(ctx, userIDs...)` gives the organizations of each of a page of users with their role in each (a map by user id, each list ordered by name, one query; a user in none is absent; at most `MaxMembersPage` ids, more is `organization.bad_query`), and `GetFor`, `UpdateFor`, `DeleteFor`, `MembersFor`, `SetRoleFor`, `RemoveMemberFor`, `InvitationsFor` and `CancelFor` act on any one of them. They check no session or membership, so put them behind your admin check (the admin plugin's `RequireAdmin`, for example); the last owner still cannot be demoted or removed, and the hooks run.
+
+The same example's operator page lists one page of the app's users with each one's organizations and roles. The admin plugin's user list is the gate and gives the page of users; `UserOrgsFor` then answers for all of them in one query:
+
+<!-- ds:block id=orgadminscreen-people-9k3wz6tn -->
+**people** · [`examples/org-admin-screen/main.go:197-219`](../../examples/org-admin-screen/main.go#L197-L219)
+
+```go
+func people(ctx context.Context, ad *admin.Plugin, orgs *organization.Plugin, in admin.UsersRequest) (peopleAnswer, error) {
+	users, err := ad.Users(ctx, in)
+	if err != nil {
+		return peopleAnswer{}, err
+	}
+	ids := make([]string, 0, len(users.Users))
+	for _, u := range users.Users {
+		ids = append(ids, u.ID)
+	}
+	byUser, err := orgs.UserOrgsFor(ctx, ids...)
+	if err != nil {
+		return peopleAnswer{}, err
+	}
+	out := peopleAnswer{People: make([]personRow, 0, len(users.Users)), Total: users.Total}
+	for _, u := range users.Users {
+		row := personRow{ID: u.ID, Name: u.Name, Email: u.Email, Orgs: []membership{}}
+		for _, o := range byUser[u.ID] { // absent for a person in no organization
+			row.Orgs = append(row.Orgs, membership{Org: o.Name, Slug: o.Slug, Role: o.Role})
+		}
+		out.People = append(out.People, row)
+	}
+	return out, nil
+}
+```
+<!-- /ds:block hash=29576a -->
+
+Check: `TestPeoplePage_ListsEachPersonsOrganizations` (Alice: owner of Acme, admin of Widgets; Bob: member of Acme, owner of Widgets; Carol, in no organization, has an empty list) and `TestPeoplePage_OnlyAnAdminSeesIt` in the example.
 
 The `/invitations` page is yours to build: it lists `GET /auth/organization/invites` and posts the chosen id to `accept`.
 

@@ -13,7 +13,7 @@ You will have one binary that serves your app and also runs `auth migrate`, `aut
 Pick a first argument, here `auth`, and hand everything after it to `authcli.Main` with the `*auth.Auth` you built. `Main` returns the exit code; exit with it. Any other command line is the server's.
 
 <!-- ds:block id=command-5hg2hb73 -->
-**command** · [`examples/cli/main.go:112-117`](../../examples/cli/main.go#L112-L117)
+**command** · [`examples/cli/main.go:115-120`](../../examples/cli/main.go#L115-L120)
 
 ```go
 func command(ctx context.Context, a *auth.Auth, args []string, stdout, stderr io.Writer) (code int, handled bool) {
@@ -128,7 +128,7 @@ applied  password  0001_password
 With several instances, the deploy job migrates once and the servers must not race it. The example's server checks the ledger instead of migrating by itself, so an instance started against an old schema fails at once, naming the command to run, rather than at its first query.
 
 <!-- ds:block id=requiremigrated-nmbrfr8y -->
-**requireMigrated** · [`examples/cli/main.go:128-139`](../../examples/cli/main.go#L128-L139)
+**requireMigrated** · [`examples/cli/main.go:131-142`](../../examples/cli/main.go#L131-L142)
 
 ```go
 func requireMigrated(ctx context.Context, a *auth.Auth) error {

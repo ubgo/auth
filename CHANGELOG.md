@@ -4,6 +4,18 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+### Documentation
+
+No module changes and no tag: guides, examples and the feature index for additions that had shipped with less than the project asks of every addition (a guide section with code that is compiled, a reference entry, a feature index row, a README mention, a runnable example where the feature has a flow, and a changelog entry). Use case: a developer who reads that `jwt.SignOnly` or `audit.AllSignIns` exists in a release note could not find it in the guide, or found a sentence with no code to copy and no program to run.
+
+- plugin/jwt `SignOnly` (v0.1.5): Step 16 of the [jwt guide](docs/plugins/jwt.md), its row in the options table and the feature index, and [examples/jwt-sign-only](examples/jwt-sign-only), an app that signs a token for its export service only after its own rule and serves no token route.
+- plugin/audit `AllSignIns`, `Query.Types`, `Query.Before` / `BeforeID`, and `auth.Annotate` with `auth.AnnotationIdentifier` (v0.1.6): compiled code in Step 3 of the [audit guide](docs/plugins/audit.md), four feature index rows, and [examples/audit-sign-ins](examples/audit-sign-ins): who was turned away at sign-in and why, a deleted account's address kept in its audit row by a data hook, and an access log paged by position.
+- core `UnknownMigrations` (v0.1.7): the guide's snippet is now the cli example's `reportNewerSchema`, with a test that plays a rollback, a feature index row, and a section in [examples/cli](examples/cli).
+- core `auth.AnnotationSubject`, `AnnotationClient`, `AnnotationResources` and plugin/audit `Event.ClientID`, `Event.Resources` (v0.1.8): a paragraph in [plugins and the pipeline](docs/concepts/plugins-and-pipeline.md), code in Step 2 of the audit guide and a feature index row, shown by the example below.
+- plugin/oauthprovider `AccessRule`, `ResourceAllowList`, `RevokeUserForResource` (v0.1.12) and `ClientAccess` seeing the whole client (v0.1.11): [examples/mcp-access-rules](examples/mcp-access-rules), one login server for two MCP servers with lists in the app's own table, an operator's `allow` and `deny`, and the refusals read from the audit log; the feature index row now links it; the [provider guide](docs/plugins/oauthprovider.md) shows a rule keyed on `ReferenceID`.
+- plugin/organization `MemberEmails` (v0.1.6) and `UserOrgsFor` (v0.1.7): compiled code in the [organization guide](docs/plugins/organization.md), two feature index rows, and [examples/org-admin-screen](examples/org-admin-screen), a Members page with addresses and an operator's page of users with their organizations.
+- README, [examples/README.md](examples/README.md) and llms.txt name the options and the four new examples.
+
 ## plugin/organization v0.1.7, 2026-12-02
 
 `plugin/organization` is tagged v0.1.7; it still requires core v0.1.3, and every other module is unchanged. Use case: acme's operators have an admin screen, behind the app's own admin gate, that lists a page of the app's users and shows beside each one the organizations they belong to and their role in each (alice@example.com: owner of acme, admin of widgets). `List` answers only for the signed-in user and `RoleOf` for one organization at a time, so the screen had to query `auth_org_member` itself. Nothing changes for an app that does not call the new function; the signed-in `list` route answers exactly as before.

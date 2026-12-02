@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -97,6 +98,37 @@ func TestCLI_SweepDeletesExpiredSessions(t *testing.T) {
 	}
 	if out := run(t, later, authcli.ExitOK, "sweep"); strings.Contains(out, "core.auth_session\t1") {
 		t.Fatalf("a second sweep found the session again:\n%s", out)
+	}
+}
+
+// TestCLI_ReportsMigrationsOfANewerRelease plays a rollback: the database
+// was migrated by a newer release, which wrote one ledger row more for the
+// core, and this release starts on it. The schema is not behind, so the
+// server may start; reportNewerSchema names the row this release does not
+// know, and changes nothing.
+func TestCLI_ReportsMigrationsOfANewerRelease(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	a := newTestAuth(t, db)
+	run(t, a, authcli.ExitOK, "migrate")
+	if newer, err := reportNewerSchema(ctx, a); err != nil || len(newer) != 0 {
+		t.Fatalf("a database this release migrated: %v %v", newer, err)
+	}
+
+	const future = "0099_future"
+	ins := "INSERT INTO " + auth.TableNameMigrations + " (owner, name, checksum, applied_at) VALUES (?, ?, 'x', '2027-01-01 00:00:00')"
+	if _, err := db.ExecContext(ctx, ins, auth.CorePluginName, future); err != nil {
+		t.Fatal(err)
+	}
+	if err := requireMigrated(ctx, a); err != nil {
+		t.Fatalf("a newer schema is not a schema that is behind: %v", err)
+	}
+	newer, err := reportNewerSchema(ctx, a)
+	if want := []string{auth.CorePluginName + "/" + future}; err != nil || !slices.Equal(newer, want) {
+		t.Fatalf("newer = %v %v, want %v", newer, err, want)
+	}
+	if out := run(t, a, authcli.ExitOK, "migrate"); !strings.Contains(out, "nothing to apply") {
+		t.Fatalf("migrate on a newer schema:\n%s", out)
 	}
 }
 

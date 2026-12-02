@@ -100,6 +100,9 @@ func main() {
 	if err := requireMigrated(ctx, a); err != nil {
 		log.Fatal(err)
 	}
+	if _, err := reportNewerSchema(ctx, a); err != nil {
+		log.Fatal(err)
+	}
 	log.Printf("listening on %s", baseURL)
 	srv := &http.Server{Addr: addr, Handler: newHandler(a), ReadHeaderTimeout: readHeaderTimeout}
 	log.Fatal(srv.ListenAndServe())
@@ -136,6 +139,28 @@ func requireMigrated(ctx context.Context, a *auth.Auth) error {
 		}
 	}
 	return nil
+}
+
+// reportNewerSchema says in the log when the database holds migrations a
+// newer release of the library, or of a configured plugin, wrote, and
+// returns them as owner/name. That is the state of a service moved back to
+// its previous release after a failed upgrade: Migrate and MigrationStatus
+// skip rows they were not given and say nothing, so without this call the
+// service could not tell. UnknownMigrations only reads. This example keeps
+// serving, because it treats an older release on a newer schema as a state
+// to report; an app that must not run that way returns an error here
+// instead.
+//
+//ds:def id=cli-reportnewerschema-6p3wk8zd owner=@khanakia stability=stable
+func reportNewerSchema(ctx context.Context, a *auth.Auth) ([]string, error) {
+	newer, err := a.UnknownMigrations(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(newer) > 0 {
+		log.Printf("auth tables are newer than this release: %v", newer)
+	}
+	return newer, nil
 }
 
 // newAuth wires the library: email addresses to sign in with and recover

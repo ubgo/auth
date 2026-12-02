@@ -8,6 +8,7 @@ You will have a route where a signed-in browser gets a short-lived JSON Web Toke
 - The plugin is `github.com/ubgo/auth/plugin/jwt`, in the core module; it signs with Ed25519 (`EdDSA`, the default), RSA (`RS256`) or ECDSA P-256 (`ES256`) from the standard library and nothing else. Its README is the [reference](../../plugin/jwt/README.md).
 - The runnable program is [`examples/api-keys-and-jwt`](../../examples/api-keys-and-jwt/): the app on `:8081` and a second program, a report service, on `:8082` that trusts only the published keys. The transcript below was captured from it.
 - Steps 6, 8, 9 and 10 are one more program, [`examples/jwt-keys`](../../examples/jwt-keys/): keys that rotate every day, a report service that follows them through `RemoteKeys`, and an RS256 token for a job with no session.
+- Step 16 is [`examples/jwt-sign-only`](../../examples/jwt-sign-only/): an app whose tokens are all signed by its own code, with no token route.
 - When to use it: your frontend calls a second backend, and that backend must know the user without asking your app on every request or sharing its database. When not to: as the session itself (a signed token cannot be revoked), or to call your own app's API from a script (that is an [API key](apikey.md)).
 
 ## Step 1 — Make a signing key
@@ -813,6 +814,60 @@ The user's public metadata ([plugin/metadata](metadata.md)) rides the same way: 
 
 Check: `TestTemplates_OrganizationClaim` and `TestTemplates_PublicMetadataClaim` in the example (no organization claim before an organization exists, the owner's role and permissions after; `{}` for a user with no public metadata); `TestClaims_NoOrganizationNoClaim`, `TestClaims_ReadFailuresFailTheToken` and `TestClaims_PermissionsFromTheAppsAuthorizer` in `orgjwt`; `TestUserClaim` in the plugin.
 
+## Step 16 — Sign only from your own code
+
+Wired as in Step 2, the plugin serves `POST /auth/jwt/token`, so every signed-in user can mint a token under the key. That is wrong for an app whose tokens say more than "this user has a session": acme's app hands a token for its export service only to people its own rule allows to export, and the export service trusts any token the key signed. With the token route open, Bob, who may not export, signs in and mints one anyway. `jwt.SignOnly()` makes the plugin a signer for Go callers only: the token, template and key-set routes are not served (each answers 404), while `Sign`, `PublicKeys` and `Verifier` work as before.
+
+<!-- ds:block id=jwtsignonly-newjwt-7k2mq9xd -->
+**newJWT** · [`examples/jwt-sign-only/main.go:123-129`](../../examples/jwt-sign-only/main.go#L123-L129)
+
+```go
+func newJWT(key crypto.Signer) *jwt.Plugin {
+	return jwt.New(
+		jwt.WithSigningKey(key),
+		jwt.Audience(audience),
+		jwt.SignOnly(),
+	)
+}
+```
+<!-- /ds:block hash=3c8f2c -->
+
+The only way a token comes to exist is then the app's own call to `Sign` (Step 9), after its own check:
+
+<!-- ds:block id=jwtsignonly-signexporttoken-4w8nz3qk -->
+**signExportToken** · [`examples/jwt-sign-only/main.go:176-182`](../../examples/jwt-sign-only/main.go#L176-L182)
+
+```go
+func signExportToken(ctx context.Context, jw *jwt.Plugin, userID string) (jwt.TokenResult, error) {
+	return jw.Sign(ctx, jwt.SignRequest{
+		Subject: userID,
+		TTL:     exportTTL,
+		Claims:  map[string]any{claimScope: scopeExport},
+	})
+}
+```
+<!-- /ds:block hash=371d2e -->
+
+No key set is published, so the verifying side is handed the public keys: from `PublicKeys()` in the same process, or from configuration in another one. An OAuth provider is the other common case: `plugin/oauthprovider` signs its ID tokens through this plugin and publishes the keys at its own `/oauth2/jwks`, so the jwt plugin's routes are not needed there either.
+
+<!-- ds:block id=jwtsignonly-newverifier-9x5vt2hm -->
+**newVerifier** · [`examples/jwt-sign-only/main.go:217-223`](../../examples/jwt-sign-only/main.go#L217-L223)
+
+```go
+func newVerifier(jw *jwt.Plugin) jwt.Verifier {
+	return jwt.Verifier{
+		Keys:     jwt.KeysFromJWKS(jw.PublicKeys()),
+		Issuer:   auth.OriginOf(baseURL),
+		Audience: audience,
+	}
+}
+```
+<!-- /ds:block hash=970563 -->
+
+`SignOnly` cannot be combined with `IssueOnSession` (Step 12), which hands a token out on every session read: `auth.New` fails with `jwt.ErrSignOnlyIssue`. Without the option nothing changes.
+
+Check: in [examples/jwt-sign-only](../../examples/jwt-sign-only), `TestSignOnly_NoRouteMintsAToken` gets 404 from the token, template and key-set routes as a signed-in user; `TestSignOnly_TheAppsOwnRuleDecides` gives Alice a token the export service accepts and refuses Bob before anything is signed; `TestSignOnly_RefusesIssueOnSession` pins the start-up error. `TestSignOnly_ServesNoRouteAndStillSigns` in the plugin pins the same.
+
 ## Options you may want
 
 | Option | Use it when |
@@ -836,6 +891,7 @@ Check: `TestTemplates_OrganizationClaim` and `TestTemplates_PublicMetadataClaim`
 | `jw.Sign(ctx, jwt.SignRequest{…})` | A token for a job, a service or a receiver that is tied to no session (Step 9) |
 | `jwt.WithTemplate(name, t)` | A client needs a token shaped for a third party, asked for by name (Step 14) |
 | `jwt.ClaimSource(fn)` | A claim comes from a lookup that can fail, such as `orgjwt.Claims(org)` (Step 15) |
+| `jwt.SignOnly()` | Every token is signed by your own code (`Sign`), such as an OAuth provider's ID tokens or a token your app hands out after its own check: no token, template or key-set route is served, so a signed-in user cannot mint one (Step 16) |
 
 <!-- ds:block id=withttl-ddzbqhwd -->
 **WithTTL** · [`plugin/jwt/jwt.go:215`](../../plugin/jwt/jwt.go#L215-L215)
