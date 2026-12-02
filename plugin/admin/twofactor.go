@@ -149,7 +149,7 @@ func (p *Plugin) twoFactorTarget(ctx context.Context, c *auth.Call, action, user
 	if err != nil {
 		return err
 	}
-	if refuseAdmin && p.isAdmin(userID, r.cols) {
+	if refuseAdmin && r.admin(p) {
 		return ErrAdminTarget
 	}
 	return nil

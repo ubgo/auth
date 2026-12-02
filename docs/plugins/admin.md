@@ -50,7 +50,7 @@ func grantByEmail(ctx context.Context, a *auth.Auth, ad *admin.Plugin, address s
 <!-- /ds:block hash=d75539 -->
 
 <!-- ds:block id=plugin-grant-x65z5qqa -->
-**Plugin.Grant** · [`plugin/admin/admin.go:551-557`](../../plugin/admin/admin.go#L551-L557)
+**Plugin.Grant** · [`plugin/admin/admin.go:669-675`](../../plugin/admin/admin.go#L669-L675)
 
 ```go
 func (p *Plugin) Grant(ctx context.Context, userID string) error {
@@ -132,7 +132,7 @@ The example's test runs these against the server: `search-users?value=BOB` finds
 
 - `filterField` is one of `email` (the default), `emailVerified`, `id`, `name`, `role`, `banned`, `banReason`, `banExpires`, `createdAt`, `updatedAt` (`admin.FilterFieldValues`). Each field takes the operators that mean something for it (`admin.FilterOperatorsOf`): text fields `eq` (the default), `ne`, `in`, `not_in`, `contains`, `starts_with`, `ends_with`; `id` and `role` `eq`, `ne`, `in`, `not_in`; flags `eq`, `ne`; times `eq`, `ne`, `lt`, `lte`, `gt`, `gte`.
 - `filterValue` is the value: comma-joined for `in` and `not_in` (at most 200 values), `true` or `false` for a flag, RFC 3339 for a time. Without it nothing is filtered, but an unknown field or operator is still refused.
-- `email` compares the user's addresses folded, as the search does; `ne` and `not_in` mean "holds no such address", which includes users with none. `name`, `id` and `banReason` keep case on every engine. `role` follows the roles a user holds: the stored ones, the `admin` role of a granted user or one in `AdminIDs`, and the default role only for a user with neither. `banExpires` never matches a ban with no end.
+- `email` compares the user's addresses folded, as the search does; `ne` and `not_in` mean "holds no such address", which includes users with none. `name`, `id` and `banReason` keep case on every engine. `role` follows the roles a user holds: the stored ones, the `admin` role of a granted user or one in `AdminIDs` or `AdminEmails`, and the default role only for a user with neither. `banExpires` never matches a ban with no end.
 - `sortBy` is `createdAt`, `updatedAt`, `name` or `id`, ascending unless `sortDirection=desc`; it replaces `sort`, and naming both is `admin.bad_sort`. Email is not a sort field: a user may hold several addresses.
 
 ```sh
@@ -151,7 +151,7 @@ From Go: `ad.Users(ctx, admin.UsersRequest{FilterField: admin.FilterBanned, Filt
 `POST /auth/admin/ban` sets `admin_banned_at`, the reason and, for a temporary ban, `admin_ban_expires_at`, and deletes every session of the user. The ban is also a session check: the plugin adds "not banned, or the ban has expired" to every session lookup, evaluated per lookup, so a session made later does not work either, on every instance, and a temporary ban stops blocking the moment it passes. Deleting the sessions also evicts the user's entries from a server-side session cache (memory, contrib/redis) after the commit, so a cached device is refused on its next request; a client-held cache copy (snapshot, compact, JWT) keeps working until it expires.
 
 <!-- ds:block id=plugin-sessionpredicates-smtxeyuk -->
-**Plugin.SessionPredicates** · [`plugin/admin/admin.go:508-510`](../../plugin/admin/admin.go#L508-L510)
+**Plugin.SessionPredicates** · [`plugin/admin/admin.go:621-623`](../../plugin/admin/admin.go#L621-L623)
 
 ```go
 func (p *Plugin) SessionPredicates() []sqlb.Predicate {
@@ -256,7 +256,7 @@ curl -s -b alice.txt -X POST localhost:8081/auth/admin/set-admin -H "$O" -d '{"u
 {"ok":true}
 ```
 
-From Go, with no signed-in admin (an operator's command line, a job), [`ad.RevokeAdmin(ctx, userID)`](ds:block?id=plugin-revokeadmin-q5t8mz3c) is the counterpart of `Grant`: the same rules as `set-admin` with `false` (the last admin is `admin.last_admin`, a non-admin is a no-op), recorded as an `admin.set-admin` event with no actor when it changes something and an audit log is registered. A user listed in `AdminIDs` stays an admin, because the option is configuration, not data. [`ad.IsAdmin(ctx, userID)`](ds:block?id=plugin-isadmin-r4m8vq2k) is the plugin's own answer to "is this user an admin" (the flag, `AdminIDs` or a role in `AdminRoles`), for an admin-only route of the app's own, and [`ad.AdminUserIDs(ctx)`](ds:block?id=plugin-adminuserids-w6c2xn8j) lists exactly those users plus every `AdminIDs` entry, sorted.
+From Go, with no signed-in admin (an operator's command line, a job), [`ad.RevokeAdmin(ctx, userID)`](ds:block?id=plugin-revokeadmin-q5t8mz3c) is the counterpart of `Grant`: the same rules as `set-admin` with `false` (the last admin is `admin.last_admin`, a non-admin is a no-op), recorded as an `admin.set-admin` event with no actor when it changes something and an audit log is registered. A user listed in `AdminIDs`, or holding an `AdminEmails` address verified (step 11), stays an admin, because the options are configuration, not data. [`ad.IsAdmin(ctx, userID)`](ds:block?id=plugin-isadmin-r4m8vq2k) is the plugin's own answer to "is this user an admin" (the flag, `AdminIDs`, a verified `AdminEmails` address or a role in `AdminRoles`), for an admin-only route of the app's own, and [`ad.AdminUserIDs(ctx)`](ds:block?id=plugin-adminuserids-w6c2xn8j) lists exactly those users plus every `AdminIDs` entry, sorted.
 
 
 **Roles and permissions.** Every admin operation asks the plugin's `admin.Authorizer` for a permission of `admin.DefaultStatements`, passing the caller's roles: `users` and `search-users` need `user:list`, `user` `user:get`, `ban` and `unban` `user:ban`, `set-admin` and `set-role` `user:set-role`, `impersonate` `user:impersonate`, `create-user`, `update-user`, `remove-user`, `set-password` and `set-email` their `user:` action, `sessions` and `all-sessions` `session:list`, `revoke-session` and `revoke-sessions` `session:revoke`. Roles live in `auth_user.admin_role`, comma-joined. The staff flag is unchanged and is the default: an admin granted as above (or listed in `AdminIDs`) holds the `admin` role, which grants everything except `impersonate-admins`; everyone else holds `user`, which grants nothing (`admin.DefaultRole` changes it).
@@ -406,6 +406,87 @@ The built-in admin role holds the four `two-factor` permissions; with your own A
 
 From Go: `ad.TwoFactor(ctx, id)`, `ad.DisableTwoFactor(ctx, id)`, `ad.EnableTwoFactor(ctx, id)`, `ad.ResetTwoFactor(ctx, id)`. [`examples/two-factor-manage`](../../examples/two-factor-manage) wires both plugins; `TestTwoFactorManage_AdminRoutes` there walks pause, sign-in without the factor, enable, a recovery code, and reset.
 
+## Step 11 — Name the admins by address in configuration
+
+Use this when an install's operators are known before any of them has an account: a product deployed for a customer, an internal tool whose admins are a line in its environment. `admin.AdminEmails("alice@example.com", …)` makes whoever holds one of those addresses VERIFIED an admin. There is no grant step and no row to write: Alice's first sign-in is already an admin's.
+
+<!-- ds:block id=adminown-newauth-5k9wq3xm -->
+**newAuth** · [`examples/admin-own-api/main.go:128-139`](../../examples/admin-own-api/main.go#L128-L139)
+
+```go
+func newAuth(db *sql.DB, m email.Mailer, admins []string) (*auth.Auth, error) {
+	return auth.New(
+		auth.WithDB(db, sqlb.SQLiteDialect{}),
+		auth.WithBaseURL(baseURL),
+		auth.WithPlugins(
+			email.New(email.Login(), email.Recover(), email.WithMailer(m)),
+			magiclink.New(magiclink.SignUp()),
+			admin.New(admin.AdminEmails(admins...), admin.WithoutRoutes()),
+			audit.New(),
+		),
+	)
+}
+```
+<!-- /ds:block hash=b5a7cd -->
+
+The rule, in full:
+
+- Only a verified email identity counts. Signing up with a listed address grants nothing until the address is verified, so an app with open sign-up keeps verification on for the email kind (the default). Addresses are folded as the email kind stores them, so `Alice@Example.com` in the list is `alice@example.com`.
+- It is decided at each call from the identity table and never stored. A user who verifies a listed address is an admin at the next call; one whose address is removed, replaced, or taken off the list stops being one at the next call, on the session they already hold.
+- A listed admin is an admin like an `AdminIDs` user: the default Authorizer gives them the `admin` role, `RolesOf`, the users rows and the `admin` and `role` filters say so, `IsAdmin` and `AdminUserIDs` count them, and they cannot be banned, removed, impersonated or have their password or address changed by another admin. `set-admin` with `false` and `RevokeAdmin` leave them an admin, because the list is configuration.
+- `auth.New` refuses the option without the email plugin (`admin.AdminEmails: admins are listed by email address; add the email plugin`) and an entry that is not an address (`admin.AdminEmails: "…" is not an email address`), so a typo never silently names nobody.
+
+Whoever controls a listed mailbox is an admin, so list addresses whose mailboxes are protected like an admin account, and add [two-factor](twofactor.md) for the admins themselves.
+
+Check: with `ADMIN_EMAILS=alice@example.com`, Alice's first request to the admin API answers and Bob's is `403 admin.forbidden`. `TestAdminEmails_VerifiedAddressIsAnAdmin` runs every point above on the three engines; [`examples/admin-own-api`](../../examples/admin-own-api) is the runnable program.
+
+## Step 12 — Serve your own admin API, with no library routes
+
+Use this when the app's API is its own (GraphQL, an RPC framework, a back office in another binary) and the plugin's JSON routes under `/auth/admin` would be a second admin surface to keep closed. `admin.WithoutRoutes()` makes every operation of the plugin Go-only: `/auth/admin/…` answers 404 like any unknown route, and `a.Operations()`, the OpenAPI document and the generated TypeScript client leave the admin operations out.
+
+The app mounts its own handlers and calls the plugin's Go methods with the request's context:
+
+<!-- ds:block id=adminown-newhandler-8n4xw2qk -->
+**newHandler** · [`examples/admin-own-api/main.go:148-162`](../../examples/admin-own-api/main.go#L148-L162)
+
+```go
+func newHandler(a *auth.Auth) (http.Handler, error) {
+	ad, err := auth.PluginOf[*admin.Plugin](a)
+	if err != nil {
+		return nil, err
+	}
+	mw := authhttp.Middleware(a)
+	mux := http.NewServeMux()
+	mux.Handle(authPrefix+"/", authhttp.Handler(a, authhttp.Prefix(authPrefix)))
+	mux.HandleFunc("GET "+magiclink.DefaultPage, linkPage)
+	mux.Handle("GET "+homePage, mw(authhttp.RequireUser(http.HandlerFunc(me))))
+	mux.Handle("GET "+routeUsers, mw(users(ad)))
+	mux.Handle("POST "+routeBan, mw(ban(ad)))
+	mux.Handle("GET "+routeAudit, mw(auditLog(ad)))
+	return mux, nil
+}
+```
+<!-- /ds:block hash=17d8ee -->
+
+<!-- ds:block id=adminown-users-2q7mk9xw -->
+**users** · [`examples/admin-own-api/main.go:168-173`](../../examples/admin-own-api/main.go#L168-L173)
+
+```go
+func users(ad *admin.Plugin) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		page, err := ad.Users(r.Context(), admin.UsersRequest{Sort: admin.UserSortNameAsc})
+		answer(w, r, page, err)
+	}
+}
+```
+<!-- /ds:block hash=64d3cc -->
+
+The handler carries no check of its own. `ad.Users` runs the same operation the route would, through the same pipeline: the session the middleware put in the context is the caller, a signed-out caller is `401 auth.signed_out`, a non-admin `403 admin.forbidden`, a mutation still needs a fresh sign-in, `search-users` keeps its rate rule, hooks fire, and the audit log records the call with the admin as actor. Every operation has a Go method (the second column of the [README's table](../../plugin/admin/README.md#routes-and-go-api)): `Users`, `SearchUsers`, `User`, `Ban`, `Unban`, `SetAdmin`, `SetRole`, `Impersonate`, `StopImpersonating`, `Audit` and the rest. In a GraphQL resolver the call is the same; pass the resolver's `ctx`, which the adapter's middleware filled ([GraphQL](../integrations/graphql.md)).
+
+Impersonation from Go returns the tokens instead of setting cookies through a route: `Impersonate` answers `Token` (the session acting as the user) and `AdminToken` (the admin's own session under a new token); behind `authhttp.Middleware` both are also issued as effects on the response, as the route does.
+
+Check: `curl -s -o /dev/null -w '%{http_code}' -b alice.txt localhost:8081/auth/admin/users` prints `404` while `localhost:8081/api/admin/users` answers. `TestAdminWithoutRoutes_GoOnly` checks every route, the operation list, the OpenAPI document and the audit record.
+
 ## Options you may want
 
 | Want | Do |
@@ -417,6 +498,8 @@ From Go: `ad.TwoFactor(ctx, id)`, `ad.DisableTwoFactor(ctx, id)`, `ad.EnableTwoF
 | Support that pauses or resets a user's second factor | Add [two-factor](twofactor.md); `GET /auth/admin/two-factor` and `POST /auth/admin/disable-two-factor`, `/enable-two-factor`, `/reset-two-factor` (step 10) |
 | The first admin from the command line, no code of your own | Route a word to `authcli`: `myapp auth admin grant --email x` for an existing verified user, `echo "$PW" \| myapp auth admin create --email x --name y --password-stdin` for a new one ([CLI guide](../integrations/cli.md#step-7--make-the-first-admin)) |
 | Operators fixed in configuration, no grant step | `admin.AdminIDs("usr_…", …)`: the listed users are admins and are protected like admins (no ban, impersonation or removal) |
+| Operators named by email address before they have an account | `admin.AdminEmails("alice@example.com", …)`: whoever holds a listed address verified is an admin, decided at each call (step 11) |
+| No admin routes: the plugin called from Go behind your own API | `admin.WithoutRoutes()`; call `ad.Users(ctx, …)`, `ad.Ban(ctx, …)` and the other Go methods from your handlers or resolvers (step 12) |
 | A ban that lifts itself | `{"userId": …, "minutes": 1440}` on `ban`, or `admin.DefaultBanDuration(d)` for bans that name no minutes; the session check is evaluated per lookup, so the user is back the moment it passes |
 | A reason on every ban | `admin.DefaultBanReason("policy")` fills an empty reason |
 | A message of your own for banned users | `admin.BannedMessage(func(ctx, b admin.Ban) string)`, with the reason and dates in hand; an empty result falls back to the default |
@@ -509,7 +592,10 @@ Every method with its route and types: [TypeScript client reference › admin](.
 - `403 admin.forbidden` ("Only an administrator can do this.") — the caller is not an admin. Grant the first one from Go (step 2).
 - `403 auth.fresh_session_required` ("Sign in again to continue.") — ban, unban, revoke, set-admin or impersonate on a session older than the fresh window. Sign in again.
 - `404 auth.user_not_found` — the `userId` does not exist. The caller was already checked as an admin, so this is safe to show.
-- `409 admin.admin_target` ("Remove this user's admin rights first.") — banning, impersonating (unless `AllowImpersonatingAdmins()`), removing, or pausing or resetting the second factor of an admin, granted or listed in `AdminIDs`.
+- `409 admin.admin_target` ("Remove this user's admin rights first.") — banning, impersonating (unless `AllowImpersonatingAdmins()`), removing, or pausing or resetting the second factor of an admin, granted, listed in `AdminIDs` or holding an `AdminEmails` address verified.
+- `404` on every `/auth/admin/…` route — `admin.WithoutRoutes()` is set, so the plugin has no routes; call its Go methods from your own API (step 12).
+- A listed address (`AdminEmails`) is not an admin — the address is not verified on that account yet, or it differs from the listed one after folding. Verification first; `GET /auth/admin/user` shows `verified` per identity.
+- `auth: plugin "admin": admin.AdminEmails: admins are listed by email address; add the email plugin`, or `auth: plugin "admin" init: admin.AdminEmails: "…" is not an email address` — step 11.
 - `400 admin.bad_sort` ("This sort order does not exist.") — `users` or `search-users` with a `sort` that is not one of the four.
 - `400 admin.bad_filter` ("A filter is true, false or absent.") — `users` or `search-users` with `admin` or `banned` set to anything else.
 - `400 admin.search_value` ("Search for one to 320 characters.") — `search-users` with an empty value or a longer one.
@@ -536,4 +622,5 @@ Every method with its route and types: [TypeScript client reference › admin](.
 
 - [Sessions](../concepts/sessions.md): what a session check is and why a ban reaches every instance.
 - [Databases](../concepts/databases.md): joining the plugin's columns into your own admin queries.
+- [`examples/admin-own-api`](../../examples/admin-own-api): admins named by address and the plugin behind the app's own admin API (steps 11 and 12).
 - The plugin's [README](../../plugin/admin/README.md) is the reference for its routes, columns and errors.

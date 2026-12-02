@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -89,17 +90,17 @@ func TestFilterBoolAndTime(t *testing.T) {
 func TestFilterPredicate_RefusesBeforeTheValue(t *testing.T) {
 	p := New()
 	now := time.Now()
-	if _, err := p.filterPredicate(auth.EngineSQLite, now, "password", "", nil); !errors.Is(err, ErrBadFilterField) {
+	if _, err := p.filterPredicate(auth.EngineSQLite, now, nil, "password", "", nil); !errors.Is(err, ErrBadFilterField) {
 		t.Fatal(err)
 	}
-	if _, err := p.filterPredicate(auth.EngineSQLite, now, FilterName, FilterGt, nil); !errors.Is(err, ErrBadFilterOperator) {
+	if _, err := p.filterPredicate(auth.EngineSQLite, now, nil, FilterName, FilterGt, nil); !errors.Is(err, ErrBadFilterOperator) {
 		t.Fatal(err)
 	}
-	if pred, err := p.filterPredicate(auth.EngineSQLite, now, "", "", nil); pred != nil || err != nil {
+	if pred, err := p.filterPredicate(auth.EngineSQLite, now, nil, "", "", nil); pred != nil || err != nil {
 		t.Fatal(pred, err)
 	}
 	v := "a@b.c"
-	if _, err := p.filterPredicate(auth.EngineSQLite, now, FilterEmail, FilterEq, &v); !errors.Is(err, ErrNoEmailPlugin) {
+	if _, err := p.filterPredicate(auth.EngineSQLite, now, nil, FilterEmail, FilterEq, &v); !errors.Is(err, ErrNoEmailPlugin) {
 		t.Fatalf("email filter without the email plugin = %v", err)
 	}
 }
@@ -202,21 +203,37 @@ func TestApplyData(t *testing.T) {
 	}
 }
 
-// TestFixedAdminIDs: AdminIDs come out sorted, so the role filter's IN list
-// is the same statement on every call.
-func TestFixedAdminIDs(t *testing.T) {
-	if got := New(AdminIDs("c", "a", "b")).fixedAdminIDs(); !slices.Equal(got, []string{"a", "b", "c"}) {
+// TestSortedIDs: the configured admins come out sorted, so the role filter's
+// IN list is the same statement on every call. Without AdminEmails the set is
+// the AdminIDs themselves, read with no database.
+func TestSortedIDs(t *testing.T) {
+	fixed, err := New(AdminIDs("c", "a", "b")).fixedAdmins(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := sortedIDs(fixed); !slices.Equal(got, []string{"a", "b", "c"}) {
 		t.Fatal(got)
 	}
-	if got := New().fixedAdminIDs(); len(got) != 0 {
+	if got := sortedIDs(nil); len(got) != 0 {
 		t.Fatal(got)
 	}
 }
 
-// TestLivePredicates: a live session is unexpired, not pending and not
-// revoked, the three conditions of the SQL store's own List.
-func TestLivePredicates(t *testing.T) {
-	if got := livePredicates(time.Now()); len(got) != 3 {
-		t.Fatalf("= %d predicates", len(got))
+// TestInfo_WithoutRoutes: WithoutRoutes marks every operation self-served
+// and nothing else about it; without the option none is.
+func TestInfo_WithoutRoutes(t *testing.T) {
+	for _, c := range []struct {
+		p    *Plugin
+		want bool
+	}{{New(), false}, {New(WithoutRoutes()), true}} {
+		ops := c.p.Operations()
+		if len(ops) == 0 {
+			t.Fatal("no operations")
+		}
+		for _, op := range ops {
+			if got := op.Info().SelfServed; got != c.want {
+				t.Errorf("%s: SelfServed = %v, want %v", op.Info().ID, got, c.want)
+			}
+		}
 	}
 }

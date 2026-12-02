@@ -67,6 +67,7 @@ import (
 
 // edgeRegistry maps each option's qualified name to its constructor.
 var edgeRegistry = map[string]any{
+	"admin.AdminEmails":                              admin.AdminEmails,
 	"admin.AdminIDs":                                 admin.AdminIDs,
 	"admin.AdminRoles":                               admin.AdminRoles,
 	"admin.AllowImpersonatingAdmins":                 admin.AllowImpersonatingAdmins,
@@ -78,6 +79,7 @@ var edgeRegistry = map[string]any{
 	"admin.ImpersonationTTL":                         admin.ImpersonationTTL,
 	"admin.SearchRate":                               admin.SearchRate,
 	"admin.WithAuthorizer":                           admin.WithAuthorizer,
+	"admin.WithoutRoutes":                            admin.WithoutRoutes,
 	"agentauth.AbsoluteLifetime":                     agentauth.AbsoluteLifetime,
 	"agentauth.AgentMaxLifetime":                     agentauth.AgentMaxLifetime,
 	"agentauth.AgentSessionTTL":                      agentauth.AgentSessionTTL,
@@ -554,6 +556,7 @@ var edgeRegistry = map[string]any{
 	"organization.InviteLimit":                       organization.InviteLimit,
 	"organization.InviteLink":                        organization.InviteLink,
 	"organization.InviteMessage":                     organization.InviteMessage,
+	"organization.JoinOnSignIn":                      organization.JoinOnSignIn,
 	"organization.MaxMembers":                        organization.MaxMembers,
 	"organization.MaxOwned":                          organization.MaxOwned,
 	"organization.MemberEmails":                      organization.MemberEmails,
