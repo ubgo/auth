@@ -674,7 +674,10 @@ type Plugin struct {
 	// rejectMembers refuses to invite or add an existing member
 	// (RejectExistingMembers).
 	rejectMembers bool
-	hooks         Hooks
+	// memberEmails fills MemberView.Email in every members result
+	// (MemberEmails).
+	memberEmails bool
+	hooks        Hooks
 	// hooksSet is true once WithHooks ran; hooksFrom is WithHooksFrom's
 	// builder, run in Init. Validate refuses both, since one would silently
 	// replace the other.
@@ -880,6 +883,16 @@ func WithRoles(roles map[Role]access.Role) Option {
 // Without it, the default, the invitation is sent and
 // accepting it keeps the member's role.
 func RejectExistingMembers() Option { return func(p *Plugin) { p.rejectMembers = true } }
+
+// MemberEmails fills MemberView.Email, each member's email address, in every
+// result that lists members: the members route (Members, ListMembers),
+// get-full-organization (GetFull) and MembersFor. The address is the
+// member's primary email, else their earliest email identity (verified or
+// not), else "", the rule the admin plugin's user list follows; it is loaded
+// for the whole page in one query. Without it, the default, Email stays ""
+// and the JSON carries no email key, since every member who may list the
+// members would otherwise see every other member's address.
+func MemberEmails() Option { return func(p *Plugin) { p.memberEmails = true } }
 
 // WithHooks sets the lifecycle hooks; see Hooks. For hooks that write the
 // app's own rows, which need the *auth.Auth, use WithHooksFrom.
@@ -1339,6 +1352,10 @@ type MemberView struct {
 	User     auth.UserView `json:"user"`
 	Role     Role          `json:"role"`
 	JoinedAt time.Time     `json:"joinedAt"`
+	// Email is the member's primary email address, else their earliest
+	// email identity (verified or not), else "". Filled only under
+	// MemberEmails; without it Email is "" and omitted from the JSON.
+	Email string `json:"email,omitempty"`
 	// Fields are the member's extra columns (WithFields).
 	Fields auth.Fields `json:"fields,omitempty"`
 }
@@ -1919,8 +1936,8 @@ func (p *Plugin) membersPage(ctx context.Context, orgID string, in OrgRequest) (
 		limit = MaxMembersPage
 	}
 	page := max(in.Page, 1)
-	out := MembersResult{Members: []MemberView{}, Page: page, Limit: limit}
-	err = p.eachMember(ctx, where, order, limit, (page-1)*limit, func(v MemberView) { out.Members = append(out.Members, v) })
+	out := MembersResult{Page: page, Limit: limit}
+	out.Members, err = p.memberViews(ctx, where, order, limit, (page-1)*limit)
 	if err != nil {
 		return MembersResult{}, err
 	}

@@ -3239,6 +3239,9 @@
       },
       "organization.MemberView": {
         "properties": {
+          "email": {
+            "type": "string"
+          },
           "fields": {
             "additionalProperties": {},
             "type": "object"

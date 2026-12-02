@@ -1,11 +1,13 @@
 package organization
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/sqlb"
 )
 
@@ -226,4 +228,47 @@ func escapeGlob(s string) string {
 		b.WriteRune(r)
 	}
 	return b.String()
+}
+
+// withEmails fills Email of every view in members (MemberEmails) from one
+// query over their email identities: the primary one, else the earliest
+// created, so a member whose only address is unverified still shows it, and
+// one with no email identity keeps "". The same rule as the admin plugin's
+// user list, whatever the page size one query.
+func (p *Plugin) withEmails(ctx context.Context, members []MemberView) error {
+	if len(members) == 0 {
+		return nil
+	}
+	ids := make([]string, len(members))
+	for i, m := range members {
+		ids[i] = m.User.ID
+	}
+	type pick struct {
+		value   string
+		primary bool
+		created time.Time
+	}
+	best := map[string]pick{}
+	var (
+		userID, value string
+		primary       bool
+		created       time.Time
+	)
+	q := p.core.Select().Columns(sqlb.Bind(auth.IdentityUserID, &userID), sqlb.Bind(auth.IdentityValue, &value),
+		sqlb.Bind(auth.IdentityIsPrimary, &primary), sqlb.Bind(auth.IdentityCreatedAt, &created)).
+		From(auth.TableIdentity).Where(sqlb.Eq(auth.IdentityKind, email.KindEmail), sqlb.In(auth.IdentityUserID, ids...))
+	err := p.core.Each(ctx, q, func() error {
+		cur, ok := best[userID]
+		if !ok || (primary && !cur.primary) || (primary == cur.primary && created.Before(cur.created)) {
+			best[userID] = pick{value: value, primary: primary, created: created}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for i := range members {
+		members[i].Email = best[members[i].User.ID].value
+	}
+	return nil
 }

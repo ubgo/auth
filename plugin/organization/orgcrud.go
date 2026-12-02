@@ -103,11 +103,9 @@ func (p *Plugin) doGetFull(ctx context.Context, c *auth.Call, in GetRequest) (Fu
 	if limit <= 0 {
 		limit = DefaultMembersPage
 	}
-	out := FullOrg{Org: o, Members: []MemberView{}, Invitations: []Invitation{}}
+	out := FullOrg{Org: o, Invitations: []Invitation{}}
 	order := []sqlb.OrderTerm{sqlb.OrderBy(MemberJoinedAt, sqlb.SortAsc), sqlb.OrderBy(MemberUserID, sqlb.SortAsc)}
-	err = p.eachMember(ctx, []sqlb.Predicate{sqlb.Eq(MemberOrgID, o.ID)}, order, min(limit, MaxMembersPage), 0, func(v MemberView) {
-		out.Members = append(out.Members, v)
-	})
+	out.Members, err = p.memberViews(ctx, []sqlb.Predicate{sqlb.Eq(MemberOrgID, o.ID)}, order, min(limit, MaxMembersPage), 0)
 	if err != nil {
 		return FullOrg{}, err
 	}
