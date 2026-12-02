@@ -147,6 +147,22 @@ AUTH_SESSION_IDLE=7d ./myapp auth info; echo "exit $?"
 exit 1
 ```
 
+A rollback is the other way round: the deploy job migrated with a newer release, its check failed, and this release is started again on that database. The schema is not behind, so the server starts, and it says which ledger rows it does not know. Played here by adding the row a newer core would have written:
+
+```sh
+sqlite3 cli.db "INSERT INTO auth_migrations (owner, name, checksum, applied_at) VALUES ('core', '0099_future', 'x', '2027-01-01 00:00:00')"
+go run ./cli 2>&1 | grep -v 'config AUTH_'
+go run ./cli auth migrate status 2>/dev/null | tail -1
+```
+
+```text
+2026/12/02 07:50:15 auth tables are newer than this release: [core/0099_future]
+2026/12/02 07:50:15 listening on http://localhost:8081
+0 pending, 0 changed, 12 total
+```
+
+`auth migrate status` lists only the migrations this release knows, which is why the server asks `a.UnknownMigrations` itself.
+
 ## The code
 
 The whole integration is one function in `main`; any other word, or no argument, starts the server:
@@ -171,11 +187,23 @@ for _, s := range states {
 }
 ```
 
-`main_test.go` runs the command line the way `main` does: the server refusing an empty database, a dry run that applies nothing, migrate twice, status, the SQL print, the usage exit code, the environment read back from `auth info --json` (and the error for a malformed duration), and a sweep from an instance whose clock is two months later that deletes the expired session a sign-up created.
+After that check it reports a ledger a newer release wrote, and keeps serving; an app that must not run on a newer schema returns an error there instead:
+
+```go
+newer, err := a.UnknownMigrations(ctx)
+if err != nil {
+	return nil, err
+}
+if len(newer) > 0 {
+	log.Printf("auth tables are newer than this release: %v", newer)
+}
+```
+
+`TestCLI_ReportsMigrationsOfANewerRelease` plays that rollback. `main_test.go` runs the command line the way `main` does: the server refusing an empty database, a dry run that applies nothing, migrate twice, status, the SQL print, the usage exit code, the environment read back from `auth info --json` (and the error for a malformed duration), and a sweep from an instance whose clock is two months later that deletes the expired session a sign-up created.
 
 ## What this used
 
 - [`authcli`](https://pkg.go.dev/github.com/ubgo/auth/authcli): `Main`, `ExitOK`, `ExitFailed`, `ExitUsage`, and `auth migrate orphans` for tables and columns no plugin owns any more.
-- [`github.com/ubgo/auth`](https://pkg.go.dev/github.com/ubgo/auth): `a.MigrationStatus`, `a.Migrate`, `a.MigrationSQL`, `a.Sweep`, `EnvOptions`, `EnvVars`
+- [`github.com/ubgo/auth`](https://pkg.go.dev/github.com/ubgo/auth): `a.MigrationStatus`, `a.UnknownMigrations`, `a.Migrate`, `a.MigrationSQL`, `a.Sweep`, `EnvOptions`, `EnvVars`
 - [`authcli`](https://pkg.go.dev/github.com/ubgo/auth/authcli) `auth info` and its JSON form, `authcli.Info`
 - Several instances sharing rate limits: [multi-instance](../multi-instance).

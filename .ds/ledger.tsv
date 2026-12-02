@@ -1,4 +1,4 @@
-# docsync ledger format=2 extract=5 repo=auth commit=fcf49bd scanned_at=2026-12-02T07:26:28Z
+# docsync ledger format=2 extract=5 repo=auth commit=9e07299 scanned_at=2026-12-02T07:55:08Z
 id	repo	kind	file	symbol	lines	hash	owner	stability	env	args
 accesstokeniplimit-x4wn8kqt	auth	const	plugin/oauth/clientaccess.go	accessTokenIPLimit	98	624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4	@khanakia	stable		id=accesstokeniplimit-x4wn8kqt owner=@khanakia stability=stable
 accesstokenipwindow-m7qk2xwn	auth	const	plugin/oauth/clientaccess.go	accessTokenIPWindow	100	9a24c52b7c6f8eb74643956369aba5ed0c892980a341c700ccb98ca61a12c23e	@khanakia	stable		id=accesstokenipwindow-m7qk2xwn owner=@khanakia stability=stable
@@ -84,6 +84,9 @@ atlassianprofileurl-w2tk7xqn	auth	const	plugin/oauth/providers.go	AtlassianProfi
 atlassiantokenurl-q9xk3wnt	auth	const	plugin/oauth/providers.go	AtlassianTokenURL	523	23d678280004df8423a11b9b6bc345e8b33f44507652ffb3db0c4f40f282b455	@khanakia	stable		id=atlassiantokenurl-q9xk3wnt owner=@khanakia stability=stable
 attestation-option-r25pk03	auth	func	plugin/passkey/policy.go	Attestation	88	34dcccaf003a11543fa16038746541c6f9b65bc785cea0cd112c29bb90ff22b1	@khanakia	stable		id=attestation-option-r25pk03 owner=@khanakia stability=stable
 audience-rxjspxrf	auth	func	plugin/jwt/jwt.go	Audience	186-188	52f0b0bb7e2beb0f19f3955a25bc94ffe7fd2750621b0b4db082505b12038bd2	@khanakia	stable		id=audience-rxjspxrf owner=@khanakia stability=stable
+auditsignins-accesslog-8m4zc5rj	auth	func	examples/audit-sign-ins/main.go	accessLog	228-240	f0c3eea9bcbc66c156e1ccd2bca75dfd796aca8e1247f233e4a601e0bee750b5	@khanakia	stable		id=auditsignins-accesslog-8m4zc5rj owner=@khanakia stability=stable
+auditsignins-namedeletedaccount-6t2xv8pm	auth	func	examples/audit-sign-ins/main.go	nameDeletedAccount	179-192	2fafd385ccc90c938f5d613c6b1c099750d9eabe5963cffa546f2db72f0e061b	@khanakia	stable		id=auditsignins-namedeletedaccount-6t2xv8pm owner=@khanakia stability=stable
+auditsignins-newaudit-3h7kq9wz	auth	func	examples/audit-sign-ins/main.go	newAudit	142-147	06888cbd53a4b068ec8d66890cf51d02d773167dccd8c49fb59787518ce177d6	@khanakia	stable		id=auditsignins-newaudit-3h7kq9wz owner=@khanakia stability=stable
 auth-hat5p6k4	auth	const	examples/react-demo/web/src/auth.ts	auth	8-11	eaaae29cd9249043ad251434ec9468b8d59eebc87b7868512c10599cb461ccce	@khanakia	stable		id=auth-hat5p6k4 owner=@khanakia stability=stable
 auth-yaqm87ck	auth	const	clients/ts/examples/quickstart.ts	auth	10-13	992ade9e40b5f1ad84632d418a285b36c5a204a878dcf5f9c3bb40179f78ef54	@khanakia	stable		id=auth-yaqm87ck owner=@khanakia stability=stable
 auth0-t8mq2wkn	auth	func	plugin/oauth/providers.go	Auth0	156-158	58a887658b720fa476e70a2c44f52afc9cae022f5230e4973bac42ff4e08904f	@khanakia	stable		id=auth0-t8mq2wkn owner=@khanakia stability=stable
@@ -247,9 +250,10 @@ claims-w22bs5en	auth	func	plugin/jwt/jwt.go	Claims	223-230	874871cc698ee3367635e
 claimsource-p9wd3mxk	auth	func	plugin/jwt/jwt.go	ClaimSource	264-271	68aea9c2e5be6f9f396fabcf46bae8212ebc6bf642c71a5098164a2ac270c25e	@khanakia	stable		id=claimsource-p9wd3mxk owner=@khanakia stability=stable
 clerkorgroles-2w9dx6pb	auth	const	examples/import-orgs/sources.go	clerkOrgRoles	134-137	2db320e5c0850596e25779077c6e191c788ff0bad4fbd1b4b7cf8a6d7e199610		stable		id=clerkorgroles-2w9dx6pb
 cli-adminresult-4wn8pq2k	auth	type	authcli/admin.go	AdminResult	85-95	a7368dc2eec69fe4b01a3ddeca630bf218d9563a8cde06ad2db91bd0a8dbd471	@khanakia	stable		id=cli-adminresult-4wn8pq2k owner=@khanakia stability=stable
-cli-envoptions-9423x8e8	auth	func	examples/cli/main.go	envOptions	170-183	7a33653415b7d835ce19c279d722c84f88606ddb5b13c2e2dc265f9033d29487		stable		id=cli-envoptions-9423x8e8
+cli-envoptions-9423x8e8	auth	func	examples/cli/main.go	envOptions	195-208	7a33653415b7d835ce19c279d722c84f88606ddb5b13c2e2dc265f9033d29487		stable		id=cli-envoptions-9423x8e8
 cli-info-4jrw9p2d	auth	type	authcli/info.go	Info	29-41	4e503882f9ea1547082ea4073275ab2930b1de30497765d12e07594b72163173	@khanakia	stable		id=cli-info-4jrw9p2d owner=@khanakia stability=stable
 cli-login-deviceoauth-example	auth	func	examples/device-oauth-tokens/main.go	cli.login	217-241	9424f6d12faab28ae4b76eae6078471a54b078c745d46adff87819f91aa6e4ed		stable		id=cli-login-deviceoauth-example
+cli-reportnewerschema-6p3wk8zd	auth	func	examples/cli/main.go	reportNewerSchema	155-164	1806e4f63634fb0e2ad95a11108c8e33800e15aed37f4b6537513433f146defd	@khanakia	stable		id=cli-reportnewerschema-6p3wk8zd owner=@khanakia stability=stable
 clientassertion-f2mq9xkn	auth	func	plugin/oauth/assertion.go	ClientAssertion	54-64	001ca691d5e415b5388d8667b0a8bb38ad9efda5e9f3d949aa77475caf1951c3	@khanakia	stable		id=clientassertion-f2mq9xkn owner=@khanakia stability=stable
 clifetch-2wa5e3a3	auth	const	examples/ts-client-bearer/web/cli.ts	cliFetch	65-69	531f121e72ac5a465a92a4c4030deb4328b650da603a0904218c2cfc4daa5f22		stable		id=clifetch-2wa5e3a3
 clock-32ewvc3p	auth	type	examples/plugin-delivery/main_test.go	clock	226-229	bcdda431e3c2b1881b18eebe386e9e945f6735b9aa33359a8da71f29962289aa		stable		id=clock-32ewvc3p
@@ -322,7 +326,7 @@ colremaining-k8sv4czq	auth	const	plugin/apikey/limits.go	ColRemaining	40	ebcbc51
 colscopes-nuk5dts4	auth	const	plugin/apikey/apikey.go	ColScopes	64	a1797ec5ecfd6437cb5e87e3c6a3654ad9f377381f9c113128237b767ea4aca8	@khanakia	stable		id=colscopes-nuk5dts4 owner=@khanakia stability=stable
 colupdatedat-u7cy4rbn	auth	const	plugin/apikey/config.go	ColUpdatedAt	366	d3e2cef34b0f6158c4600e1927736f8391260ca4234626b592aafecf82b927ac	@khanakia	stable		id=colupdatedat-u7cy4rbn owner=@khanakia stability=stable
 coluserid-d85t7bwn	auth	const	plugin/apikey/apikey.go	ColUserID	54	d8758050caa458a874d0b043df999983ef57cf79ae41629a114bf2dfeccae904	@khanakia	stable		id=coluserid-d85t7bwn owner=@khanakia stability=stable
-command-5hg2hb73	auth	func	examples/cli/main.go	command	112-117	9befd617fea54ea186f3f2b870d9e5c0d631cc965a0caeeeb89fd4939d05cf7d		stable		id=command-5hg2hb73
+command-5hg2hb73	auth	func	examples/cli/main.go	command	115-120	9befd617fea54ea186f3f2b870d9e5c0d631cc965a0caeeeb89fd4939d05cf7d		stable		id=command-5hg2hb73
 configuration-x4kd8pwz	auth	func	plugin/apikey/config.go	Configuration	113-120	1e9f7e5db37f7f0c54653a82236fa93667da733005f52cba3e617ed11b07f34d	@khanakia	stable		id=configuration-x4kd8pwz owner=@khanakia stability=stable
 consentpagehtml-oauthprovider-example	auth	const	examples/oauth-provider/main.go	consentPageHTML	385-405	93cb4ab24770a43f3ddce06f3c4ecb601522a0071939ad8625561db8e2749654		stable		id=consentpagehtml-oauthprovider-example
 cookiename-xgdjargz	auth	const	authhttp/authhttp.go	CookieName	39	f8c87ec5f803a1d40f9f0e22739676ccff4d428d060eb224bfd5d8a8eba4ed29	@khanakia	stable		id=cookiename-xgdjargz owner=@khanakia stability=stable
@@ -1003,6 +1007,9 @@ jwtkeys-newverifier-m3k8vq2t	auth	func	examples/jwt-keys/main.go	newVerifier	213
 jwtsession-newauth-v7kx3pw9	auth	func	examples/jwt-session/main.go	newAuth	139-150	9fd615b3a36012f40c18365fa021bceee32e473c0fcb7ff06c42e81aef7afabf		stable		id=jwtsession-newauth-v7kx3pw9
 jwtsession-newjwt-4hq8mz2c	auth	func	examples/jwt-session/main.go	newJWT	127-133	48d9cdbfe55702f949f0301cf545a4c4244ea907709f598e4a8b228ac235938b		stable		id=jwtsession-newjwt-4hq8mz2c
 jwtsession-newverifier-2nd6tq8r	auth	func	examples/jwt-session/main.go	newVerifier	167-169	233f5a3cf417de156b5910010ceed66559e6f4b18fb49e6ad5d22a4a0abeaaa8		stable		id=jwtsession-newverifier-2nd6tq8r
+jwtsignonly-newjwt-7k2mq9xd	auth	func	examples/jwt-sign-only/main.go	newJWT	123-129	3c8f2cfbacaa0c8f8d97571a5d25ebcd81f29ebc4c72b153722732ca023415d0	@khanakia	stable		id=jwtsignonly-newjwt-7k2mq9xd owner=@khanakia stability=stable
+jwtsignonly-newverifier-9x5vt2hm	auth	func	examples/jwt-sign-only/main.go	newVerifier	217-223	9705635a0704a048ce6d3c46be2b629ea550ae928dda9bf57ae5826436cd76a5	@khanakia	stable		id=jwtsignonly-newverifier-9x5vt2hm owner=@khanakia stability=stable
+jwtsignonly-signexporttoken-4w8nz3qk	auth	func	examples/jwt-sign-only/main.go	signExportToken	176-182	371d2ed75bc93661bf610b335b35ae2e7f4aafa51ab1bcbee3334b424aa38905	@khanakia	stable		id=jwtsignonly-signexporttoken-4w8nz3qk owner=@khanakia stability=stable
 jwttemplates-newjwt-r5mk8wqz	auth	func	examples/jwt-templates/main.go	newJWT	159-181	06eab042b4d58b573ebd8c4e2ceb022962ff9d024536bd71a64d36f715c8e3e3		stable		id=jwttemplates-newjwt-r5mk8wqz
 kakao-k7nq4xwt	auth	func	plugin/oauth/providers.go	Kakao	656-662	8d7d24e1b9ee8087adb5d4774eebd069ae75b89e0662076dd85f45220d6d7d21	@khanakia	stable		id=kakao-k7nq4xwt owner=@khanakia stability=stable
 kakaoauthurl-x4wq7knt	auth	const	plugin/oauth/providers.go	KakaoAuthURL	644	6972c56d05e03abfc90cd43c91ebd49b8c1a3fdaebec2f4fe45899c67e9fa18b	@khanakia	stable		id=kakaoauthurl-x4wq7knt owner=@khanakia stability=stable
@@ -1077,7 +1084,7 @@ mailbox-lasttoken-wm6rku45	auth	func	examples/quickstart/main_test.go	mailbox.la
 mailer-2eb6h2qx	auth	type	plugin/email/email.go	Mailer	275-277	33e86c137a78e1c447b20d927cfc49af61d6773447ff4883337b23239c77e93d		stable		id=mailer-2eb6h2qx
 mailtemplates-6y8uywp9	auth	func	examples/organizations/main.go	mailTemplates	126-131	549868ff8769fcdf8d2cfb0948d08458558de44cd4054d5f634c4f82de9f8b98	@khanakia	stable		id=mailtemplates-6y8uywp9 owner=@khanakia stability=stable
 main-7mrnbhrx	auth	func	examples/quickstart/main.go	main	73-92	219834a516b615ae54d2e8f6a862860e433d443f9df8b46e2cca19f21a23731a		stable		id=main-7mrnbhrx
-main-p5jr79xp	auth	func	examples/cli/main.go	main	81-106	dd82f92525b8f96001867eed07253791cee6879746f3c349d8e85148d0e46e70		stable		id=main-p5jr79xp
+main-p5jr79xp	auth	func	examples/cli/main.go	main	81-109	34e5f01f5a56a1f88d987b7e9af8c46a0ee090c9d0f10ab3bd754b4bb4797ec7		stable		id=main-p5jr79xp
 main-tduqyp9t	auth	func	authcli/authcli.go	Main	125-127	87ca14452fbb102c1767ce725246a6c39c56252f175c652a9f827c25a9083d87		stable		id=main-tduqyp9t
 maintain-j4krxy46	auth	func	examples/webhooks/main.go	maintain	159-172	c1c8c97e65338f4ff40cad81f4f72516c00f99f6fc872a01287a4510e8051163		stable		id=maintain-j4krxy46
 mainwithstdin-6kp3rq2w	auth	func	authcli/authcli.go	MainWithStdin	136-197	eb847061ee4ecc1baae856a0782ad39982c5f3d5515c3ffcc608bf92ef55979a	@khanakia	stable		id=mainwithstdin-6kp3rq2w owner=@khanakia stability=stable
@@ -1119,6 +1126,9 @@ maxstatelessreadinterval-7wm2pq4x	auth	const	stateless.go	MaxStatelessReadInterv
 maxtokenrotationgrace-9vk2nq7t	auth	const	tokenrotation.go	MaxTokenRotationGrace	26	31a761dfd6f573b74bee5c28a289d3a9754dcda6666409024a1f1d29812b3382	@khanakia	stable		id=maxtokenrotationgrace-9vk2nq7t owner=@khanakia stability=stable
 maxtrusteddeviceage-8gw3rz6p	auth	const	plugin/twofactor/devices.go	MaxTrustedDeviceAge	85	86a96a42b30f9d9b444dd8d1056f58b5fe4c65bf00626417777a20c8bc5617e0	@khanakia	stable		id=maxtrusteddeviceage-8gw3rz6p owner=@khanakia stability=stable
 maxttl-n53tvy7p	auth	const	plugin/jwt/jwt.go	MaxTTL	43	25084e9a556a8c85b57c536bf2cf626ce1f1908b33775831491c44ff151253a2	@khanakia	stable		id=maxttl-n53tvy7p owner=@khanakia stability=stable
+mcpaccessrules-deny-2v7kz9qm	auth	func	examples/mcp-access-rules/main.go	app.deny	357-374	c85dbb84bad556c751b3de1b2e9a3b38c76f9922abb3ddc4ffa48ea5de3f7d46	@khanakia	stable		id=mcpaccessrules-deny-2v7kz9qm owner=@khanakia stability=stable
+mcpaccessrules-refusals-8h4xn6wt	auth	func	examples/mcp-access-rules/main.go	app.refusals	398-417	f2d987bb19611eabe5acfa3a60d74259288d66445d49cfe774d1c0feb4cc37c6	@khanakia	stable		id=mcpaccessrules-refusals-8h4xn6wt owner=@khanakia stability=stable
+mcpaccessrules-resourcerule-5n8wq3xk	auth	func	examples/mcp-access-rules/main.go	app.resourceRule	195-197	bfd78765007fc099d4521eb859a22750773b6af03e0f2e415ffa839b05c93e68	@khanakia	stable		id=mcpaccessrules-resourcerule-5n8wq3xk owner=@khanakia stability=stable
 mcpserver-oauthprovider-example	auth	func	examples/oauth-provider/main.go	mcpServer	426-434	022448b2c10689e257da3a1591f8dbabdca0c73af80cfe8b8eaa21c30c892255		stable		id=mcpserver-oauthprovider-example
 me-2nq9wk4p	auth	func	examples/session-data/main.go	me	160-180	b0cf220adc7e99348d932bcdd33fb3bc391f709396f059155a89959a562bd4e3		stable		id=me-2nq9wk4p
 me-37fywwmb	auth	func	examples/gin/main.go	me	127-130	91453f425c6bb5c7dfdf890d0e30e254a1b08fec9f1030b2c42def3a820180e3		stable		id=me-37fywwmb
@@ -1473,6 +1483,8 @@ options-fetch-3wn8kq2v	auth	const	clients/ts/examples/options.ts	auth	48-63	0982
 options-generic-2kw7qn4x	auth	func	clients/ts/examples/options.ts	signInAs	92-95	de343ba37ff133096c4c9c0d4099add9183c6ff7b875f0dde6029be995ff073c	@khanakia	stable		id=options-generic-2kw7qn4x owner=@khanakia stability=stable
 options-signal-8mw4kx3q	auth	func	clients/ts/examples/options.ts	signInWithin	77-86	cf55267560aaf270de3493e930b2acfcee386d13a80c0eb280bf1de98c2164ad	@khanakia	stable		id=options-signal-8mw4kx3q owner=@khanakia stability=stable
 options-stubfetch-7kq3wn5x	auth	func	clients/ts/examples/options.ts	stubFetch	20-34	9e275a671f9adafadaa953ea5fe3ad51ed03a14ea2f3b7ba84b5492476add470	@khanakia	stable		id=options-stubfetch-7kq3wn5x owner=@khanakia stability=stable
+orgadminscreen-neworganizations-4q7mx2vk	auth	func	examples/org-admin-screen/main.go	newOrganizations	113-115	7967e7fffb8e3272acb644912a0a5315462c3032164791d7c432c865acf2a300	@khanakia	stable		id=orgadminscreen-neworganizations-4q7mx2vk owner=@khanakia stability=stable
+orgadminscreen-people-9k3wz6tn	auth	func	examples/org-admin-screen/main.go	people	197-219	29576a9aa2c7ccd9eb8954d43aa763b57e7a0f188ec97b586a36105f8ca2d9f1	@khanakia	stable		id=orgadminscreen-people-9k3wz6tn owner=@khanakia stability=stable
 organization-stale-ms-469j2v33	auth	const	clients/react/src/organization.ts	ORGANIZATION_STALE_MS	44	af336673280ce1e644d36fdca7618850da4652abf7f84fbb2afb3be48489301c	@khanakia	stable		id=organization-stale-ms-469j2v33 owner=@khanakia stability=stable
 organizationactions-pmrrj2p2	auth	type	clients/react/src/organization.ts	OrganizationActions	156-191	d53f49986f406f7895953f7299413e60524cb8e01fdfabc8edbcd045d63ffcbe	@khanakia	stable		id=organizationactions-pmrrj2p2 owner=@khanakia stability=stable
 organizationowned-b8rn3vqd	auth	func	plugin/apikey/org.go	OrganizationOwned	90	507097d0d7e4086b0f59b00b91864d94354bb0efea0b7ab109f7367c7a0cc9dc	@khanakia	stable		id=organizationowned-b8rn3vqd owner=@khanakia stability=stable
@@ -1750,7 +1762,7 @@ remotemaxage-t9hr4nxb	auth	const	plugin/jwt/remote.go	RemoteMaxAge	26	3b096e27d2
 remoteminrefresh-c6vw2kzp	auth	const	plugin/jwt/remote.go	RemoteMinRefresh	21	27e10ae0e44cc5cdd9bbd91b4d9e5bf44f96c86368c93dd74bf1396f4d476ffc	@khanakia	stable		id=remoteminrefresh-c6vw2kzp owner=@khanakia stability=stable
 replaceunverified-3kq7mw8p	auth	func	plugin/email/email.go	ReplaceUnverified	509	9651c31adb5809dbef2052ed97d5036219b91480797d8f602bc38d62d0778073	@khanakia	stable		id=replaceunverified-3kq7mw8p owner=@khanakia stability=stable
 requireemail-6wq3nk8v	auth	func	plugin/oauth/oauth.go	RequireEmail	904	c7766201ce596389bd0aaac81d5a77373978cabf23f8dc3c7274607b897461f2	@khanakia	stable		id=requireemail-6wq3nk8v owner=@khanakia stability=stable
-requiremigrated-nmbrfr8y	auth	func	examples/cli/main.go	requireMigrated	128-139	c6bc69a75cd13c075678fcfe9cd5d37bd0e1dfe2394d5a5c574108d9599a6053		stable		id=requiremigrated-nmbrfr8y
+requiremigrated-nmbrfr8y	auth	func	examples/cli/main.go	requireMigrated	131-142	c6bc69a75cd13c075678fcfe9cd5d37bd0e1dfe2394d5a5c574108d9599a6053		stable		id=requiremigrated-nmbrfr8y
 requirescope-4aee4fww	auth	func	authhttp/authhttp.go	RequireScope	1944-1954	8904ced1e6cc4a5c4a93921d910b39c7182cabe66f8a9636370ddf48a1a91efb	@khanakia	stable		id=requirescope-4aee4fww owner=@khanakia stability=stable
 resendlimit-e86bngax	auth	const	plugin/email/email.go	resendLimit	223	4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce	@khanakia	stable		id=resendlimit-e86bngax owner=@khanakia stability=stable
 resendwindow-h6y5x7v2	auth	const	plugin/email/email.go	resendWindow	225	c4254fcf2ff9205b954fc694bd0d836a895be0cf7675178a13cc1537a32fb9a7	@khanakia	stable		id=resendwindow-h6y5x7v2 owner=@khanakia stability=stable

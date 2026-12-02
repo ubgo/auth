@@ -125,12 +125,26 @@ Check: `a.MigrationStatus(ctx)` lists every migration with `Applied` and `Change
 
 `Migrate` skips ledger rows it was not given and says nothing, so an app moved back to its previous release after a failed upgrade cannot tell that the database holds changes its code was never written for. [`a.UnknownMigrations(ctx)`](ds:block?id=core-unknownmigrations-fd9xwjf6) returns those rows as `owner/name`, sorted, and changes nothing (no lock; a missing ledger table is an empty list, not a table created). Only rows of the core and of the plugins configured now are judged; the core's optional migrations (the database rate limit store, the delivery outbox) count as known whether or not they are on, and migrations derived from configuration (identity indexes, column extensions) are never judged, so a change of configuration is never taken for a newer release. An app that runs its older release on a newer database on purpose, because every change only adds, uses it to report what the newer release added and to leave such a ledger alone instead of calling `Migrate`.
 
+The cli example calls it at start, after it has refused a schema that is behind, and keeps serving:
+
+<!-- ds:block id=cli-reportnewerschema-6p3wk8zd -->
+**reportNewerSchema** · [`examples/cli/main.go:155-164`](../../examples/cli/main.go#L155-L164)
+
 ```go
-newer, err := a.UnknownMigrations(ctx)
-if len(newer) > 0 {
-	log.Printf("auth tables are newer than this release: %v", newer)
+func reportNewerSchema(ctx context.Context, a *auth.Auth) ([]string, error) {
+	newer, err := a.UnknownMigrations(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(newer) > 0 {
+		log.Printf("auth tables are newer than this release: %v", newer)
+	}
+	return newer, nil
 }
 ```
+<!-- /ds:block hash=1806e4 -->
+
+Check: `TestCLI_ReportsMigrationsOfANewerRelease` in [examples/cli](../../examples/cli) adds a ledger row a newer core would have written: the server may still start, the call returns `core/0099_future`, and `auth migrate` has nothing to apply. `TestUnknownMigrations_NamesWhatANewerReleaseWrote` in the integration suite pins the rules above on every engine.
 
 ## Step 3 — Give the operator the commands
 

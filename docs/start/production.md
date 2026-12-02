@@ -33,7 +33,7 @@ const (
 The [cli example](../../examples/cli/README.md) reads them through a lookup it is handed (`os.LookupEnv` in `main`, a map in its tests) and logs which variables are set, never their values, because `AUTH_SECRET` is one of them. Its `newAuth` appends these options after its own defaults, so a set variable wins and an unset one keeps the default:
 
 <!-- ds:block id=cli-envoptions-9423x8e8 -->
-**envOptions** · [`examples/cli/main.go:170-183`](../../examples/cli/main.go#L170-L183)
+**envOptions** · [`examples/cli/main.go:195-208`](../../examples/cli/main.go#L195-L208)
 
 ```go
 func envOptions(lookup func(string) (string, bool)) ([]auth.Option, error) {
@@ -182,7 +182,7 @@ Check: start the app with each key variable unset in turn; the ones above warn o
 `a.Migrate` is idempotent and safe for one process. With several instances, let the deploy job run the migrations once and have each server refuse to start against an old schema. `authcli` gives your binary the commands; your `main` routes a word of its choosing to it:
 
 <!-- ds:block id=command-5hg2hb73 -->
-**command** · [`examples/cli/main.go:112-117`](../../examples/cli/main.go#L112-L117)
+**command** · [`examples/cli/main.go:115-120`](../../examples/cli/main.go#L115-L120)
 
 ```go
 func command(ctx context.Context, a *auth.Auth, args []string, stdout, stderr io.Writer) (code int, handled bool) {
@@ -235,7 +235,7 @@ examples:
 The server then checks the schema before it listens:
 
 <!-- ds:block id=requiremigrated-nmbrfr8y -->
-**requireMigrated** · [`examples/cli/main.go:128-139`](../../examples/cli/main.go#L128-L139)
+**requireMigrated** · [`examples/cli/main.go:131-142`](../../examples/cli/main.go#L131-L142)
 
 ```go
 func requireMigrated(ctx context.Context, a *auth.Auth) error {

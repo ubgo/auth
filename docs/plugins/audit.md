@@ -7,6 +7,7 @@ You will have a log of security events — every sign-in and failed sign-in, eve
 - An app with sign-in, as in [your first app](../start/first-app.md). The audit plugin needs no other plugin; with the [admin plugin](admin.md) registered, admins can read the log over HTTP.
 - The example is [`examples/admin-ops`](../../examples/admin-ops): the admin plugin and the audit plugin on the quick start. `go run ./admin-ops` in `examples/` serves it on `localhost:8081`; `go test ./admin-ops` runs the flow below.
 - A second example, [`examples/audit-history`](../../examples/audit-history), is the one Steps 3 and 4 copy from: a user's own history at `my-events`, an event type of the app's own with `audit.Types`, a Go query behind an app page, and the log kept in a sink that implements `Querier`. `go run ./audit-history` (or `-memory` for the sink) serves it on `localhost:8081`.
+- A third, [`examples/audit-sign-ins`](../../examples/audit-sign-ins), is an internal tool whose people are added by an administrator: every sign-in recorded with the refused ones, a deleted account named in its row by a hook, and an access log paged by position (Step 3). `go run ./audit-sign-ins` needs no provider account.
 - What is recorded: every `Mutation` operation, successful or refused. An event's kind is the operation's permanent id (`password.sign-in`, `core.sign-out`, `admin.ban`), the one vocabulary every transport and rate rule already uses, so an operation a plugin adds tomorrow is in the log the day it ships, and there is no second list of "security events" to keep in step. Queries (reading a session, listing users) are not recorded unless you ask. A call over a rate rule's limit is recorded as well, whatever the rule's action did with it ([rate-limit actions](../concepts/rate-limits.md#step-5--choose-what-a-rule-does-over-its-limit)): type `rate_limit_exceeded`, code `rate.blocked`, `rate.logged`, `rate.challenged` or `rate.challenge_passed`, one row per rule window so a flood writes one.
 - Every event carries a `severity` (`info`, `warn` or `alert`), decided when it is recorded: a failure or a blocked or challenged rate-limit call is `warn`, an administrator banning, deleting, impersonating or setting the password of another user is `alert`, the rest is `info`. Step 5 shows how to change that and how to keep personal data out of the rows.
 - What is not recorded: inputs and outputs. An event says who, what, whom and how it ended — never a password, a token or a response body.
@@ -61,6 +62,37 @@ Two queries, because they ask two different questions:
 
 Every [event](ds:block?id=event-e2abuzg7) also carries the operation, its plugin, the transport (`http` or `go`), the session, the IP and user agent, `impersonatorId` when the call was made while impersonating, its `severity` (Step 5), its `type` (Step 4), `orgId` when the request named an organization, and `clientId` and `resources` when an OAuth provider refused a person access (`oauthprovider.ClientAccess` or `AccessRule`): the client, the resources the token was asked for, and the person as `subjectId` at the token endpoint, where nobody is signed in.
 
+The mcp-access-rules example reads those two fields to tell its operator who was refused which MCP server. The provider annotates the call ([`auth.AnnotationClient`](ds:block?id=core-annotationclient-6h3vp8qz), [`auth.AnnotationResources`](ds:block?id=core-annotationresources-2n7cw5ry) and, for the person, [`auth.AnnotationSubject`](ds:block?id=core-annotationsubject-9t4kx2mw)); the audit plugin stores what it finds, and a `Redactor` cannot change the two fields:
+
+<!-- ds:block id=mcpaccessrules-refusals-8h4xn6wt -->
+**app.refusals** · [`examples/mcp-access-rules/main.go:398-417`](../../examples/mcp-access-rules/main.go#L398-L417)
+
+```go
+func (a *app) refusals(ctx context.Context) ([]refusal, error) {
+	var out []refusal
+	for _, op := range refusedOps {
+		pg, err := a.audit.Events(ctx, audit.Query{Op: op})
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range pg.Events {
+			if e.OK || e.ClientID == "" {
+				continue
+			}
+			out = append(out, refusal{
+				At: e.At, Person: a.addressOf(ctx, cmp.Or(e.SubjectID, e.ActorID)),
+				ClientID: e.ClientID, Resources: e.Resources, Code: e.Code,
+			})
+		}
+	}
+	slices.SortStableFunc(out, func(x, y refusal) int { return y.At.Compare(x.At) })
+	return out, nil
+}
+```
+<!-- /ds:block hash=f2d987 -->
+
+Check: `TestAccessRule_RefusalsNameTheClientTheResourceAndThePerson` in [examples/mcp-access-rules](../../examples/mcp-access-rules) takes Alice off a server's list while her client holds a code: the refused exchange's row names her client, the server and her, with nobody signed in. `TestOAuthProvider_AccessRuleAudit` pins every route.
+
 Check: a successful sign-in has `actorId` set to the user who signed in — the plugin reads it from the session the operation issued, so it works for every sign-in method without knowing any of them.
 
 ## Step 3 — Decide what is recorded
@@ -78,7 +110,71 @@ Successes are written inside the operation's own transaction: there is no sign-i
 | Events in your SIEM, queue or file instead of the table | `audit.To(sink)` with a [`Sink`](ds:block?id=sink-rqqc3xs7); the plugin then declares no table, and a sink that cannot record a **success** refuses the operation, so an app that cannot record a sign-in does not grant it |
 | Reads (`Events`, my-events, the admin route) served from that sink | Implement [`Querier`](ds:block?id=querier-h7c2m5qe) (`Events(ctx, audit.Query) (audit.Page, error)`) on the sink; without it every read answers `501 audit.no_query_backend` rather than an empty page |
 
+The audit-sign-ins example is an internal tool whose people are added by an administrator and sign in through the company's identity provider, with sign-up closed. Its operators ask who was turned away, and why. A provider's callback is a read, so without `AllSignIns` the refusal of someone nobody added leaves no row:
+
+<!-- ds:block id=auditsignins-newaudit-3h7kq9wz -->
+**newAudit** · [`examples/audit-sign-ins/main.go:142-147`](../../examples/audit-sign-ins/main.go#L142-L147)
+
+```go
+func newAudit() *audit.Plugin {
+	return audit.New(
+		audit.AllSignIns(),
+		audit.Types(map[auth.EndpointID]audit.EventType{auth.EndpointDeleteAccount: audit.TypeUserDeleted}),
+	)
+}
+```
+<!-- /ds:block hash=06888c -->
+
+They also ask which account was deleted, once it is gone: the row of the deletion carries the user's id, which then names nobody. A data hook holds only the context, so it annotates the running operation with `auth.Annotate`, and the row keeps the address:
+
+<!-- ds:block id=auditsignins-namedeletedaccount-6t2xv8pm -->
+**nameDeletedAccount** · [`examples/audit-sign-ins/main.go:179-192`](../../examples/audit-sign-ins/main.go#L179-L192)
+
+```go
+func nameDeletedAccount(core func() *auth.Auth) auth.DataHooks {
+	return auth.DataHooks{User: auth.TableHooks[auth.User]{
+		BeforeDelete: func(ctx context.Context, _ sqlb.DBTX, u *auth.User) error {
+			ids, err := core().VerifiedIdentities(ctx, u.ID, email.KindEmail)
+			if err != nil {
+				return err
+			}
+			if len(ids) > 0 {
+				auth.Annotate(ctx, auth.AnnotationIdentifier, ids[0].Value)
+			}
+			return nil
+		},
+	}}
+}
+```
+<!-- /ds:block hash=2fafd3 -->
+
+Check: `TestAccessLog_NamesWhoWasTurnedAwayAndWhoWasDeleted` in [examples/audit-sign-ins](../../examples/audit-sign-ins) reads four rows: Alice's and Bob's sign-ins, Mallory's refusal with `oauth.sign_up_disabled` and her address, and Bob's deletion with his address after his account is gone.
+
 From Go, [`Events`](ds:block?id=plugin-events-sdaxtcer) reads the table (or the sink's `Querier` under `audit.To`) with no authorization of its own: `au.Events(ctx, audit.Query{UserID: id})` is "everything about this user", as actor or subject; `Op` narrows to one operation, `OrgID` to one organization, `Type` to one event type, `Severity` to one severity and `MinSeverity` to that severity and above; `Types` to any of several types; `Before` and `BeforeID` page by position (the events older than that one, newest first, the id breaking ties), for a reader that merges the log with a list of its own or must not skip or repeat an event while new ones arrive (Go only: the routes page by number); `Limit` defaults to `auth.WithDefaultPageSize`, else [50](ds:block?id=defaultpagesize-977e4tgv), and is clamped to [200](ds:block?id=maxpagesize-szt46abb).
+
+The same example's access log asks for two event types at once and pages by position, so a sign-in recorded while an operator reads does not shift the pages:
+
+<!-- ds:block id=auditsignins-accesslog-8m4zc5rj -->
+**accessLog** · [`examples/audit-sign-ins/main.go:228-240`](../../examples/audit-sign-ins/main.go#L228-L240)
+
+```go
+func accessLog(ctx context.Context, au *audit.Plugin, after cursor) ([]audit.Event, cursor, error) {
+	pg, err := au.Events(ctx, audit.Query{
+		Types:    accessLogTypes,
+		Before:   after.At,
+		BeforeID: after.ID,
+		Limit:    pageSize,
+	})
+	if err != nil || len(pg.Events) == 0 {
+		return nil, cursor{}, err
+	}
+	last := pg.Events[len(pg.Events)-1]
+	return pg.Events, cursor{At: last.At, ID: last.ID}, nil
+}
+```
+<!-- /ds:block hash=f0c3ee -->
+
+Check: `TestAccessLog_APageIsNotShiftedByNewEvents` reads a page, records another sign-in, and reads the next page from the first one's last event: nothing is repeated, where page 2 by number would repeat that event.
 
 The audit-history example's sink keeps events in the process, which shows the shape a sink for a log service or a SIEM takes; it is not one, since a restart loses every event. `Record` is the write side:
 
