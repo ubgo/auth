@@ -2843,6 +2843,39 @@
         ],
         "type": "object"
       },
+      "organization.AddByAddressRequest": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "orgId": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "role"
+        ],
+        "type": "object"
+      },
+      "organization.AddByAddressResult": {
+        "properties": {
+          "created": {
+            "type": "boolean"
+          },
+          "member": {
+            "$ref": "#/components/schemas/organization.MemberView"
+          }
+        },
+        "required": [
+          "member",
+          "created"
+        ],
+        "type": "object"
+      },
       "organization.AddDomainRequest": {
         "properties": {
           "domain": {
@@ -2860,6 +2893,48 @@
         },
         "required": [
           "domain"
+        ],
+        "type": "object"
+      },
+      "organization.AllowedActions": {
+        "properties": {
+          "locked": {
+            "type": "string"
+          },
+          "removable": {
+            "type": "boolean"
+          },
+          "roleChoices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "roleChoices",
+          "removable"
+        ],
+        "type": "object"
+      },
+      "organization.CallerActions": {
+        "properties": {
+          "addRoles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "inviteRoles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "inviteRoles",
+          "addRoles"
         ],
         "type": "object"
       },
@@ -2938,6 +3013,23 @@
         ],
         "type": "object"
       },
+      "organization.DeleteResult": {
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "usersDeleted": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "type": "object"
+      },
       "organization.DomainRequest": {
         "properties": {
           "domainId": {
@@ -2996,6 +3088,16 @@
       },
       "organization.FullOrg": {
         "properties": {
+          "caller": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/organization.CallerActions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -3245,6 +3347,16 @@
       },
       "organization.MemberView": {
         "properties": {
+          "actions": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/organization.AllowedActions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "email": {
             "type": "string"
           },
@@ -3272,6 +3384,16 @@
       },
       "organization.MembersResult": {
         "properties": {
+          "caller": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/organization.CallerActions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "limit": {
             "type": "integer"
           },
@@ -3602,6 +3724,20 @@
         },
         "required": [
           "success"
+        ],
+        "type": "object"
+      },
+      "organization.RemoveResult": {
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "userDeleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
         ],
         "type": "object"
       },
@@ -11171,6 +11307,56 @@
         ]
       }
     },
+    "/auth/organization/add-member": {
+      "post": {
+        "description": "Needs a valid session (cookie or bearer token). While the session has tasks pending (GET /session lists them), only the operations those tasks allow run; any other answers 403 auth.session_task_pending.",
+        "operationId": "organization.add-member",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/organization.AddByAddressRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/organization.AddByAddressResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused or failed; the status is the code's own."
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "organization.add-member (signed_in)",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
     "/auth/organization/add-team-member": {
       "post": {
         "description": "Needs a valid session (cookie or bearer token). While the session has tasks pending (GET /session lists them), only the operations those tasks allow run; any other answers 403 auth.session_task_pending.",
@@ -11540,7 +11726,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/auth.Done"
+                  "$ref": "#/components/schemas/organization.DeleteResult"
                 }
               }
             },
@@ -12870,7 +13056,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/auth.Done"
+                  "$ref": "#/components/schemas/organization.RemoveResult"
                 }
               }
             },

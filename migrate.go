@@ -93,6 +93,9 @@ func (a *Auth) Migrations() ([]Migration, error) {
 	if a.outbox != nil {
 		out = append(out, a.outboxMigration(engine))
 	}
+	if a.sweepSchedule {
+		out = append(out, a.sweepRunMigration(engine))
+	}
 	for _, p := range a.plugins {
 		if prov, ok := p.(IdentifierProvider); ok {
 			for _, k := range prov.Identifiers() {
@@ -342,23 +345,30 @@ func readLedger(ctx context.Context, conn *sql.Conn, t SQLTypes, ledger string) 
 // already decided when it runs, and both engines end the lock with the
 // database session it belongs to at the latest.
 func lockMigrations(ctx context.Context, conn *sql.Conn, engine string) (func(), error) {
+	return lockNamed(ctx, conn, engine, migrationLockName, migrationLockKey, "migration")
+}
+
+// lockNamed takes the cross-process lock called name (key on Postgres) on
+// conn and returns its release: the mechanism Migrate and SweepIfDue share,
+// each under its own name. what words the errors.
+func lockNamed(ctx context.Context, conn *sql.Conn, engine, name string, key int64, what string) (func(), error) {
 	switch engine {
 	case EnginePostgres:
-		if _, err := conn.ExecContext(ctx, "SELECT pg_advisory_lock($1)", migrationLockKey); err != nil {
-			return nil, fmt.Errorf("auth: take migration lock: %w", err)
+		if _, err := conn.ExecContext(ctx, "SELECT pg_advisory_lock($1)", key); err != nil {
+			return nil, fmt.Errorf("auth: take %s lock: %w", what, err)
 		}
 		return func() {
-			_, _ = conn.ExecContext(context.Background(), "SELECT pg_advisory_unlock($1)", migrationLockKey)
+			_, _ = conn.ExecContext(context.Background(), "SELECT pg_advisory_unlock($1)", key)
 		}, nil
 	case EngineMySQL:
 		var got sql.NullInt64
-		if err := conn.QueryRowContext(ctx, "SELECT GET_LOCK(?, ?)", migrationLockName, mysqlLockTimeoutSeconds).Scan(&got); err != nil {
-			return nil, fmt.Errorf("auth: take migration lock: %w", err)
+		if err := conn.QueryRowContext(ctx, "SELECT GET_LOCK(?, ?)", name, mysqlLockTimeoutSeconds).Scan(&got); err != nil {
+			return nil, fmt.Errorf("auth: take %s lock: %w", what, err)
 		}
 		if !got.Valid || got.Int64 != 1 {
-			return nil, fmt.Errorf("auth: another process holds the migration lock")
+			return nil, fmt.Errorf("auth: another process holds the %s lock", what)
 		}
-		return func() { _, _ = conn.ExecContext(context.Background(), "SELECT RELEASE_LOCK(?)", migrationLockName) }, nil
+		return func() { _, _ = conn.ExecContext(context.Background(), "SELECT RELEASE_LOCK(?)", name) }, nil
 	default:
 		// SQLite, the only other engine Migrations accepts, has one writer at
 		// a time already, and each migration runs in its own transaction, so

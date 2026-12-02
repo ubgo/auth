@@ -41,6 +41,7 @@ const (
 	TypeOrganizationCreated     EventType = "organization_created"
 	TypeOrganizationUpdated     EventType = "organization_updated"
 	TypeOrganizationDeleted     EventType = "organization_deleted"
+	TypeMemberAdded             EventType = "organization_member_added"
 	TypeMemberRemoved           EventType = "organization_member_removed"
 	TypeMemberRoleUpdated       EventType = "organization_member_role_updated"
 	TypeInvitationCreated       EventType = "organization_invitation_created"
@@ -116,7 +117,7 @@ var eventTypes = map[auth.EndpointID]EventType{
 	"email.resend": TypeEmailVerificationSent,
 
 	"organization.create": TypeOrganizationCreated, "organization.update": TypeOrganizationUpdated, "organization.delete": TypeOrganizationDeleted,
-	"organization.remove-member": TypeMemberRemoved, "organization.set-role": TypeMemberRoleUpdated,
+	"organization.add-member": TypeMemberAdded, "organization.remove-member": TypeMemberRemoved, "organization.set-role": TypeMemberRoleUpdated,
 	"organization.invite": TypeInvitationCreated, "organization.accept": TypeInvitationAccepted,
 	"organization.reject": TypeInvitationRejected, "organization.cancel": TypeInvitationCanceled,
 	"organization.create-team": TypeTeamCreated, "organization.update-team": TypeTeamUpdated, "organization.remove-team": TypeTeamDeleted,

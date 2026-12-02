@@ -132,14 +132,16 @@ func (p *Plugin) UpdateFor(ctx context.Context, orgID string, data OrgUpdate) (o
 }
 
 // DeleteFor deletes any organization and every row of it, between the
-// delete hooks.
+// delete hooks. Under UsersNeedMembership the users of its only-members go
+// with it, except the signed-in user of ctx, if any.
 func (p *Plugin) DeleteFor(ctx context.Context, orgID string) error {
 	return p.core.Tx(ctx, func(ctx context.Context, _ *sql.Tx) error {
 		o, err := p.GetFor(ctx, orgID)
 		if err != nil {
 			return err
 		}
-		return p.removeOrg(ctx, o)
+		_, err = p.removeOrg(ctx, o)
+		return err
 	})
 }
 
@@ -161,20 +163,27 @@ func (p *Plugin) SetRoleFor(ctx context.Context, orgID, userID string, role Role
 		if err := p.checkRole(ctx, orgID, role); err != nil {
 			return err
 		}
-		return p.applyRole(ctx, orgID, userID, role, p.creatorRole)
+		theirs, err := p.RoleOf(ctx, orgID, userID)
+		if err != nil {
+			return err
+		}
+		return p.applyRole(ctx, orgID, userID, role, p.creatorRole, theirs)
 	})
 }
 
 // RemoveMemberFor removes a member from any organization, between the member
 // hooks; the last holder of the creator role cannot be removed
-// (ErrLastOwner), so no organization is left without one.
+// (ErrLastOwner), so no organization is left without one. Under
+// UsersNeedMembership the person's user goes with their last membership, as
+// for remove-member.
 func (p *Plugin) RemoveMemberFor(ctx context.Context, orgID, userID string) error {
 	return p.core.Tx(ctx, func(ctx context.Context, _ *sql.Tx) error {
 		theirs, err := p.RoleOf(ctx, orgID, userID)
 		if err != nil {
 			return err
 		}
-		return p.applyRemove(ctx, orgID, userID, theirs)
+		_, err = p.applyRemove(ctx, orgID, userID, theirs)
+		return err
 	})
 }
 

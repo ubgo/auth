@@ -1107,12 +1107,38 @@ export interface OrganizationActiveResult {
   organization?: OrganizationOrg | null;
 }
 
+/** The JSON of Go type organization.AddByAddressRequest. */
+export interface OrganizationAddByAddressRequest {
+  orgId?: string;
+  email: string;
+  role: string;
+}
+
+/** The JSON of Go type organization.AddByAddressResult. */
+export interface OrganizationAddByAddressResult {
+  member: OrganizationMemberView;
+  created: boolean;
+}
+
 /** The JSON of Go type organization.AddDomainRequest. */
 export interface OrganizationAddDomainRequest {
   orgId?: string;
   domain: string;
   enrollmentMode?: string;
   role?: string;
+}
+
+/** The JSON of Go type organization.AllowedActions. */
+export interface OrganizationAllowedActions {
+  roleChoices: string[] | null;
+  removable: boolean;
+  locked?: string;
+}
+
+/** The JSON of Go type organization.CallerActions. */
+export interface OrganizationCallerActions {
+  inviteRoles: string[] | null;
+  addRoles: string[] | null;
 }
 
 /** The JSON of Go type organization.CreateRequest. */
@@ -1138,6 +1164,12 @@ export interface OrganizationCreateTeamRequest {
   orgId?: string;
   name: string;
   fields?: { [key: string]: unknown } | null;
+}
+
+/** The JSON of Go type organization.DeleteResult. */
+export interface OrganizationDeleteResult {
+  ok: boolean;
+  usersDeleted?: string[] | null;
 }
 
 /** The JSON of Go type organization.DomainRequest. */
@@ -1177,6 +1209,7 @@ export interface OrganizationFullOrg {
   members: OrganizationMemberView[] | null;
   invitations: OrganizationInvitation[] | null;
   teams?: OrganizationTeam[] | null;
+  caller?: OrganizationCallerActions | null;
 }
 
 /** The JSON of Go type organization.GetRequest. */
@@ -1256,6 +1289,7 @@ export interface OrganizationMemberView {
   role: string;
   joinedAt: string;
   email?: string;
+  actions?: OrganizationAllowedActions | null;
   fields?: { [key: string]: unknown } | null;
 }
 
@@ -1265,6 +1299,7 @@ export interface OrganizationMembersResult {
   total: number;
   page: number;
   limit: number;
+  caller?: OrganizationCallerActions | null;
 }
 
 /** The JSON of Go type organization.MembershipRequest. */
@@ -1362,6 +1397,12 @@ export interface OrganizationPermissionRequest {
 /** The JSON of Go type organization.PermissionResult. */
 export interface OrganizationPermissionResult {
   success: boolean;
+}
+
+/** The JSON of Go type organization.RemoveResult. */
+export interface OrganizationRemoveResult {
+  ok: boolean;
+  userDeleted?: boolean;
 }
 
 /** The JSON of Go type organization.RequestIDRequest. */
@@ -2488,6 +2529,8 @@ export type OrganizationOps = {
   readonly active: Op<EmptyInput, OrganizationActiveResult>;
   /** `POST /organization/add-domain` (organization.add-domain), requires signed_in. */
   readonly addDomain: Op<OrganizationAddDomainRequest, OrganizationOrgDomain>;
+  /** `POST /organization/add-member` (organization.add-member), requires signed_in. */
+  readonly addMember: Op<OrganizationAddByAddressRequest, OrganizationAddByAddressResult>;
   /** `POST /organization/add-team-member` (organization.add-team-member), requires signed_in. */
   readonly addTeamMember: Op<OrganizationTeamMemberRequest, AuthDone>;
   /** `POST /organization/approve-membership-request` (organization.approve-membership-request), requires signed_in. */
@@ -2503,7 +2546,7 @@ export type OrganizationOps = {
   /** `POST /organization/create-team` (organization.create-team), requires signed_in. */
   readonly createTeam: Op<OrganizationCreateTeamRequest, OrganizationTeam>;
   /** `POST /organization/delete` (organization.delete), requires signed_in. */
-  readonly delete: Op<OrganizationOrgRequest, AuthDone>;
+  readonly delete: Op<OrganizationOrgRequest, OrganizationDeleteResult>;
   /** `POST /organization/delete-role` (organization.delete-role), requires signed_in. */
   readonly deleteRole: Op<OrganizationRoleRequest, AuthDone>;
   /** `GET /organization/domain-suggestions` (organization.domain-suggestions), requires signed_in. */
@@ -2547,7 +2590,7 @@ export type OrganizationOps = {
   /** `POST /organization/remove-domain` (organization.remove-domain), requires signed_in. */
   readonly removeDomain: Op<OrganizationDomainRequest, AuthDone>;
   /** `POST /organization/remove-member` (organization.remove-member), requires signed_in. */
-  readonly removeMember: Op<OrganizationMemberRequest, AuthDone>;
+  readonly removeMember: Op<OrganizationMemberRequest, OrganizationRemoveResult>;
   /** `POST /organization/remove-team` (organization.remove-team), requires signed_in. */
   readonly removeTeam: Op<OrganizationTeamRequest, AuthDone>;
   /** `POST /organization/remove-team-member` (organization.remove-team-member), requires signed_in. */
@@ -2579,6 +2622,7 @@ export function organization(): Plugin<"organization", OrganizationOps> {
     acceptSuggestion: { id: "organization.accept-suggestion", method: "POST", path: "/organization/accept-suggestion" },
     active: { id: "organization.active", method: "GET", path: "/organization/active" },
     addDomain: { id: "organization.add-domain", method: "POST", path: "/organization/add-domain" },
+    addMember: { id: "organization.add-member", method: "POST", path: "/organization/add-member" },
     addTeamMember: { id: "organization.add-team-member", method: "POST", path: "/organization/add-team-member" },
     approveMembershipRequest: { id: "organization.approve-membership-request", method: "POST", path: "/organization/approve-membership-request" },
     cancel: { id: "organization.cancel", method: "POST", path: "/organization/cancel-invitation" },

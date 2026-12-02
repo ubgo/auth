@@ -443,7 +443,7 @@ type Plugin struct {
 	// is what they resolved to at auth.New, nil when the option is off.
 	callbackOrigin string
 	callbackKeep   []string
-	relay          *callbackRelay
+	relay          *Callbacks
 	// replayGuard claims every accepted ID token (WithIDTokenReplayGuard,
 	// else the store guard set at Init); allowReplay is AllowIDTokenReplay,
 	// the only way the check is skipped.

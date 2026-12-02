@@ -1,0 +1,207 @@
+package auth
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"time"
+
+	"github.com/ubgo/sqlb"
+)
+
+// Sweep on a schedule. Sweep itself runs whenever it is called; an app with
+// several processes (two web servers, a worker) wants it to run once a day
+// whichever of them looks first, and to know when it last ran. SweepIfDue is
+// that decision, kept in the database so every process sees the same answer.
+// The library still starts nothing by itself: the app calls SweepIfDue from
+// its own loop or scheduled job, as often as it likes.
+
+// The table SweepIfDue keeps its last run in, and its columns.
+const (
+	TableNameSweepRun = "auth_sweep_run"
+
+	colSweepRunName      = "name"
+	colSweepRunLastRanAt = "last_ran_at"
+	colSweepRunDeleted   = "deleted"
+	colSweepRunCounts    = "counts"
+
+	// sweepRunName is the one row of the table: the library's own sweep.
+	sweepRunName = "sweep"
+	// sweepRunMigrationName names the migration that creates the table.
+	sweepRunMigrationName = "0010_sweep_run"
+	// sweepLockName serializes SweepIfDue across processes, the way
+	// migrationLockName does Migrate, under a name of its own so a sweep
+	// never makes a deployment's Migrate wait.
+	sweepLockName = "ubgo_auth_sweep"
+)
+
+// sweepLockKey is sweepLockName as a Postgres advisory lock key; see
+// migrationLockKey.
+var sweepLockKey = func() int64 {
+	sum := sha256.Sum256([]byte(sweepLockName))
+	return int64(binary.BigEndian.Uint64(sum[:]))
+}()
+
+// TableSweepRun declares the table of SweepIfDue's last run, so an app can
+// rename it (RenameTable) and name it in its own queries. It exists only
+// under WithSweepSchedule.
+var TableSweepRun = sqlb.Table{Name: TableNameSweepRun}
+
+// Typed columns of auth_sweep_run.
+var (
+	sweepRunNameCol   = sqlb.Col[string](TableSweepRun, colSweepRunName)
+	sweepRunLastRanAt = sqlb.Col[time.Time](TableSweepRun, colSweepRunLastRanAt)
+	sweepRunDeleted   = sqlb.Col[int64](TableSweepRun, colSweepRunDeleted)
+	sweepRunCounts    = sqlb.Col[string](TableSweepRun, colSweepRunCounts)
+)
+
+// ErrSweepScheduleOff is SweepIfDue without WithSweepSchedule: there is no
+// table to keep the last run in, and running anyway would sweep on every
+// call while reporting a schedule.
+var ErrSweepScheduleOff = fmt.Errorf("%w: SweepIfDue needs WithSweepSchedule", ErrBadOperation)
+
+// WithSweepSchedule turns SweepIfDue on: Migrate creates auth_sweep_run, the
+// one-row table that remembers when the sweep last ran and what it removed.
+// Off by default: an app that calls Sweep from its own scheduler, or runs
+// "auth sweep" from cron, needs no table and gets none. New refuses the
+// option without a database.
+//
+//ds:def id=opt-withsweepschedule-7n4kx2qm owner=@khanakia stability=stable
+func WithSweepSchedule() Option {
+	return func(s *settings) { s.sweepSchedule = true }
+}
+
+// SweepOutcome is what one SweepIfDue did.
+//
+//ds:def id=core-sweepoutcome-3v9tq6wd owner=@khanakia stability=stable
+type SweepOutcome struct {
+	// Ran is false when the last sweep was less than the interval ago:
+	// nothing was deleted by this call.
+	Ran bool
+	// LastRanAt is when the sweep last ran: now when Ran, the recorded time
+	// otherwise, the zero time when it never ran and this call failed.
+	LastRanAt time.Time
+	// Deleted is Sweep's result, by its owner.table keys; only when Ran.
+	Deleted SweepResult
+}
+
+// Total is the number of rows the sweep removed, over every key of Deleted.
+func (o SweepOutcome) Total() int64 {
+	var n int64
+	for _, v := range o.Deleted {
+		n += v
+	}
+	return n
+}
+
+// SweepIfDue runs Sweep(ctx, retention) when it last ran every ago or
+// longer, or never, and records the run; otherwise it does nothing and
+// reports when it last ran. It needs WithSweepSchedule (ErrSweepScheduleOff
+// without it). An every of zero or less is always due.
+//
+// The decision and the run happen under a lock, so of several callers at
+// once exactly one sweeps and the others find it done: within a process a
+// mutex, across processes the database lock Migrate uses (a Postgres
+// advisory lock, MySQL GET_LOCK), held on a connection of its own for the
+// whole run, so the pool needs a second connection for the sweep itself. On
+// SQLite there is no cross-process lock, as for Migrate: two processes on
+// one file may both sweep, which is harmless, since Sweep is idempotent. On
+// MySQL a caller that waits a minute for another process's sweep gives up
+// with an error and looks again at its next turn.
+//
+// The run is recorded only after Sweep succeeded: a failed sweep leaves the
+// last run as it was, so the next call tries again. The library starts no
+// timer: call it from the app's own loop, at any interval shorter than
+// every.
+//
+//ds:def id=core-sweepifdue-8k3wm5tq owner=@khanakia stability=stable
+func (a *Auth) SweepIfDue(ctx context.Context, every, retention time.Duration) (SweepOutcome, error) {
+	var out SweepOutcome
+	if a.db == nil {
+		return out, ErrNoDatabase
+	}
+	if !a.sweepSchedule {
+		return out, ErrSweepScheduleOff
+	}
+	a.sweepMu.Lock()
+	defer a.sweepMu.Unlock()
+	if engine := a.Engine(); engine != EngineSQLite {
+		conn, err := a.db.Conn(ctx)
+		if err != nil {
+			return out, fmt.Errorf("auth: sweep schedule: a connection: %w", err)
+		}
+		defer conn.Close()
+		unlock, err := lockNamed(ctx, conn, engine, sweepLockName, sweepLockKey, "sweep")
+		if err != nil {
+			return out, err
+		}
+		defer unlock()
+	}
+	now := a.now()
+	var last time.Time
+	q := a.Select().Columns(sqlb.Bind(sweepRunLastRanAt, &last)).From(TableSweepRun).Where(sqlb.Eq(sweepRunNameCol, sweepRunName))
+	recorded := true
+	switch err := a.One(ctx, q); {
+	case err == nil:
+		out.LastRanAt = last.UTC()
+		if now.Sub(last) < every {
+			return out, nil
+		}
+	case errors.Is(err, sqlb.ErrNoRows):
+		recorded = false
+	default:
+		return out, fmt.Errorf("auth: sweep schedule: last run: %w", err)
+	}
+	res, err := a.Sweep(ctx, retention)
+	if err != nil {
+		return out, err
+	}
+	out.Ran, out.LastRanAt, out.Deleted = true, now, res
+	counts, err := json.Marshal(sortedSweepCounts(res))
+	if err != nil {
+		return out, fmt.Errorf("auth: sweep schedule: record the run: %w", err)
+	}
+	d := a.cfg.Dialect
+	var st Statement = sqlb.NewInsert(d).Into(TableSweepRun).Row(sqlb.Set(sweepRunNameCol, sweepRunName),
+		sqlb.Set(sweepRunLastRanAt, now), sqlb.Set(sweepRunDeleted, out.Total()), sqlb.Set(sweepRunCounts, string(counts)))
+	if recorded {
+		st = sqlb.NewUpdate(d).Table(TableSweepRun).Set(sqlb.Set(sweepRunLastRanAt, now), sqlb.Set(sweepRunDeleted, out.Total()),
+			sqlb.Set(sweepRunCounts, string(counts))).Where(sqlb.Eq(sweepRunNameCol, sweepRunName))
+	}
+	if _, err := a.Exec(ctx, st); err != nil {
+		return out, fmt.Errorf("auth: sweep schedule: record the run: %w", err)
+	}
+	return out, nil
+}
+
+// sweepCount is one key of a sweep's result in the stored JSON.
+type sweepCount struct {
+	Owner   string `json:"owner"`
+	Deleted int64  `json:"deleted"`
+}
+
+// sortedSweepCounts is r in key order, so the stored JSON is stable.
+func sortedSweepCounts(r SweepResult) []sweepCount {
+	out := make([]sweepCount, 0, len(r))
+	for _, k := range slices.Sorted(maps.Keys(r)) {
+		out = append(out, sweepCount{Owner: k, Deleted: r[k]})
+	}
+	return out
+}
+
+// sweepRunMigration creates auth_sweep_run under its real name.
+func (a *Auth) sweepRunMigration(engine string) Migration {
+	t := a.typesFor(engine)
+	return Migration{Owner: CorePluginName, Name: sweepRunMigrationName, Statements: []string{
+		"CREATE TABLE IF NOT EXISTS " + a.TableName(TableSweepRun) + " (" +
+			colSweepRunName + " " + t.Key + " NOT NULL PRIMARY KEY, " +
+			colSweepRunLastRanAt + " " + t.Timestamp + " NOT NULL, " +
+			colSweepRunDeleted + " " + t.Int + " NOT NULL, " +
+			colSweepRunCounts + " " + t.Doc + " NOT NULL)" + t.TableSuffix,
+	}}
+}

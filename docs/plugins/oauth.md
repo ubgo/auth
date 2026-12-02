@@ -1556,27 +1556,20 @@ Use this when a provider refuses the app's own origin as a redirect URI. The usu
 Two halves. [`oauth.CallbackOrigin(origin, keep...)`](ds:block?id=oauth-callbackorigin-3nq7wk5x) makes the plugin send `origin + /auth/oauth/<provider>/callback` as the redirect URI. The relay, mounted in front of every route, answers a callback that arrives on that origin with a redirect to the same path and query on the base URL, where the library's own callback runs:
 
 <!-- ds:block id=oauth-callbackrelay-8wk2nq4x -->
-**Plugin.CallbackRelay** · [`plugin/oauth/callbackorigin.go:137-152`](../../plugin/oauth/callbackorigin.go#L137-L152)
+**Plugin.CallbackRelay** · [`plugin/oauth/callbackorigin.go:228-236`](../../plugin/oauth/callbackorigin.go#L228-L236)
 
 ```go
 func (p *Plugin) CallbackRelay(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		relay := p.relay
-		if relay == nil || r.Method != http.MethodGet || !isCallbackPath(r.URL.Path) || !strings.EqualFold(relayHost(r), relay.callback.Host) {
+		// Read per request: auth.New sets the relay after an app may have
+		// built its handler chain.
+		if !p.relay.relay(w, r) {
 			next.ServeHTTP(w, r)
-			return
 		}
-		to := *relay.base
-		to.Path = r.URL.Path
-		to.RawQuery = r.URL.RawQuery
-		// No caching: a code is single-use and must not be replayed from a
-		// cached redirect.
-		w.Header().Set("Cache-Control", "no-store")
-		http.Redirect(w, r, to.String(), http.StatusFound)
 	})
 }
 ```
-<!-- /ds:block hash=2392be -->
+<!-- /ds:block hash=5323b7 -->
 
 - Only a `GET` of a provider's callback path that arrives on the callback origin's host is relayed; every other request goes through untouched. The host is the first `X-Forwarded-Host` when a proxy set one, else `Host`.
 - It redirects nowhere but the base URL given to `auth.WithBaseURL`, with `Cache-Control: no-store` because a code works once. It cannot send a browser to another site.
@@ -1587,6 +1580,42 @@ func (p *Plugin) CallbackRelay(next http.Handler) http.Handler {
 This is not [`oauthproxy`](oauthproxy.md), which serves preview deployments with separate databases through production's callback and a shared secret. Here one app answers on two origins.
 
 Check: with `CALLBACK_ORIGIN=http://127.0.0.1:8081`, `curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' 'http://127.0.0.1:8081/auth/oauth/google/callback?code=c&state=s'` prints `302 http://localhost:8081/auth/oauth/google/callback?code=c&state=s`. `TestOAuthCallbackOrigin_RelayAndFlow` and `TestOAuthCallbackOrigin_OffAndRefusals` pin the relay, the redirect URI at the start and at the exchange, and every refusal.
+
+
+## Step 21 — Show redirect addresses and relay callbacks before any provider exists
+
+Use this when an app starts with no provider configured yet: its set-up page tells the operator which redirect address to register at Google or at their single sign-on, and only then are the client id and secret entered. `RedirectURI` and `CallbackRelay` (Steps 18 and 20) are methods of the plugin, and `oauth.New` refuses an empty provider list, so such an app has no plugin to ask. `oauth.NewCallbacks(baseURL, origin, keep...)` answers without one:
+
+<!-- ds:block id=membersonly-redirects-8w4qk7nm -->
+**redirects** · [`examples/members-only/main.go:397-403`](../../examples/members-only/main.go#L397-L403)
+
+```go
+func redirects(callbacks *oauth.Callbacks) map[string]string {
+	out := map[string]string{}
+	for _, kind := range providerKinds {
+		out[kind.RouteID()] = callbacks.RedirectURI(kind.RouteID())
+	}
+	return out
+}
+```
+<!-- /ds:block hash=0b6c6b -->
+
+```go
+callbacks, err := oauth.NewCallbacks(baseURL, os.Getenv("CALLBACK_ORIGIN"))
+if err != nil {
+	log.Fatal(err) // a bad callback origin fails the start, with or without a provider
+}
+handler := callbacks.Relay(mux)
+```
+
+- `NewCallbacks` checks the origin by `CallbackOrigin`'s rules and refuses with the same errors, each wrapping `oauth.ErrCallbackOrigin`: not an http(s) origin, a path or query, the base URL's own host, a base URL that is not an origin. An empty origin, or the base URL itself, is no relay.
+- `callbacks.RedirectURI(provider)` is the address to register for any provider name, configured or not: the callback origin + `/auth/oauth/<provider>/callback`, or the base URL + the same path for a provider named in `keep` and when there is no origin.
+- `callbacks.Relay(next)` is the relay of Step 20: a `GET` of a callback path arriving on the callback origin's host is answered with a never-cached 302 to the same path and query on the base URL, and nowhere else. `callbacks.Relays()` says whether there is anything to relay.
+- The nil value is safe: no redirect URI, everything passed on.
+
+It is not a second implementation. `CallbackOrigin`, `(*Plugin).RedirectURI` and `(*Plugin).CallbackRelay` run on a `Callbacks` the plugin builds from the same arguments, so once a provider is configured and the plugin wired with `oauth.CallbackOrigin(origin, keep...)`, its answers are the ones the set-up page showed. Give both the same base URL, origin and `keep`.
+
+Check: `TestOAuthCallbacks` asks a `Callbacks` and a wired plugin the same questions and compares every answer, relays and refusals included; `TestSetup_ShowsRedirectAddressesAndRelays` in [examples/members-only](../../examples/members-only) reads the set-up page of an app that has no oauth plugin at all.
 
 ## Options you may want
 

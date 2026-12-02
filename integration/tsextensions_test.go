@@ -8,6 +8,7 @@ import (
 	"github.com/ubgo/auth/authhttp"
 	"github.com/ubgo/auth/plugin/anonymous"
 	"github.com/ubgo/auth/plugin/oauthproxy/oauthpopup"
+	"github.com/ubgo/auth/plugin/organization"
 )
 
 // TestTypeScriptExtensions_PopupSpeaksTheWire: the TypeScript client's
@@ -48,5 +49,24 @@ func TestTypeScriptExtensions_PopupSpeaksTheWire(t *testing.T) {
 	}
 	if n := strings.Count(list, `"`); n != 2*len(codes) {
 		t.Errorf("OAUTH_POPUP_SERVER_CODES lists %d codes, oauthpopup declares %d", n/2, len(codes))
+	}
+}
+
+// TestTypeScriptExtensions_SlugPattern: the client's ORGANIZATION_SLUG_PATTERN
+// is organization.SlugPattern, character for character, so a form that
+// checks a slug in the browser and the server that stores it cannot
+// disagree. Here, because the organization plugin is a module of its own.
+func TestTypeScriptExtensions_SlugPattern(t *testing.T) {
+	a, err := auth.New(auth.WithBaseURL("https://auth.example.com"), auth.WithPlugins(anonymous.New()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := authhttp.TypeScriptClient(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "export const ORGANIZATION_SLUG_PATTERN = /" + organization.SlugPattern.String() + "/;"
+	if !strings.Contains(string(files[authhttp.TSFileExtensions]), want) {
+		t.Fatalf("extensions.ts lacks %s", want)
 	}
 }

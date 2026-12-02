@@ -1,0 +1,9 @@
+func (p *Plugin) CallbackRelay(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Read per request: auth.New sets the relay after an app may have
+		// built its handler chain.
+		if !p.relay.relay(w, r) {
+			next.ServeHTTP(w, r)
+		}
+	})
+}

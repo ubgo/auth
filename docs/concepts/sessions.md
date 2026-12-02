@@ -113,7 +113,7 @@ func (a *Auth) WithRequest(ctx context.Context, r Request) context.Context {
 <!-- /ds:block hash=030c06 -->
 
 <!-- ds:block id=core-currentsession-muwuze9v -->
-**CurrentSession** · [`call.go:456-462`](../../call.go#L456-L462)
+**CurrentSession** · [`call.go:483-489`](../../call.go#L483-L489)
 
 ```go
 func CurrentSession(ctx context.Context) (Session, bool) {

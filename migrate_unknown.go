@@ -35,7 +35,7 @@ const (
 //   - only rows of the core and of the plugins configured now are judged; a
 //     plugin taken out of the configuration is not a newer release;
 //   - the core's optional migrations (the database rate limit store, the
-//     delivery outbox) are known whether or not they are switched on;
+//     delivery outbox, the sweep schedule) are known whether or not they are switched on;
 //   - migrations derived from configuration (identity indexes, column
 //     extensions) are never judged;
 //   - every other row of a judged owner whose name the current
@@ -53,6 +53,7 @@ func (a *Auth) UnknownMigrations(ctx context.Context) ([]string, error) {
 	known := map[string]bool{
 		CorePluginName + "/" + rateLimitMigrationName: true,
 		CorePluginName + "/" + outboxMigrationName:    true,
+		CorePluginName + "/" + sweepRunMigrationName:  true,
 	}
 	owners := map[string]bool{CorePluginName: true}
 	for _, p := range a.plugins {

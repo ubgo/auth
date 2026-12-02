@@ -2,6 +2,7 @@ package organization
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/ubgo/auth"
@@ -26,6 +27,8 @@ type FullOrg struct {
 	Members     []MemberView `json:"members"`
 	Invitations []Invitation `json:"invitations"`
 	Teams       []Team       `json:"teams,omitempty"`
+	// Caller is MembersResult.Caller: filled only under MemberActions.
+	Caller *CallerActions `json:"caller,omitempty"`
 }
 
 // OrgUpdate is what update changes; a nil field stays as it is. An empty
@@ -71,6 +74,12 @@ func (p *Plugin) Delete(ctx context.Context, orgID string) error {
 	return err
 }
 
+// DeleteReport is Delete with what it did: the users deleted with the
+// organization (UsersNeedMembership).
+func (p *Plugin) DeleteReport(ctx context.Context, orgID string) (DeleteResult, error) {
+	return p.deleteOrg.Call(ctx, OrgRequest{OrgID: orgID})
+}
+
 // memberOrg resolves the organization in (by id, slug or the active one)
 // and requires the caller to be a member, returning the caller's role.
 func (p *Plugin) memberOrg(ctx context.Context, c *auth.Call, id, slug string) (Org, Role, error) {
@@ -95,7 +104,7 @@ func (p *Plugin) doGet(ctx context.Context, c *auth.Call, in GetRequest) (Org, e
 }
 
 func (p *Plugin) doGetFull(ctx context.Context, c *auth.Call, in GetRequest) (FullOrg, error) {
-	o, _, err := p.memberOrg(ctx, c, in.OrgID, in.OrgSlug)
+	o, mine, err := p.memberOrg(ctx, c, in.OrgID, in.OrgSlug)
 	if err != nil {
 		return FullOrg{}, err
 	}
@@ -107,6 +116,12 @@ func (p *Plugin) doGetFull(ctx context.Context, c *auth.Call, in GetRequest) (Fu
 	order := []sqlb.OrderTerm{sqlb.OrderBy(MemberJoinedAt, sqlb.SortAsc), sqlb.OrderBy(MemberUserID, sqlb.SortAsc)}
 	out.Members, err = p.memberViews(ctx, []sqlb.Predicate{sqlb.Eq(MemberOrgID, o.ID)}, order, min(limit, MaxMembersPage), 0)
 	if err != nil {
+		return FullOrg{}, err
+	}
+	if err := p.withActions(ctx, c, o.ID, mine, out.Members); err != nil {
+		return FullOrg{}, err
+	}
+	if out.Caller, err = p.callerActions(ctx, c, o.ID, mine); err != nil {
 		return FullOrg{}, err
 	}
 	if out.Invitations, err = p.invitations(ctx, o.ID, sqlb.Eq(InviteStatusCol, StatusPending), sqlb.Greater(InviteExpiresAt, p.core.Now())); err != nil {
@@ -218,23 +233,33 @@ func (p *Plugin) applyUpdate(ctx context.Context, old Org, data OrgUpdate, clien
 // doDelete needs organization:delete and removes every row of the
 // organization in the call's transaction: no foreign key cascades
 // (ADR-0002), so this is the cascade.
-func (p *Plugin) doDelete(ctx context.Context, c *auth.Call, in OrgRequest) (auth.Done, error) {
+func (p *Plugin) doDelete(ctx context.Context, c *auth.Call, in OrgRequest) (DeleteResult, error) {
 	o, mine, err := p.memberOrg(ctx, c, in.OrgID, "")
 	if err != nil {
-		return auth.Done{}, err
+		return DeleteResult{}, err
 	}
 	if err := p.authorize(ctx, c, o.ID, mine, access.Request{ResourceOrganization: access.All(ActionDelete)}); err != nil {
-		return auth.Done{}, err
+		return DeleteResult{}, err
 	}
-	return auth.Done{OK: true}, p.removeOrg(ctx, o)
+	deleted, err := p.removeOrg(ctx, o)
+	if err != nil {
+		return DeleteResult{}, err
+	}
+	return DeleteResult{OK: true, UsersDeleted: deleted}, nil
 }
 
-// removeOrg removes o and every row of it between the delete hooks.
-func (p *Plugin) removeOrg(ctx context.Context, o Org) error {
+// removeOrg removes o and every row of it between the delete hooks, and
+// returns the ids of the users deleted with it (UsersNeedMembership).
+func (p *Plugin) removeOrg(ctx context.Context, o Org) ([]string, error) {
 	if h := p.hooks.BeforeDeleteOrg; h != nil {
 		if err := h(ctx, o); err != nil {
-			return err
+			return nil, err
 		}
+	}
+	// Decided before the memberships go: afterwards nobody is a member.
+	leaving, err := p.onlyMembers(ctx, o.ID)
+	if err != nil {
+		return nil, err
 	}
 	d := p.core.Dialect()
 	dels := []auth.Statement{
@@ -259,11 +284,18 @@ func (p *Plugin) removeOrg(ctx context.Context, o Org) error {
 	dels = append(dels, sqlb.NewDelete(d).From(TableOrg).Where(sqlb.Eq(OrgID, o.ID)))
 	for _, del := range dels {
 		if _, err := p.core.Exec(ctx, del); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if h := p.hooks.AfterDeleteOrg; h != nil {
-		return h(ctx, o)
+		if err := h(ctx, o); err != nil {
+			return nil, err
+		}
 	}
-	return nil
+	for _, id := range leaving {
+		if err := p.core.DeleteUser(ctx, id); err != nil {
+			return nil, fmt.Errorf("organization: delete the user of a person left in no organization: %w", err)
+		}
+	}
+	return leaving, nil
 }

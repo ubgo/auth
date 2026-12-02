@@ -587,6 +587,9 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `organization.bad_query` | 400 | This sort or filter is not supported. |
 | `organization.no_active` | 400 | No organization is active. |
 | `organization.already_member` | 409 | This user is already a member. |
+| `organization.owners_only` | 403 | Only an owner can change or remove an owner, or make someone an owner. |
+| `organization.members_role` | 403 | Your role does not allow managing members. |
+| `organization.member_gone` | 404 | This person is not a member of this organization. |
 | `organization.invitation_limit` | 409 | This organization has too many pending invitations. |
 | `organization.bad_metadata` | 400 | Metadata must be a JSON object of at most 16 KiB. |
 | `organization.team_not_found` | 404 | Not found. |

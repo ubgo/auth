@@ -1,0 +1,21 @@
+func signIns(ctx context.Context, orgs *organization.Plugin, events *audit.Plugin, orgID string) (audit.Page, error) {
+	role, err := orgs.Role(ctx, orgID) // the caller's own; ErrNotMember for anyone else
+	if err != nil {
+		return audit.Page{}, err
+	}
+	if !role.Has(organization.RoleOwner) {
+		return audit.Page{}, errSignInsOwnersOnly
+	}
+	members, err := orgs.MembersFor(ctx, organization.OrgRequest{OrgID: orgID, Limit: organization.MaxMembersPage})
+	if err != nil {
+		return audit.Page{}, err
+	}
+	var ids, addresses []string
+	for _, m := range members.Members {
+		ids = append(ids, m.User.ID)
+		if m.Email != "" {
+			addresses = append(addresses, m.Email)
+		}
+	}
+	return events.Events(ctx, audit.Query{Type: audit.TypeUserSignedIn, UserIDs: ids, Identifiers: addresses, AboutNobody: true})
+}

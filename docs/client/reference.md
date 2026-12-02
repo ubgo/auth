@@ -253,6 +253,8 @@ From `extensions.ts` (hand-written, the same for every app; see [Plugins › Han
 | `OAuthPopupSignIn`, `OAuthPopupResult`, `OAuthPopupSuccess`, `OAuthPopupError`, `OAuthPopupClientErrorCode`, `OAuthPopupServerErrorCode`, `OAuthPopupMessage`, `OAuthPopupData`, `OAuthPopupOptions`, `OAuthPopupActions`, `PopupHost`, `PopupWindow`, `PopupMessageEvent`, `OAUTH_POPUP_TIMEOUT_MS` | Its input, answer, closed error codes, the page's message, and the window seam a test or a shell replaces |
 | `lastLoginMethod(options?)` | The last-login hint of `plugin/lastlogin`, as `client.lastLoginMethod` |
 | `LastLoginMethodOptions`, `LastLoginMethodActions`, `LAST_LOGIN_STORAGE_KEY` | Its options (`storage`, `resolve`), its methods, and the key it is kept under on a device |
+| `safeReturnPath(raw, fallback?)`, `DEFAULT_RETURN_PATH` | The path to follow after sign-in from a value the page did not write (`?redirect=`): `raw` when it is a path of the app's own origin, normalized, else `fallback` (`"/"`). Refuses another host, `//host`, any backslash or control character, a scheme, an empty or non-string value. The server checks again; see [Plugins › Two checks for your own pages](plugins.md#two-checks-for-your-own-pages-safereturnpath-and-the-slug-pattern) |
+| `ORGANIZATION_SLUG_PATTERN` | The organization plugin's slug rule (`organization.SlugPattern`), for a create form |
 
 From `error-codes.ts` (generated):
 

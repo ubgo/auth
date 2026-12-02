@@ -150,7 +150,7 @@ func nameDeletedAccount(core func() *auth.Auth) auth.DataHooks {
 
 Check: `TestAccessLog_NamesWhoWasTurnedAwayAndWhoWasDeleted` in [examples/audit-sign-ins](../../examples/audit-sign-ins) reads four rows: Alice's and Bob's sign-ins, Mallory's refusal with `oauth.sign_up_disabled` and her address, and Bob's deletion with his address after his account is gone.
 
-From Go, [`Events`](ds:block?id=plugin-events-sdaxtcer) reads the table (or the sink's `Querier` under `audit.To`) with no authorization of its own: `au.Events(ctx, audit.Query{UserID: id})` is "everything about this user", as actor or subject; `Op` narrows to one operation, `OrgID` to one organization, `Type` to one event type, `Severity` to one severity and `MinSeverity` to that severity and above; `Types` to any of several types; `Before` and `BeforeID` page by position (the events older than that one, newest first, the id breaking ties), for a reader that merges the log with a list of its own or must not skip or repeat an event while new ones arrive (Go only: the routes page by number); `Limit` defaults to `auth.WithDefaultPageSize`, else [50](ds:block?id=defaultpagesize-977e4tgv), and is clamped to [200](ds:block?id=maxpagesize-szt46abb).
+From Go, [`Events`](ds:block?id=plugin-events-sdaxtcer) reads the table (or the sink's `Querier` under `audit.To`) with no authorization of its own: `au.Events(ctx, audit.Query{UserID: id})` is "everything about this user", as actor or subject; `Op` narrows to one operation, `OrgID` to one organization, `Type` to one event type, `Severity` to one severity and `MinSeverity` to that severity and above; `Types` to any of several types, `UserIDs`, `Identifiers` and `AboutNobody` to the events about any of several people and the tries of strangers (Step 8); `Before` and `BeforeID` page by position (the events older than that one, newest first, the id breaking ties), for a reader that merges the log with a list of its own or must not skip or repeat an event while new ones arrive (Go only: the routes page by number); `Limit` defaults to `auth.WithDefaultPageSize`, else [50](ds:block?id=defaultpagesize-977e4tgv), and is clamped to [200](ds:block?id=maxpagesize-szt46abb).
 
 The same example's access log asks for two event types at once and pages by position, so a sign-in recorded while an operator reads does not shift the pages:
 
@@ -377,6 +377,92 @@ Check: `TestAuditRedaction` in the example reads the stored rows with SQL, not t
 ## Step 6 — Keep it for as long as you need
 
 `a.Sweep` (or `auth sweep` from the CLI) deletes events older than [90 days](ds:block?id=defaultretention-ezyh85jc); `audit.Retention(d)` changes it. The core's own sweep retention, which is for spent tokens, does not apply to the log. Nothing else deletes from the table: there is no route that clears it, because the log is the record of what admins did as much as what users did.
+
+## Step 7 — Record your app's own actions
+
+Use this when the log must also show what people did in your own code: a GraphQL mutation, a handler that renames a widget. The pipeline records the library's operations; your handler is not one, so nothing sees it. [`Record`](ds:block?id=plugin-record-q9t3zk6m) stores an event you filled yourself; `RecordRequest` fills, from the request in `ctx`, what the pipeline fills for an operation:
+
+<!-- ds:block id=membersonly-rename-4n8wq2tk -->
+**rename** · [`examples/members-only/main.go:245-252`](../../examples/members-only/main.go#L245-L252)
+
+```go
+func rename(ctx context.Context, events *audit.Plugin, orgID, name string) error {
+	ok := strings.TrimSpace(name) != ""
+	ev := audit.Event{Op: renameOp, Plugin: appPlugin, OK: ok, OrgID: orgID}
+	if !ok {
+		ev.Code = "widgets.name_required"
+	}
+	return events.RecordRequest(ctx, ev)
+}
+```
+<!-- /ds:block hash=3da282 -->
+
+| Field | Filled from | Unless |
+|---|---|---|
+| `actorId` | The signed-in user of the request | You set it, or nobody is signed in |
+| `sessionId` | Their session | You set it |
+| `impersonatorId` | The admin behind the session, when it is an impersonation | You set it |
+| `ip` | The client address the transport determined | You set it, or the app runs `auth.WithoutIPTracking()` |
+| `userAgent` | The client's user agent, cut to 1024 characters | You set it |
+| `transport` | The request's transport (`http`) | You set it; `go` outside a request |
+
+You give `Op` and `Plugin` (your own names: they are the event's kind, and its `type` unless `audit.Types` maps it), `OK` and `Code`, and whatever else you know: `OrgID`, `SubjectID`, `Identifier`. `RecordRequest` resolves the session itself when no middleware has (it reads the client through [`auth.RequestClient`](ds:block?id=core-requestclient-5t8wq3nk) and [`auth.RequestTransport`](ds:block?id=core-requesttransport-2m7xk9vd), which your own code may use too), joins the transaction in `ctx`, and outside a request, or signed out, records what you gave, as `Record` does. It needs no option.
+
+An admin signed in as a user (the [admin plugin](admin.md)'s impersonation) acts as that user in your code too, and what they do should stand out in a review. `audit.ImpersonatedSeverity(audit.SeverityWarn)` ranks every event that has an `impersonatorId`, the library's operations and your `RecordRequest` rows alike, at least `warn`:
+
+<!-- ds:block id=membersonly-newaudit-2w7nx9qk -->
+**newAudit** · [`examples/members-only/main.go:147-149`](../../examples/members-only/main.go#L147-L149)
+
+```go
+func newAudit() *audit.Plugin {
+	return audit.New(audit.AllSignIns(), audit.ImpersonatedSeverity(audit.SeverityWarn))
+}
+```
+<!-- /ds:block hash=7e5e6f -->
+
+It raises and never lowers: an event the default or `Severities` already ranks higher keeps its rank. It applies after `DefaultSeverity` and `Severities` and before `SeverityFunc`, which keeps the last word. Without the option such an event ranks like any other (the start of an impersonation is an `alert` either way). A value that is no severity fails `auth.New`.
+
+Check: `TestAudit_RecordRequest` and `TestAudit_ImpersonatedSeverity` on the three engines; `TestRename_IsInTheAuditLog` in [examples/members-only](../../examples/members-only) renames as bob, then as an admin signed in as bob, and reads `impersonatorId` and `"severity":"warn"` back.
+
+## Step 8 — Read the events about several people, and the tries of strangers
+
+Use this for a page about a group: the sign-ins of an organization's members, for its owners. `Query.UserID` and `Query.Identifier` name one person; `Query.UserIDs` and `Query.Identifiers` name several, in one query, in the log's order, so a page is a page however many people it is about:
+
+<!-- ds:block id=membersonly-signins-6x2mk9wq -->
+**signIns** · [`examples/members-only/main.go:288-308`](../../examples/members-only/main.go#L288-L308)
+
+```go
+func signIns(ctx context.Context, orgs *organization.Plugin, events *audit.Plugin, orgID string) (audit.Page, error) {
+	role, err := orgs.Role(ctx, orgID) // the caller's own; ErrNotMember for anyone else
+	if err != nil {
+		return audit.Page{}, err
+	}
+	if !role.Has(organization.RoleOwner) {
+		return audit.Page{}, errSignInsOwnersOnly
+	}
+	members, err := orgs.MembersFor(ctx, organization.OrgRequest{OrgID: orgID, Limit: organization.MaxMembersPage})
+	if err != nil {
+		return audit.Page{}, err
+	}
+	var ids, addresses []string
+	for _, m := range members.Members {
+		ids = append(ids, m.User.ID)
+		if m.Email != "" {
+			addresses = append(addresses, m.Email)
+		}
+	}
+	return events.Events(ctx, audit.Query{Type: audit.TypeUserSignedIn, UserIDs: ids, Identifiers: addresses, AboutNobody: true})
+}
+```
+<!-- /ds:block hash=5c0138 -->
+
+An event matches when its actor or its subject is one of `UserIDs`, **or** its identifier is one of `Identifiers`. The two together are one list of people, each known by id when signed in and by address when not: a refused sign-in carries no user id on purpose (Step 4), only the address that was typed, so "the sign-ins of these members" needs both. This differs from `UserID` and `Identifier`, which both apply when both are set. Every other filter (`Type`, `Types`, `OrgID`, `Op`, the severities, `UserID`, `Identifier`) still narrows, and `Before` and `BeforeID` page the result by position.
+
+A page like that usually wants one more kind of event: the tries of strangers. Someone signs in at an address nobody has, or opens a link whose signature fails; the event has no user at all, so no list of ids or addresses finds it, yet the organization's owners are whom that person will ask. `Query.AboutNobody` also keeps those: the events with no actor, no subject, and an identifier that is empty or that no identity holds (the identities as they are when the query runs, verified or not). It is OR-ed with `UserIDs` and `Identifiers`, so the example above answers "the sign-ins of my members, the refused tries that named one of them, and the tries that named nobody" as one query, in the log's order, pageable by cursor, with no scan of the whole log. A refused try that named another user's address belongs to that user and is not matched. Alone, `AboutNobody` matches only the strangers' tries. Once a stranger becomes a user, their earlier tries stop matching: they are that user's now, and `Identifiers` finds them.
+
+All three are Go only, like `Types`: the routes do not take them, since the caller of your own page is the one you authorize. Each holds at most `audit.MaxQueryValues` (1000) entries, because every value is a statement parameter; more is `audit.ErrTooManyValues` (it wraps `auth.ErrBadRequest`): split the list and merge the pages by cursor. A `Sink` that implements `Querier` receives the three fields and must apply the same rule; one that does not know the app's users answers `AboutNobody` as far as it can (no actor and no subject).
+
+Check: `TestAudit_QueryPeople` pins each combination, the cursor walk and the limit on the three engines; `TestAudit_QueryAboutNobody` records a try naming a user, one naming an address nobody has and one naming nobody, and finds exactly the last two; `TestSignIns_AreTheOrganizationsOwn` in [examples/members-only](../../examples/members-only) shows an owner her members' sign-ins and a broken link's try, and nothing of a user of another organization.
 
 ## From TypeScript
 

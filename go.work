@@ -103,3 +103,4 @@ replace github.com/ubgo/auth/plugin/oauthprovider v0.1.1 => ./plugin/oauthprovid
 replace github.com/ubgo/auth/plugin/organization v0.1.1 => ./plugin/organization
 replace github.com/ubgo/auth/plugin/deviceauth/oauthdevice v0.1.1 => ./plugin/deviceauth/oauthdevice
 replace github.com/ubgo/auth/oidcclient v0.1.0 => ./oidcclient
+replace github.com/ubgo/auth v0.1.11 => .
