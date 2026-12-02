@@ -28,7 +28,7 @@ var auditTypes = []audit.EventType{
 	audit.TypeUserBanned, audit.TypeUserUnbanned, audit.TypeUserDeleted, audit.TypeSessionRevoked, audit.TypeSessionsRevokedAll,
 	audit.TypeUserImpersonated, audit.TypeImpersonationStopped, audit.TypeAccountLinked, audit.TypeAccountUnlinked,
 	audit.TypePasswordChanged, audit.TypePasswordResetRequested, audit.TypePasswordResetCompleted, audit.TypeEmailVerificationSent,
-	audit.TypeOrganizationCreated, audit.TypeOrganizationUpdated, audit.TypeOrganizationDeleted, audit.TypeMemberRemoved,
+	audit.TypeOrganizationCreated, audit.TypeOrganizationUpdated, audit.TypeOrganizationDeleted, audit.TypeMemberAdded, audit.TypeMemberRemoved,
 	audit.TypeMemberRoleUpdated, audit.TypeInvitationCreated, audit.TypeInvitationAccepted, audit.TypeInvitationRejected,
 	audit.TypeInvitationCanceled, audit.TypeTeamCreated, audit.TypeTeamUpdated, audit.TypeTeamDeleted, audit.TypeTeamMemberAdded,
 	audit.TypeTeamMemberRemoved, audit.TypeOrganizationRoleCreated, audit.TypeOrganizationRoleUpdated, audit.TypeOrganizationRoleDeleted,
@@ -83,7 +83,7 @@ func auditTypesApp(t *testing.T, pwOpts []password.Option) *auth.Auth {
 			username.New(username.Login()), magiclink.New(magiclink.VerifyByGET()), passkey.New(passkey.WithSignUp()), anonymous.New(), handoff.New(),
 			admin.New(), twofactor.New(twofactor.WithEncryptionKey(twoFactorKey)), sso.New(),
 			oauth.New(oauth.WithProviders(oauth.Apple("cid", noSecret))),
-			organization.New(organization.Teams(organization.TeamsConfig{}), organization.DynamicRoles(organization.DynamicRolesConfig{})),
+			organization.New(organization.Teams(organization.TeamsConfig{}), organization.DynamicRoles(organization.DynamicRolesConfig{}), organization.AddByAddress()),
 			audit.New(),
 		))
 	if err != nil {

@@ -3,7 +3,7 @@
 // and teams. Type-checked by task ts:check; the "From TypeScript" section of
 // docs/plugins/organization.md shows these blocks.
 
-import { createAuthClient, organization } from "../src/index.ts";
+import { createAuthClient, organization, ORGANIZATION_SLUG_PATTERN, safeReturnPath } from "../src/index.ts";
 
 const auth = createAuthClient({ baseURL: "/auth", plugins: [organization()] });
 
@@ -57,4 +57,63 @@ export async function teamWith(orgId: string, name: string, userId: string): Pro
   if (team.error) return null;
   const added = await auth.organization.addTeamMember({ teamId: team.data.id, userId });
   return added.error ? null : team.data.id;
+}
+
+// A Members page under organization.MemberActions(): each row says what the
+// caller may do, so the page offers a role menu and a remove button only
+// where the server will allow them, and says why a row is locked. The rules
+// stay on the server; nothing here decides.
+// ds:def id=tsp-org-actions-7q3wk5xn owner=@khanakia stability=stable
+export async function memberRows(orgId: string): Promise<string[]> {
+  const { data } = await auth.organization.members({ orgId });
+  return (data?.members ?? []).map((m) => {
+    const can = m.actions;
+    if (!can) return `${m.email ?? m.user.name}: ${m.role}`; // the option is off
+    const offers = [...(can.roleChoices ?? []).map((r) => `make ${r}`), ...(can.removable ? ["remove"] : [])];
+    const locked = can.locked === "organization.owners_only" ? "only an owner manages an owner" : can.locked === "organization.last_owner" ? "the last owner stays" : "";
+    return `${m.email ?? m.user.name}: ${m.role} (${offers.join(", ") || locked || "nothing to do"})`;
+  });
+}
+
+// Add a person by address (organization.AddByAddress()), with the refusals
+// of organization.PreciseRefusals() worded for the form. No mail is sent and
+// nothing is confirmed: the address typed is the address let in.
+// ds:def id=tsp-org-addmember-4n8xq2wm owner=@khanakia stability=stable
+export async function addByAddress(orgId: string, email: string): Promise<string> {
+  const { data, error } = await auth.organization.addMember({ orgId, email, role: "member" });
+  if (!error) return data.created ? `${data.member.email} can now sign in.` : `${data.member.email} was added.`;
+  switch (error.code) {
+    case "organization.already_member":
+      return "This person is already a member.";
+    case "organization.members_role":
+      return "Only owners and admins add members.";
+    case "organization.owners_only":
+      return "Only an owner adds an owner.";
+    case "auth.identifier_invalid":
+      return "Enter an email address such as name@example.com.";
+    default:
+      return error.message;
+  }
+}
+
+// A create form that checks the slug before it asks the server, with the
+// plugin's own pattern, and a sign-in page that follows only a path of this
+// site after signing in.
+// ds:def id=tsp-org-slug-returnpath-9k2wm6qx owner=@khanakia stability=stable
+export function slugProblem(slug: string): string | null {
+  return ORGANIZATION_SLUG_PATTERN.test(slug) ? null : "Use 2 to 48 lowercase letters, digits and dashes, not starting with a dash.";
+}
+
+export function afterSignIn(search: string): string {
+  // "?redirect=/settings" lands on /settings; "?redirect=//evil.example" on "/".
+  return safeReturnPath(new URLSearchParams(search).get("redirect"));
+}
+
+// What the add or invite form offers, from the members result itself
+// (organization.MemberActions()): the roles the caller may give a new
+// person, by address and by invitation. An empty list means no form at all.
+// ds:def id=tsp-org-caller-5w9kq3xm owner=@khanakia stability=stable
+export async function newMemberRoles(orgId: string): Promise<{ add: string[]; invite: string[] }> {
+  const { data } = await auth.organization.members({ orgId, limit: "1" });
+  return { add: data?.caller?.addRoles ?? [], invite: data?.caller?.inviteRoles ?? [] };
 }

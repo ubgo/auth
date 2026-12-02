@@ -123,8 +123,27 @@ func SeverityFunc(f func(e Event, current Severity) Severity) Option {
 	}
 }
 
-// checkSeverities refuses a Severities entry whose value is unknown.
+// ImpersonatedSeverity ranks every event made during an impersonation (one
+// with an ImpersonatorID: an admin signed in as a user) at least min, so a
+// review by severity shows everything done as someone else without the noise
+// of that person's own ordinary actions. It raises and never lowers: an event
+// the default or Severities already ranks higher keeps its rank. It applies
+// after DefaultSeverity and Severities and before SeverityFunc, which still
+// has the last word. Off by default: such an event then ranks as any other
+// (the start of an impersonation is an alert either way). A min that is not
+// one of auth.SecuritySeverityValues fails Init.
+//
+//ds:def id=impersonatedseverity-audit-4w8kq2nx owner=@khanakia stability=stable
+func ImpersonatedSeverity(min Severity) Option {
+	return func(p *Plugin) { p.impersonatedMin, p.impersonatedSet = min, true }
+}
+
+// checkSeverities refuses a Severities entry, or an ImpersonatedSeverity,
+// whose value is unknown.
 func (p *Plugin) checkSeverities() error {
+	if p.impersonatedSet && !validSeverity(p.impersonatedMin) {
+		return fmt.Errorf("audit: ImpersonatedSeverity names the unknown severity %q", p.impersonatedMin)
+	}
 	for op, s := range p.severities {
 		if !validSeverity(s) {
 			return fmt.Errorf("audit: Severities names the unknown severity %q for %q", s, op)
@@ -133,12 +152,18 @@ func (p *Plugin) checkSeverities() error {
 	return nil
 }
 
+// severityRank orders the severities, lowest first; -1 for an unknown one.
+func severityRank(s Severity) int { return slices.Index(auth.SecuritySeverityValues, s) }
+
 // severityOf is the severity to store for e: DefaultSeverity, then the
-// per-operation map, then SeverityFunc.
+// per-operation map, then ImpersonatedSeverity's floor, then SeverityFunc.
 func (p *Plugin) severityOf(e Event) Severity {
 	s := DefaultSeverity(e)
 	if o, ok := p.severities[e.Op]; ok {
 		s = o
+	}
+	if p.impersonatedSet && e.ImpersonatorID != "" && severityRank(s) < severityRank(p.impersonatedMin) {
+		s = p.impersonatedMin
 	}
 	if p.severityFunc != nil {
 		if o := p.severityFunc(e, s); validSeverity(o) {

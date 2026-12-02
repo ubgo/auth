@@ -178,7 +178,7 @@ curl -s -b bob.txt localhost:8081/auth/organization/list
 Accepting as someone who is already a member changes nothing: an invitation never promotes or demotes. Invitations expire after [a week](ds:block?id=defaultinvitettl-q2vrh7rg) (`organization.WithInviteTTL` changes it); `auth sweep` deletes expired unaccepted ones through the plugin's `Sweep`, together with the active-organization selections of expired sessions, and accepted ones stay as a record of who invited whom.
 
 <!-- ds:block id=plugin-sweep-3qf5nypp -->
-**Plugin.Sweep** · [`plugin/organization/organization.go:2685-2694`](../../plugin/organization/organization.go#L2685-L2694)
+**Plugin.Sweep** · [`plugin/organization/organization.go:2749-2758`](../../plugin/organization/organization.go#L2749-L2758)
 
 ```go
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
@@ -275,7 +275,7 @@ From Go: `org.SetRole(ctx, organization.SetRoleRequest{…})`, `org.RemoveMember
 `RequireRole` is middleware for the app's routes. It takes a function that finds the organization in the request (a path value, a header, a subdomain) and the least role allowed, and it must sit inside `authhttp.Middleware`. A stranger gets 404, a lower role 403:
 
 <!-- ds:block id=plugin-requirerole-nk7tdwhr -->
-**Plugin.RequireRole** · [`plugin/organization/organization.go:2703-2718`](../../plugin/organization/organization.go#L2703-L2718)
+**Plugin.RequireRole** · [`plugin/organization/organization.go:2767-2782`](../../plugin/organization/organization.go#L2767-L2782)
 
 ```go
 func (p *Plugin) RequireRole(orgID func(r *http.Request) string, role Role) func(http.Handler) http.Handler {
@@ -349,7 +349,7 @@ Everything of yours that belongs to a workspace references `auth_org.id`, the wa
 To bring one organization's membership into a composite user query, join with `UserJoin` and bind with `UserBindings`. The join is LEFT, so a non-member still comes back, with an empty role and a nil `JoinedAt`:
 
 <!-- ds:block id=userjoin-m9umxmfp -->
-**UserJoin** · [`plugin/organization/organization.go:2654-2663`](../../plugin/organization/organization.go#L2654-L2663)
+**UserJoin** · [`plugin/organization/organization.go:2718-2727`](../../plugin/organization/organization.go#L2718-L2727)
 
 ```go
 func UserJoin(orgID string) sqlb.Join {
@@ -366,7 +366,7 @@ func UserJoin(orgID string) sqlb.Join {
 <!-- /ds:block hash=5f6400 -->
 
 <!-- ds:block id=usermembership-2dd9ujgq -->
-**UserMembership** · [`plugin/organization/organization.go:2620-2634`](../../plugin/organization/organization.go#L2620-L2634)
+**UserMembership** · [`plugin/organization/organization.go:2684-2698`](../../plugin/organization/organization.go#L2684-L2698)
 
 ```go
 type UserMembership struct {
@@ -388,7 +388,7 @@ type UserMembership struct {
 <!-- /ds:block hash=7185a9 -->
 
 <!-- ds:block id=userbindings-dcvjmyv7 -->
-**UserBindings** · [`plugin/organization/organization.go:2673-2678`](../../plugin/organization/organization.go#L2673-L2678)
+**UserBindings** · [`plugin/organization/organization.go:2737-2742`](../../plugin/organization/organization.go#L2737-L2742)
 
 ```go
 func UserBindings(dst *UserMembership) []sqlb.Binding {
@@ -841,6 +841,158 @@ What it does, exactly:
 
 Check: `auth.New` refuses the option beside `WithoutInvitations` (`organization: JoinOnSignIn accepts invitations, which WithoutInvitations turns off; give one or the other`). `TestOrgJoinOnSignIn_InvitedBeforeSignUp` and its neighbours run each point on the three engines; [`examples/org-join-on-sign-in`](../../examples/org-join-on-sign-in) is the runnable program.
 
+## Step 18 — Add a member by address, with no invitation
+
+Use this in an app installed for one company, where nobody signs up: an owner types bob@example.com on the Members page and Bob is a member at once, and a user if he was not one. No mail is sent and nothing waits to be accepted. [`organization.AddByAddress()`](ds:block?id=organization-addbyaddress-5n8kq3wt) registers the route `POST /auth/organization/add-member`; it is off by default, and without it the route does not exist. The same example wires the four options of the next three steps:
+
+<!-- ds:block id=membersonly-neworganizations-5t8kq3wn -->
+**newOrganizations** · [`examples/members-only/main.go:130-140`](../../examples/members-only/main.go#L130-L140)
+
+```go
+func newOrganizations() *organization.Plugin {
+	return organization.New(
+		organization.WithoutInvitations(),
+		organization.AddByAddress(),
+		organization.MemberEmails(),
+		organization.MemberActions(),
+		organization.PreciseRefusals(),
+		organization.UsersNeedMembership(),
+		organization.FirstOwners(),
+	)
+}
+```
+<!-- /ds:block hash=e42653 -->
+
+```sh
+curl -s -b alice.txt -X POST localhost:8081/auth/organization/add-member -H "$O" \
+  -d '{"orgId":"org_72q6bvfcoqrzujcn3jsvllod","email":"bob@example.com","role":"admin"}'
+```
+
+```json
+{"member":{"user":{"id":"usr_7awtb6v2es4cukfrp26gjwqc","name":"bob","image":""},"role":"admin","joinedAt":"2026-12-02T11:49:21.995752754Z","email":"bob@example.com","actions":{"roleChoices":["member","owner"],"removable":true}},"created":true}
+```
+
+What it does, exactly:
+
+- The caller must be a member holding the `member:create` permission (an owner or an admin, with the built-in roles), and only a holder of the creator role may add one: the rules `invite` follows. A caller who is not a member gets `404 organization.not_member`, as for an organization that does not exist.
+- The address is normalized by the email plugin first; a malformed one is `400 auth.identifier_invalid`. A role that does not exist is `400 organization.bad_role`.
+- The person is looked up by a VERIFIED email identity. When nobody holds the address verified, a user is made with it as their verified, primary address and the part before the `@` as their name ([`email.EnsureUser`](email.md#step-9--the-address-to-show-and-the-user-behind-an-address)); `created` says so. An address only an unverified identity holds counts as nobody's, as everywhere in the library.
+- A person who is a member already is `409 organization.already_member`. `MaxMembers` and the member hooks apply, and a refusal after the user was made (a full organization, a hook) rolls the user back with everything else.
+- The [audit log](audit.md) records it as `organization_member_added` with the caller as actor, the new member as subject and the address as identifier; a refused try is recorded as refused, with its code.
+- From Go the same operation is `orgs.AddMemberByAddress(ctx, organization.AddByAddressRequest{…})`, called with the request's context so the caller is the signed-in user.
+
+> **It makes users with a verified address on someone's word.** Whoever can later sign in as that address (a provider that vouches for it, a link mailed to it) is that member. A mistyped address lets a stranger in, and no confirmation mail catches the mistake. Use it where members are trusted to name their colleagues, say so on the form, and keep invitations (Step 3), which the invitee must accept with the address verified, where they are not. It needs the email plugin, and it only makes sense with a sign-in method that signs a person in by a verified address (a mailed link or code, a provider): a person made this way has no password.
+
+Check: `TestOrgPeople_AddByAddress` runs every refusal on the three engines and counts the users before and after; `TestAddMember_MakesAPersonWhoCanSignIn` in [examples/members-only](../../examples/members-only) adds bob over the route and signs him in with a mailed link.
+
+## Step 19 — Tell the page what the caller may do to each member
+
+Use this so a Members page offers exactly the actions the server will allow, without the rules copied into the browser. With [`organization.MemberActions()`](ds:block?id=organization-memberactions-2v7wq9km) every member row a signed-in member reads (`members`, `get-full-organization`, and `Members`, `ListMembers` and `GetFull` from Go) carries `actions`. Without it, the default, there is no `actions` key. `MembersFor`, which has no caller, never fills it.
+
+```sh
+curl -s -b bob.txt 'localhost:8081/auth/organization/members?orgId=org_72q6bvfcoqrzujcn3jsvllod'
+```
+
+```json
+{"members":[{"user":{"id":"usr_nabs3cgsfzbdzvrwj5dzsmd7","name":"alice","image":""},"role":"owner","joinedAt":"2026-12-02T11:49:21.537801867Z","email":"alice@example.com","actions":{"roleChoices":[],"removable":false,"locked":"organization.owners_only"}},{"user":{"id":"usr_7awtb6v2es4cukfrp26gjwqc","name":"bob","image":""},"role":"admin","joinedAt":"2026-12-02T11:49:21.995752754Z","email":"bob@example.com","actions":{"roleChoices":["member"],"removable":true}},{"user":{"id":"usr_spdwikmfu6st5wqlumnvaruo","name":"carol","image":""},"role":"member","joinedAt":"2026-12-02T11:49:22.007216392Z","email":"carol@example.com","actions":{"roleChoices":["admin"],"removable":true}}],"total":3,"page":1,"limit":50,"caller":{"inviteRoles":[],"addRoles":["member","admin"]}}
+```
+
+| Field | What it says |
+|---|---|
+| `roleChoices` | The roles the caller may give this member now, the one they hold left out: the built-in roles from least to most privileged, then your own static roles (`WithRoles`) by name. Roles an organization created at run time (Step 13) are not listed |
+| `removable` | The caller may remove this member, or leave when the row is their own |
+| `locked` | The code of the rule that offers neither: `organization.last_owner` on the last owner's own row, `organization.owners_only` when a caller without the creator role looks at a holder of it. Absent otherwise, also for a caller who manages nobody |
+
+The same results carry one more part, `caller`, for what is not about a row: the roles the caller may give a NEW person. A page reads it to decide whether to show the add or invite form at all, and which roles its menu holds:
+
+```json
+"caller":{"inviteRoles":[],"addRoles":["member","admin"]}
+```
+
+| Field | What it says |
+|---|---|
+| `addRoles` | The roles the caller may add a person by address with (Step 18), in `roleChoices`' order. Empty when they may not, and when `AddByAddress` is off |
+| `inviteRoles` | The roles the caller may invite with (Step 3). Empty when they may not, and under `WithoutInvitations` |
+
+It is in the answers of `members` and `get-full-organization` (`MembersResult.Caller`, `FullOrg.Caller`; from Go `ListMembers` and `GetFull`), under the same option. Each list is decided by what the operation itself asks: `invite` and `add-member` hand the authorizer one request value each (`invitation:create`, `member:create`), `caller` hands it the same value, and both then apply the creator-role rule per role, so the menu and the server cannot drift. With the built-in roles an owner is offered `member`, `admin`, `owner`, an admin `member`, `admin`, and a member nothing.
+
+They come from the checks `set-role` and `remove-member` make (the `member:update` and `member:delete` permissions through your `Authorizer`, the creator-role rule, the last-owner rule), asked once per page whatever its size. The server still enforces every rule on the change itself: `actions` spares a person a click that would be refused, it grants nothing.
+
+By default the member operations answer `403 organization.forbidden` for every "your role does not allow this" and `404 organization.not_member` for a person who is not a member. [`organization.PreciseRefusals()`](ds:block?id=organization-preciserefusals-8t4nx6qd) makes `remove-member`, `set-role` and `add-member` say which rule refused, so the page can show the right sentence:
+
+| Code | Status | When |
+|---|---|---|
+| `organization.owners_only` | 403 | A caller without the creator role changes or removes a holder of it, or tries to grant it |
+| `organization.members_role` | 403 | The caller's role does not manage members at all |
+| `organization.member_gone` | 404 | The person named is not a member (any more); the caller is |
+
+A caller who is not a member still gets `organization.not_member`, and the last owner still gets `organization.last_owner`. The option is off by default so the codes an existing page is keyed on do not change.
+
+Check: `TestOrgPeople_MemberRules` compares what each row offers with what the server then answers, for an owner, an admin and a member, on the three engines; `TestOrgPeople_CallerActions` tries every role as every caller, by address and by invitation, and finds the server allowing exactly the roles `caller` listed; `TestOrgPeople_OffByDefault` pins the JSON without the key and the unchanged codes; `TestMembersPage_OffersWhatTheServerAllows` in [examples/members-only](../../examples/members-only) reads both over HTTP.
+
+## Step 20 — Users who exist only as members
+
+Use this when being a user means being in an organization: an app for one company, with sign-up closed. There a person removed from their last organization must stop being a user, or they could still sign in to an app that no longer has a place for them. [`organization.UsersNeedMembership()`](ds:block?id=organization-usersneedmembership-6k2mw8vx) deletes the user with the membership. It is off by default: a removed member stays a user.
+
+```sh
+curl -s -b alice.txt -X POST localhost:8081/auth/organization/remove-member -H "$O" \
+  -d '{"orgId":"org_72q6bvfcoqrzujcn3jsvllod","userId":"usr_spdwikmfu6st5wqlumnvaruo"}'
+curl -s -b carol.txt localhost:8081/auth/organization/list
+```
+
+```json
+{"ok":true,"userDeleted":true}
+{"error":{"code":"auth.signed_out","message":"Sign in to continue."}}
+```
+
+What it does, exactly:
+
+- A person removed from an organization, or leaving it, who is then a member of no organization is deleted with [`auth.DeleteUser`](../concepts/sessions.md): their identities, their sessions and every plugin's rows of theirs, in the transaction that removes the membership. Both happen or neither: when a `User` `BeforeDelete` hook refuses the deletion, the removal is refused with it.
+- Someone who is still in another organization loses only this one, and keeps their user and their sessions.
+- Deleting an organization does the same for every member whose only organization it was, except the signed-in person deleting it, who stays a user with no organization (they just proved they are still there, and they can create another).
+- The answers say so: `remove-member` returns `userDeleted`, `delete` returns `usersDeleted` (the ids). From Go, `orgs.RemoveMemberReport(ctx, in)` and `orgs.DeleteReport(ctx, orgID)` return them; `RemoveMember` and `Delete` are unchanged. The platform calls `RemoveMemberFor` and `DeleteFor` follow the same rule.
+- A user who was never a member of anything is never touched: only the end of a membership deletes.
+- Under `MemberEmails`, the audit rows of `remove-member` and `set-role` carry the member's address as `identifier`, so the log still says who was removed after their user is gone.
+
+> **It deletes accounts.** It is wrong for an app where people sign up for themselves: there a removed member must keep their account. Turn it on only where an organization is the only way to be a user, and tell the person removing someone what it does to them. The removed person can be added again by address (Step 18) and is then a new user.
+
+Check: `TestOrgPeople_RemovalEndsAccess`, `TestOrgPeople_RemovalIsOneTransaction` and `TestOrgPeople_DeletedOrganizationEndsItsOnlyMembers` run each point on the three engines; `TestRemoval_EndsTheUser` in [examples/members-only](../../examples/members-only) removes carol while her browser is open and lets bob leave.
+
+## Step 21 — Bring the first owners in at start
+
+Use this when the first people of an app are configuration: the operator sets `OWNER_EMAILS=alice@example.com` and, with sign-up closed, alice must exist before anyone can sign in. [`organization.FirstOwners()`](ds:block?id=organization-firstowners-3q9tk5nw) turns on [`EnsureOwners`](ds:block?id=organization-ensureowners-4w6kt9nm), a Go-only call for the app's start, and creates the table it needs:
+
+<!-- ds:block id=membersonly-bringownersin-7k4wm2xq -->
+**bringOwnersIn** · [`examples/members-only/main.go:184-190`](../../examples/members-only/main.go#L184-L190)
+
+```go
+func bringOwnersIn(ctx context.Context, a *auth.Auth, addresses []string) (organization.EnsureOwnersResult, error) {
+	orgs, err := auth.PluginOf[*organization.Plugin](a)
+	if err != nil {
+		return organization.EnsureOwnersResult{}, err
+	}
+	return orgs.EnsureOwners(ctx, organization.EnsureOwnersRequest{Emails: addresses, OrgName: firstOrgName})
+}
+```
+<!-- /ds:block hash=984fc2 -->
+
+`EnsureOwners` makes each address that is not a user one ([`email.EnsureUser`](email.md#step-9--the-address-to-show-and-the-user-behind-an-address)) and adds them to the app's first organization, the oldest one, with the creator role. When the app has no organization it creates it, named `OrgName`, with the slug `OrgSlug` or, when that is empty, `organization.SlugOf(OrgName)`. It is safe at every start:
+
+| Situation | What happens | In the result |
+|---|---|---|
+| The address is no user and was never brought in | A user is made and joins the first organization as an owner | `Created`, `Joined` |
+| The address is a user already | Left alone, in whatever organizations they are in: a person an owner removed from the first organization is not put back | `Existing` |
+| The address was brought in before and its user is gone since | Not made again: a person removed for good stays removed while the setting still names them | `NotPutBack` |
+| The address was taken out of the setting | Nothing: the setting adds people, it removes nobody | |
+
+The third row is what the table `auth_org_first_owner` is for: one row per address brought in, which outlives the person's user. An app that brought its owners in with its own code before can copy its record into it (`address`, `first_user_id`, `brought_in_at`); a user who existed before the record did is recorded on the next run without being made or joined. Each person made is written to the [audit log](audit.md), when one is registered, as `organization.ensure-owner` (type `organization_first_owner_added`) with the address and the organization. A malformed address is refused before anything is written, and everything runs in one transaction.
+
+[`organization.SlugOf(name)`](ds:block?id=organization-slugof-7m3xq8vk) is the slug a name gives by the plugin's own rule: `"Acme  Data!"` is `acme-data`. It returns `""` when the name holds no letter or digit, or only one, so your code decides what stands in; it does not check that the slug is free (`check-slug` does).
+
+> Two processes that start at the same moment on an empty database can both try to make the same user; the second then fails on the address's unique index with nothing written. Run `EnsureOwners` under your start-up lock (the one around `Migrate`), or let that process start again. The addresses are stored as verified on the operator's word, like Step 18's.
+
+Check: `TestOrgPeople_EnsureOwners` walks four starts (the first, a repeat, one after a removal, one after the record was lost) on the three engines; without the option `EnsureOwners` answers `organization.ErrFirstOwnersOff` and no migration creates the table (`TestOrgPeople_OffByDefault`). [`examples/members-only`](../../examples/members-only) is the runnable program for Steps 18 to 21.
+
 ## Options you may want
 
 | Option | What it does | Default |
@@ -860,7 +1012,12 @@ Check: `auth.New` refuses the option beside `WithoutInvitations` (`organization:
 | `organization.MaxMembers(n)` | How many members an organization may have; accepting or `AddMember` into a full one is `409 organization.members_limit`, invitations still go out | no cap |
 | `organization.InvitationLimit(n)` | Pending invitations one organization may hold; `0` is no cap | 100 |
 | `organization.RejectExistingMembers()` | Refuse to invite or add someone already in the organization | off: the invitation goes out and accepting keeps the role |
-| `organization.MemberEmails()` | Every members list (`members`, `get-full-organization`, `MembersFor`) carries each member's email address in `email`, for a Members page that shows "alice@example.com" beside the name and role: the primary address, else the earliest email identity, else none. Every member who may list the members sees the addresses | off: no `email` key |
+| `organization.MemberEmails()` | Every members list (`members`, `get-full-organization`, `MembersFor`) carries each member's email address in `email`, for a Members page that shows "alice@example.com" beside the name and role: the primary address, else the earliest verified one, else the earliest ([`email.PrimaryOf`](email.md#step-9--the-address-to-show-and-the-user-behind-an-address)), else none. Every member who may list the members sees the addresses | off: no `email` key |
+| `organization.AddByAddress()` | `POST /organization/add-member`: a member with `member:create` adds a person by email address, who becomes a user at once when they are not one (Step 18). It makes users with a verified address on the caller's word | off: no route |
+| `organization.MemberActions()` | Every member row a signed-in member reads carries `actions`: the roles the caller may give, whether they may remove, and the code of the rule that locks the row; the result carries `caller`, the roles the caller may give a new member by invitation and by address (Step 19) | off: no `actions` and no `caller` key |
+| `organization.PreciseRefusals()` | `remove-member`, `set-role` and `add-member` answer `organization.owners_only`, `organization.members_role` and `organization.member_gone` instead of `organization.forbidden` and `organization.not_member` (Step 19) | off: the two general codes |
+| `organization.UsersNeedMembership()` | A person removed from, or leaving, their last organization stops being a user, in the same transaction; deleting an organization does the same for its only-members, except the person deleting it (Step 20). It deletes accounts | off: a removed member stays a user |
+| `organization.FirstOwners()` | Turns on `EnsureOwners`, which brings the operator's first owners in at every start, and creates `auth_org_first_owner` (Step 21) | off: no table |
 | `organization.CreatorRole(r)` | The role the creator gets, and the one the owner protections guard | `owner` |
 | `organization.WithAccessControl(ac)`, `organization.WithRoles(map)` | Your permission vocabulary and roles (Step 11) | `DefaultStatements`, `DefaultRoles()` |
 | `organization.Teams(organization.TeamsConfig{…})` | Teams (Step 12): `MaxTeams`, `MaxMembersPerTeam`, `AllowRemovingAllTeams`, `NoDefaultTeam`, `DefaultTeamName` | off |
@@ -1058,6 +1215,75 @@ Pitfalls:
 - **Teams and dynamic roles exist only when the server enables them** (`Teams()`, `DynamicRoles()`); the prebuilt client has their methods because it was generated with both, and a server without them answers `auth.unknown_operation`.
 
 Every method with its route and types: [TypeScript client reference › organization](../reference/ts-client.md#organization).
+
+With `MemberActions` the members rows carry what the caller may do, and the page draws from that instead of knowing the rules (Step 19):
+
+<!-- ds:block id=tsp-org-actions-7q3wk5xn -->
+**memberRows** · [`clients/ts/examples/plugin-organization.ts:67-76`](../../clients/ts/examples/plugin-organization.ts#L67-L76)
+
+```typescript
+export async function memberRows(orgId: string): Promise<string[]> {
+  const { data } = await auth.organization.members({ orgId });
+  return (data?.members ?? []).map((m) => {
+    const can = m.actions;
+    if (!can) return `${m.email ?? m.user.name}: ${m.role}`; // the option is off
+    const offers = [...(can.roleChoices ?? []).map((r) => `make ${r}`), ...(can.removable ? ["remove"] : [])];
+    const locked = can.locked === "organization.owners_only" ? "only an owner manages an owner" : can.locked === "organization.last_owner" ? "the last owner stays" : "";
+    return `${m.email ?? m.user.name}: ${m.role} (${offers.join(", ") || locked || "nothing to do"})`;
+  });
+}
+```
+<!-- /ds:block hash=41990a -->
+
+`addMember` is Step 18's route; the codes of `PreciseRefusals` let the form say what went wrong:
+
+<!-- ds:block id=tsp-org-addmember-4n8xq2wm -->
+**addByAddress** · [`clients/ts/examples/plugin-organization.ts:82-97`](../../clients/ts/examples/plugin-organization.ts#L82-L97)
+
+```typescript
+export async function addByAddress(orgId: string, email: string): Promise<string> {
+  const { data, error } = await auth.organization.addMember({ orgId, email, role: "member" });
+  if (!error) return data.created ? `${data.member.email} can now sign in.` : `${data.member.email} was added.`;
+  switch (error.code) {
+    case "organization.already_member":
+      return "This person is already a member.";
+    case "organization.members_role":
+      return "Only owners and admins add members.";
+    case "organization.owners_only":
+      return "Only an owner adds an owner.";
+    case "auth.identifier_invalid":
+      return "Enter an email address such as name@example.com.";
+    default:
+      return error.message;
+  }
+}
+```
+<!-- /ds:block hash=9850eb -->
+
+The add or invite form reads its roles from the same answer:
+
+<!-- ds:block id=tsp-org-caller-5w9kq3xm -->
+**newMemberRoles** · [`clients/ts/examples/plugin-organization.ts:116-119`](../../clients/ts/examples/plugin-organization.ts#L116-L119)
+
+```typescript
+export async function newMemberRoles(orgId: string): Promise<{ add: string[]; invite: string[] }> {
+  const { data } = await auth.organization.members({ orgId, limit: "1" });
+  return { add: data?.caller?.addRoles ?? [], invite: data?.caller?.inviteRoles ?? [] };
+}
+```
+<!-- /ds:block hash=b3b49e -->
+
+Two checks the client package exports so a page does not copy them from the server: `ORGANIZATION_SLUG_PATTERN` is the plugin's `SlugPattern` (a Go test fails when they drift), and `safeReturnPath(raw, fallback?)` follows only a path of your own site after sign-in, the first of two layers (the server refuses a bad one again):
+
+<!-- ds:block id=tsp-org-slug-returnpath-9k2wm6qx -->
+**slugProblem** · [`clients/ts/examples/plugin-organization.ts:103-105`](../../clients/ts/examples/plugin-organization.ts#L103-L105)
+
+```typescript
+export function slugProblem(slug: string): string | null {
+  return ORGANIZATION_SLUG_PATTERN.test(slug) ? null : "Use 2 to 48 lowercase letters, digits and dashes, not starting with a dash.";
+}
+```
+<!-- /ds:block hash=b2865a -->
 
 ## What can go wrong
 

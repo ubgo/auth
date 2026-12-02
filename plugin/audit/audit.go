@@ -19,6 +19,7 @@ package audit
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -131,6 +132,9 @@ const (
 	// maxResourcesLength fits the resources column (VARCHAR(4096) on
 	// MySQL): a request names a handful of resource URLs, never more.
 	maxResourcesLength = 4096
+	// MaxQueryValues caps Query.UserIDs and Query.Identifiers, each: every
+	// value is a statement parameter, and the engines bound those.
+	MaxQueryValues = 1000
 	// unknownCode is recorded for a failure that is not an *auth.Error, such
 	// as a database error: the operation failed for a reason the client was
 	// not told, and the log says that without copying the error's text, which
@@ -145,6 +149,11 @@ const (
 //
 //ds:def id=errnoquerybackend-k4w9p2xa owner=@khanakia stability=stable
 var ErrNoQueryBackend = auth.NewError("audit.no_query_backend", http.StatusNotImplemented, "The audit log cannot be read here.")
+
+// ErrTooManyValues refuses a Query whose UserIDs or Identifiers hold more
+// than MaxQueryValues entries; split the list and merge the pages by
+// Before and BeforeID.
+var ErrTooManyValues = fmt.Errorf("%w: audit: more than %d user ids or identifiers in one query", auth.ErrBadRequest, MaxQueryValues)
 
 // Event is one recorded operation.
 //
@@ -214,8 +223,12 @@ type Sink interface {
 // (at least 1, at most MaxPageSize). Matching follows Query's rules: UserID
 // is the actor or the subject; Type matches the Type the event was recorded
 // with, which Record sets before the sink sees it, so storing it is enough;
-// Types is any of several such types; Before and BeforeID ask for the events
-// older than that one in newest-first order (Page is then 1).
+// Types is any of several such types; UserIDs and Identifiers ask for the
+// events whose actor or subject is one of the ids or whose identifier is one
+// of the addresses (either, when both are set), and AboutNobody for those
+// with no actor, no subject and an identifier no user holds, which a sink
+// that does not know the app's users answers as far as it can; Before and BeforeID ask for
+// the events older than that one in newest-first order (Page is then 1).
 // An event returned with no Type gets one from the plugin's mapping.
 //
 //ds:def id=querier-h7c2m5qe owner=@khanakia stability=stable
@@ -276,6 +289,10 @@ type Plugin struct {
 	severities   map[auth.EndpointID]Severity
 	severityFunc func(Event, Severity) Severity
 	redactor     Redactor
+	// impersonatedMin is the least severity of an event made during an
+	// impersonation, when impersonatedSet (ImpersonatedSeverity).
+	impersonatedMin Severity
+	impersonatedSet bool
 
 	myEvents *auth.Op[MyQuery, Page]
 }
@@ -602,6 +619,52 @@ func (p *Plugin) Record(ctx context.Context, e Event) error {
 	return p.record(ctx, e)
 }
 
+// RecordRequest is Record for something the request in ctx did outside the
+// pipeline: an app's own mutation (a GraphQL resolver, a handler) that should
+// be in the log beside the library's operations. It fills what the pipeline
+// fills for an operation, from the request and its session, wherever the
+// caller left the field empty: ActorID (the signed-in user), SessionID,
+// ImpersonatorID (the admin behind an impersonation session), IP (unless the
+// app opted out of IP tracking), UserAgent and Transport. The caller gives
+// Op, Plugin, OK and Code, and whatever else it knows (SubjectID, OrgID,
+// Identifier). It resolves the request's session itself when nothing has
+// yet. Outside a request, or signed out, it records what the caller gave,
+// as Record does. It joins the transaction in ctx.
+//
+// The severity is decided as for every event, so with ImpersonatedSeverity
+// an action made while an admin is signed in as a user ranks as the app
+// chose without the caller ranking it.
+//
+//ds:def id=plugin-recordrequest-7t3nk9wq owner=@khanakia stability=stable
+func (p *Plugin) RecordRequest(ctx context.Context, e Event) error {
+	if err := p.core.Resolve(ctx); err != nil {
+		return err
+	}
+	if u, ok := auth.CurrentUser(ctx); ok && e.ActorID == "" {
+		e.ActorID = u.ID
+	}
+	if s, ok := auth.CurrentSession(ctx); ok {
+		if e.SessionID == "" {
+			e.SessionID = s.ID
+		}
+		if e.ImpersonatorID == "" && s.ImpersonatedBy != nil {
+			e.ImpersonatorID = *s.ImpersonatedBy
+		}
+	}
+	if c, ok := auth.RequestClient(ctx); ok {
+		if e.IP == "" && p.core.TracksIP() {
+			e.IP = c.IP
+		}
+		if e.UserAgent == "" {
+			e.UserAgent = auth.TruncateRunes(c.UserAgent, maxUserAgentLength)
+		}
+	}
+	if e.Transport == "" {
+		e.Transport = auth.RequestTransport(ctx)
+	}
+	return p.Record(ctx, e)
+}
+
 // record stores or sends one event. The id is made here, not in eventOf, so
 // a failure to make one is an error of recording, which the caller handles.
 func (p *Plugin) record(ctx context.Context, e Event) error {
@@ -657,6 +720,28 @@ type Query struct {
 	// Types narrows to any of these event types, beside Type (both apply
 	// when both are set). Go only, like Before.
 	Types []EventType `json:"-"`
+	// UserIDs and Identifiers narrow to the events about any of several
+	// people: an event matches when its actor or subject is one of UserIDs,
+	// or its identifier is one of Identifiers. Set together they are one
+	// list of people, each known by id when signed in and by address when
+	// not, so an event matching either is kept (unlike UserID and
+	// Identifier, which both apply). It is how one page answers "the
+	// sign-ins of this organization's members", refused tries that named a
+	// member's address included. Each is beside UserID and Identifier,
+	// which still apply. More than MaxQueryValues entries in one of them is
+	// ErrTooManyValues. Go only, like Types.
+	UserIDs     []string `json:"-"`
+	Identifiers []string `json:"-"`
+	// AboutNobody also keeps the events that concern no user of the app: no
+	// actor, no subject, and an identifier that is empty or that no identity
+	// holds (the identities as they are when the query runs, verified or
+	// not). They are the tries of strangers: a sign-in at an address nobody
+	// has, a link whose signature failed. It is OR-ed with UserIDs and
+	// Identifiers, so "the sign-ins of these members, and the tries that
+	// named nobody" is one paged query; alone, it matches only such events.
+	// A try that named another user's address is theirs and is not matched.
+	// Go only.
+	AboutNobody bool `json:"-"`
 	// Before and BeforeID page by position instead of by number, for a
 	// reader that merges the log with another list or must not skip or
 	// repeat an event while new ones arrive: only events older than the
@@ -695,6 +780,9 @@ func (p *Plugin) Events(ctx context.Context, q Query) (Page, error) {
 	limit := cfg.PageSize(q.Limit, DefaultPageSize, MaxPageSize)
 	page := max(q.Page, 1)
 	out := Page{Events: []Event{}, Page: page, Limit: limit}
+	if len(q.UserIDs) > MaxQueryValues || len(q.Identifiers) > MaxQueryValues {
+		return Page{}, ErrTooManyValues
+	}
 	if p.sink != nil {
 		return p.querySink(ctx, q, page, limit)
 	}
@@ -720,6 +808,9 @@ func (p *Plugin) Events(ctx context.Context, q Query) (Page, error) {
 			oneOf = append(oneOf, p.typeFilter(t))
 		}
 		where = append(where, sqlb.Or(oneOf...))
+	}
+	if people := p.peopleFilter(q); people != nil {
+		where = append(where, people)
 	}
 	if !q.Before.IsZero() {
 		where = append(where, beforeFilter(q.Before, q.BeforeID))
@@ -786,6 +877,31 @@ func (p *Plugin) querySink(ctx context.Context, q Query, page, limit int) (Page,
 		}
 	}
 	return out, nil
+}
+
+// peopleFilter is the WHERE term of Query.UserIDs, Query.Identifiers and
+// Query.AboutNobody: the actor or the subject is one of the ids, or the
+// identifier one of the addresses, or the event concerns nobody; nil when
+// none is set.
+func (p *Plugin) peopleFilter(q Query) sqlb.Predicate {
+	var anyOf []sqlb.Predicate
+	if len(q.UserIDs) > 0 {
+		anyOf = append(anyOf, sqlb.In(EventActorID, q.UserIDs...), sqlb.In(EventSubjectID, q.UserIDs...))
+	}
+	if len(q.Identifiers) > 0 {
+		anyOf = append(anyOf, sqlb.In(EventIdentifier, q.Identifiers...))
+	}
+	if q.AboutNobody {
+		// The identifier column holds "" for none, which no identity holds
+		// either, and an identity's value is never NULL, so NOT IN is exact
+		// on every engine and covers the try that named nobody.
+		held := p.core.Select().Exprs(auth.IdentityValue).From(auth.TableIdentity)
+		anyOf = append(anyOf, sqlb.And(sqlb.Eq(EventActorID, ""), sqlb.Eq(EventSubjectID, ""), sqlb.NotInSubquery(EventIdentifier, held)))
+	}
+	if len(anyOf) == 0 {
+		return nil
+	}
+	return sqlb.Or(anyOf...)
 }
 
 // beforeFilter is the WHERE term of Query.Before: the events after (older

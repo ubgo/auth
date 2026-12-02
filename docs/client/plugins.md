@@ -281,6 +281,26 @@ export function nativeClient(asyncStorage: KeyValueStorage) {
 
 The method is the plugin that ran the sign-in (`password`, `oauth`, `magiclink`), the server's `lastlogin.DefaultResolver`; pass `resolve(op)` to name it otherwise. Sign-ups are not sign-in operations, so the device store learns the method at the next sign-in.
 
+### Two checks for your own pages: `safeReturnPath` and the slug pattern
+
+Not plugins, and not requests: two rules the server enforces that a page wants to apply before it asks.
+
+<!-- ds:block id=tsp-org-slug-returnpath-9k2wm6qx -->
+**slugProblem** · [`clients/ts/examples/plugin-organization.ts:103-105`](../../clients/ts/examples/plugin-organization.ts#L103-L105)
+
+```typescript
+export function slugProblem(slug: string): string | null {
+  return ORGANIZATION_SLUG_PATTERN.test(slug) ? null : "Use 2 to 48 lowercase letters, digits and dashes, not starting with a dash.";
+}
+```
+<!-- /ds:block hash=b2865a -->
+
+`safeReturnPath(raw, fallback?)` is for the value a sign-in page finds in its own address bar (`?redirect=/settings`). It returns `raw` only when it is a path on the app's own origin, normalized with its query and fragment (`/a/../b` is `/b`); anything else gives `fallback`, `"/"` unless you pass one: another host, `//host`, a backslash or a control character anywhere (browsers read `/\host` and a tab between two slashes as another site), a scheme such as `javascript:`, an empty string, a value that is not a string. It is the first of two layers. The server checks the same value when it is sent as `returnTo` (`oauth.bad_return_to` and the other return-URL refusals), so this one only keeps a crafted link from reaching the start URL, and from being followed by your own router after a sign-in that needed no server redirect.
+
+`ORGANIZATION_SLUG_PATTERN` is the organization plugin's slug rule, the same regular expression as Go's `organization.SlugPattern` (2 to 48 lowercase letters, digits and dashes, not starting with a dash); `TestTypeScriptExtensions_SlugPattern` fails when the two differ. Whether a slug is free is a question only the server answers: `organization.checkSlug`.
+
+Check: `node test/runtime.ts` in `clients/ts` runs both against the lists of accepted and refused values.
+
 ### `oauthprovider`'s consent and login pages: `oauth_query` is filled for you
 
 The provider sends its consent and login pages a signed copy of the authorize parameters in the query, and `consent`, `continue` and `publicClientPrelogin` must post it back as `oauth_query`. The client fills it from the page's `location.search` when the call leaves it out, so a consent page calls `client.oauthprovider.consent({ accept: true })`; pass `oauth_query` to send another value, or the `oauthQuery` option of `createAuthClient` where there is no `location`.

@@ -105,6 +105,8 @@ The routes are under your mount prefix (for example `/auth`). The rate limits ar
 | `POST /email/approve-change-code` (`email`: the new address, `code`) | [`ApproveChangeCode(ctx, address, code)`](ds:block?id=plugin-approvechangecode-4m8xt2qv): checks the code mailed to the current address and sends the confirm code to the new one | SignedIn | 10 per 15 minutes per address; only with `VerifyByCode()` and `ApproveChangeFirst()` |
 | `POST /email/check-code` (`kind`: `verify`, `sign_in`, `change` or `approve`; `email`, `code`) | `CheckCode(ctx, kind, address, code)` | Public | 10 per 15 minutes per address, shared with the guesses; only with `VerifyByCode()` or `SignInWithCode()` |
 | (no route) | `SetFor(ctx, userID, address, verified)`: server-side set of a user's address under the plugin's rules, for an admin plugin; replaces the address (adds, with `Multiple()`), verified and primary at once or unverified with the verify link mailed; a verified address of another user is `auth.ErrIdentityTaken` ([`SetFor`](ds:block?id=plugin-setfor-9k2mw4rt)) | the caller's | the caller's |
+| (no route) | [`email.PrimaryOf(ctx, a, userIDs...)`](ds:block?id=email-primaryof-6q3wk8tn): the address to show for each of several users, in one query, keyed by user id: the primary address, else the earliest verified one, else the earliest. A package function over `*auth.Auth`; the rule the admin user list and `organization.MemberEmails` follow | none | none |
+| (no route) | [`email.EnsureUser(ctx, a, address)`](ds:block?id=email-ensureuser-9m2xq4vk) returns `(userID, created, err)`: the user who holds the address verified, made now (named after the local part, the address verified and primary) when nobody does. An address only an unverified identity holds is nobody's. It stores the address as verified on the caller's word | none: trusted code only | none |
 | `POST /email/send-code` (`email`, optional `metadata`) | `SendCode(ctx, address)`, `SendCodeWithMetadata(ctx, address, metadata)` | Public | 3 per 15 minutes ([`codeSendLimit`](ds:block?id=codesendlimit-qfj4z5qd), [`codeSendWindow`](ds:block?id=codesendwindow-dcte2wg4)) |
 | `POST /email/sign-in-code` (`email`, `code`, optional `name`, `image` and sign-up fields, top-level or in `fields`, for the account a code creates) | `SignInCode(ctx, address, code)`, `SignInCodeAs(ctx, address, code, name)`, `SignInCodeWith(ctx, CodeRequest)` | Public | 10 per 15 minutes ([`codeTryLimit`](ds:block?id=codetrylimit-g634sbgs), [`codeTryWindow`](ds:block?id=codetrywindow-s4j4v4rp)) |
 
@@ -181,6 +183,8 @@ Read them with the typed columns `email.PrimaryEmail` and `email.EmailVerifiedAt
 | Metadata reaches the `Mailer` with the message, a plain send carries none, and an oversized map is refused before anything is sent | `integration/TestMetadata_ReachesTheSender` |
 | Every database failure fails the operation, none is reported as success | `integration/TestIdentFaults_Email`, `integration/TestIdentFaults_EmailVerifyByCode` |
 | Normalization happens in Go, and the comparison is exact on every engine | `integration/TestPortability_UnicodeFoldsInGoAndComparesExactly` |
+| `PrimaryOf` shows the primary address, else the earliest verified, else the earliest, never an unverified one where a verified exists; the admin list and `MemberEmails` show the same | `integration/TestEmail_PrimaryOf` |
+| `EnsureUser` finds only a VERIFIED holder of an address; an unverified claim is nobody's, and a malformed address writes nothing | `integration/TestEmail_EnsureUser` |
 
 Limits:
 

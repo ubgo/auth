@@ -243,6 +243,11 @@ type Auth struct {
 	// outbox seals the delivery outbox's payloads, and is nil unless
 	// WithDeliveryOutbox is on; see outbox.go.
 	outbox *KeyRing
+	// sweepSchedule is WithSweepSchedule: Migrations includes the table
+	// SweepIfDue keeps its last run in. sweepMu lets one SweepIfDue of this
+	// process decide and run at a time; see sweepdue.go.
+	sweepSchedule bool
+	sweepMu       sync.Mutex
 
 	// tableNames maps every declared table's label to its real name; see
 	// tables.go. tablesRenamed is whether any entry differs, which is when
@@ -333,6 +338,8 @@ type settings struct {
 	// outbox and outboxKeys are WithDeliveryOutbox.
 	outbox     bool
 	outboxKeys [][]byte
+	// sweepSchedule is WithSweepSchedule.
+	sweepSchedule bool
 	// appRules are the app's rate rules and globalRate the blanket limit; see
 	// WithRateRules and WithRateLimit.
 	appRules   []RateRule
@@ -780,6 +787,12 @@ func New(opts ...Option) (*Auth, error) {
 	}
 	if err := a.wireOutbox(&s); err != nil {
 		return nil, err
+	}
+	if s.sweepSchedule {
+		if a.db == nil {
+			return nil, fmt.Errorf("%w: WithSweepSchedule needs WithDB", ErrNoDatabase)
+		}
+		a.sweepSchedule = true
 	}
 	lim, err := newLimiter(a, store, s.appRules, s.globalRate, s.ipv6Prefix, s.rateChallenger)
 	if err != nil {

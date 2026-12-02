@@ -417,10 +417,12 @@ const (
 	EndpointInvites      auth.EndpointID = "organization.invites"
 	EndpointAccept       auth.EndpointID = "organization.accept"
 	EndpointRemoveMember auth.EndpointID = "organization.remove-member"
-	EndpointSetRole      auth.EndpointID = "organization.set-role"
-	EndpointCheckSlug    auth.EndpointID = "organization.check-slug"
-	EndpointInvitation   auth.EndpointID = "organization.invitation"
-	EndpointRole         auth.EndpointID = "organization.role"
+	// EndpointAddMember adds a member by address (AddByAddress).
+	EndpointAddMember  auth.EndpointID = "organization.add-member"
+	EndpointSetRole    auth.EndpointID = "organization.set-role"
+	EndpointCheckSlug  auth.EndpointID = "organization.check-slug"
+	EndpointInvitation auth.EndpointID = "organization.invitation"
+	EndpointRole       auth.EndpointID = "organization.role"
 
 	EndpointGet             auth.EndpointID = "organization.get"
 	EndpointGetFull         auth.EndpointID = "organization.get-full"
@@ -682,7 +684,18 @@ type Plugin struct {
 	// memberEmails fills MemberView.Email in every members result
 	// (MemberEmails).
 	memberEmails bool
-	hooks        Hooks
+	// addByAddress registers add-member (AddByAddress); memberActions fills
+	// MemberView.Actions (MemberActions); preciseRefusals answers the member
+	// operations' refusals with their own codes (PreciseRefusals);
+	// usersNeedMembership deletes a user who is left in no organization
+	// (UsersNeedMembership); firstOwners turns EnsureOwners and its record
+	// table on (FirstOwners). See people.go.
+	addByAddress        bool
+	memberActions       bool
+	preciseRefusals     bool
+	usersNeedMembership bool
+	firstOwners         bool
+	hooks               Hooks
 	// hooksSet is true once WithHooks ran; hooksFrom is WithHooksFrom's
 	// builder, run in Init. Validate refuses both, since one would silently
 	// replace the other.
@@ -705,13 +718,14 @@ type Plugin struct {
 	invite       *auth.Op[InviteRequest, auth.Done]
 	invites      *auth.Op[struct{}, InvitesResult]
 	accept       *auth.Op[AcceptRequest, Org]
-	removeMember *auth.Op[MemberRequest, auth.Done]
+	removeMember *auth.Op[MemberRequest, RemoveResult]
+	addMemberOp  *auth.Op[AddByAddressRequest, AddByAddressResult]
 	setRole      *auth.Op[SetRoleRequest, auth.Done]
 
 	get             *auth.Op[GetRequest, Org]
 	getFull         *auth.Op[GetRequest, FullOrg]
 	update          *auth.Op[UpdateRequest, Org]
-	deleteOrg       *auth.Op[OrgRequest, auth.Done]
+	deleteOrg       *auth.Op[OrgRequest, DeleteResult]
 	setActive       *auth.Op[SetActiveRequest, ActiveResult]
 	active          *auth.Op[struct{}, ActiveResult]
 	reject          *auth.Op[AcceptRequest, auth.Done]
@@ -1012,6 +1026,7 @@ func New(opts ...Option) *Plugin {
 	p.accept = auth.Define(signedIn(EndpointAccept, auth.Mutation, "/accept"), p.doAccept)
 	p.removeMember = auth.Define(signedIn(EndpointRemoveMember, auth.Mutation, "/remove-member"), p.doRemoveMember)
 	p.setRole = auth.Define(signedIn(EndpointSetRole, auth.Mutation, "/set-role"), p.doSetRole)
+	p.addMemberOp = auth.Define(signedIn(EndpointAddMember, auth.Mutation, "/add-member"), p.doAddByAddress)
 
 	p.get = auth.Define(signedIn(EndpointGet, auth.Query, "/get-organization"), p.doGet)
 	p.getFull = auth.Define(signedIn(EndpointGetFull, auth.Query, "/get-full-organization"), p.doGetFull)
@@ -1060,6 +1075,9 @@ func (p *Plugin) Tables() []sqlb.Table {
 	if p.domains != nil {
 		t = append(t, TableDomain, TableDomainRequest)
 	}
+	if p.firstOwners {
+		t = append(t, TableFirstOwner)
+	}
 	return t
 }
 
@@ -1079,10 +1097,11 @@ func (p *Plugin) UserTables() []auth.UserTable {
 }
 
 // Requires names the email plugin when invitations are addressed by email,
-// which they are by default; InviteBy without email, or WithoutInvitations,
-// requires nothing.
+// which they are by default, and when AddByAddress or FirstOwners is on,
+// which make users by email address; InviteBy without email, or
+// WithoutInvitations, requires nothing by itself.
 func (p *Plugin) Requires() []string {
-	if p.invitesBy(email.KindEmail) {
+	if p.invitesBy(email.KindEmail) || p.addByAddress || p.firstOwners {
 		return []string{email.PluginName}
 	}
 	return nil
@@ -1197,6 +1216,9 @@ func (p *Plugin) Operations() []auth.Operation {
 		invitation := []auth.Operation{p.invite, p.invites, p.accept, p.invitation, p.reject, p.cancel, p.listInvitations}
 		ops = slices.DeleteFunc(ops, func(o auth.Operation) bool { return slices.Contains(invitation, o) })
 	}
+	if p.addByAddress {
+		ops = append(ops, p.addMemberOp)
+	}
 	if p.teams != nil {
 		ops = append(ops, p.createTeam, p.listTeams, p.updateTeam, p.removeTeam, p.setActiveTeam, p.listUserTeams, p.listTeamMembers, p.addTeamMember, p.removeTeamMember)
 	}
@@ -1227,7 +1249,8 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 // logo and metadata and the invitation's status and team; 0003 the active
 // selection; 0004 and 0005 the team and role tables when their option is on;
 // 0006 the invitation's identifier kind and value (InviteBy); 0007 the
-// domain tables when Domains is on.
+// domain tables when Domains is on; 0008 the record of first owners when
+// FirstOwners is on.
 func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
@@ -1322,6 +1345,9 @@ func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migrati
 	if p.domains != nil {
 		out = append(out, p.domainMigration(t))
 	}
+	if p.firstOwners {
+		out = append(out, p.firstOwnerMigration(t))
+	}
 	return append(out, p.fieldMigrations(t)...), nil
 }
 
@@ -1401,6 +1427,10 @@ type MemberView struct {
 	// email identity (verified or not), else "". Filled only under
 	// MemberEmails; without it Email is "" and omitted from the JSON.
 	Email string `json:"email,omitempty"`
+	// Actions is what the caller may do to this member. Filled only under
+	// MemberActions, in the results a signed-in member reads (members,
+	// get-full-organization); nil and omitted from the JSON otherwise.
+	Actions *AllowedActions `json:"actions,omitempty"`
 	// Fields are the member's extra columns (WithFields).
 	Fields auth.Fields `json:"fields,omitempty"`
 }
@@ -1412,6 +1442,10 @@ type MembersResult struct {
 	Total int64 `json:"total"`
 	Page  int   `json:"page"`
 	Limit int   `json:"limit"`
+	// Caller is what the caller may do that is not about one member: the
+	// roles they may give a new one. Filled only under MemberActions, in
+	// the results a signed-in member reads; nil and omitted otherwise.
+	Caller *CallerActions `json:"caller,omitempty"`
 }
 
 // InviteRequest is the input of invite. The invitee is Email or, for any kind
@@ -1535,6 +1569,12 @@ func (p *Plugin) Accept(ctx context.Context, inviteID string) (Org, error) {
 func (p *Plugin) RemoveMember(ctx context.Context, in MemberRequest) error {
 	_, err := p.removeMember.Call(ctx, in)
 	return err
+}
+
+// RemoveMemberReport is RemoveMember with what it did: whether the person's
+// user was deleted with the membership (UsersNeedMembership).
+func (p *Plugin) RemoveMemberReport(ctx context.Context, in MemberRequest) (RemoveResult, error) {
+	return p.removeMember.Call(ctx, in)
 }
 
 // SetRole changes a member's role, as a signed-in member allowed to update
@@ -1963,10 +2003,18 @@ func (p *Plugin) doMembers(ctx context.Context, c *auth.Call, in OrgRequest) (Me
 	if err != nil {
 		return MembersResult{}, err
 	}
-	if _, err := p.RoleOf(ctx, orgID, c.User.ID); err != nil {
+	mine, err := p.RoleOf(ctx, orgID, c.User.ID)
+	if err != nil {
 		return MembersResult{}, err
 	}
-	return p.membersPage(ctx, orgID, in)
+	out, err := p.membersPage(ctx, orgID, in)
+	if err != nil {
+		return MembersResult{}, err
+	}
+	if out.Caller, err = p.callerActions(ctx, c, orgID, mine); err != nil {
+		return MembersResult{}, err
+	}
+	return out, p.withActions(ctx, c, orgID, mine, out.Members)
 }
 
 // membersPage is one page of orgID's members with in's sort and filter.
@@ -2017,7 +2065,7 @@ func (p *Plugin) doInvite(ctx context.Context, c *auth.Call, in InviteRequest) (
 	if err := p.checkRole(ctx, orgID, in.Role); err != nil {
 		return auth.Done{}, err
 	}
-	if err := p.authorize(ctx, c, orgID, mine, access.Request{ResourceInvitation: access.All(ActionCreate)}); err != nil {
+	if err := p.authorize(ctx, c, orgID, mine, inviteNeeds); err != nil {
 		return auth.Done{}, err
 	}
 	if err := p.guardCreator(mine, in.Role); err != nil {
@@ -2299,45 +2347,53 @@ func (p *Plugin) owners(ctx context.Context, orgID string) (int64, error) {
 // doRemoveMember lets a member leave, and a member with member:delete remove
 // another; only a holder of the creator role may remove one, and the last
 // one can do neither to themself. Their team memberships in the
-// organization and any session's selection of it go with them.
-func (p *Plugin) doRemoveMember(ctx context.Context, c *auth.Call, in MemberRequest) (auth.Done, error) {
+// organization and any session's selection of it go with them, and under
+// UsersNeedMembership their user when it was their last organization.
+func (p *Plugin) doRemoveMember(ctx context.Context, c *auth.Call, in MemberRequest) (RemoveResult, error) {
 	orgID, err := p.resolveOrg(ctx, c, in.OrgID)
 	if err != nil {
-		return auth.Done{}, err
+		return RemoveResult{}, err
 	}
 	mine, err := p.RoleOf(ctx, orgID, c.User.ID)
 	if err != nil {
-		return auth.Done{}, err
+		return RemoveResult{}, err
 	}
 	if in.UserID == "" && (in.Email != "" || in.Identifier != "") {
 		// A verified address only: an unverified one proves nothing about who
 		// the member is, and an unknown one answers like an unknown id.
 		kind, raw, err := p.memberAddress(in)
 		if err != nil {
-			return auth.Done{}, err
+			return RemoveResult{}, err
 		}
 		idn, err := c.Auth.FindIdentity(ctx, kind, raw, true)
 		switch {
 		case errors.Is(err, auth.ErrIdentityNotFound), errors.Is(err, auth.ErrIdentifierInvalid):
-			return auth.Done{}, ErrNotMember
+			return RemoveResult{}, p.memberGone()
 		case err != nil:
-			return auth.Done{}, err
+			return RemoveResult{}, err
 		}
 		in.UserID = idn.UserID
 	}
-	theirs, err := p.RoleOf(ctx, orgID, in.UserID)
+	theirs, err := p.targetRole(ctx, orgID, in.UserID)
 	if err != nil {
-		return auth.Done{}, err
+		return RemoveResult{}, err
+	}
+	if err := p.nameMember(ctx, in.UserID); err != nil {
+		return RemoveResult{}, err
 	}
 	if in.UserID != c.User.ID {
-		if err := p.authorize(ctx, c, orgID, mine, access.Request{ResourceMember: access.All(ActionDelete)}); err != nil {
-			return auth.Done{}, err
+		if err := p.authorizeMembers(ctx, c, orgID, mine, ActionDelete); err != nil {
+			return RemoveResult{}, err
 		}
-		if err := p.guardCreator(mine, theirs); err != nil {
-			return auth.Done{}, err
+		if err := p.guardCreatorMember(mine, theirs); err != nil {
+			return RemoveResult{}, err
 		}
 	}
-	return auth.Done{OK: true}, p.applyRemove(ctx, orgID, in.UserID, theirs)
+	deleted, err := p.applyRemove(ctx, orgID, in.UserID, theirs)
+	if err != nil {
+		return RemoveResult{}, err
+	}
+	return RemoveResult{OK: true, UserDeleted: deleted}, nil
 }
 
 // memberAddress picks the kind and raw value a MemberRequest names a member
@@ -2355,30 +2411,34 @@ func (p *Plugin) memberAddress(in MemberRequest) (auth.IdentifierKindName, strin
 }
 
 // applyRemove removes userID, who holds theirs, from orgID between the
-// member hooks; the last holder of the creator role cannot be removed.
-func (p *Plugin) applyRemove(ctx context.Context, orgID, userID string, theirs Role) error {
+// member hooks; the last holder of the creator role cannot be removed. It
+// reports whether the person's user was deleted with the membership
+// (UsersNeedMembership, when it was their last organization).
+func (p *Plugin) applyRemove(ctx context.Context, orgID, userID string, theirs Role) (bool, error) {
 	if theirs.Has(p.creatorRole) {
 		n, err := p.owners(ctx, orgID)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if n <= 1 {
-			return ErrLastOwner
+			return false, ErrLastOwner
 		}
 	}
 	m := MemberChange{OrgID: orgID, UserID: userID, Role: theirs}
 	if h := p.hooks.BeforeRemoveMember; h != nil {
 		if err := h(ctx, m); err != nil {
-			return err
+			return false, err
 		}
 	}
 	if err := p.deleteMembership(ctx, orgID, userID); err != nil {
-		return err
+		return false, err
 	}
 	if h := p.hooks.AfterRemoveMember; h != nil {
-		return h(ctx, m)
+		if err := h(ctx, m); err != nil {
+			return false, err
+		}
 	}
-	return nil
+	return p.endUserWithout(ctx, userID)
 }
 
 // deleteMembership removes userID from orgID: the membership, their team
@@ -2413,19 +2473,23 @@ func (p *Plugin) doSetRole(ctx context.Context, c *auth.Call, in SetRoleRequest)
 	if err != nil {
 		return auth.Done{}, err
 	}
-	if err := p.authorize(ctx, c, orgID, mine, access.Request{ResourceMember: access.All(ActionUpdate)}); err != nil {
+	if err := p.authorizeMembers(ctx, c, orgID, mine, ActionUpdate); err != nil {
 		return auth.Done{}, err
 	}
-	return auth.Done{OK: true}, p.applyRole(ctx, orgID, in.UserID, in.Role, mine)
+	theirs, err := p.targetRole(ctx, orgID, in.UserID)
+	if err != nil {
+		return auth.Done{}, err
+	}
+	if err := p.nameMember(ctx, in.UserID); err != nil {
+		return auth.Done{}, err
+	}
+	return auth.Done{OK: true}, p.applyRole(ctx, orgID, in.UserID, in.Role, mine, theirs)
 }
 
-// applyRole gives userID role in orgID on behalf of a caller holding mine:
-// the role hooks, the creator-role rule and the last-owner rule all apply.
-func (p *Plugin) applyRole(ctx context.Context, orgID, userID string, role, mine Role) error {
-	theirs, err := p.RoleOf(ctx, orgID, userID)
-	if err != nil {
-		return err
-	}
+// applyRole gives userID, who holds theirs, role in orgID on behalf of a
+// caller holding mine: the role hooks, the creator-role rule and the
+// last-owner rule all apply.
+func (p *Plugin) applyRole(ctx context.Context, orgID, userID string, role, mine, theirs Role) error {
 	m := MemberChange{OrgID: orgID, UserID: userID, Role: JoinRoles(role)}
 	if h := p.hooks.BeforeUpdateMemberRole; h != nil {
 		if err := h(ctx, &m, theirs); err != nil {
@@ -2436,7 +2500,7 @@ func (p *Plugin) applyRole(ctx context.Context, orgID, userID string, role, mine
 			return err
 		}
 	}
-	if err := p.guardCreator(mine, theirs, m.Role); err != nil {
+	if err := p.guardCreatorMember(mine, theirs, m.Role); err != nil {
 		return err
 	}
 	if theirs.Has(p.creatorRole) && !m.Role.Has(p.creatorRole) {

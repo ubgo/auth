@@ -1,0 +1,27 @@
+func history(ctx context.Context, a *auth.Auth, orgs *organization.Plugin, events *audit.Plugin, orgID string) ([]historyLine, error) {
+	if _, err := orgs.Role(ctx, orgID); err != nil {
+		return nil, err
+	}
+	page, err := events.Events(ctx, audit.Query{OrgID: orgID, Types: memberEventTypes})
+	if err != nil {
+		return nil, err
+	}
+	var actors []string
+	for _, ev := range page.Events {
+		if ev.ActorID != "" {
+			actors = append(actors, ev.ActorID)
+		}
+	}
+	addresses, err := email.PrimaryOf(ctx, a, actors...)
+	if err != nil {
+		return nil, err
+	}
+	out := []historyLine{}
+	for _, ev := range page.Events {
+		if ev.OK { // a refused change changed nothing
+			who := cmp.Or(addresses[ev.ActorID], "A former member")
+			out = append(out, historyLine{At: ev.At, Text: sentence(ev, who, cmp.Or(ev.Identifier, "a former member"))})
+		}
+	}
+	return out, nil
+}

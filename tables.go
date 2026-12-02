@@ -89,7 +89,7 @@ func WithTablePrefix(prefix string) Option {
 
 // coreTableList are the tables the core creates, so every one of them can be
 // renamed and none can be claimed by a plugin.
-var coreTableList = []sqlb.Table{TableUser, TableIdentity, TableSession, TableVerification, TableCode, TableRateLimit, TableDeliveryOutbox, TableMigrations}
+var coreTableList = []sqlb.Table{TableUser, TableIdentity, TableSession, TableVerification, TableCode, TableRateLimit, TableDeliveryOutbox, TableSweepRun, TableMigrations}
 
 // TableName returns the real name of a declared table under this Auth's
 // configuration: the label itself by default, the prefixed or renamed one
