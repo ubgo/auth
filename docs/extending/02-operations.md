@@ -146,7 +146,7 @@ func New(opts ...Option) *Plugin {
 The `Call` is what the operation sees of who is calling, the same shape on every transport. `Session` and `User` are nil for a signed-out call; a `SignedIn` operation can rely on both being set.
 
 <!-- ds:block id=core-call-5mhhdsyk -->
-**Call** · [`call.go:449-487`](../../call.go#L449-L487)
+**Call** · [`call.go:472-510`](../../call.go#L472-L510)
 
 ```go
 type Call struct {

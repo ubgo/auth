@@ -80,6 +80,9 @@ type OIDCProvider struct {
 	// DisplayName is the provider's name for people, as on OAuth2; the
 	// presets set it, and empty falls back to ID.
 	DisplayName string
+	// Icon and Development mean what they mean on OAuth2.
+	Icon        string
+	Development bool
 	// Fallback are static endpoints used ONLY while the discovery document
 	// cannot be fetched (a transport error, a status other than 2xx, a body
 	// that is not JSON), so an issuer whose discovery is down still signs
@@ -173,6 +176,11 @@ func (o *OIDCProvider) Name() string { return o.ID }
 
 // Label returns DisplayName, or ID when it is empty.
 func (o *OIDCProvider) Label() string { return firstOf(o.DisplayName, o.ID) }
+
+// Describe returns Icon and Development for the providers list.
+func (o *OIDCProvider) Describe() Description {
+	return Description{Icon: o.Icon, Development: o.Development}
+}
 
 // withDisplayName sets a preset's DisplayName.
 func withDisplayName(o *OIDCProvider, name string) *OIDCProvider {
@@ -290,7 +298,7 @@ func (o *OIDCProvider) build(doc discoveryDoc) *OAuth2 {
 		iss = o.Issuer
 	}
 	return &OAuth2{
-		ID: o.ID, DisplayName: o.DisplayName, ClientID: o.ClientID, ClientSecret: o.ClientSecret, Scopes: o.Scopes,
+		ID: o.ID, DisplayName: o.DisplayName, Icon: o.Icon, Development: o.Development, ClientID: o.ClientID, ClientSecret: o.ClientSecret, Scopes: o.Scopes,
 		AuthURL: doc.AuthorizationEndpoint, TokenURL: doc.TokenEndpoint,
 		FetchProfile: UserInfoProfile(doc.UserinfoEndpoint, o.SubjectClaim),
 		TokenAuth:    o.TokenAuth, AuthParams: o.AuthParams, TokenParams: o.TokenParams, RefreshParams: o.RefreshParams,

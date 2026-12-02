@@ -578,6 +578,7 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `oauth.logout_unsupported` | 404 | This provider has no sign-out endpoint. |
 | `oauth.sign_up_not_requested` | 403 | No account is linked to this provider account. Use sign-up to create one. |
 | `oauth.profile_refused` | 403 | This account cannot sign in here. |
+| `oauth.email_not_allowed` | 403 | This email address is not allowed to sign in. Ask the person who runs this app to add your address or its domain. |
 | `oauth.cannot_refresh` | 404 | This account's tokens cannot be refreshed. |
 | `oauth.profile_unsupported` | 404 | This provider does not offer a profile to read. |
 | `organization.create_forbidden` | 403 | You cannot create an organization. |

@@ -17,13 +17,54 @@ type Labeler interface {
 	Label() string
 }
 
+// Describer is a Provider that says more for a sign-in page than its name:
+// the key of its mark and whether it is a development stand-in. *OAuth2 and
+// *OIDCProvider implement it through their Icon and Development fields; a
+// Provider that does not is listed with neither.
+//
+//ds:def id=oauth-describer-3wq8nk5x owner=@khanakia stability=stable
+type Describer interface {
+	Provider
+	// Describe is what the providers list adds to the id and the name.
+	Describe() Description
+}
+
+// Description is what a Describer adds to its entry of the providers list.
+type Description struct {
+	// Icon is the key of the provider's mark (IconGoogle, IconSSO, or the
+	// app's own key); "" for none.
+	Icon string
+	// Development is true for a stand-in that exists only in development.
+	Development bool
+}
+
+// The icon keys the library itself uses. A key names a mark and is never a
+// picture: the page maps it, and falls back to a generic mark for a key it
+// does not know.
+//
+//ds:def id=oauth-iconkeys-8kq2wn5x owner=@khanakia stability=stable
+const (
+	// IconGoogle is Google's mark.
+	IconGoogle = "google"
+	// IconSSO is the generic single sign-on mark: an OpenID Connect issuer,
+	// a development stand-in.
+	IconSSO = "sso"
+)
+
 // ProviderInfo is one provider in the providers list: its id, the route
-// segment of its start link, and its display name. Nothing secret.
+// segment of its start link, its display name, and what the provider says
+// of itself for a sign-in page (Describer). Nothing secret. Icon and
+// Development are left out of the JSON when the provider sets neither, so
+// the answer of an app that sets neither is what it was.
 //
 //ds:def id=providerinfo-x2kt7wnq owner=@khanakia stability=stable
 type ProviderInfo struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Icon is the key of the provider's mark, "" when it names none.
+	Icon string `json:"icon,omitempty"`
+	// Development is true for a development stand-in only.
+	Development bool `json:"development,omitempty"`
 }
 
 // ProvidersResult is the output of the providers route.
@@ -32,16 +73,21 @@ type ProvidersResult struct {
 }
 
 // Providers lists the providers in use, in configuration order, with their
-// display names: what a sign-in page needs to draw one button per provider
-// (each linking to /oauth/<id>/start). A provider SkipBrokenProviders left
-// out is not listed.
+// display names, icon keys and development marks: what a sign-in page needs
+// to draw one button per provider (each linking to /oauth/<id>/start). A
+// provider SkipBrokenProviders left out is not listed.
 //
 //ds:def id=plugin-providers-q4wm8xkn owner=@khanakia stability=stable
 func (p *Plugin) Providers() []ProviderInfo {
 	live := p.live()
 	out := make([]ProviderInfo, 0, len(live))
 	for _, prov := range live {
-		out = append(out, ProviderInfo{ID: prov.Name(), Name: labelOf(prov)})
+		info := ProviderInfo{ID: prov.Name(), Name: labelOf(prov)}
+		if d, ok := prov.(Describer); ok {
+			desc := d.Describe()
+			info.Icon, info.Development = desc.Icon, desc.Development
+		}
+		out = append(out, info)
 	}
 	return out
 }

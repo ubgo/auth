@@ -211,6 +211,15 @@ type OAuth2 struct {
 	// Acme"), listed by the providers route for a sign-in page's buttons.
 	// The presets set it; empty falls back to ID.
 	DisplayName string
+	// Icon is the key of the mark a sign-in page shows on this provider's
+	// button (IconGoogle, IconSSO, or the app's own key); the page maps it
+	// to a picture. Empty says nothing, and the providers list then leaves
+	// it out.
+	Icon string
+	// Development marks a stand-in that exists only in development, so a
+	// sign-in page can show it apart or hide it in a production build. It
+	// changes nothing about how the provider signs in.
+	Development bool
 	// NoPKCE leaves PKCE out of this provider's flow: no code_challenge on
 	// the authorization URL and no code_verifier at the exchange, for a
 	// provider whose web flow has no PKCE and might refuse
@@ -323,6 +332,11 @@ func (o *OAuth2) Name() string { return o.ID }
 
 // Label returns DisplayName, or ID when it is empty.
 func (o *OAuth2) Label() string { return firstOf(o.DisplayName, o.ID) }
+
+// Describe returns Icon and Development for the providers list.
+func (o *OAuth2) Describe() Description {
+	return Description{Icon: o.Icon, Development: o.Development}
+}
 
 // OAuth 2.0 parameter names (RFC 6749, RFC 7636) the plugin sends.
 const (

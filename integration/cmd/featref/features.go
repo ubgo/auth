@@ -160,6 +160,10 @@ var areas = []area{
 			{Feature: "Bring your own provider, or a goth one", Package: "plugin/oauth, contrib/goth", Guide: "plugins/oauth.md|Step 14", Example: "oauth-providers", Uses: `contrib/goth`},
 			{Feature: "Keep signing in when an issuer is down (`SkipBrokenProviders`)", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 15", Example: "oauth-providers", Uses: `SkipBrokenProviders`},
 			{Feature: "Identity-provider-initiated sign-in", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 16", Example: "oauth-rules", Uses: `RestartProviderInitiated`},
+			{Feature: "Who may sign in through a provider: allowed email domains and addresses, one Google Workspace (`oauth.AllowList`)", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 17", Example: "gated-app", Uses: `oauth\.AllowList`},
+			{Feature: "Providers built from settings, with icon keys and a development mark for the sign-in page (`oauth.FromSettings`, `ProviderInfo.Icon`, `RedirectURI`)", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 18", Example: "gated-app", Uses: `oauth\.FromSettings`},
+			{Feature: "A stand-in provider for development, built only when the app says it runs in development (`oauthdev`)", Package: "plugin/oauth/oauthdev", Guide: "plugins/oauth.md|Step 19", Example: "gated-app", Uses: `oauthdev\.New`},
+			{Feature: "The redirect URI on another origin of the same app, relayed to the base URL (`oauth.CallbackOrigin`, `CallbackRelay`)", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 20", Example: "gated-app", Uses: `oauth\.CallbackOrigin`},
 			{Feature: "Sign in in a popup", Package: "plugin/oauthproxy/oauthpopup", Guide: "plugins/oauthpopup.md|Step 1", Example: "oauth-popup", Uses: `oauthpopup\.`},
 			{Feature: "OAuth on preview deployments through production's callback", Package: "plugin/oauthproxy", Guide: "plugins/oauthproxy.md|Step 1", Example: "oauth-preview", Uses: `oauthproxy\.`},
 			{Feature: "Guest sessions that become an account", Package: "plugin/anonymous", Guide: "plugins/anonymous.md|Step 2", Example: "guest-sessions", Uses: `anonymous\.New`},
@@ -342,6 +346,7 @@ var areas = []area{
 		Rows: []row{
 			{Feature: "net/http handler (and chi, as it is)", Package: "authhttp", Guide: "integrations/net-http.md|Step 1", Example: "chi", Uses: `authhttp\.Handler`},
 			{Feature: "Deny by default (`RequireUser`, `RequireUserExcept`)", Package: "authhttp", Guide: "integrations/net-http.md|Step 3", Example: "quickstart", Uses: `RequireUser`},
+			{Feature: "One gate in front of every route, the library's included, with a public list that gives a reason per entry (`authhttp.Gate`)", Package: "authhttp", Guide: "integrations/net-http.md|Step 10", Example: "gated-app", Uses: `authhttp\.Gate`},
 			{Feature: "Guard routes by scope or your own rule (`RequireScope`, `RequireFunc`)", Package: "authhttp", Guide: "integrations/net-http.md|Step 4", Example: "admin-plan", Uses: `RequireFunc`},
 			{Feature: "Cookies and `CookieDomain`", Package: "authhttp", Guide: "integrations/net-http.md|Step 5", Example: "gqlgen", Uses: `CookieDomain`},
 			{Feature: "Bearer headers", Package: "authhttp", Guide: "integrations/net-http.md|Step 6", Example: "spa-cross-origin", Uses: `Auth-Token-Mode|BearerMode`},

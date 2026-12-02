@@ -195,6 +195,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `oauth.data_too_long` | 400 | The data to carry through sign-in is too long. | oauth |
 | `oauth.denied` | 400 | Sign-in was cancelled at the provider. | oauth |
 | `oauth.email_mismatch` | 409 | The provider account uses an address that is not on this account. | oauth |
+| `oauth.email_not_allowed` | 403 | This email address is not allowed to sign in. Ask the person who runs this app to add your address or its domain. | oauth |
 | `oauth.email_not_found` | 403 | The provider did not share an email address. Allow access to your email and try again. | oauth |
 | `oauth.email_not_verified` | 403 | Verify your email address, then sign in again. | oauth |
 | `oauth.email_unverified` | 403 | The provider has not verified your email address. | oauth |

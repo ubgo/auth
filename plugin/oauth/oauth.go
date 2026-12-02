@@ -435,6 +435,15 @@ type Plugin struct {
 	// key derived for it, nil in the default database mode.
 	stateInCookie bool
 	stateRing     *auth.KeyRing
+	// allow is AllowList's rule, nil without it; allowLists counts the
+	// AllowList options given, so a second one is refused.
+	allow      *Allow
+	allowLists int
+	// callbackOrigin and callbackKeep are CallbackOrigin's arguments; relay
+	// is what they resolved to at auth.New, nil when the option is off.
+	callbackOrigin string
+	callbackKeep   []string
+	relay          *callbackRelay
 	// replayGuard claims every accepted ID token (WithIDTokenReplayGuard,
 	// else the store guard set at Init); allowReplay is AllowIDTokenReplay,
 	// the only way the check is skipped.
@@ -1105,6 +1114,14 @@ func (p *Plugin) Validate(c *auth.Config) error {
 	if err := p.validateInitiated(); err != nil {
 		return err
 	}
+	if err := p.validateAllowList(); err != nil {
+		return err
+	}
+	if p.relay == nil {
+		if err := p.buildCallbackOrigin(c.BaseURL); err != nil {
+			return err
+		}
+	}
 	if p.exposeTokens && !p.keepTokens {
 		return ErrExposeNeedsStoreTokens
 	}
@@ -1208,6 +1225,7 @@ func (p *Plugin) Init(a *auth.Auth) error {
 	if err := p.initReplayGuard(a); err != nil {
 		return err
 	}
+	p.hintHostedDomain()
 	base := strings.TrimSuffix(a.Config().BaseURL, "/")
 	if p.callback == nil {
 		p.callback = func(provider string) string {

@@ -43,6 +43,7 @@ import (
 	"github.com/ubgo/auth/plugin/magiclink"
 	"github.com/ubgo/auth/plugin/metadata"
 	"github.com/ubgo/auth/plugin/oauth"
+	"github.com/ubgo/auth/plugin/oauth/oauthdev"
 	"github.com/ubgo/auth/plugin/oauth/oauthtest"
 	"github.com/ubgo/auth/plugin/oauthprovider"
 	"github.com/ubgo/auth/plugin/oauthproxy"
@@ -278,6 +279,11 @@ var edgeRegistry = map[string]any{
 	"authtest.WithOptions":                           authtest.WithOptions,
 	"authtest.WithPlugins":                           authtest.WithPlugins,
 	"authtest.WithSQLite":                            authtest.WithSQLite,
+	"oauth.AllowList":                                oauth.AllowList,
+	"oauth.CallbackOrigin":                           oauth.CallbackOrigin,
+	"oauthdev.BackendURL":                            oauthdev.BackendURL,
+	"oauthdev.Development":                           oauthdev.Development,
+	"oauthdev.Personas":                              oauthdev.Personas,
 	"social.AuthPrefix":                              social.AuthPrefix,
 	"social.Brand":                                   social.Brand,
 	"social.ConsentPath":                             social.ConsentPath,

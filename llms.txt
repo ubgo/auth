@@ -62,7 +62,7 @@ Every page below is plain Markdown in the repository. Code blocks in the guides 
 - [README](https://github.com/ubgo/auth/blob/main/README.md), [CHANGELOG](https://github.com/ubgo/auth/blob/main/CHANGELOG.md), [SECURITY](https://github.com/ubgo/auth/blob/main/SECURITY.md), [CONTRIBUTING](https://github.com/ubgo/auth/blob/main/CONTRIBUTING.md), [AGENTS](https://github.com/ubgo/auth/blob/main/AGENTS.md): instructions for coding agents working in the repository
 
 ## Modules
-- `github.com/ubgo/auth`: the core, `authhttp` (net/http), `authgate` (a login gate with no database), `authcli`, `authtest`, and the plugins email, phone, username, oauth, twofactor, magiclink, admin, audit, apikey, jwt, terms, captcha, pow, stale, anonymous, handoff, lastlogin, sessiondata, invite, emailchallenge. Depends only on the standard library and sqlb.
+- `github.com/ubgo/auth`: the core, `authhttp` (net/http), `authgate` (a login gate with no database), `authcli`, `authtest`, `authhttp.Gate` (deny by default in front of every route, with a public list that gives a reason per entry), and the plugins email, phone, username, oauth, twofactor, magiclink, admin, audit, apikey, jwt, terms, captcha, pow, stale, anonymous, handoff, lastlogin, sessiondata, invite, emailchallenge. Depends only on the standard library and sqlb.
 - `github.com/ubgo/auth/plugin/password`: argon2id passwords, sign-up, sign-in, reset, change, legacy bcrypt/scrypt/PBKDF2 verifiers for imports; `password/hibp` breach check.
 - `github.com/ubgo/auth/plugin/passkey`: passkeys (WebAuthn) through go-webauthn.
 - `github.com/ubgo/auth/plugin/organization`: organizations, teams, invitations, roles and permissions, members listed with their email address (`MemberEmails`), and every organization or any user's organizations for an operator's admin screen (`ListAll`, `UserOrgsFor`) (its own module because grouping users is not authentication).
@@ -80,7 +80,7 @@ Every page below is plain Markdown in the repository. Code blocks in the guides 
 - `github.com/ubgo/auth/authui`: optional server-rendered sign-in, sign-up, reset, verification, two-factor and settings pages.
 - `github.com/ubgo/auth/authui/social`: optional sign-in buttons, no-access and consent pages for an identity provider that signs users in only with OAuth providers (no password plugin).
 - `github.com/ubgo/auth/contrib/gin`, `contrib/echo`, `contrib/fiber`, `contrib/gqlgen`: framework adapters.
-- `github.com/ubgo/auth/contrib/redis`: rate store, session store and session cache shared by several instances; `contrib/phonenumbers`: national phone numbers through libphonenumber. `contrib/goth`: any goth provider as an `oauth.Provider` (no PKCE). `plugin/oauth/oauthtest`: a conformance kit that proves an `oauth.Provider` against a fake authorization server.
+- `github.com/ubgo/auth/contrib/redis`: rate store, session store and session cache shared by several instances; `contrib/phonenumbers`: national phone numbers through libphonenumber. `contrib/goth`: any goth provider as an `oauth.Provider` (no PKCE). `plugin/oauth/oauthtest`: a conformance kit that proves an `oauth.Provider` against a fake authorization server. `plugin/oauth/oauthdev`: a stand-in provider for development, built only when the app states it runs in development. plugin/oauth also has `FromSettings` (providers from configuration), `AllowList` (who may sign in, by email domain or address) and `CallbackOrigin` with `CallbackRelay` (the redirect URI on another origin of the app).
 
 ## Install
 - `go get github.com/ubgo/auth`

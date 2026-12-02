@@ -98,7 +98,7 @@ type Request struct {
 <!-- /ds:block hash=a9bfae -->
 
 <!-- ds:block id=core-withrequest-zka2yc8d -->
-**Auth.WithRequest** · [`call.go:189-196`](../../call.go#L189-L196)
+**Auth.WithRequest** · [`call.go:192-199`](../../call.go#L192-L199)
 
 ```go
 func (a *Auth) WithRequest(ctx context.Context, r Request) context.Context {
@@ -113,7 +113,7 @@ func (a *Auth) WithRequest(ctx context.Context, r Request) context.Context {
 <!-- /ds:block hash=030c06 -->
 
 <!-- ds:block id=core-currentsession-muwuze9v -->
-**CurrentSession** · [`call.go:433-439`](../../call.go#L433-L439)
+**CurrentSession** · [`call.go:456-462`](../../call.go#L456-L462)
 
 ```go
 func CurrentSession(ctx context.Context) (Session, bool) {

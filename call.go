@@ -168,6 +168,9 @@ type requestState struct {
 	// reports needsRefresh instead. The pipeline sets it before resolving;
 	// a lookup forced by middleware is a read.
 	mayRefresh bool
+	// peek is true for a lookup forced by Peek: it never slides the expiry,
+	// rotates the token or writes the session cache.
+	peek bool
 	// needsRefresh is true when the lookup found the expiry due to slide
 	// and did not, under WithDeferredSessionRefresh.
 	needsRefresh bool
@@ -250,7 +253,7 @@ func (st *requestState) resolve(ctx context.Context, a *Auth) error {
 				return
 			}
 		}
-		r, err := a.lookupSession(ctx, st.req.Token, st.mayRefresh, false, true)
+		r, err := a.lookupSession(ctx, st.req.Token, st.mayRefresh && !st.peek, false, true)
 		sess, user, reissue := r.session, r.user, r.reissue
 		switch {
 		case err == nil:
@@ -263,7 +266,7 @@ func (st *requestState) resolve(ctx context.Context, a *Auth) error {
 				st.effects.ReplaceSessionOf(*sess, reissue)
 				key.TokenHash = HashToken(reissue)
 			}
-			if !r.inGrace {
+			if !r.inGrace && !st.peek {
 				st.err = a.cacheSession(ctx, st, key, sess, user)
 			}
 		case errors.Is(err, ErrSignedOut):
@@ -369,6 +372,26 @@ func (a *Auth) Resolve(ctx context.Context) error {
 	if st == nil {
 		return nil
 	}
+	return st.resolve(ctx, a)
+}
+
+// Peek is Resolve for a caller that only decides and then hands the request
+// on to a handler that resolves it again in a context of its own: the
+// session is looked up as it is, so its expiry does not slide, its token is
+// not rotated, the session cache is read but not written, and no effect is
+// recorded. The handler's own lookup then does all of that once, exactly as
+// if nothing had looked before it. authhttp.Gate decides this way for the
+// library's routes. A token a plugin resolves (an API key, a signed token)
+// is resolved by that plugin as on any request. A context that was peeked
+// must not run an operation: its session would never be refreshed.
+//
+//ds:def id=core-peek-6wq2nk8x owner=@khanakia stability=stable
+func (a *Auth) Peek(ctx context.Context) error {
+	st := stateFrom(ctx)
+	if st == nil {
+		return nil
+	}
+	st.peek = true
 	return st.resolve(ctx, a)
 }
 

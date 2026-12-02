@@ -1146,6 +1146,12 @@
     "plugin": "oauth"
   },
   {
+    "code": "oauth.email_not_allowed",
+    "status": 403,
+    "message": "This email address is not allowed to sign in. Ask the person who runs this app to add your address or its domain.",
+    "plugin": "oauth"
+  },
+  {
     "code": "oauth.email_not_found",
     "status": 403,
     "message": "The provider did not share an email address. Allow access to your email and try again.",

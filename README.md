@@ -84,6 +84,8 @@ mux.Handle("/auth/", authhttp.Handler(a, authhttp.Prefix("/auth")))
 mux.Handle("/me", authhttp.Middleware(a)(authhttp.RequireUser(meHandler)))
 ```
 
+`RequireUser` guards one route. For an app that is closed by default, `authhttp.Gate` goes in front of every route, the library's included, with a list of what is public that gives a reason per entry ([examples/gated-app](examples/gated-app)).
+
 Create the tables with `a.Migrate(ctx)`, or wire the `authcli` package into your binary and run `myapp auth migrate` ([examples/cli](examples/cli)); after a rollback, `a.UnknownMigrations(ctx)` names the migrations a newer release wrote. Schedule `myapp auth sweep` (or `a.Sweep`) to delete expired sessions and tokens, and `myapp auth maintain` (or `a.Maintain`) when a plugin has a job of its own, such as `plugin/stale`'s mail to dormant accounts; the library runs no background workers. The full program, runnable with `go run ./quickstart` from `examples/`, is [examples/quickstart](examples/quickstart).
 
 That serves, among others:
@@ -191,7 +193,7 @@ By default a session is an opaque random token whose hash sits in `auth_session`
 | [`plugin/username`](plugin/username) | Handles, reserved names, availability |
 | [`plugin/ldap`](plugin/ldap) | Sign in with the username and password of an LDAP directory (OpenLDAP, Active Directory, FreeIPA, lldap), checked by the directory and never stored; TLS required, a replaceable `Directory`; a separate module |
 | [`plugin/siwe`](plugin/siwe) | Sign-In with Ethereum (ERC-4361): a single-use nonce, the message checked against your site, chain and time window, several wallets per user, a replaceable `Verifier` for smart-contract wallets; a separate module |
-| [`plugin/oauth`](plugin/oauth) | Google, GitHub, any OpenID Connect issuer; optional sealed provider tokens, refreshed before expiry |
+| [`plugin/oauth`](plugin/oauth) | Google, GitHub, any OpenID Connect issuer; optional sealed provider tokens, refreshed before expiry; providers built from settings (`FromSettings`), a list of who may sign in by email domain or address (`AllowList`), the redirect URI on another origin of the app (`CallbackOrigin`), and a stand-in provider for development that is built only when the app says it runs in development (`oauthdev`) |
 | [`plugin/twofactor`](plugin/twofactor) | TOTP, mailed or texted codes and security keys, several per user, with recovery codes; asked after password sign-ins by default, any other rule through `WithPolicy`; `RequireEnrolment` makes a factor mandatory through a session task |
 | [`plugin/passkey`](plugin/passkey) | Passkeys (WebAuthn); a separate module |
 | [`plugin/emailchallenge`](plugin/emailchallenge) | Passwordless sign-in by one challenge a link and a code both complete, always signing in the browser that asked |

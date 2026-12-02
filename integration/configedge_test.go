@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"reflect"
 	"regexp"
 	"sort"
@@ -40,6 +41,7 @@ import (
 	"github.com/ubgo/auth/plugin/lastlogin"
 	"github.com/ubgo/auth/plugin/magiclink"
 	"github.com/ubgo/auth/plugin/oauth"
+	"github.com/ubgo/auth/plugin/oauth/oauthdev"
 	"github.com/ubgo/auth/plugin/oauthprovider"
 	"github.com/ubgo/auth/plugin/oauthproxy"
 	"github.com/ubgo/auth/plugin/oauthproxy/oauthpopup"
@@ -461,6 +463,7 @@ var edgeOwnPath = map[string]string{
 	"agentclient.Option": "applied to agentclient.New, which must not panic; the client has no server side to serve",
 	"authtest.Option":    "skipped: the test harness fails its test on a bad option (authtest/options_nil_test.go pins nil)",
 	"oauthtest.Option":   "skipped: a fake provider for tests; oauthtest/options_nil_test.go pins nil",
+	"oauthdev.Option":    "applied to oauthdev.New after Development(true), which must refuse naming the option or serve its consent page",
 	"auth.KindOption":    "takes no parameters, so it has no edge value",
 }
 
@@ -523,6 +526,21 @@ func (ee *edgeEnv) run(name, result string, opt reflect.Value) (verdict string) 
 		pages.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, edgeBaseURL+social.DefaultLoginPath, nil))
 		if rec.Code >= http.StatusInternalServerError && rec.Code != http.StatusServiceUnavailable {
 			return fmt.Sprintf("sign-in page answered %d", rec.Code)
+		}
+		return ""
+	case "oauthdev.Option":
+		dev, err := oauthdev.New(edgeBaseURL, oauthdev.Development(true), opt.Interface().(oauthdev.Option))
+		if err != nil {
+			if named(err) {
+				return ""
+			}
+			return edgeUnnamed + " (oauthdev.New): " + err.Error()
+		}
+		rec := httptest.NewRecorder()
+		q := url.Values{"client_id": {"oauthdev"}, "redirect_uri": {dev.RedirectURI()}, "state": {"s"}}
+		dev.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, edgeBaseURL+oauthdev.PathPrefix+"/authorize?"+q.Encode(), nil))
+		if rec.Code != http.StatusOK {
+			return fmt.Sprintf("consent page answered %d", rec.Code)
 		}
 		return ""
 	case "agentclient.Option":
