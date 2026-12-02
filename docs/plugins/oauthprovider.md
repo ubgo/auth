@@ -585,6 +585,46 @@ Error codes and the userinfo answer are fixed (`invalid_redirect`, `invalid_user
 
 A company login usually lets everyone into one app and only a few people into another. `oauthprovider.ClientAccess` is that rule: it gets the client and the signed-in user with their verified addresses, and refuses with an error. It is asked at authorize, on continue and consent, when a code is issued and at every token grant for a user, so taking someone off a list also stops their next refresh. A refused user lands on `NoAccessPage` and the client gets no code. `AllowList{Domains, Emails}` with `AllowListAccess` covers the common case of per-app lists keyed by the client's name; the lists are plain Go values the app loads from its own configuration.
 
+The rule gets the client as `Client` returns it, with its `ReferenceID`, owner and redirect addresses, not only its name and id. An app that registers one client per tenant keys its lists on the reference, and a client of another tenant, or of none, lets nobody in:
+
+<!-- ds:block id=testoauthprovider-clientaccessfullclient-k7v2qd9m -->
+**TestOAuthProvider_ClientAccessSeesWholeClient** · [`integration/clientaccess_test.go:123-153`](../../integration/clientaccess_test.go#L123-L153)
+
+```go
+func TestOAuthProvider_ClientAccessSeesWholeClient(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		var seen []oauthprovider.Client
+		o := newOPEnv(t, e,
+			oauthprovider.ClientAccess(oauthprovider.AllowListAccess(func(_ context.Context, c oauthprovider.Client) (oauthprovider.AllowList, bool) {
+				seen = append(seen, c)
+				if c.ReferenceID != "tenant_1" {
+					return oauthprovider.AllowList{}, false
+				}
+				return oauthprovider.AllowList{Emails: []string{alice}}, true
+			})),
+			oauthprovider.NoAccessPage("/no-access"))
+		reg := o.client(t, oauthprovider.ClientSpec{SkipConsent: true, ReferenceID: "tenant_1"})
+		code := o.code(t, authzReq(reg.ClientID))
+		if _, err := o.op.Token(anon(o.a), exchange(reg, code, opVerifier)); err != nil {
+			t.Fatalf("exchange for a client allowed by its reference: %v", err)
+		}
+		want, err := o.op.Client(context.Background(), reg.ClientID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(seen) < 2 {
+			t.Fatalf("ClientAccess asked %d times; want authorize and the exchange", len(seen))
+		}
+		for i, c := range seen {
+			if c.ReferenceID != want.ReferenceID || !slices.Equal(c.RedirectURIs, want.RedirectURIs) || len(c.RedirectURIs) == 0 || c.OwnerID != want.OwnerID {
+				t.Fatalf("decision %d saw %+v; want the client as Client returns it", i, c)
+			}
+		}
+	})
+}
+```
+<!-- /ds:block hash=d6224a -->
+
 When users sign in only through `plugin/oauth` (no password, no email plugin), register `email.New(email.NoMail())` so the provider's address is stored without a mailer: the ID token's email claim and the allow lists both read it. `authui/social` serves the matching sign-in, no-access and consent pages without pulling in the password plugin, and `auth oauth-client create|list|show|update|delete|revoke-user` manages clients from the app's own command line. [examples/sso-server](../../examples/sso-server) puts all of it together with Google as the only way in, and the [SSO login server](../integrations/sso-server.md) guide builds it step by step.
 
 ### Who may reach which resource, when clients register themselves
@@ -630,6 +670,47 @@ func TestOAuthProvider_AccessRuleAcme(t *testing.T) {
 <!-- /ds:block hash=54c4a2 -->
 
 The rule is asked wherever `ClientAccess` is (authorize, continue, consent, the code's issue, the code exchange, a refresh, an extension grant, `IssueTokens`) and again whenever the provider checks an issued token (introspection, `VerifyAccessToken`, so `RequireToken` and userinfo), so taking Bob off billing cuts his billing tokens off at once and stops his next refresh. A request it allows for docs but not billing is refused whole. A refusal is the no-access page, or `invalid_grant` at the token endpoint, never `invalid_target`, which would tell a person which resources exist. The audit log names the client, the resources and the person of each refusal. `op.RevokeUserForResource(ctx, oauthprovider.RevokeResourceRequest{UserID, Resource})` revokes the stored tokens too, for a JWT access token that a resource server in another process checks by signature alone and that otherwise lives until it expires.
+
+[examples/mcp-access-rules](../../examples/mcp-access-rules) is this setup as a program: the two MCP servers, clients that register themselves, and the lists in a table of the app's own that the rule reads on every request:
+
+<!-- ds:block id=mcpaccessrules-resourcerule-5n8wq3xk -->
+**app.resourceRule** · [`examples/mcp-access-rules/main.go:195-197`](../../examples/mcp-access-rules/main.go#L195-L197)
+
+```go
+func (a *app) resourceRule() oauthprovider.Option {
+	return oauthprovider.AccessRule(oauthprovider.ResourceAllowList(a.allowList))
+}
+```
+<!-- /ds:block hash=bfd787 -->
+
+Its operator takes a person off one server with one command, which removes the address from the list and revokes the tokens already issued for that server, in one transaction; tokens for the other server keep working:
+
+<!-- ds:block id=mcpaccessrules-deny-2v7kz9qm -->
+**app.deny** · [`examples/mcp-access-rules/main.go:357-374`](../../examples/mcp-access-rules/main.go#L357-L374)
+
+```go
+func (a *app) deny(ctx context.Context, address, resource string) (int64, error) {
+	var revoked int64
+	err := a.auth.Tx(ctx, func(ctx context.Context, tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, deleteAccess, resource, address); err != nil {
+			return err
+		}
+		idn, err := a.auth.FindIdentity(ctx, email.KindEmail, address, true)
+		if errors.Is(err, auth.ErrIdentityNotFound) {
+			return nil // nobody has verified this address, so no token exists
+		}
+		if err != nil {
+			return err
+		}
+		revoked, err = a.provider.RevokeUserForResource(ctx, oauthprovider.RevokeResourceRequest{UserID: idn.UserID, Resource: resource})
+		return err
+	})
+	return revoked, err
+}
+```
+<!-- /ds:block hash=c85dbb -->
+
+Check: `TestAccessRule_EachPersonReachesOnlyTheirServers` (Alice's docs token is refused at billing, and asking for billing, or for both, ends on the no-access page; Bob's one token reaches both), `TestAccessRule_DenyOneServerLeavesTheOther` and `TestAccessRule_RefusalsNameTheClientTheResourceAndThePerson` in the example.
 
 ## Try it
 
