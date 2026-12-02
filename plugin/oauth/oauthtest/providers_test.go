@@ -182,6 +182,20 @@ func postGrant(ctx context.Context, tokenURL string, form url.Values) (oauth.Tok
 	return oauth.TokenSet{AccessToken: auth.Token(out.AccessToken)}, nil
 }
 
+// TestConformance_FromSettings runs the OpenID Connect provider that
+// oauth.FromSettings builds from plain settings (an id and a title of its
+// own, the issuer written with a trailing slash) through the kit: discovery,
+// the authorization URL, the code exchange, the profile and every refusal.
+func TestConformance_FromSettings(t *testing.T) {
+	oauthtest.Run(t, func(u string) oauth.Provider {
+		provs, err := oauth.FromSettings(oauth.Settings{Kind: oauth.KindOIDC, ID: "corp", Title: "Acme SSO", Issuer: u + "/", ClientID: oauthtest.ClientID, ClientSecret: oauthtest.ClientSecret})
+		if err != nil || len(provs) != 1 {
+			t.Fatalf("FromSettings: %v %v", provs, err)
+		}
+		return provs[0]
+	}, oauthtest.WantScopes("openid", "email", "profile"))
+}
+
 // TestConformance_OIDCFallback runs an OIDC provider whose discovery
 // document is missing (the issuer path serves none), so every case runs on
 // its Fallback endpoints.

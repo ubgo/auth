@@ -193,6 +193,7 @@ export const AUTH_ERROR_CODES = {
   "oauth.data_too_long": { status: 400, message: "The data to carry through sign-in is too long.", plugin: "oauth" },
   "oauth.denied": { status: 400, message: "Sign-in was cancelled at the provider.", plugin: "oauth" },
   "oauth.email_mismatch": { status: 409, message: "The provider account uses an address that is not on this account.", plugin: "oauth" },
+  "oauth.email_not_allowed": { status: 403, message: "This email address is not allowed to sign in. Ask the person who runs this app to add your address or its domain.", plugin: "oauth" },
   "oauth.email_not_found": { status: 403, message: "The provider did not share an email address. Allow access to your email and try again.", plugin: "oauth" },
   "oauth.email_not_verified": { status: 403, message: "Verify your email address, then sign in again.", plugin: "oauth" },
   "oauth.email_unverified": { status: 403, message: "The provider has not verified your email address.", plugin: "oauth" },
