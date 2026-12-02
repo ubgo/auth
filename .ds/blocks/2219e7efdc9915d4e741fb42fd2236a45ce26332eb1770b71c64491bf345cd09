@@ -1,0 +1,36 @@
+func (p *Plugin) AdminUserIDs(ctx context.Context) ([]string, error) {
+	var id string
+	var c AdminColumns
+	// The flag and the stored admin roles are kept in step (writeRoles), but a
+	// role added to AdminRoles after it was stored has no flag: both are read
+	// so the list and IsAdmin cannot disagree. The SQL narrows, isAdmin
+	// decides.
+	candidates := []sqlb.Predicate{sqlb.IsNotNull(GrantedAt)}
+	for _, role := range p.adminRoles {
+		candidates = append(candidates, p.storedRole(role))
+	}
+	q := p.core.Select().Columns(append([]sqlb.Binding{sqlb.Bind(auth.UserID, &id)}, Bindings(&c)...)...).
+		From(auth.TableUser).Where(sqlb.Or(candidates...))
+	// Read before the rows: a query inside Each would run while its cursor
+	// is open.
+	fixed, err := p.fixedAdmins(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []string{}
+	if err := p.core.Each(ctx, q, func() error {
+		if p.isAdmin(c, fixed[id]) {
+			out = append(out, id)
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	for listed := range fixed {
+		if !slices.Contains(out, listed) {
+			out = append(out, listed)
+		}
+	}
+	slices.Sort(out)
+	return out, nil
+}

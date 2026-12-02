@@ -51,6 +51,8 @@ Read in this order to go from nothing to a production setup. Each step is one gu
 | Get pages without writing any auth UI | [Ready-made pages](integrations/ready-made-pages.md) | [ready-made-pages](../examples/ready-made-pages/), [custom-pages](../examples/custom-pages/) |
 | Build a SaaS with organizations and teams | [Organizations](plugins/organization.md) | [organizations](../examples/organizations/), [org-teams](../examples/org-teams/) |
 | Let people at a verified company domain join its organization | [Organizations › Step 16](plugins/organization.md#step-16--verified-domains) | [org-domains](../examples/org-domains/) |
+| Make an invitee a member the moment they first sign in | [Organizations › Step 17](plugins/organization.md#step-17--join-at-sign-in-with-no-accept-step) | [org-join-on-sign-in](../examples/org-join-on-sign-in/) |
+| Name the admins by email address in configuration, and serve my own admin API | [Admin › Step 11](plugins/admin.md#step-11--name-the-admins-by-address-in-configuration), [Step 12](plugins/admin.md#step-12--serve-your-own-admin-api-with-no-library-routes) | [admin-own-api](../examples/admin-own-api/) |
 | Use my own permission model (policies, relationships, attributes) | [Authorization](extending/11-authorization.md) | [authorizer](../examples/authorizer/) |
 | Sell to enterprises: SSO and SCIM | [SSO](plugins/sso.md), [SCIM](plugins/scim.md) | [sso-domains](../examples/sso-domains/), [scim](../examples/scim/) |
 | Give scripts API keys | [API keys](plugins/apikey.md) | [api-key-lifecycle](../examples/api-key-lifecycle/) |

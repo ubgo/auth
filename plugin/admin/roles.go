@@ -19,10 +19,11 @@ import (
 // operation asks the Authorizer (authorizer.go) for a permission from
 // DefaultStatements, passing the caller's roles. A user's roles are stored in
 // auth_user.admin_role (comma-joined); the staff flag of before,
-// admin_granted_at and AdminIDs, still makes a user an admin: it counts as
-// holding the first of AdminRoles. With no role and no flag, a user holds
-// DefaultRole, which grants nothing by default, so an app that never names a
-// role behaves exactly as the flag did.
+// admin_granted_at, and configuration (AdminIDs, AdminEmails) still make a
+// user an admin: each counts as holding the first of AdminRoles. With no
+// role and no flag, a user holds DefaultRole, which grants nothing by
+// default, so an app that never names a role behaves exactly as the flag
+// did.
 
 // Resources of DefaultStatements.
 const (
@@ -140,12 +141,12 @@ func splitRoles(v string) []string {
 	return out
 }
 
-// rolesOf is the roles userID holds: the stored ones, the flag's admin role
-// when the flag or AdminIDs makes them an admin without one, or DefaultRole
-// when that leaves none.
-func (p *Plugin) rolesOf(userID string, c AdminColumns) []string {
+// rolesOf is the roles a user holds: the stored ones, the flag's admin role
+// when the flag or configuration (fixed: AdminIDs, AdminEmails) makes them
+// an admin without one, or DefaultRole when that leaves none.
+func (p *Plugin) rolesOf(c AdminColumns, fixed bool) []string {
 	roles := splitRoles(c.Role)
-	if (c.AdminGrantedAt != nil || p.adminIDs[userID]) && !slices.ContainsFunc(roles, p.isAdminRole) {
+	if (c.AdminGrantedAt != nil || fixed) && !slices.ContainsFunc(roles, p.isAdminRole) {
 		roles = append(roles, p.adminRoles[0])
 	}
 	if len(roles) == 0 {
@@ -159,11 +160,11 @@ func (p *Plugin) isAdminRole(name string) bool { return slices.Contains(p.adminR
 // may asks the authorizer whether userID may do action on resource in the
 // call c (nil outside an operation).
 func (p *Plugin) may(ctx context.Context, c *auth.Call, userID, resource, action string) (bool, error) {
-	cols, err := p.columnsOf(ctx, userID)
+	roles, err := p.rolesNow(ctx, userID)
 	if err != nil {
 		return false, err
 	}
-	req := AccessRequest{UserID: userID, Roles: p.rolesOf(userID, cols),
+	req := AccessRequest{UserID: userID, Roles: roles,
 		Permissions: Permissions{resource: {action}}, Connector: And, Call: c}
 	if c != nil {
 		req.TargetUserID, req.Operation = targetOf(c), c.Op.ID
@@ -275,11 +276,21 @@ func (p *Plugin) CheckRolePermission(ctx context.Context, role string, perms Per
 
 // RolesOf returns userID's roles, from Go.
 func (p *Plugin) RolesOf(ctx context.Context, userID string) ([]string, error) {
+	return p.rolesNow(ctx, userID)
+}
+
+// rolesNow reads userID's roles: the stored columns and what configuration
+// says at this moment (fixedAdmin).
+func (p *Plugin) rolesNow(ctx context.Context, userID string) ([]string, error) {
 	cols, err := p.columnsOf(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	return p.rolesOf(userID, cols), nil
+	fixed, err := p.fixedAdmin(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return p.rolesOf(cols, fixed), nil
 }
 
 // SetRoleFor replaces userID's roles from Go, with no caller to check: a seed
@@ -348,11 +359,11 @@ func (p *Plugin) doHasPermission(ctx context.Context, c *auth.Call, in Permissio
 		}
 		who = in.UserID
 	}
-	cols, err := p.columnsOf(ctx, who)
+	roles, err := p.rolesNow(ctx, who)
 	if err != nil {
 		return PermissionResult{}, err
 	}
-	ok, err := p.decide(ctx, AccessRequest{UserID: who, Roles: p.rolesOf(who, cols), Permissions: in.Permissions,
+	ok, err := p.decide(ctx, AccessRequest{UserID: who, Roles: roles, Permissions: in.Permissions,
 		Connector: in.Connector, Operation: c.Op.ID, Call: c})
 	return PermissionResult{Success: ok}, err
 }

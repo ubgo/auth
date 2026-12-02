@@ -253,6 +253,7 @@ Organizations, admin tools, audit, and the authorization seam every one of them 
 | Each member's email address in every members result (`MemberEmails`) | `plugin/organization` | [organization › Options you may want](../plugins/organization.md#options-you-may-want) | [org-admin-screen](../../examples/org-admin-screen/) |
 | Organization test fixtures | `plugin/organization/orgtest` | [organization › Test fixtures](../plugins/organization.md#test-fixtures) | [org-workspace](../../examples/org-workspace/) |
 | Verified domains: auto-invite, suggest or auto-join users at a DNS-proved email domain | `plugin/organization` | [organization › Step 16](../plugins/organization.md#step-16--verified-domains) | [org-domains](../../examples/org-domains/) |
+| Join at sign-in: a pending invitation to a verified address is accepted when the invitee signs in (`organization.JoinOnSignIn`) | `plugin/organization` | [organization › Step 17](../plugins/organization.md#step-17--join-at-sign-in-with-no-accept-step) | [org-join-on-sign-in](../../examples/org-join-on-sign-in/) |
 | Grant the first admin | `plugin/admin` | [admin › Step 2](../plugins/admin.md#step-2--grant-the-first-admin-from-go) | [admin-ops](../../examples/admin-ops/) |
 | Find users | `plugin/admin` | [admin › Step 3](../plugins/admin.md#step-3--find-users) | [admin-ops](../../examples/admin-ops/) |
 | Ban and unban | `plugin/admin` | [admin › Step 4](../plugins/admin.md#step-4--ban-and-unban) | [admin-ops](../../examples/admin-ops/) |
@@ -260,6 +261,8 @@ Organizations, admin tools, audit, and the authorization seam every one of them 
 | Create users and set passwords and addresses | `plugin/admin` | [admin › Step 7](../plugins/admin.md#step-7--create-a-user-set-a-password-set-an-address) | [admin-ops](../../examples/admin-ops/) |
 | Impersonate a user for support | `plugin/admin` | [admin › Step 8](../plugins/admin.md#step-8--act-as-a-user-for-support) | [admin-ops](../../examples/admin-ops/) |
 | Manage another user's two-factor: see, pause, switch back on, reset | `plugin/admin` | [admin › Step 10](../plugins/admin.md#step-10--manage-another-users-two-factor) | [two-factor-manage](../../examples/two-factor-manage/) |
+| Admins named in configuration by verified email address (`admin.AdminEmails`) | `plugin/admin` | [admin › Step 11](../plugins/admin.md#step-11--name-the-admins-by-address-in-configuration) | [admin-own-api](../../examples/admin-own-api/) |
+| The admin plugin from Go only, behind your own admin API (`admin.WithoutRoutes`) | `plugin/admin` | [admin › Step 12](../plugins/admin.md#step-12--serve-your-own-admin-api-with-no-library-routes) | [admin-own-api](../../examples/admin-own-api/) |
 | Audit log of security events | `plugin/audit` | [audit › Step 1](../plugins/audit.md#step-1--wire-the-plugin) | [admin-ops](../../examples/admin-ops/) |
 | Audit severity and redaction (`audit.Severities`, `audit.SeverityFunc`, `audit.Redact`) | `plugin/audit` | [audit › Step 5](../plugins/audit.md#step-5--rank-events-and-keep-personal-data-out-of-the-rows) | [audit-redaction](../../examples/audit-redaction/) |
 | Query the audit log, and a user's own history | `plugin/audit` | [audit › Step 4](../plugins/audit.md#step-4--query-by-type-by-organization-and-your-own-history) | [audit-history](../../examples/audit-history/) |

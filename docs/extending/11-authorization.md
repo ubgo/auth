@@ -13,7 +13,7 @@ You will have the admin and organization plugins deciding every permission with 
 The admin plugin asks its authorizer before every operation (before the target is looked up, so a refusal never reveals whether a user exists), for the `impersonate-admins` check, for `has-permission` and for `CheckRolePermission`:
 
 <!-- ds:block id=authorizer-yr8g745x -->
-**Authorizer** · [`plugin/admin/authorizer.go:86-88`](../../plugin/admin/authorizer.go#L86-L88)
+**Authorizer** · [`plugin/admin/authorizer.go:87-89`](../../plugin/admin/authorizer.go#L87-L89)
 
 ```go
 type Authorizer interface {

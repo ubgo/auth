@@ -35,8 +35,9 @@ const (
 	// SearchName does.
 	FilterName FilterField = "name"
 	// FilterRole compares the roles a user holds (RolesOf): a stored role, the
-	// first of AdminRoles for a user the flag or AdminIDs makes an admin, and
-	// DefaultRole for a user with neither. eq means "holds this role".
+	// first of AdminRoles for a user the flag, AdminIDs or AdminEmails makes
+	// an admin, and DefaultRole for a user with neither. eq means "holds
+	// this role".
 	FilterRole FilterField = "role"
 	// FilterBanned is true for a user whose ban is in force, the banned=
 	// flag's meaning.
@@ -131,7 +132,7 @@ var (
 // filterOperator, filterValue), or nil when value is empty and nothing is
 // filtered. The field and the operator are checked first, so a wrong name is
 // refused whatever the value.
-func (p *Plugin) filterPredicate(engine string, now time.Time, field FilterField, op FilterOperator, value *string) (sqlb.Predicate, error) {
+func (p *Plugin) filterPredicate(engine string, now time.Time, fixed []string, field FilterField, op FilterOperator, value *string) (sqlb.Predicate, error) {
 	if field == "" {
 		field = FilterEmail
 	}
@@ -178,7 +179,7 @@ func (p *Plugin) filterPredicate(engine string, now time.Time, field FilterField
 	case FilterBanReason:
 		return textFilter(engine, BanReason, op, values)
 	case FilterRole:
-		return p.roleFilter(op, values), nil
+		return p.roleFilter(op, values, fixed), nil
 	case FilterBanned:
 		b, err := filterBool(values[0])
 		if err != nil {
@@ -282,10 +283,10 @@ func (p *Plugin) emailFilter(op FilterOperator, values []string) sqlb.Predicate 
 // roleFilter is "holds one of values" (eq, in) or its negation (ne,
 // not_in), with RolesOf's meaning: the stored roles, the flag's admin role
 // and DefaultRole for a user with neither.
-func (p *Plugin) roleFilter(op FilterOperator, values []string) sqlb.Predicate {
+func (p *Plugin) roleFilter(op FilterOperator, values, fixed []string) sqlb.Predicate {
 	var held []sqlb.Predicate
 	for _, v := range values {
-		held = append(held, p.holdsRole(v))
+		held = append(held, p.holdsRole(v, fixed))
 	}
 	pred := sqlb.Or(held...)
 	if op == FilterNe || op == FilterNotIn {
@@ -298,12 +299,9 @@ func (p *Plugin) roleFilter(op FilterOperator, values []string) sqlb.Predicate {
 // value is the roles joined by roleSeparator with no spaces (writeRoles), so
 // the role is the whole value, its first, its last or a middle element; the
 // LIKE fragments are escaped, so a role name is text.
-func (p *Plugin) holdsRole(role string) sqlb.Predicate {
+func (p *Plugin) holdsRole(role string, fixed []string) sqlb.Predicate {
 	stored := p.storedRole(role)
-	flagged := sqlb.IsNotNull(GrantedAt)
-	if ids := p.fixedAdminIDs(); len(ids) > 0 {
-		flagged = sqlb.Or(flagged, sqlb.In(auth.UserID, ids...))
-	}
+	flagged := flaggedOrFixed(fixed)
 	terms := []sqlb.Predicate{stored}
 	if role == p.adminRoles[0] {
 		// rolesOf adds the first admin role to a flagged user who holds no
@@ -329,10 +327,20 @@ func (p *Plugin) storedRole(role string) sqlb.Predicate {
 		sqlb.EndsWith(UserRole, roleSeparator+role), sqlb.Contains(UserRole, roleSeparator+role+roleSeparator))
 }
 
-// fixedAdminIDs is AdminIDs in a stable order, for an IN list.
-func (p *Plugin) fixedAdminIDs() []string {
-	ids := make([]string, 0, len(p.adminIDs))
-	for id := range p.adminIDs {
+// flaggedOrFixed is "the staff flag is set, or configuration makes this user
+// an admin": fixed is the ids of fixedAdmins (sortedIDs).
+func flaggedOrFixed(fixed []string) sqlb.Predicate {
+	flagged := sqlb.IsNotNull(GrantedAt)
+	if len(fixed) > 0 {
+		return sqlb.Or(flagged, sqlb.In(auth.UserID, fixed...))
+	}
+	return flagged
+}
+
+// sortedIDs is the ids of fixedAdmins in a stable order, for an IN list.
+func sortedIDs(fixed map[string]bool) []string {
+	ids := make([]string, 0, len(fixed))
+	for id := range fixed {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)

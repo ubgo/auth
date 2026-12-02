@@ -4,7 +4,9 @@
 //
 // An admin is a user whose admin_granted_at column is set. The first admin is
 // granted from Go (Grant), for example from a one-off command, because no one
-// can grant it over HTTP before an admin exists. A ban is a session check: the
+// can grant it over HTTP before an admin exists; or the admins are named in
+// configuration, by id (AdminIDs) or by verified email address (AdminEmails),
+// and need no grant at all. A ban is a session check: the
 // banned user's sessions stop working on their next request, on every
 // instance. A ban ends the user's sessions, which evicts their entries from
 // a server-side SessionCache (auth.EvictCachedSessions); a client-held cache
@@ -235,6 +237,13 @@ type Plugin struct {
 
 	// adminIDs are users who are admins without a grant row (AdminIDs).
 	adminIDs map[string]bool
+	// adminEmails are the addresses AdminEmails was given, as given;
+	// adminAddrs is the same list in stored form (Init), sorted, each once.
+	// Whoever holds one of them verified is an admin without a grant row.
+	adminEmails []string
+	adminAddrs  []string
+	// noRoutes makes every operation Go-only (WithoutRoutes).
+	noRoutes bool
 	// authorizer decides every permission (WithAuthorizer; the built-in
 	// roles by default); adminRoles and defaultRole name roles it defines
 	// (AdminRoles, DefaultRole).
@@ -331,6 +340,51 @@ func AdminIDs(ids ...string) Option {
 	}
 }
 
+// AdminEmails makes whoever holds one of the listed email addresses VERIFIED
+// an admin without a grant row, for a deploy whose operators are named in
+// configuration by address (alice@example.com) before any of them has signed
+// up: the first sign-in with the address verified is already an admin's.
+//
+// Such a user is an admin exactly as one listed by AdminIDs is: they pass
+// the default authorizer's admin role, RolesOf and the users rows say so,
+// and they cannot be banned, impersonated or removed. RevokeAdmin and
+// set-admin leave them one, since the list is configuration, and the
+// last-admin rule keeps counting granted admins only. It is decided at each
+// call from the identity table, never stored: a user who verifies a listed
+// address is an admin at the next call, and one whose address is removed,
+// replaced or no longer verified stops being one at the next call.
+//
+// Only a verified email identity counts. An unverified one proves nothing
+// about who holds the mailbox, so signing up with a listed address grants
+// nothing until the address is verified; an app that lets users sign up
+// must therefore keep verification on for the email kind, as it is by
+// default. Addresses are folded the way the email kind stores them (its
+// normalizer), so case and surrounding space do not matter. auth.New refuses
+// the option when no plugin registers the email kind, and an address the
+// kind refuses. The address is looked up across the whole deployment: with
+// auth.WithScope, whoever holds it verified in any tenant is an admin, as
+// the admin plugin itself is not per tenant.
+//
+//ds:def id=admin-adminemails-6w3kq8nx owner=@khanakia stability=stable
+func AdminEmails(addresses ...string) Option {
+	return func(p *Plugin) { p.adminEmails = append(p.adminEmails, addresses...) }
+}
+
+// WithoutRoutes makes every operation of the plugin Go-only, for an app that
+// serves its own admin API (GraphQL, an RPC framework, a back-office binary)
+// and calls the plugin from Go. Each operation becomes auth.OpInfo.SelfServed:
+// no transport mounts a route for it, and the OpenAPI document and the
+// generated TypeScript client leave it out, so /admin/* answers as an
+// unknown route does. Nothing else changes: the Go methods (Users, Ban,
+// Impersonate, StopImpersonating, Audit, …) run the same pipeline inside a
+// request's context, so the session requirement, the permission check, the
+// search-users rate rule, the operation hooks and the audit log all still
+// apply, and auth.Auth.Operation still finds an operation by id for a
+// transport of the app's own.
+//
+//ds:def id=admin-withoutroutes-9m4xk2wq owner=@khanakia stability=stable
+func WithoutRoutes() Option { return func(p *Plugin) { p.noRoutes = true } }
+
 // DefaultBanReason is stored when a ban request names no reason, so a list of
 // banned users never shows an empty cell. It is cut like a given reason.
 func DefaultBanReason(reason string) Option { return func(p *Plugin) { p.defaultBanReason = reason } }
@@ -380,38 +434,47 @@ func SearchRate(limit int, window time.Duration) Option {
 func AllowImpersonatingAdmins() Option { return func(p *Plugin) { p.impersonateAdmins = true } }
 
 // New builds the plugin. Who is an admin is data (admin_granted_at); the
-// options only add fixed admins and defaults for bans and impersonations.
+// options only add fixed admins (AdminIDs, AdminEmails), defaults for bans
+// and impersonations, and WithoutRoutes.
 func New(opts ...Option) *Plugin {
 	p := &Plugin{adminIDs: map[string]bool{}, searchLimit: DefaultSearchLimit, searchWindow: DefaultSearchWindow,
 		authorizer: newDefaultAuthorizer(), adminRoles: []string{RoleAdmin}, defaultRole: RoleUser, editable: map[string]EditableColumn{}}
 	for _, o := range opts {
 		o(p)
 	}
-	p.allSessions = auth.Define(auth.OpInfo{ID: EndpointAllSessions, Kind: auth.Query, Require: auth.SignedIn, Path: "/all-sessions"}, p.doAllSessions)
-	p.createUser = auth.Define(auth.OpInfo{ID: EndpointCreateUser, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/create-user"}, p.doCreateUser)
-	p.setPassword = auth.Define(auth.OpInfo{ID: EndpointSetPassword, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/set-password"}, p.doSetPassword)
-	p.setEmail = auth.Define(auth.OpInfo{ID: EndpointSetEmail, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/set-email"}, p.doSetEmail)
-	p.audit = auth.Define(auth.OpInfo{ID: EndpointAudit, Kind: auth.Query, Require: auth.SignedIn, Path: "/audit"}, p.doAudit)
-	p.updateUser = auth.Define(auth.OpInfo{ID: EndpointUpdateUser, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/update-user"}, p.doUpdateUser)
-	p.sessions = auth.Define(auth.OpInfo{ID: EndpointSessions, Kind: auth.Query, Require: auth.SignedIn, Path: "/sessions"}, p.doSessions)
-	p.revokeSession = auth.Define(auth.OpInfo{ID: EndpointRevokeSession, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/revoke-session"}, p.doRevokeSession)
-	p.removeUser = auth.Define(auth.OpInfo{ID: EndpointRemoveUser, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/remove-user"}, p.doRemoveUser)
-	p.users = auth.Define(auth.OpInfo{ID: EndpointUsers, Kind: auth.Query, Require: auth.SignedIn, Path: "/users"}, p.doUsers)
-	p.searchUsers = auth.Define(auth.OpInfo{ID: EndpointSearchUsers, Kind: auth.Query, Require: auth.SignedIn, Path: "/search-users"}, p.doSearchUsers)
-	p.user = auth.Define(auth.OpInfo{ID: EndpointUser, Kind: auth.Query, Require: auth.SignedIn, Path: "/user"}, p.doUser)
-	p.ban = auth.Define(auth.OpInfo{ID: EndpointBan, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/ban"}, p.doBan)
-	p.unban = auth.Define(auth.OpInfo{ID: EndpointUnban, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/unban"}, p.doUnban)
-	p.revokeSessions = auth.Define(auth.OpInfo{ID: EndpointRevokeSessions, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/revoke-sessions"}, p.doRevokeSessions)
-	p.setAdmin = auth.Define(auth.OpInfo{ID: EndpointSetAdmin, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/set-admin"}, p.doSetAdmin)
-	p.impersonate = auth.Define(auth.OpInfo{ID: EndpointImpersonate, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/impersonate"}, p.doImpersonate)
-	p.stopImpersonating = auth.Define(auth.OpInfo{ID: EndpointStopImpersonating, Kind: auth.Mutation, Require: auth.SignedIn, Path: "/stop-impersonating"}, p.doStopImpersonating)
-	p.setRole = auth.Define(auth.OpInfo{ID: EndpointSetRole, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/set-role"}, p.doSetRole)
-	p.hasPermission = auth.Define(auth.OpInfo{ID: EndpointHasPermission, Kind: auth.Mutation, Require: auth.SignedIn, Path: "/has-permission"}, p.doHasPermission)
-	p.twoFactorOf = auth.Define(auth.OpInfo{ID: EndpointTwoFactor, Kind: auth.Query, Require: auth.SignedIn, Path: "/two-factor"}, p.doTwoFactor)
-	p.disableTwoFactor = auth.Define(auth.OpInfo{ID: EndpointDisableTwoFactor, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/disable-two-factor"}, p.doDisableTwoFactor)
-	p.enableTwoFactor = auth.Define(auth.OpInfo{ID: EndpointEnableTwoFactor, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/enable-two-factor"}, p.doEnableTwoFactor)
-	p.resetTwoFactor = auth.Define(auth.OpInfo{ID: EndpointResetTwoFactor, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/reset-two-factor"}, p.doResetTwoFactor)
+	p.allSessions = auth.Define(p.info(auth.OpInfo{ID: EndpointAllSessions, Kind: auth.Query, Require: auth.SignedIn, Path: "/all-sessions"}), p.doAllSessions)
+	p.createUser = auth.Define(p.info(auth.OpInfo{ID: EndpointCreateUser, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/create-user"}), p.doCreateUser)
+	p.setPassword = auth.Define(p.info(auth.OpInfo{ID: EndpointSetPassword, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/set-password"}), p.doSetPassword)
+	p.setEmail = auth.Define(p.info(auth.OpInfo{ID: EndpointSetEmail, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/set-email"}), p.doSetEmail)
+	p.audit = auth.Define(p.info(auth.OpInfo{ID: EndpointAudit, Kind: auth.Query, Require: auth.SignedIn, Path: "/audit"}), p.doAudit)
+	p.updateUser = auth.Define(p.info(auth.OpInfo{ID: EndpointUpdateUser, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/update-user"}), p.doUpdateUser)
+	p.sessions = auth.Define(p.info(auth.OpInfo{ID: EndpointSessions, Kind: auth.Query, Require: auth.SignedIn, Path: "/sessions"}), p.doSessions)
+	p.revokeSession = auth.Define(p.info(auth.OpInfo{ID: EndpointRevokeSession, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/revoke-session"}), p.doRevokeSession)
+	p.removeUser = auth.Define(p.info(auth.OpInfo{ID: EndpointRemoveUser, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/remove-user"}), p.doRemoveUser)
+	p.users = auth.Define(p.info(auth.OpInfo{ID: EndpointUsers, Kind: auth.Query, Require: auth.SignedIn, Path: "/users"}), p.doUsers)
+	p.searchUsers = auth.Define(p.info(auth.OpInfo{ID: EndpointSearchUsers, Kind: auth.Query, Require: auth.SignedIn, Path: "/search-users"}), p.doSearchUsers)
+	p.user = auth.Define(p.info(auth.OpInfo{ID: EndpointUser, Kind: auth.Query, Require: auth.SignedIn, Path: "/user"}), p.doUser)
+	p.ban = auth.Define(p.info(auth.OpInfo{ID: EndpointBan, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/ban"}), p.doBan)
+	p.unban = auth.Define(p.info(auth.OpInfo{ID: EndpointUnban, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/unban"}), p.doUnban)
+	p.revokeSessions = auth.Define(p.info(auth.OpInfo{ID: EndpointRevokeSessions, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/revoke-sessions"}), p.doRevokeSessions)
+	p.setAdmin = auth.Define(p.info(auth.OpInfo{ID: EndpointSetAdmin, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/set-admin"}), p.doSetAdmin)
+	p.impersonate = auth.Define(p.info(auth.OpInfo{ID: EndpointImpersonate, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/impersonate"}), p.doImpersonate)
+	p.stopImpersonating = auth.Define(p.info(auth.OpInfo{ID: EndpointStopImpersonating, Kind: auth.Mutation, Require: auth.SignedIn, Path: "/stop-impersonating"}), p.doStopImpersonating)
+	p.setRole = auth.Define(p.info(auth.OpInfo{ID: EndpointSetRole, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/set-role"}), p.doSetRole)
+	p.hasPermission = auth.Define(p.info(auth.OpInfo{ID: EndpointHasPermission, Kind: auth.Mutation, Require: auth.SignedIn, Path: "/has-permission"}), p.doHasPermission)
+	p.twoFactorOf = auth.Define(p.info(auth.OpInfo{ID: EndpointTwoFactor, Kind: auth.Query, Require: auth.SignedIn, Path: "/two-factor"}), p.doTwoFactor)
+	p.disableTwoFactor = auth.Define(p.info(auth.OpInfo{ID: EndpointDisableTwoFactor, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/disable-two-factor"}), p.doDisableTwoFactor)
+	p.enableTwoFactor = auth.Define(p.info(auth.OpInfo{ID: EndpointEnableTwoFactor, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/enable-two-factor"}), p.doEnableTwoFactor)
+	p.resetTwoFactor = auth.Define(p.info(auth.OpInfo{ID: EndpointResetTwoFactor, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/reset-two-factor"}), p.doResetTwoFactor)
 	return p
+}
+
+// info is an operation's OpInfo as the options leave it: SelfServed under
+// WithoutRoutes, so the one switch covers every operation and one added
+// later cannot be forgotten.
+func (p *Plugin) info(i auth.OpInfo) auth.OpInfo {
+	i.SelfServed = p.noRoutes
+	return i
 }
 
 // Name identifies the plugin.
@@ -440,7 +503,57 @@ func (p *Plugin) Init(a *auth.Auth) error {
 	if tf, err := auth.PluginOf[TwoFactorManager](a); err == nil && auth.Plugin(tf) != auth.Plugin(p) {
 		p.twoFactor = tf
 	}
+	return p.resolveAdminEmails(a)
+}
+
+// resolveAdminEmails turns AdminEmails' addresses into the form the email
+// kind stores, so the lookup compares two normal forms exactly, with no
+// folding in SQL. An address the kind refuses fails auth.New: a typo in an
+// operator's list must not silently name nobody.
+func (p *Plugin) resolveAdminEmails(a *auth.Auth) error {
+	p.adminAddrs = nil
+	for _, raw := range p.adminEmails {
+		v, err := a.Normalize(email.KindEmail, raw)
+		if err != nil {
+			return fmt.Errorf("admin.AdminEmails: %q is not an email address: %w", raw, err)
+		}
+		if !slices.Contains(p.adminAddrs, v) {
+			p.adminAddrs = append(p.adminAddrs, v)
+		}
+	}
+	slices.Sort(p.adminAddrs)
 	return nil
+}
+
+// fixedAdmins is every user configuration makes an admin at this moment:
+// the AdminIDs, and whoever holds one of AdminEmails' addresses as a
+// verified email identity. Without AdminEmails it is the AdminIDs map itself
+// and costs nothing; with it, one query bounded by the number of addresses,
+// run per call so a gained or lost address counts at once. The result is
+// read, never changed.
+func (p *Plugin) fixedAdmins(ctx context.Context) (map[string]bool, error) {
+	if len(p.adminAddrs) == 0 {
+		return p.adminIDs, nil
+	}
+	out := make(map[string]bool, len(p.adminIDs)+len(p.adminAddrs))
+	for id := range p.adminIDs {
+		out[id] = true
+	}
+	var userID string
+	q := p.core.Select().Columns(sqlb.Bind(auth.IdentityUserID, &userID)).From(auth.TableIdentity).
+		Where(sqlb.Eq(auth.IdentityKind, email.KindEmail), sqlb.In(auth.IdentityValue, p.adminAddrs...), auth.VerifiedIdentity())
+	err := p.core.Each(ctx, q, func() error { out[userID] = true; return nil })
+	return out, err
+}
+
+// fixedAdmin reports whether configuration makes userID an admin now
+// (fixedAdmins), for a check of one user.
+func (p *Plugin) fixedAdmin(ctx context.Context, userID string) (bool, error) {
+	if p.adminIDs[userID] || len(p.adminAddrs) == 0 {
+		return p.adminIDs[userID], nil
+	}
+	fixed, err := p.fixedAdmins(ctx)
+	return fixed[userID], err
 }
 
 // Operations lists every operation.
@@ -527,14 +640,19 @@ func isBanned(c AdminColumns, now time.Time) bool {
 	return c.BannedAt != nil && (c.BanExpiresAt == nil || c.BanExpiresAt.After(now))
 }
 
-// isAdmin reports whether userID is an admin: granted, listed by AdminIDs,
-// or holding one of AdminRoles.
-func (p *Plugin) isAdmin(userID string, c AdminColumns) bool {
-	return c.AdminGrantedAt != nil || p.adminIDs[userID] || slices.ContainsFunc(splitRoles(c.Role), p.isAdminRole)
+// isAdmin reports whether a user is an admin: granted, made one by
+// configuration (fixed: AdminIDs or AdminEmails, see fixedAdmins), or
+// holding one of AdminRoles.
+func (p *Plugin) isAdmin(c AdminColumns, fixed bool) bool {
+	return c.AdminGrantedAt != nil || fixed || slices.ContainsFunc(splitRoles(c.Role), p.isAdminRole)
 }
 
-// Validate refuses a missing authorizer and role names it does not define.
-func (p *Plugin) Validate(*auth.Config) error {
+// Validate refuses a missing authorizer, role names it does not define, and
+// AdminEmails without the email kind, whose addresses could then name nobody.
+func (p *Plugin) Validate(c *auth.Config) error {
+	if len(p.adminEmails) > 0 && !c.HasIdentifier(email.KindEmail) {
+		return errors.New("admin.AdminEmails: admins are listed by email address; add the email plugin")
+	}
 	// The plugin refuses its own SearchRate before the core's generic rate
 	// check does, so the error names the option to fix.
 	if p.searchLimit < 1 || p.searchWindow <= 0 {
@@ -584,7 +702,9 @@ type UsersRequest struct {
 	SortBy        SortField     `json:"sortBy,omitempty"`
 	SortDirection SortDirection `json:"sortDirection,omitempty"`
 	// Admin and Banned narrow the list to admins (or non-admins) and to users
-	// whose ban is in force (or not). Empty means no filter.
+	// whose ban is in force (or not). Empty means no filter. An admin here
+	// is a user with the staff flag or one configuration lists (AdminIDs,
+	// AdminEmails), the rows whose admin is true by flag or by list.
 	Admin  Flag `json:"admin,omitempty"`
 	Banned Flag `json:"banned,omitempty"`
 	// FilterField, FilterOperator and FilterValue are a single field
@@ -893,14 +1013,20 @@ func (p *Plugin) SetUserEmail(ctx context.Context, in SetEmailRequest) error {
 	return err
 }
 
+// userRow is a user with the admin columns and whether configuration makes
+// them an admin (fixedAdmins), which is everything isAdmin and rolesOf read.
 type userRow struct {
-	u    auth.User
-	cols AdminColumns
+	u     auth.User
+	cols  AdminColumns
+	fixed bool
 }
 
+// admin is isAdmin for the row.
+func (r userRow) admin(p *Plugin) bool { return p.isAdmin(r.cols, r.fixed) }
+
 func (p *Plugin) summary(r userRow) UserSummary {
-	return UserSummary{ID: r.u.ID, Name: r.u.Name, CreatedAt: r.u.CreatedAt, Admin: p.isAdmin(r.u.ID, r.cols), Banned: isBanned(r.cols, p.core.Now()),
-		Roles: p.rolesOf(r.u.ID, r.cols)}
+	return UserSummary{ID: r.u.ID, Name: r.u.Name, CreatedAt: r.u.CreatedAt, Admin: r.admin(p), Banned: isBanned(r.cols, p.core.Now()),
+		Roles: p.rolesOf(r.cols, r.fixed)}
 }
 
 // decorate fills what a summary needs beyond the user row, the address and
@@ -990,7 +1116,12 @@ func (p *Plugin) list(ctx context.Context, c *auth.Call, in UsersRequest, where 
 	}
 
 	now := c.Auth.Now()
-	filter, err := p.filterPredicate(c.Auth.Engine(), now, in.FilterField, in.FilterOperator, in.FilterValue)
+	fixed, err := p.fixedAdmins(ctx)
+	if err != nil {
+		return UsersResult{}, err
+	}
+	ids := sortedIDs(fixed)
+	filter, err := p.filterPredicate(c.Auth.Engine(), now, ids, in.FilterField, in.FilterOperator, in.FilterValue)
 	if err != nil {
 		return UsersResult{}, err
 	}
@@ -1001,7 +1132,10 @@ func (p *Plugin) list(ctx context.Context, c *auth.Call, in UsersRequest, where 
 		flag                Flag
 		whenTrue, whenFalse sqlb.Predicate
 	}{
-		{in.Admin, sqlb.IsNotNull(GrantedAt), sqlb.IsNull(GrantedAt)},
+		// The flag, or configuration (AdminIDs, AdminEmails): a row whose
+		// admin is true because it is listed must not be missing from
+		// admin=true. With nobody listed this is the flag alone.
+		{in.Admin, flaggedOrFixed(ids), sqlb.Not(flaggedOrFixed(ids))},
 		{in.Banned, banned(now), notBanned(now)},
 	} {
 		pred, err := f.flag.predicate(f.whenTrue, f.whenFalse)
@@ -1018,7 +1152,11 @@ func (p *Plugin) list(ctx context.Context, c *auth.Call, in UsersRequest, where 
 		q = q.Where(where...)
 	}
 	q = q.Order(order...).Limit(limit).Offset(offset)
-	if err := p.core.Each(ctx, q, func() error { out.Users = append(out.Users, p.summary(r)); return nil }); err != nil {
+	if err := p.core.Each(ctx, q, func() error {
+		r.fixed = fixed[r.u.ID]
+		out.Users = append(out.Users, p.summary(r))
+		return nil
+	}); err != nil {
 		return UsersResult{}, err
 	}
 	if err := p.decorate(ctx, out.Users); err != nil {
@@ -1037,7 +1175,11 @@ func (p *Plugin) load(ctx context.Context, userID string) (userRow, error) {
 		return userRow{}, err
 	}
 	cols, err := p.columnsOf(ctx, userID)
-	return userRow{u: u, cols: cols}, err
+	if err != nil {
+		return userRow{}, err
+	}
+	fixed, err := p.fixedAdmin(ctx, userID)
+	return userRow{u: u, cols: cols, fixed: fixed}, err
 }
 
 func (p *Plugin) doUser(ctx context.Context, c *auth.Call, in UserRequest) (UserDetail, error) {
@@ -1078,7 +1220,7 @@ func (p *Plugin) doBan(ctx context.Context, c *auth.Call, in BanRequest) (auth.D
 	if err != nil {
 		return auth.Done{}, err
 	}
-	if p.isAdmin(in.UserID, r.cols) {
+	if r.admin(p) {
 		return auth.Done{}, ErrAdminTarget
 	}
 	now := c.Auth.Now()
@@ -1132,7 +1274,7 @@ func (p *Plugin) BanFor(ctx context.Context, userID, reason string, until time.T
 		if err != nil {
 			return err
 		}
-		if p.isAdmin(userID, r.cols) {
+		if r.admin(p) {
 			return ErrAdminTarget
 		}
 		var expires *time.Time
@@ -1240,7 +1382,7 @@ func (p *Plugin) doSetPassword(ctx context.Context, c *auth.Call, in SetPassword
 	if err != nil {
 		return auth.Done{}, err
 	}
-	if p.isAdmin(in.UserID, r.cols) {
+	if r.admin(p) {
 		return auth.Done{}, ErrAdminTarget
 	}
 	return auth.Done{OK: true}, p.passwords.SetPassword(ctx, in.UserID, in.Password)
@@ -1260,7 +1402,7 @@ func (p *Plugin) doSetEmail(ctx context.Context, c *auth.Call, in SetEmailReques
 	if err != nil {
 		return auth.Done{}, err
 	}
-	if p.isAdmin(in.UserID, r.cols) {
+	if r.admin(p) {
 		return auth.Done{}, ErrAdminTarget
 	}
 	return auth.Done{OK: true}, p.emails.SetFor(ctx, in.UserID, in.Email, in.Verified)
@@ -1330,7 +1472,7 @@ func (p *Plugin) doRemoveUser(ctx context.Context, c *auth.Call, in UserRequest)
 	if err != nil {
 		return auth.Done{}, err
 	}
-	if p.isAdmin(in.UserID, r.cols) {
+	if r.admin(p) {
 		return auth.Done{}, ErrAdminTarget
 	}
 	return auth.Done{OK: true}, c.Auth.DeleteUser(ctx, in.UserID)
@@ -1450,7 +1592,7 @@ func (p *Plugin) doImpersonate(ctx context.Context, c *auth.Call, in Impersonate
 	// exactly as before (ErrAdminTarget); self only reaches ErrSelfTarget
 	// when admins may be impersonated.
 	switch {
-	case p.isAdmin(in.UserID, r.cols) && !p.impersonateAdmins:
+	case r.admin(p) && !p.impersonateAdmins:
 		may, err := p.callerMay(ctx, c, ResourceUser, ActionImpersonateAdmins)
 		if err != nil {
 			return ImpersonateResult{}, err
