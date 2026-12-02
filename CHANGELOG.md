@@ -4,6 +4,18 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## plugin/organization v0.1.7, 2026-12-02
+
+`plugin/organization` is tagged v0.1.7; it still requires core v0.1.3, and every other module is unchanged. Use case: acme's operators have an admin screen, behind the app's own admin gate, that lists a page of the app's users and shows beside each one the organizations they belong to and their role in each (alice@example.com: owner of acme, admin of widgets). `List` answers only for the signed-in user and `RoleOf` for one organization at a time, so the screen had to query `auth_org_member` itself. Nothing changes for an app that does not call the new function; the signed-in `list` route answers exactly as before.
+
+### Added
+
+- plugin/organization: `UserOrgsFor(ctx, userIDs...)` returns `map[string][]OrgWithRole`, the organizations of each of several users with their role in each, in one query for the whole page of users. Each list is ordered by name, as `List` orders the signed-in user's; a user in no organization, or an id no user has, is absent from the map, and no ids give an empty map. Repeated ids count once; more than `MaxMembersPage` distinct ids is `ErrBadQuery`. A platform call like `GetFor` and `MembersFor`: no session or membership check, so it belongs behind the app's own admin gate. For listing every organization with its member count, `ListAll` already exists; the [feature index](docs/reference/features.md) now has a row for these platform calls. `TestOrg_UserOrgsFor`.
+
+### Fixed
+
+- integration: `TestConfigEdge` registers `organization.MemberEmails`, the v0.1.6 option its registry missed, so the suite passes again.
+
 ## plugin/organization v0.1.6, 2026-12-02
 
 `plugin/organization` is tagged v0.1.6; it still requires core v0.1.3, and every other module is unchanged. Use case: acme's app has a "Members" settings page that shows each member's email address beside their name and role (Alice, owner, alice@example.com; Bob, member, bob@example.com). A members result carried only the user's id, name and image (`auth.UserView`), so every app had to look the addresses up itself, one more query or one per row, in code each app wrote again. Nothing changes for an app that does not set the new option.

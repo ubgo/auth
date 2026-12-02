@@ -556,6 +556,7 @@ var edgeRegistry = map[string]any{
 	"organization.InviteMessage":                     organization.InviteMessage,
 	"organization.MaxMembers":                        organization.MaxMembers,
 	"organization.MaxOwned":                          organization.MaxOwned,
+	"organization.MemberEmails":                      organization.MemberEmails,
 	"organization.RefuseRepeatInvites":               organization.RefuseRepeatInvites,
 	"organization.RejectExistingMembers":             organization.RejectExistingMembers,
 	"organization.ReplacePendingInvites":             organization.ReplacePendingInvites,
