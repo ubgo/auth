@@ -107,10 +107,8 @@ func startPooler(t *testing.T) pooler {
 		_, _ = docker("rm", "-f", "-v", bouncer, pg)
 		_, _ = docker("network", "rm", id)
 	})
-	if out, err := docker("run", "-d", "--name", pg, "--network", id, "-e", "POSTGRES_USER=widgets",
-		"-e", "POSTGRES_PASSWORD=widgets", "-e", "POSTGRES_DB=widgets", "-p", "127.0.0.1::5432", poolerPostgresImage); err != nil {
-		t.Fatalf("start postgres: %s", out)
-	}
+	runContainer(t, pg, "--network", id, "-e", "POSTGRES_USER=widgets",
+		"-e", "POSTGRES_PASSWORD=widgets", "-e", "POSTGRES_DB=widgets", "-p", "127.0.0.1::5432", poolerPostgresImage)
 	// The config folder is read by PgBouncer's own user inside the
 	// container, so it is world-readable; it holds a throwaway password.
 	dir := t.TempDir()
@@ -124,10 +122,8 @@ func startPooler(t *testing.T) pooler {
 	if err := os.Chmod(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := docker("run", "-d", "--name", bouncer, "--network", id, "-v", dir+":/etc/pgbouncer:ro",
-		"-p", "127.0.0.1::6432", "--entrypoint", "pgbouncer", poolerPgBouncerImage, "/etc/pgbouncer/pgbouncer.ini"); err != nil {
-		t.Fatalf("start pgbouncer: %s", out)
-	}
+	runContainer(t, bouncer, "--network", id, "-v", dir+":/etc/pgbouncer:ro",
+		"-p", "127.0.0.1::6432", "--entrypoint", "pgbouncer", poolerPgBouncerImage, "/etc/pgbouncer/pgbouncer.ini")
 	port := func(name, inner string) string {
 		out, err := docker("port", name, inner)
 		if err != nil {
@@ -139,6 +135,28 @@ func startPooler(t *testing.T) pooler {
 	ready(t, p.dsn("widgets", false))
 	ready(t, p.dsn("widgets", true))
 	return p
+}
+
+// runContainer starts a detached container called name. Publishing a port
+// on a random host port can lose a race with another process taking the same
+// port at that moment (rootless Docker reports it from its port manager), so
+// that refusal is retried with a new port a few times; any other is fatal.
+func runContainer(t *testing.T, name string, args ...string) {
+	t.Helper()
+	var out string
+	var err error
+	for range 5 {
+		out, err = docker(append([]string{"run", "-d", "--name", name}, args...)...)
+		if err == nil {
+			return
+		}
+		_, _ = docker("rm", "-f", "-v", name)
+		if !strings.Contains(out, "PortManager") && !strings.Contains(out, "address already in use") && !strings.Contains(out, "port is already allocated") {
+			break
+		}
+		time.Sleep(time.Second)
+	}
+	t.Fatalf("start %s: %s", name, out)
 }
 
 // ready waits up to two minutes for dsn to answer a query.
