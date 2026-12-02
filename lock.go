@@ -369,17 +369,17 @@ func WithSweepLock(c LockConfig) Option {
 }
 
 // resolveLock builds the lock c describes for engine, under the library's
-// name for it when c names none. what words the errors. A nil Locker is no
+// name for it when c names none. option names the option in the errors. A nil Locker is no
 // lock: LockNone, or a built-in kind on SQLite.
-func resolveLock(engine string, c LockConfig, defaultName, what string, skipAllowed bool) (Locker, error) {
+func resolveLock(engine string, c LockConfig, defaultName, option string, skipAllowed bool) (Locker, error) {
 	switch c.OnTimeout {
 	case LockTimeoutFail:
 	case LockTimeoutSkip:
 		if !skipAllowed {
-			return nil, fmt.Errorf("%w: %s lock: LockTimeoutSkip is for the sweep only", ErrBadOperation, what)
+			return nil, fmt.Errorf("%w: %s: LockTimeoutSkip is for the sweep only", ErrBadOperation, option)
 		}
 	default:
-		return nil, fmt.Errorf("%w: %s lock: OnTimeout %s", ErrBadOperation, what, c.OnTimeout)
+		return nil, fmt.Errorf("%w: %s: OnTimeout %s", ErrBadOperation, option, c.OnTimeout)
 	}
 	if c.Locker != nil {
 		return c.Locker, nil
@@ -389,7 +389,7 @@ func resolveLock(engine string, c LockConfig, defaultName, what string, skipAllo
 		return nil, nil
 	case LockTransaction, LockSession:
 	default:
-		return nil, fmt.Errorf("%w: %s lock: kind %s", ErrBadOperation, what, c.Kind)
+		return nil, fmt.Errorf("%w: %s: kind %s", ErrBadOperation, option, c.Kind)
 	}
 	name := c.Name
 	if name == "" {
@@ -425,10 +425,10 @@ func (a *Auth) wireLocks(s *settings) error {
 		sc = *s.sweepLock
 	}
 	var err error
-	if a.migrationLock, err = resolveLock(engine, mc, migrationLockName, "migration", false); err != nil {
+	if a.migrationLock, err = resolveLock(engine, mc, migrationLockName, "WithMigrationLock", false); err != nil {
 		return err
 	}
-	if a.sweepLock, err = resolveLock(engine, sc, sweepLockName, "sweep", true); err != nil {
+	if a.sweepLock, err = resolveLock(engine, sc, sweepLockName, "WithSweepLock", true); err != nil {
 		return err
 	}
 	a.sweepSkip = sc.OnTimeout == LockTimeoutSkip
