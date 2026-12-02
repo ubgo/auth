@@ -286,16 +286,27 @@ func (p *Plugin) invitationCols(i *Invitation) (cols []sqlb.Binding, done func()
 	return append(invitationBindings(i), extra...), func() { i.Fields = read() }
 }
 
-// eachMember runs the members join with where, order and a page, calling fn
-// with each member's view, fields included.
-func (p *Plugin) eachMember(ctx context.Context, where []sqlb.Predicate, order []sqlb.OrderTerm, limit, offset int, fn func(MemberView)) error {
+// memberViews runs the members join with where, order and a page and returns
+// each member's view, fields included, and under MemberEmails the address;
+// never nil, so an empty page is [] in JSON.
+func (p *Plugin) memberViews(ctx context.Context, where []sqlb.Predicate, order []sqlb.OrderTerm, limit, offset int) ([]MemberView, error) {
 	var m Member
+	out := []MemberView{}
 	extra, read := p.memberFields().read()
 	q := membersSelect(p.core, &m, extra...).Where(where...).Order(order...).Limit(limit).Offset(offset)
-	return p.core.Each(ctx, q, func() error {
-		fn(MemberView{User: auth.ViewOf(m.User), Role: m.Role, JoinedAt: m.JoinedAt, Fields: read()})
+	err := p.core.Each(ctx, q, func() error {
+		out = append(out, MemberView{User: auth.ViewOf(m.User), Role: m.Role, JoinedAt: m.JoinedAt, Fields: read()})
 		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	if p.memberEmails {
+		if err := p.withEmails(ctx, out); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // merge joins the nested "fields" object and the top-level body keys

@@ -178,7 +178,7 @@ curl -s -b bob.txt localhost:8081/auth/organization/list
 Accepting as someone who is already a member changes nothing: an invitation never promotes or demotes. Invitations expire after [a week](ds:block?id=defaultinvitettl-q2vrh7rg) (`organization.WithInviteTTL` changes it); `auth sweep` deletes expired unaccepted ones through the plugin's `Sweep`, together with the active-organization selections of expired sessions, and accepted ones stay as a record of who invited whom.
 
 <!-- ds:block id=plugin-sweep-3qf5nypp -->
-**Plugin.Sweep** · [`plugin/organization/organization.go:2603-2612`](../../plugin/organization/organization.go#L2603-L2612)
+**Plugin.Sweep** · [`plugin/organization/organization.go:2620-2629`](../../plugin/organization/organization.go#L2620-L2629)
 
 ```go
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
@@ -275,7 +275,7 @@ From Go: `org.SetRole(ctx, organization.SetRoleRequest{…})`, `org.RemoveMember
 `RequireRole` is middleware for the app's routes. It takes a function that finds the organization in the request (a path value, a header, a subdomain) and the least role allowed, and it must sit inside `authhttp.Middleware`. A stranger gets 404, a lower role 403:
 
 <!-- ds:block id=plugin-requirerole-nk7tdwhr -->
-**Plugin.RequireRole** · [`plugin/organization/organization.go:2621-2636`](../../plugin/organization/organization.go#L2621-L2636)
+**Plugin.RequireRole** · [`plugin/organization/organization.go:2638-2653`](../../plugin/organization/organization.go#L2638-L2653)
 
 ```go
 func (p *Plugin) RequireRole(orgID func(r *http.Request) string, role Role) func(http.Handler) http.Handler {
@@ -349,7 +349,7 @@ Everything of yours that belongs to a workspace references `auth_org.id`, the wa
 To bring one organization's membership into a composite user query, join with `UserJoin` and bind with `UserBindings`. The join is LEFT, so a non-member still comes back, with an empty role and a nil `JoinedAt`:
 
 <!-- ds:block id=userjoin-m9umxmfp -->
-**UserJoin** · [`plugin/organization/organization.go:2572-2581`](../../plugin/organization/organization.go#L2572-L2581)
+**UserJoin** · [`plugin/organization/organization.go:2589-2598`](../../plugin/organization/organization.go#L2589-L2598)
 
 ```go
 func UserJoin(orgID string) sqlb.Join {
@@ -366,7 +366,7 @@ func UserJoin(orgID string) sqlb.Join {
 <!-- /ds:block hash=5f6400 -->
 
 <!-- ds:block id=usermembership-2dd9ujgq -->
-**UserMembership** · [`plugin/organization/organization.go:2538-2552`](../../plugin/organization/organization.go#L2538-L2552)
+**UserMembership** · [`plugin/organization/organization.go:2555-2569`](../../plugin/organization/organization.go#L2555-L2569)
 
 ```go
 type UserMembership struct {
@@ -388,7 +388,7 @@ type UserMembership struct {
 <!-- /ds:block hash=7185a9 -->
 
 <!-- ds:block id=userbindings-dcvjmyv7 -->
-**UserBindings** · [`plugin/organization/organization.go:2591-2596`](../../plugin/organization/organization.go#L2591-L2596)
+**UserBindings** · [`plugin/organization/organization.go:2608-2613`](../../plugin/organization/organization.go#L2608-L2613)
 
 ```go
 func UserBindings(dst *UserMembership) []sqlb.Binding {
@@ -789,6 +789,7 @@ People who verified an `acme.com` address before the domain was proved are not e
 | `organization.MaxMembers(n)` | How many members an organization may have; accepting or `AddMember` into a full one is `409 organization.members_limit`, invitations still go out | no cap |
 | `organization.InvitationLimit(n)` | Pending invitations one organization may hold; `0` is no cap | 100 |
 | `organization.RejectExistingMembers()` | Refuse to invite or add someone already in the organization | off: the invitation goes out and accepting keeps the role |
+| `organization.MemberEmails()` | Every members list (`members`, `get-full-organization`, `MembersFor`) carries each member's email address in `email`, for a Members page that shows "alice@example.com" beside the name and role: the primary address, else the earliest email identity, else none. Every member who may list the members sees the addresses | off: no `email` key |
 | `organization.CreatorRole(r)` | The role the creator gets, and the one the owner protections guard | `owner` |
 | `organization.WithAccessControl(ac)`, `organization.WithRoles(map)` | Your permission vocabulary and roles (Step 11) | `DefaultStatements`, `DefaultRoles()` |
 | `organization.Teams(organization.TeamsConfig{…})` | Teams (Step 12): `MaxTeams`, `MaxMembersPerTeam`, `AllowRemovingAllTeams`, `NoDefaultTeam`, `DefaultTeamName` | off |
@@ -798,7 +799,7 @@ People who verified an `acme.com` address before the domain was proved are not e
 | `organization.WithHooksFrom(func(a *auth.Auth) organization.Hooks)` | The same hooks, built once at start-up with the `*auth.Auth`, for hooks that write through `a.Conn(ctx)`; not with `WithHooks` | none |
 | `organization.WithFields(organization.FieldsConfig{…})` | Extra columns on the plugin's tables (Step 15) | none |
 
-Three more reads help a frontend: `GET /auth/organization/check-slug?slug=` answers `{slug, available}` before the create form submits; `GET /auth/organization/role?orgId=` is the caller's own role; `GET /auth/organization/invite?inviteId=` is one of the caller's pending invitations, for an accept page. `members` takes `page` and `limit` (default 50, at most 200) and returns `total`, and orders and narrows with `sortBy` (`joinedAt` or its other name `createdAt`, `name`, `role`, `userId`), `sortDirection` (`asc`, `desc`), `filterField`, `filterOperator` and `filterValue`: on `role`, `userId` and `name` the operators `eq`, `ne`, `in` and `not_in` (comma-separated values), `contains`, `starts_with` and `ends_with`, which keep case on every engine; on `joinedAt` or `createdAt` an RFC 3339 time with `eq`, `ne`, `lt`, `lte`, `gt` and `gte` ("members who joined after the first of October"); anything else is `400 organization.bad_query`; `remove-member` takes `email` instead of `userId` for a page that lists addresses, or `kind` and `identifier` for any other verified identifier.
+Three more reads help a frontend: `GET /auth/organization/check-slug?slug=` answers `{slug, available}` before the create form submits; `GET /auth/organization/role?orgId=` is the caller's own role; `GET /auth/organization/invite?inviteId=` is one of the caller's pending invitations, for an accept page. `members` takes `page` and `limit` (default 50, at most 200) and returns `total` (each member carries `email` too under `organization.MemberEmails()`), and orders and narrows with `sortBy` (`joinedAt` or its other name `createdAt`, `name`, `role`, `userId`), `sortDirection` (`asc`, `desc`), `filterField`, `filterOperator` and `filterValue`: on `role`, `userId` and `name` the operators `eq`, `ne`, `in` and `not_in` (comma-separated values), `contains`, `starts_with` and `ends_with`, which keep case on every engine; on `joinedAt` or `createdAt` an RFC 3339 time with `eq`, `ne`, `lt`, `lte`, `gt` and `gte` ("members who joined after the first of October"); anything else is `400 organization.bad_query`; `remove-member` takes `email` instead of `userId` for a page that lists addresses, or `kind` and `identifier` for any other verified identifier.
 
 From Go only, for a seed or an import: `org.CreateFor(ctx, userID, organization.CreateRequest{…})` creates an organization owned by a user without the gate or the cap, and `org.AddMember(ctx, orgID, userID, role)` adds a member without an invitation (an existing member keeps their role; `MaxMembers` and the hooks apply). Each runs in one transaction, joining the caller's when there is one.
 

@@ -1253,6 +1253,7 @@ export interface OrganizationMemberView {
   user: AuthUserView;
   role: string;
   joinedAt: string;
+  email?: string;
   fields?: { [key: string]: unknown } | null;
 }
 

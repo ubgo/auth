@@ -4,6 +4,15 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## plugin/organization v0.1.6, 2026-12-02
+
+`plugin/organization` is tagged v0.1.6; it still requires core v0.1.3, and every other module is unchanged. Use case: acme's app has a "Members" settings page that shows each member's email address beside their name and role (Alice, owner, alice@example.com; Bob, member, bob@example.com). A members result carried only the user's id, name and image (`auth.UserView`), so every app had to look the addresses up itself, one more query or one per row, in code each app wrote again. Nothing changes for an app that does not set the new option.
+
+### Added
+
+- plugin/organization: `organization.MemberEmails()`, off by default. With it, `MemberView` carries `Email` (`email`) in every result that lists members: the `members` route (`Members`, `ListMembers`), `get-full-organization` (`GetFull`) and the platform's `MembersFor`. The address is the member's primary email, else their earliest email identity (verified or not), else `""`, the rule the admin plugin's user list already follows, loaded for the whole page in one query over `auth_identity`, never per row. Without the option `Email` is `""` and the JSON has no `email` key, as before, since every member allowed to list the members would see every other member's address. `TestOrg_MemberEmails`, `TestOrg_MemberEmailsOffByDefault`.
+- clients/ts: `OrganizationMemberView` gains `email?: string` (the generated client in the repository; the package is not released with this entry).
+
 ## v0.1.8 and plugin/oauthprovider v0.1.12, 2026-12-01
 
 The core (`github.com/ubgo/auth`) is tagged v0.1.8 and `plugin/oauthprovider` v0.1.12, which requires it; every other module is unchanged. Use case: acme runs one login server for two MCP servers, `https://docs.acme.example/mcp` and `https://billing.acme.example/mcp`; Alice may use docs, only Bob may use billing. MCP clients register themselves, so each person's client is new and unknown, and `ClientAccess` (client and person only) could not say that: it either refused everyone or let every self-registered client in for everyone, and the only place left was a check inside each MCP server, after the login server had already issued the token. Nothing changes for an app that does not set the new rule.
