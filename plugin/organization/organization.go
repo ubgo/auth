@@ -1881,14 +1881,24 @@ func (p *Plugin) addMember(ctx context.Context, orgID, userID string, role Role,
 }
 
 func (p *Plugin) doList(ctx context.Context, c *auth.Call, _ struct{}) (ListResult, error) {
-	var row OrgWithRole
-	cols, done := p.orgCols(&row.Org)
-	q := c.Auth.Select().Columns(append(cols, sqlb.Bind(MemberRole, &row.Role))...).From(TableMember).
-		Join(sqlb.Join{Type: sqlb.JoinInner, Table: TableOrg, On: []sqlb.Predicate{sqlb.EqExpr(OrgID, MemberOrgID)}}).
-		Where(sqlb.Eq(MemberUserID, c.User.ID)).Order(sqlb.OrderBy(OrgName, sqlb.SortAsc))
 	out := ListResult{Orgs: []OrgWithRole{}}
-	err := p.core.Each(ctx, q, func() error { done(); out.Orgs = append(out.Orgs, row); return nil })
+	err := p.memberOrgs(ctx, sqlb.Eq(MemberUserID, c.User.ID), []sqlb.OrderTerm{sqlb.OrderBy(OrgName, sqlb.SortAsc)}, func(_ string, o OrgWithRole) {
+		out.Orgs = append(out.Orgs, o)
+	})
 	return out, err
+}
+
+// memberOrgs reads the memberships matching where joined to their
+// organizations, in order, and hands each to fn with the member's user id
+// and their role in it.
+func (p *Plugin) memberOrgs(ctx context.Context, where sqlb.Predicate, order []sqlb.OrderTerm, fn func(userID string, o OrgWithRole)) error {
+	var row OrgWithRole
+	var userID string
+	cols, done := p.orgCols(&row.Org)
+	q := p.core.Select().Columns(append(cols, sqlb.Bind(MemberRole, &row.Role), sqlb.Bind(MemberUserID, &userID))...).From(TableMember).
+		Join(sqlb.Join{Type: sqlb.JoinInner, Table: TableOrg, On: []sqlb.Predicate{sqlb.EqExpr(OrgID, MemberOrgID)}}).
+		Where(where).Order(order...)
+	return p.core.Each(ctx, q, func() error { done(); fn(userID, row); return nil })
 }
 
 // RoleOf returns userID's role in orgID, or ErrNotMember.

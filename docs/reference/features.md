@@ -246,6 +246,7 @@ Organizations, admin tools, audit, and the authorization seam every one of them 
 | Teams | `plugin/organization` | [organization › Step 12](../plugins/organization.md#step-12--teams) | [org-teams](../../examples/org-teams/) |
 | Roles created at run time | `plugin/organization` | [organization › Step 13](../plugins/organization.md#step-13--roles-created-at-run-time) | [org-teams](../../examples/org-teams/) |
 | Organization hooks and extra columns | `plugin/organization` | [organization › Step 14](../plugins/organization.md#step-14--hooks) | [org-teams](../../examples/org-teams/) |
+| Every organization, and any user's organizations, for an operator's admin screen (`ListAll`, `UserOrgsFor`, `GetFor`, `MembersFor` and the other `*For` calls) | `plugin/organization` | [organization › Options you may want](../plugins/organization.md#options-you-may-want) | [org-workspace](../../examples/org-workspace/) |
 | Organization test fixtures | `plugin/organization/orgtest` | [organization › Test fixtures](../plugins/organization.md#test-fixtures) | [org-workspace](../../examples/org-workspace/) |
 | Verified domains: auto-invite, suggest or auto-join users at a DNS-proved email domain | `plugin/organization` | [organization › Step 16](../plugins/organization.md#step-16--verified-domains) | [org-domains](../../examples/org-domains/) |
 | Grant the first admin | `plugin/admin` | [admin › Step 2](../plugins/admin.md#step-2--grant-the-first-admin-from-go) | [admin-ops](../../examples/admin-ops/) |
