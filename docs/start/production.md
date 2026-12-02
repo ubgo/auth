@@ -255,6 +255,8 @@ func requireMigrated(ctx context.Context, a *auth.Auth) error {
 
 A deploy runs `myapp auth migrate --dry-run` to see what would change, `myapp auth migrate sql > schema.sql` when a DBA applies DDL by hand, and `myapp auth migrate` to apply. `myapp auth migrate orphans` lists tables and columns whose plugin is no longer wired, which is what to drop after removing a plugin. Exit codes: 0 ok, 1 failed, 2 usage.
 
+Behind a connection pooler in transaction mode (PgBouncer with `pool_mode = transaction`), `Migrate`, `auth migrate` and `SweepIfDue` work through the pooler with the default lock, which is held for one transaction at a time; nothing needs a second, direct connection. See [connection poolers](../concepts/connection-poolers.md).
+
 Check: from a clean database, `myapp auth migrate status` lists every migration as pending; after `migrate`, as applied; and the server starts only then. [Migrations and maintenance](../concepts/migrations-and-maintenance.md) covers upgrades.
 
 ## Step 4 — Sweep on a schedule
@@ -330,7 +332,7 @@ A message lost to a provider outage or a deploy that killed the process is only 
 `auth.WithLogger(*slog.Logger)` sets where the core logs: a failed delivery (`auth: delivery failed`, with the kind and the purpose), a failed outbox write, and the start-up and first-request warnings. The `auth operation failed` line for an internal error, with the operation id and the error, is written by the transport, so give `authhttp.Logger(l)` the same logger (the gin, echo and fiber adapters take the same `authhttp` options); both default to `slog.Default()`. Internal errors never reach a response (`500 auth.internal` carries no detail), and secrets are redacted in every format: a token, a password or a code prints as `[redacted]` even in a logged request struct.
 
 <!-- ds:block id=opt-withlogger-pbykcub2 -->
-**WithLogger** · [`auth.go:577-584`](../../auth.go#L577-L584)
+**WithLogger** · [`auth.go:588-595`](../../auth.go#L588-L595)
 
 ```go
 func WithLogger(l *slog.Logger) Option {

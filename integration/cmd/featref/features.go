@@ -555,6 +555,7 @@ var areas = []area{
 			{Feature: "Review the SQL, and find what a removed plugin left (`migrate sql`, `orphans`)", Package: "authcli", Guide: "integrations/cli.md|Step 4", Example: "cli", Uses: `migrate sql`},
 			{Feature: "`auth sweep` on a schedule", Package: "authcli", Guide: "integrations/cli.md|Step 5", Example: "cli", Uses: `auth sweep`},
 			{Feature: "The sweep once a day, whichever process looks first (`auth.WithSweepSchedule`, `SweepIfDue`)", Package: "auth", Guide: "concepts/migrations-and-maintenance.md|Step 6", Example: "members-only", Uses: `SweepIfDue`},
+			{Feature: "Migrate and the sweep behind a connection pooler in transaction mode; choose their locks (`auth.WithMigrationLock`, `auth.WithSweepLock`, `LockConfig`)", Package: "auth", Guide: "concepts/migrations-and-maintenance.md|Choose the locks", Example: "core-options", Uses: `WithMigrationLock`},
 			{Feature: "Plugins' scheduled jobs (`auth maintain [--dry-run]`, `Auth.Maintain`)", Package: "authcli, auth", Guide: "integrations/cli.md|Run the plugins' jobs", Example: "stale-accounts", Uses: `CmdMaintain`},
 			{Feature: "Warn the owners of dormant accounts, and delete them if asked (reported as `account.stale` security events)", Package: "plugin/stale", Guide: "plugins/stale.md|Step 1", Example: "stale-accounts", Uses: `stale\.New`},
 			{Feature: "Signed outgoing webhooks (Standard Webhooks) with retries, dead letters and replay", Package: "plugin/webhook", Guide: "plugins/webhook.md|Step 1", Example: "webhooks", Uses: `webhook\.New`},

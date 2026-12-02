@@ -49,7 +49,7 @@ func WithFetchMetadata() Option { return func(s *settings) { s.fetchMetadata = t
 `examples/core-options` turns it on with the other core switches:
 
 <!-- ds:block id=coreoptions-p4ag7zqk -->
-**coreOptions** · [`examples/core-options/main.go:142-150`](../../examples/core-options/main.go#L142-L150)
+**coreOptions** · [`examples/core-options/main.go:143-151`](../../examples/core-options/main.go#L143-L151)
 
 ```go
 func coreOptions(db *sql.DB) []auth.Option {
