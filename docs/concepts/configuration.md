@@ -41,7 +41,7 @@ func newAuth(db *sql.DB, m email.Mailer) (*auth.Auth, error) {
 | `auth.WithBaseURL(url)` | The app's public URL. Its origin is trusted for cookie-authenticated mutations, and plugins build the links they mail from it. | empty: no origin is trusted and links are relative | always, in production |
 
 <!-- ds:block id=opt-withdb-6nvjnp2w -->
-**WithDB** · [`auth.go:467-474`](../../auth.go#L467-L474)
+**WithDB** · [`auth.go:478-485`](../../auth.go#L478-L485)
 
 ```go
 func WithDB(db *sql.DB, d sqlb.Dialect) Option {
@@ -56,7 +56,7 @@ func WithDB(db *sql.DB, d sqlb.Dialect) Option {
 <!-- /ds:block hash=e383a8 -->
 
 <!-- ds:block id=opt-withplugins-37cf99g2 -->
-**WithPlugins** · [`auth.go:492-499`](../../auth.go#L492-L499)
+**WithPlugins** · [`auth.go:503-510`](../../auth.go#L503-L510)
 
 ```go
 func WithPlugins(ps ...Plugin) Option {
@@ -71,7 +71,7 @@ func WithPlugins(ps ...Plugin) Option {
 <!-- /ds:block hash=652572 -->
 
 <!-- ds:block id=opt-withbaseurl-zkfj99z8 -->
-**WithBaseURL** · [`auth.go:504`](../../auth.go#L504-L504)
+**WithBaseURL** · [`auth.go:515`](../../auth.go#L515-L515)
 
 ```go
 func WithBaseURL(u string) Option { return func(s *settings) { s.cfg.BaseURL = u } }
@@ -79,7 +79,7 @@ func WithBaseURL(u string) Option { return func(s *settings) { s.cfg.BaseURL = u
 <!-- /ds:block hash=592126 -->
 
 <!-- ds:block id=opt-withdialect-xuerha78 -->
-**WithDialect** · [`auth.go:479-486`](../../auth.go#L479-L486)
+**WithDialect** · [`auth.go:490-497`](../../auth.go#L490-L497)
 
 ```go
 func WithDialect(d sqlb.Dialect) Option {
@@ -247,7 +247,7 @@ func (a *Auth) BaseURL(ctx context.Context) string {
 <!-- /ds:block hash=b8092b -->
 
 <!-- ds:block id=opt-withtrustedorigins-78h3s8tt -->
-**WithTrustedOrigins** · [`auth.go:510-512`](../../auth.go#L510-L512)
+**WithTrustedOrigins** · [`auth.go:521-523`](../../auth.go#L521-L523)
 
 ```go
 func WithTrustedOrigins(origins ...string) Option {
@@ -257,7 +257,7 @@ func WithTrustedOrigins(origins ...string) Option {
 <!-- /ds:block hash=396633 -->
 
 <!-- ds:block id=opt-withfreshwindow-9d7339p8 -->
-**WithFreshWindow** · [`auth.go:519`](../../auth.go#L519-L519)
+**WithFreshWindow** · [`auth.go:530`](../../auth.go#L530-L530)
 
 ```go
 func WithFreshWindow(d time.Duration) Option { return func(s *settings) { s.cfg.FreshWindow = d } }
@@ -364,7 +364,7 @@ Use this when a plugin ships an operation your product must not serve: an invite
 `examples/core-options` turns password sign-up off, beside the other core switches on this page:
 
 <!-- ds:block id=coreoptions-p4ag7zqk -->
-**coreOptions** · [`examples/core-options/main.go:142-150`](../../examples/core-options/main.go#L142-L150)
+**coreOptions** · [`examples/core-options/main.go:143-151`](../../examples/core-options/main.go#L143-L151)
 
 ```go
 func coreOptions(db *sql.DB) []auth.Option {
@@ -382,7 +382,7 @@ func coreOptions(db *sql.DB) []auth.Option {
 With sign-up off, the app creates accounts in one transaction of its own:
 
 <!-- ds:block id=ensureaccount-9xt4bm2q -->
-**app.ensureAccount** · [`examples/core-options/main.go:230-245`](../../examples/core-options/main.go#L230-L245)
+**app.ensureAccount** · [`examples/core-options/main.go:264-279`](../../examples/core-options/main.go#L264-L279)
 
 ```go
 func (p *app) ensureAccount(ctx context.Context, addr, secret string) error {
@@ -512,7 +512,7 @@ type MultiSessionConfig struct {
 <!-- /ds:block hash=5122b6 -->
 
 <!-- ds:block id=opt-withsession-3xdevfcb -->
-**WithSession** · [`auth.go:527`](../../auth.go#L527-L527)
+**WithSession** · [`auth.go:538`](../../auth.go#L538-L538)
 
 ```go
 func WithSession(c SessionConfig) Option { return func(s *settings) { s.cfg.Session = c } }
@@ -568,7 +568,7 @@ func WithStatelessVersion(n int) Option { return func(s *settings) { s.stateless
 <!-- /ds:block hash=f01bff -->
 
 <!-- ds:block id=opt-withpendingsessionttl-6ngzx4pw -->
-**WithPendingSessionTTL** · [`auth.go:535-537`](../../auth.go#L535-L537)
+**WithPendingSessionTTL** · [`auth.go:546-548`](../../auth.go#L546-L548)
 
 ```go
 func WithPendingSessionTTL(d time.Duration) Option {
@@ -674,7 +674,7 @@ type RateExemptFunc func(ctx context.Context, c *Call) bool
 <!-- /ds:block hash=42ec38 -->
 
 <!-- ds:block id=opt-withratestore-8wytkptr -->
-**WithRateStore** · [`auth.go:590-597`](../../auth.go#L590-L597)
+**WithRateStore** · [`auth.go:601-608`](../../auth.go#L601-L608)
 
 ```go
 func WithRateStore(r RateStore) Option {
@@ -894,7 +894,7 @@ type MessageCatalog interface {
 <!-- /ds:block hash=118215 -->
 
 <!-- ds:block id=opt-withcodelength-9rp4wvmt -->
-**WithCodeLength** · [`auth.go:547`](../../auth.go#L547-L547)
+**WithCodeLength** · [`auth.go:558`](../../auth.go#L558-L558)
 
 ```go
 func WithCodeLength(digits int) Option { return func(s *settings) { s.cfg.CodeLength = digits } }
@@ -902,7 +902,7 @@ func WithCodeLength(digits int) Option { return func(s *settings) { s.cfg.CodeLe
 <!-- /ds:block hash=1eea46 -->
 
 <!-- ds:block id=opt-withclock-7jfkrht9 -->
-**WithClock** · [`auth.go:552-559`](../../auth.go#L552-L559)
+**WithClock** · [`auth.go:563-570`](../../auth.go#L563-L570)
 
 ```go
 func WithClock(now func() time.Time) Option {
@@ -917,7 +917,7 @@ func WithClock(now func() time.Time) Option {
 <!-- /ds:block hash=bb63a1 -->
 
 <!-- ds:block id=opt-withids-cwqcmudc -->
-**WithIDs** · [`auth.go:565-572`](../../auth.go#L565-L572)
+**WithIDs** · [`auth.go:576-583`](../../auth.go#L576-L583)
 
 ```go
 func WithIDs(gen func(prefix string) (string, error)) Option {
@@ -938,7 +938,7 @@ Check: a test with `auth.WithClock(clock.Now)` that advances the clock past the 
 Use this when your schema already uses UUIDs, ULIDs or another id format, so the auth tables join yours without a translation. [`auth.WithIDs(gen)`](ds:block?id=opt-withids-cwqcmudc) replaces the generator for every id the library makes: users, sessions, identities, codes. The core passes a short prefix (`usr`, `ses`, …) that the default `auth.NewID` puts in front of 24 random base32 characters; a generator may ignore it. The result must be unique and opaque, the library never parses it, and an error the generator returns fails the write that asked for the id.
 
 <!-- ds:block id=newuuidv7-r8k2mw4t -->
-**newUUIDv7** · [`examples/core-options/main.go:181-194`](../../examples/core-options/main.go#L181-L194)
+**newUUIDv7** · [`examples/core-options/main.go:215-228`](../../examples/core-options/main.go#L215-L228)
 
 ```go
 func newUUIDv7(_ string) (string, error) {

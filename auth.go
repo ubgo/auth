@@ -248,6 +248,13 @@ type Auth struct {
 	// process decide and run at a time; see sweepdue.go.
 	sweepSchedule bool
 	sweepMu       sync.Mutex
+	// migrationLock and sweepLock are the cross-process locks of Migrate and
+	// SweepIfDue, resolved at New from WithMigrationLock and WithSweepLock;
+	// nil is no lock (LockNone, or SQLite). sweepSkip is LockTimeoutSkip on
+	// the sweep's lock. See lock.go.
+	migrationLock Locker
+	sweepLock     Locker
+	sweepSkip     bool
 
 	// tableNames maps every declared table's label to its real name; see
 	// tables.go. tablesRenamed is whether any entry differs, which is when
@@ -340,6 +347,10 @@ type settings struct {
 	outboxKeys [][]byte
 	// sweepSchedule is WithSweepSchedule.
 	sweepSchedule bool
+	// migrationLock and sweepLock are WithMigrationLock and WithSweepLock;
+	// nil is the default.
+	migrationLock *LockConfig
+	sweepLock     *LockConfig
 	// appRules are the app's rate rules and globalRate the blanket limit; see
 	// WithRateRules and WithRateLimit.
 	appRules   []RateRule
@@ -793,6 +804,9 @@ func New(opts ...Option) (*Auth, error) {
 			return nil, fmt.Errorf("%w: WithSweepSchedule needs WithDB", ErrNoDatabase)
 		}
 		a.sweepSchedule = true
+	}
+	if err := a.wireLocks(&s); err != nil {
+		return nil, err
 	}
 	lim, err := newLimiter(a, store, s.appRules, s.globalRate, s.ipv6Prefix, s.rateChallenger)
 	if err != nil {

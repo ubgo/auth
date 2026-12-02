@@ -1,0 +1,10 @@
+type releaseJobLock struct{}
+
+// Lock takes the lease; the release job already holds it.
+func (releaseJobLock) Lock(context.Context, *sql.Conn) error { return nil }
+
+// Unlock gives the lease back.
+func (releaseJobLock) Unlock(context.Context, *sql.Conn) error { return nil }
+
+// releaseJobLock is an auth.Locker; the compiler checks it here.
+var _ auth.Locker = releaseJobLock{}

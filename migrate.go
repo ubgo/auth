@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
-	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -167,32 +166,39 @@ func (m Migration) Checksum() string {
 // migrationLockName serializes Migrate across processes.
 const migrationLockName = "ubgo_auth_migrate"
 
-// migrationLockKey is migrationLockName as the bigint key Postgres advisory
-// locks take: the first eight bytes of its SHA-256, so every instance derives
-// the same key with no configuration.
-var migrationLockKey = func() int64 {
-	sum := sha256.Sum256([]byte(migrationLockName))
-	return int64(binary.BigEndian.Uint64(sum[:]))
-}()
-
 // ledgerTimeLayout is how applied_at is written. The ledger column is text on
 // every engine (SQLTypes.Key), so the layout is fixed here instead of being
 // left to each driver's rendering of a time.Time.
 const ledgerTimeLayout = time.DateTime
 
 // mysqlLockTimeoutSeconds is how long MySQL's GET_LOCK waits for another
-// instance's Migrate to finish before giving up.
+// instance's Migrate or SweepIfDue to finish before giving up, unless the
+// lock's Wait says otherwise.
 const mysqlLockTimeoutSeconds = 60
 
 // Migrate applies every migration not yet in the ledger and returns their
 // "owner/name" labels in order.
 //
-// One connection is pinned for the whole run, because the lock belongs to a
-// connection. On Postgres and SQLite each migration and its ledger row commit
-// together. MySQL commits every DDL statement on its own, so a failure part way
-// through a migration there leaves its earlier statements applied and no
-// ledger row; the error names the migration, and the operator repairs it by
-// hand before running Migrate again.
+// One connection is pinned for the whole run. On Postgres and SQLite each
+// migration and its ledger row commit together, in a transaction of their
+// own, so a failure keeps the migrations before it applied and leaves the
+// failed one neither applied nor recorded. MySQL commits every DDL statement
+// on its own, so a failure part way through a migration there leaves its
+// earlier statements applied and no ledger row; the error names the
+// migration, and the operator repairs it by hand before running Migrate
+// again.
+//
+// Two processes migrating at once are serialized by the migration lock
+// (WithMigrationLock). The default on Postgres is pg_advisory_xact_lock,
+// taken as the first statement of every transaction Migrate opens: one that
+// creates and reads the ledger, then one per pending migration, which reads
+// the ledger again and skips the migration if the other process applied it
+// meanwhile. The server ends the lock with each transaction, so it works
+// behind a connection pooler in transaction mode as well as directly, and a
+// process killed mid-migration takes its lock with it. MySQL holds its named
+// lock on the pinned connection for the whole run, as does LockSession on
+// Postgres; SQLite takes none. A lock not got in time is an error wrapping
+// ErrLocked, before anything is applied.
 //
 //ds:def id=core-migrate-p4m2kwpk owner=@khanakia stability=stable
 func (a *Auth) Migrate(ctx context.Context) ([]string, error) {
@@ -203,14 +209,18 @@ func (a *Auth) Migrate(ctx context.Context) ([]string, error) {
 	defer conn.Close()
 
 	engine := a.Engine()
-	unlock, err := lockMigrations(ctx, conn, engine)
+	ledger := a.TableName(TableMigrations)
+	t := a.typesFor(engine)
+	if tl, ok := a.migrationLock.(TxLocker); ok && engine != EngineMySQL {
+		return a.migrateTx(ctx, conn, tl, ms, engine, ledger, t)
+	}
+	unlock, err := holdLock(ctx, conn, a.migrationLock, "migration")
 	if err != nil {
 		return nil, err
 	}
 	defer unlock()
 
-	ledger := a.TableName(TableMigrations)
-	applied, err := readLedger(ctx, conn, a.typesFor(engine), ledger)
+	applied, err := readLedger(ctx, conn, t, ledger)
 	if err != nil {
 		return nil, err
 	}
@@ -267,36 +277,111 @@ func (a *Auth) MigrationStatus(ctx context.Context) ([]MigrationState, error) {
 	return out, nil
 }
 
+// migrateTx is Migrate under a TxLocker (the default on Postgres): no lock
+// is held between transactions. Each transaction takes the lock as its first
+// statement and reads the ledger after it, so what it decides is decided on
+// rows no other process can change until it commits.
+func (a *Auth) migrateTx(ctx context.Context, conn *sql.Conn, tl TxLocker, ms []Migration, engine, ledger string, t SQLTypes) ([]string, error) {
+	var applied map[string]string
+	err := lockedTx(ctx, conn, tl, func(tx *sql.Tx) error {
+		var err error
+		applied, err = readLedger(ctx, tx, t, ledger)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	var done []string
+	for _, m := range ms {
+		key := m.Owner + "/" + m.Name
+		if sum, ok := applied[key]; ok {
+			if sum != m.Checksum() {
+				return done, fmt.Errorf("%w: %s", ErrChecksumMismatch, key)
+			}
+			continue
+		}
+		ran := false
+		var refused error
+		err := lockedTx(ctx, conn, tl, func(tx *sql.Tx) error {
+			// Another process may have applied m since the first read.
+			now, err := readLedgerRows(ctx, tx, ledger)
+			if err != nil {
+				return err
+			}
+			if sum, ok := now[key]; ok {
+				if sum != m.Checksum() {
+					refused = fmt.Errorf("%w: %s", ErrChecksumMismatch, key)
+					return refused
+				}
+				return nil
+			}
+			if err := applyStatements(ctx, tx, engine, ledger, m, a.now().Format(ledgerTimeLayout)); err != nil {
+				return err
+			}
+			ran = true
+			return nil
+		})
+		switch {
+		case refused != nil:
+			return done, refused
+		case err != nil:
+			return done, fmt.Errorf("auth: migration %s: %w", key, err)
+		}
+		if ran {
+			done = append(done, key)
+		}
+	}
+	return done, nil
+}
+
+// lockedTx opens a transaction on conn, takes tl's lock in it, runs fn and
+// commits; any failure rolls back, which ends the lock.
+func lockedTx(ctx context.Context, conn *sql.Conn, tl TxLocker, fn func(tx *sql.Tx) error) error {
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	if err := tl.LockTx(ctx, tx); err != nil {
+		_ = tx.Rollback()
+		return fmt.Errorf("auth: take migration lock: %w", err)
+	}
+	if err := fn(tx); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}
+
 // applyOne runs one migration's statements and writes its ledger row: in one
 // transaction where DDL is transactional, one statement at a time on MySQL,
 // where every DDL statement commits by itself (see Migrate). ledger is the
 // ledger table's real name.
 func applyOne(ctx context.Context, conn *sql.Conn, engine, ledger string, m Migration, at string) error {
-	insert := placeholders(engine, "INSERT INTO "+ledger+" (owner, name, checksum, applied_at) VALUES (?, ?, ?, ?)")
 	if engine == EngineMySQL {
-		for _, st := range m.Statements {
-			if _, err := conn.ExecContext(ctx, st); err != nil {
-				return err
-			}
-		}
-		_, err := conn.ExecContext(ctx, insert, m.Owner, m.Name, m.Checksum(), at)
-		return err
+		return applyStatements(ctx, conn, engine, ledger, m, at)
 	}
 	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	for _, st := range m.Statements {
-		if _, err := tx.ExecContext(ctx, st); err != nil {
-			_ = tx.Rollback()
-			return err
-		}
-	}
-	if _, err := tx.ExecContext(ctx, insert, m.Owner, m.Name, m.Checksum(), at); err != nil {
+	if err := applyStatements(ctx, tx, engine, ledger, m, at); err != nil {
 		_ = tx.Rollback()
 		return err
 	}
 	return tx.Commit()
+}
+
+// applyStatements runs m's statements and its ledger row on q, a transaction
+// or, on MySQL, the connection.
+func applyStatements(ctx context.Context, q sqlb.DBTX, engine, ledger string, m Migration, at string) error {
+	for _, st := range m.Statements {
+		if _, err := q.ExecContext(ctx, st); err != nil {
+			return err
+		}
+	}
+	insert := placeholders(engine, "INSERT INTO "+ledger+" (owner, name, checksum, applied_at) VALUES (?, ?, ?, ?)")
+	_, err := q.ExecContext(ctx, insert, m.Owner, m.Name, m.Checksum(), at)
+	return err
 }
 
 // migrationConn is the start Migrate and MigrationStatus share: every
@@ -320,10 +405,16 @@ func (a *Auth) migrationConn(ctx context.Context) ([]Migration, *sql.Conn, error
 // readLedger creates the ledger when it is missing, then returns the checksum
 // of every applied migration by "owner/name". ledger is the ledger table's
 // real name.
-func readLedger(ctx context.Context, conn *sql.Conn, t SQLTypes, ledger string) (map[string]string, error) {
+func readLedger(ctx context.Context, conn sqlb.DBTX, t SQLTypes, ledger string) (map[string]string, error) {
 	if _, err := conn.ExecContext(ctx, ledgerDDL(t, ledger)); err != nil {
 		return nil, fmt.Errorf("auth: create ledger: %w", err)
 	}
+	return readLedgerRows(ctx, conn, ledger)
+}
+
+// readLedgerRows returns the checksum of every applied migration by
+// "owner/name", from a ledger that exists.
+func readLedgerRows(ctx context.Context, conn sqlb.DBTX, ledger string) (map[string]string, error) {
 	rows, err := conn.QueryContext(ctx, "SELECT owner, name, checksum FROM "+ledger)
 	if err != nil {
 		return nil, fmt.Errorf("auth: read ledger: %w", err)
@@ -338,43 +429,6 @@ func readLedger(ctx context.Context, conn *sql.Conn, t SQLTypes, ledger string) 
 		out[owner+"/"+name] = sum
 	}
 	return out, rows.Err()
-}
-
-// lockMigrations takes the cross-process migration lock on conn and returns
-// its release. A failed release is not reported: Migrate's own result is
-// already decided when it runs, and both engines end the lock with the
-// database session it belongs to at the latest.
-func lockMigrations(ctx context.Context, conn *sql.Conn, engine string) (func(), error) {
-	return lockNamed(ctx, conn, engine, migrationLockName, migrationLockKey, "migration")
-}
-
-// lockNamed takes the cross-process lock called name (key on Postgres) on
-// conn and returns its release: the mechanism Migrate and SweepIfDue share,
-// each under its own name. what words the errors.
-func lockNamed(ctx context.Context, conn *sql.Conn, engine, name string, key int64, what string) (func(), error) {
-	switch engine {
-	case EnginePostgres:
-		if _, err := conn.ExecContext(ctx, "SELECT pg_advisory_lock($1)", key); err != nil {
-			return nil, fmt.Errorf("auth: take %s lock: %w", what, err)
-		}
-		return func() {
-			_, _ = conn.ExecContext(context.Background(), "SELECT pg_advisory_unlock($1)", key)
-		}, nil
-	case EngineMySQL:
-		var got sql.NullInt64
-		if err := conn.QueryRowContext(ctx, "SELECT GET_LOCK(?, ?)", name, mysqlLockTimeoutSeconds).Scan(&got); err != nil {
-			return nil, fmt.Errorf("auth: take %s lock: %w", what, err)
-		}
-		if !got.Valid || got.Int64 != 1 {
-			return nil, fmt.Errorf("auth: another process holds the %s lock", what)
-		}
-		return func() { _, _ = conn.ExecContext(context.Background(), "SELECT RELEASE_LOCK(?)", name) }, nil
-	default:
-		// SQLite, the only other engine Migrations accepts, has one writer at
-		// a time already, and each migration runs in its own transaction, so
-		// two processes cannot interleave one.
-		return func() {}, nil
-	}
 }
 
 // placeholders rewrites "?" to "$n" for Postgres. It is used only on the

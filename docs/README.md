@@ -111,6 +111,7 @@ Read in this order to go from nothing to a production setup. Each step is one gu
 | [Configuration](concepts/configuration.md) | Every `auth.With…` option and environment variable |
 | [Databases](concepts/databases.md) | Postgres, MySQL and SQLite, drivers, and reading the auth tables from your own queries |
 | [Migrations and maintenance](concepts/migrations-and-maintenance.md) | Creating and upgrading tables, the CLI, and cleaning up expired rows |
+| [Connection poolers](concepts/connection-poolers.md) | Running behind PgBouncer in transaction mode: the locks of `Migrate` and `SweepIfDue`, each engine, timeouts, a process killed mid-migration |
 | [Multi-tenancy](concepts/multi-tenancy.md) | One deployment serving several tenants |
 | [How an OIDC login works](concepts/oidc-login-flow.md) | One sign-in through the SSO login server, step by step: state, PKCE, nonce, the code, the ID token checks and signing out, with the real requests |
 

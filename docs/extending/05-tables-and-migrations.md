@@ -69,7 +69,7 @@ A table that needs only columns and indexes can be described instead of written:
 Implement [`auth.TypedMigrator`](ds:block?id=core-typedmigrator-5rk8wd3n): its `TypedMigrations(engine, t)` is handed the engine's spellings with the app's [`auth.WithSQLTypes`](ds:block?id=opt-withsqltypes-8pz4qm2k) overrides applied, so your `user_id` column gets the same type as the user id it holds. Type every column that holds a generated id or refers to one (your primary key from `a.NewID`, `user_id`) with `t.ID`, and other short indexed text (a status, a kind) with `t.Key`: an app that passes `SQLTypes{ID: "UUID"}` gets UUID ids, and a `Key` column must still hold `"active"`. A column that stores `""` for "none" stays `t.Key`, because a UUID column cannot hold `""`. The older `Migrator`, whose `Migrations(engine)` spells types with `auth.TypesFor`, still works, but `auth.New` refuses `WithSQLTypes` for the app's engine while a plugin implements only it, because its tables would keep the built-in types beside core tables that changed.
 
 <!-- ds:block id=core-migrator-2zu9w44h -->
-**Migrator** · [`migrate.go:56-58`](../../migrate.go#L56-L58)
+**Migrator** · [`migrate.go:55-57`](../../migrate.go#L55-L57)
 
 ```go
 type Migrator interface {
@@ -79,7 +79,7 @@ type Migrator interface {
 <!-- /ds:block hash=b8c468 -->
 
 <!-- ds:block id=core-migration-jfbu8by8 -->
-**Migration** · [`migrate.go:31-41`](../../migrate.go#L31-L41)
+**Migration** · [`migrate.go:30-40`](../../migrate.go#L30-L40)
 
 ```go
 type Migration struct {
@@ -97,7 +97,7 @@ type Migration struct {
 <!-- /ds:block hash=602f90 -->
 
 <!-- ds:block id=core-sqltypes-m9pb5g5x -->
-**SQLTypes** · [`migrate.go:410-444`](../../migrate.go#L410-L444)
+**SQLTypes** · [`migrate.go:464-498`](../../migrate.go#L464-L498)
 
 ```go
 type SQLTypes struct {

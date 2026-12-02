@@ -85,7 +85,7 @@ wired plugins: email, phone, username, password, oauth, organization
 Your own app can do the same in a test: build the `*auth.Auth` with `WithDialect` and assert `New` returned no error. This function from `examples/core-options` wires email and password for Postgres with no server, and prints the schema the first `Migrate` would create:
 
 <!-- ds:block id=postgresmigrationsql-3nd8kq5v -->
-**postgresMigrationSQL** · [`examples/core-options/main.go:209-222`](../../examples/core-options/main.go#L209-L222)
+**postgresMigrationSQL** · [`examples/core-options/main.go:243-256`](../../examples/core-options/main.go#L243-L256)
 
 ```go
 func postgresMigrationSQL() (string, error) {

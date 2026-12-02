@@ -336,6 +336,11 @@ tasks:
         if: '[ -z "{{.PREFIXED_ONLY}}" ]'
       - AUTH_TEST_TABLE_PREFIX=t_ go test -count=1 -p 1 -timeout 30m ./...
 
+  test:pooler:
+    desc: Run Migrate and SweepIfDue behind PgBouncer in transaction mode - the test starts Postgres 17 and PgBouncer in Docker itself, removes them after, and skips without Docker
+    dir: integration
+    cmds: ['testlock go test -count=1 -run "TestMigrateAndSweep_BehindATransactionPooler|TestLocks_OnPostgres" .']
+
   test:redis:
     desc: Run the Redis rate store test against the local Redis container (127.0.0.1:7012)
     dir: contrib/redis

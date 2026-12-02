@@ -1,12 +1,13 @@
-# Core options: switch operations off, detect the dialect, own the ids, retype columns, check Sec-Fetch-Site
+# Core options: switch operations off, detect the dialect, own the ids, retype columns, check Sec-Fetch-Site, bound the migration lock
 
-Five options of `auth.New` that change how the core behaves rather than which plugins it runs, in one invite-only app:
+Six options of `auth.New` that change how the core behaves rather than which plugins it runs, in one invite-only app:
 
 - `auth.WithDisabledOperations(password.EndpointSignUp)` switches password sign-up off. Nobody can create an account; the app creates them itself.
 - `auth.WithDBAuto(db)` names the SQL dialect from the driver, so the app passes the `*sql.DB` alone.
 - `auth.WithIDs(newUUIDv7)` makes every user, identity and session id a UUIDv7 from the app's own generator.
 - `auth.WithSQLTypes(auth.EnginePostgres, auth.SQLTypes{ID: "UUID"})` gives those ids the native `UUID` column type on Postgres.
 - `auth.WithFetchMetadata()` refuses a sign-in that the browser marks `Sec-Fetch-Site: cross-site` from an untrusted origin, which closes login CSRF.
+- `auth.WithMigrationLock(auth.LockConfig{Wait: 2 * time.Minute})` lets a start wait at most two minutes for another start's migrations, then fail with `auth.ErrLocked`. The lock stays the default kind, Postgres's transaction-level advisory lock, which works behind a connection pooler in transaction mode ([connection poolers](../../docs/concepts/connection-poolers.md)). `releaseJobLock` shows the shape of a lock of the app's own (`auth.LockConfig{Locker: ...}`).
 
 ## Run it
 
@@ -116,6 +117,6 @@ From Go, the disabled operation's method (`passwords.SignUp`) returns `auth.ErrU
 
 ## What this used
 
-- [`auth`](https://pkg.go.dev/github.com/ubgo/auth): `WithDisabledOperations`, `WithDBAuto`, `WithIDs`, `WithSQLTypes`, `SQLTypes`, `WithFetchMetadata`, `WithDialect`, `MigrationSQL`, `CreateUser`, `CreateIdentity`, `Tx`
+- [`auth`](https://pkg.go.dev/github.com/ubgo/auth): `WithDisabledOperations`, `WithDBAuto`, `WithIDs`, `WithSQLTypes`, `SQLTypes`, `WithFetchMetadata`, `WithMigrationLock`, `LockConfig`, `Locker`, `WithDialect`, `MigrationSQL`, `CreateUser`, `CreateIdentity`, `Tx`
 - [`plugin/password`](https://pkg.go.dev/github.com/ubgo/auth/plugin/password): `EndpointSignUp`, `SetPassword`
 - Related: [invite-only](../invite-only) lets invited people sign up; [behind-proxy](../behind-proxy) covers client addresses and origins behind a proxy; [plugin-tables](../plugin-tables) writes a plugin's own typed migrations.

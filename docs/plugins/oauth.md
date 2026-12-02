@@ -1587,7 +1587,7 @@ Check: with `CALLBACK_ORIGIN=http://127.0.0.1:8081`, `curl -s -o /dev/null -w '%
 Use this when an app starts with no provider configured yet: its set-up page tells the operator which redirect address to register at Google or at their single sign-on, and only then are the client id and secret entered. `RedirectURI` and `CallbackRelay` (Steps 18 and 20) are methods of the plugin, and `oauth.New` refuses an empty provider list, so such an app has no plugin to ask. `oauth.NewCallbacks(baseURL, origin, keep...)` answers without one:
 
 <!-- ds:block id=membersonly-redirects-8w4qk7nm -->
-**redirects** · [`examples/members-only/main.go:397-403`](../../examples/members-only/main.go#L397-L403)
+**redirects** · [`examples/members-only/main.go:409-415`](../../examples/members-only/main.go#L409-L415)
 
 ```go
 func redirects(callbacks *oauth.Callbacks) map[string]string {

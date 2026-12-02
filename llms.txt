@@ -29,6 +29,7 @@ Every page below is plain Markdown in the repository. Code blocks in the guides 
 - [Configuration](https://github.com/ubgo/auth/blob/main/docs/concepts/configuration.md): every auth.With option and environment variable
 - [Databases](https://github.com/ubgo/auth/blob/main/docs/concepts/databases.md): drivers, dialects, the tables and how to join them
 - [Migrations and maintenance](https://github.com/ubgo/auth/blob/main/docs/concepts/migrations-and-maintenance.md): the ledger, the CLI, sweeping, maintenance jobs (auth maintain), bulk import
+- [Connection poolers](https://github.com/ubgo/auth/blob/main/docs/concepts/connection-poolers.md): Migrate and SweepIfDue behind PgBouncer in transaction mode, the lock options (WithMigrationLock, WithSweepLock)
 - [Multi-tenancy](https://github.com/ubgo/auth/blob/main/docs/concepts/multi-tenancy.md)
 
 ## Plugins

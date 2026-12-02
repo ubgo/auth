@@ -755,7 +755,7 @@ Two Go-only helpers for your own screens and seeds. Neither is an operation: the
 **Which address to show for a person.** A page that lists people (members, an audit log's "who did it") needs one address each. `email.PrimaryOf(ctx, a, userIDs...)` returns it for all of them in one query, keyed by user id:
 
 <!-- ds:block id=membersonly-history-3k9wn5xt -->
-**history** · [`examples/members-only/main.go:337-363`](../../examples/members-only/main.go#L337-L363)
+**history** · [`examples/members-only/main.go:349-375`](../../examples/members-only/main.go#L349-L375)
 
 ```go
 func history(ctx context.Context, a *auth.Auth, orgs *organization.Plugin, events *audit.Plugin, orgID string) ([]historyLine, error) {
