@@ -416,6 +416,33 @@ func RequestCredential(ctx context.Context) Credential {
 	return st.req.Credential
 }
 
+// RequestClient returns who the request in ctx came from (its address, user
+// agent and origin, as the transport determined them), and false outside a
+// request. It is for code that records something about a request it did not
+// run as an operation, such as plugin/audit's RecordRequest for an app's own
+// mutation; inside an operation the same value is Call.Client.
+//
+//ds:def id=core-requestclient-5t8wq3nk owner=@khanakia stability=stable
+func RequestClient(ctx context.Context) (Client, bool) {
+	st := stateFrom(ctx)
+	if st == nil {
+		return Client{}, false
+	}
+	return st.req.Client, true
+}
+
+// RequestTransport returns the transport of the request in ctx, and "" outside
+// a request: the companion of RequestClient.
+//
+//ds:def id=core-requesttransport-2m7xk9vd owner=@khanakia stability=stable
+func RequestTransport(ctx context.Context) Transport {
+	st := stateFrom(ctx)
+	if st == nil {
+		return ""
+	}
+	return st.req.Transport
+}
+
 // RequestTokenRejected reports whether the request in ctx presented a
 // session token that names no session: unknown, expired, revoked, or created
 // before the user's SessionsValidAfter. A transport tells a client that keeps

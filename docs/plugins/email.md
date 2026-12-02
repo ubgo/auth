@@ -748,6 +748,70 @@ Votre adresse est vérifiée et votre compte Acme est prêt.
 
 The locale is the one of the request that causes the mail: the welcome follows the verify request's language, not the sign-up's. For a signed-in request, a language the user picked in settings can win over the header: store it in a user column named by `auth.WithUserLocale`; see [configuration](../concepts/configuration.md). Check: `TestEmailRules_WelcomeOnceInTheReadersLanguage` checks the French verify and welcome subjects, the English welcome for a reader with no language, and exactly one welcome per user.
 
+## Step 9 — The address to show, and the user behind an address
+
+Two Go-only helpers for your own screens and seeds. Neither is an operation: there is no caller to authorize, your own code has decided that.
+
+**Which address to show for a person.** A page that lists people (members, an audit log's "who did it") needs one address each. `email.PrimaryOf(ctx, a, userIDs...)` returns it for all of them in one query, keyed by user id:
+
+<!-- ds:block id=membersonly-history-3k9wn5xt -->
+**history** · [`examples/members-only/main.go:337-363`](../../examples/members-only/main.go#L337-L363)
+
+```go
+func history(ctx context.Context, a *auth.Auth, orgs *organization.Plugin, events *audit.Plugin, orgID string) ([]historyLine, error) {
+	if _, err := orgs.Role(ctx, orgID); err != nil {
+		return nil, err
+	}
+	page, err := events.Events(ctx, audit.Query{OrgID: orgID, Types: memberEventTypes})
+	if err != nil {
+		return nil, err
+	}
+	var actors []string
+	for _, ev := range page.Events {
+		if ev.ActorID != "" {
+			actors = append(actors, ev.ActorID)
+		}
+	}
+	addresses, err := email.PrimaryOf(ctx, a, actors...)
+	if err != nil {
+		return nil, err
+	}
+	out := []historyLine{}
+	for _, ev := range page.Events {
+		if ev.OK { // a refused change changed nothing
+			who := cmp.Or(addresses[ev.ActorID], "A former member")
+			out = append(out, historyLine{At: ev.At, Text: sentence(ev, who, cmp.Or(ev.Identifier, "a former member"))})
+		}
+	}
+	return out, nil
+}
+```
+<!-- /ds:block hash=aefd76 -->
+
+The rule, and the only one in the library (the admin plugin's user list and the organization plugin's `MemberEmails` call the same function):
+
+1. the user's primary address;
+2. else their earliest verified address;
+3. else their earliest address, verified or not, so a person who has not verified anything yet still shows something.
+
+A user with no email identity, and an id no user has, are not in the map. Three facts say when the steps differ. A primary address is always verified: the core keeps the primary mark only on a verified identity. This plugin makes the first address a user verifies their primary, and when a primary is removed through `remove` it promotes the next verified one; so with the plugin's own operations, "has a verified address" means "has a primary", and step 2 never decides. It exists for the one state other code can produce: a primary deleted through the core (`auth.DeleteIdentity`, or an import) with nothing promoted, where an older unverified address would otherwise be shown although a verified one exists. And when a person holds several verified addresses, the one shown is the one they made primary, not the oldest. An app that picked "the first verified, else the first" itself showed the same address in every other case.
+
+The address is for display. Only a verified one stands for the person: `a.VerifiedIdentities(ctx, userID, email.KindEmail)` lists those. For the signed-in user alone, the verified primary address is already a column of your user struct (Step 6).
+
+**The user behind an address.** `email.EnsureUser(ctx, a, address)` returns the user who holds `address` verified and, when nobody does, makes one: a new user named after the part before the `@`, with the address as a verified, primary identity. `created` says which. It is how an app brings a person in by address with no sign-up: the organization plugin's [add by address](organization.md#step-18--add-a-member-by-address-with-no-invitation) and [first owners](organization.md#step-21--bring-the-first-owners-in-at-start) are built on it.
+
+```go
+userID, created, err := email.EnsureUser(ctx, a, "bob@example.com")
+```
+
+- The address is normalized by the plugin first; a malformed one is `auth.ErrIdentifierInvalid` and nothing is written.
+- An address that only an unverified identity holds is nobody's, as everywhere in the library: the unverified claim grants nothing, and a new user is made beside it.
+- It runs in one transaction, or joins the one in `ctx`, so a caller that fails afterwards leaves no user behind.
+
+> **It stores the address as verified on your word.** Whoever can sign in as that address afterwards (a provider that vouches for it, a link or code mailed to it) is that user. Call it only with an address someone you trust entered, and say on the form that a mistyped address lets in whoever holds it.
+
+Check: `TestEmail_PrimaryOf` builds a person for each step of the rule and compares the answer with the members list and the admin list on the three engines; `TestEmail_EnsureUser` makes, finds, and refuses to take an unverified claim for the person.
+
 ## Options you may want
 
 | Option | Use it when |

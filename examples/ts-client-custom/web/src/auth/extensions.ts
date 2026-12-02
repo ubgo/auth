@@ -428,3 +428,52 @@ export function lastLoginMethod(options: LastLoginMethodOptions = {}): Plugin<"l
     },
   };
 }
+
+// ---------------------------------------------------------------------------
+// Small checks a browser app otherwise copies from the server's rules.
+
+/** Any control character (line breaks and tabs included) or a backslash, which browsers read as a slash in a URL. */
+const UNSAFE_RETURN_PATH_CHARS = /[\u0000-\u001f\u007f\\]/;
+
+/** An origin no page has, to resolve a path against and see whether it leaves. */
+const RETURN_PATH_PROBE_ORIGIN = "https://return.invalid";
+
+/** Where `safeReturnPath` sends a refused value unless told otherwise: the site root. */
+export const DEFAULT_RETURN_PATH = "/";
+
+/**
+ * The path to follow after sign-in, from a value the page did not write
+ * itself (a `?redirect=` or `?returnTo=` in the address bar): `raw` when it
+ * is a path on the app's own origin, normalized (`/a/../b` is `/b`), with its
+ * query and fragment; `fallback` for anything else: another host, `//host`,
+ * a backslash or a control character anywhere (browsers read `/\host` and
+ * `/<tab>/host` as another site), a scheme such as `javascript:`, an empty
+ * string or a value that is not a string.
+ *
+ * It is the first of two layers: the server checks the same value again
+ * (`oauth.bad_return_to` and the other return-URL refusals), so this one
+ * only keeps a crafted link from ever reaching the start URL, and from being
+ * followed by the page's own router after a sign-in that needed no server
+ * redirect.
+ */
+export function safeReturnPath(raw: unknown, fallback: string = DEFAULT_RETURN_PATH): string {
+  if (typeof raw !== "string" || !raw.startsWith("/") || raw.startsWith("//") || UNSAFE_RETURN_PATH_CHARS.test(raw)) return fallback;
+  let resolved: URL;
+  try {
+    resolved = new URL(raw, RETURN_PATH_PROBE_ORIGIN);
+  } catch {
+    return fallback;
+  }
+  if (resolved.origin !== RETURN_PATH_PROBE_ORIGIN) return fallback;
+  return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+}
+
+/**
+ * What an organization's slug must look like, the organization plugin's own
+ * rule (`organization.SlugPattern`): 2 to 48 lowercase letters, digits and
+ * dashes, not starting with a dash. For a create form that says so before
+ * the request; the server answers `organization.bad_slug` for anything else,
+ * and `organization.slug_taken` is a question only it can answer
+ * (`organization.checkSlug`). A Go test fails when the two drift.
+ */
+export const ORGANIZATION_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,47}$/;

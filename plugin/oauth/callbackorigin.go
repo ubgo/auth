@@ -53,15 +53,121 @@ func parseOrigin(raw string) (*url.URL, error) {
 	return u, nil
 }
 
-// callbackRelay is what CallbackOrigin resolved to at auth.New: the app's
-// base URL and the origin callbacks arrive on.
-type callbackRelay struct {
-	base     *url.URL
-	callback *url.URL
+// Callbacks is where provider callbacks arrive and what to register at a
+// provider, worked out from the app's base URL and an optional callback
+// origin, with no plugin and no provider: what an app needs before any
+// provider is configured, when its set-up page must already show the
+// redirect address to register, a bad callback origin must already fail the
+// start, and callbacks must already be relayed. It is the code CallbackOrigin,
+// (*Plugin).RedirectURI and (*Plugin).CallbackRelay run on, so the two can
+// never disagree. Build it with NewCallbacks; the nil value relays nothing
+// and has no redirect URI.
+type Callbacks struct {
+	// base is the base URL without its trailing slash, as given.
+	base string
+	// to and origin are the parsed base URL and callback origin when the
+	// relay is on; nil when it is off.
+	to     *url.URL
+	origin *url.URL
+	keep   []string
 }
 
-// buildCallbackOrigin checks CallbackOrigin against the base URL and, when
-// it is on, sets the redirect URI function and the relay.
+// NewCallbacks checks a callback origin against the app's base URL, by
+// CallbackOrigin's rules and with its refusals (each wraps
+// ErrCallbackOrigin): origin must be an http(s) origin with no path, query
+// or fragment on another host than baseURL, which must then be an origin
+// too. An empty origin, or the base URL itself, is no relay: the redirect
+// URIs are on the base URL and Relay passes everything on. The providers
+// named in keep stay on the base URL.
+//
+// Give it the same base URL as auth.WithBaseURL and the same origin and
+// keep as CallbackOrigin, and its answers are the plugin's own.
+//
+//ds:def id=oauth-newcallbacks-6t2wk9qm owner=@khanakia stability=stable
+func NewCallbacks(baseURL, origin string, keep ...string) (*Callbacks, error) {
+	origin = strings.TrimSpace(origin)
+	c := &Callbacks{base: strings.TrimSuffix(baseURL, "/"), keep: keep}
+	if origin == "" || strings.TrimSuffix(origin, "/") == c.base {
+		return c, nil
+	}
+	if baseURL == "" {
+		return nil, fmt.Errorf("%w: needs auth.WithBaseURL, the origin callbacks are relayed to", ErrCallbackOrigin)
+	}
+	b, err := parseOrigin(baseURL)
+	if err != nil {
+		return nil, fmt.Errorf("%w: the base URL %w", ErrCallbackOrigin, err)
+	}
+	o, err := parseOrigin(origin)
+	if err != nil {
+		return nil, fmt.Errorf("%w: the origin %w", ErrCallbackOrigin, err)
+	}
+	if strings.EqualFold(b.Host, o.Host) {
+		return nil, fmt.Errorf("%w: the origin must use another host than the base URL", ErrCallbackOrigin)
+	}
+	c.base, c.to, c.origin = b.String(), b, o
+	return c, nil
+}
+
+// Relays reports whether callbacks arrive on another origin than the base
+// URL, so Relay has something to do.
+func (c *Callbacks) Relays() bool { return c != nil && c.origin != nil }
+
+// RedirectURI is the redirect URI of provider under the default mount, the
+// address to register at that provider: the callback origin +
+// "/auth/oauth/<provider>/callback" when there is one and the provider is
+// not kept on the base URL, the base URL + the same path otherwise. It
+// answers for any provider name, configured or not; "" for a nil Callbacks
+// or one built without a base URL.
+//
+//ds:def id=oauth-callbacks-redirecturi-3n8xq5wt owner=@khanakia stability=stable
+func (c *Callbacks) RedirectURI(provider string) string {
+	if c == nil || c.base == "" {
+		return ""
+	}
+	if c.origin != nil && !slices.Contains(c.keep, provider) {
+		return c.origin.String() + callbackPath(provider)
+	}
+	return c.base + callbackPath(provider)
+}
+
+// Relay is the handler half: mount it in front of every route of the app. A
+// GET of a provider's callback path (/auth/oauth/<provider>/callback) that
+// arrives on the callback origin's host is answered with a 302 to the same
+// path and query on the base URL, marked Cache-Control: no-store because a
+// code works once; everything else (another path, another method, another
+// host, the same path reaching the app through its base URL) goes to next
+// untouched. It redirects nowhere but the base URL, so it can never send a
+// browser to another site. With no callback origin, and on a nil Callbacks,
+// it passes everything to next.
+//
+//ds:def id=oauth-callbacks-relay-9k4wm2qx owner=@khanakia stability=stable
+func (c *Callbacks) Relay(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !c.relay(w, r) {
+			next.ServeHTTP(w, r)
+		}
+	})
+}
+
+// relay answers r when it is a callback on the callback origin, and reports
+// whether it did.
+func (c *Callbacks) relay(w http.ResponseWriter, r *http.Request) bool {
+	if !c.Relays() || r.Method != http.MethodGet || !isCallbackPath(r.URL.Path) || !strings.EqualFold(relayHost(r), c.origin.Host) {
+		return false
+	}
+	to := *c.to
+	to.Path = r.URL.Path
+	to.RawQuery = r.URL.RawQuery
+	// No caching: a code is single-use and must not be replayed from a
+	// cached redirect.
+	w.Header().Set("Cache-Control", "no-store")
+	http.Redirect(w, r, to.String(), http.StatusFound)
+	return true
+}
+
+// buildCallbackOrigin checks CallbackOrigin against the base URL
+// (NewCallbacks) and, when it is on, sets the redirect URI function and the
+// relay.
 func (p *Plugin) buildCallbackOrigin(baseURL string) error {
 	if p.callbackOrigin == "" || strings.TrimSuffix(p.callbackOrigin, "/") == strings.TrimSuffix(baseURL, "/") {
 		return nil
@@ -69,28 +175,11 @@ func (p *Plugin) buildCallbackOrigin(baseURL string) error {
 	if p.callback != nil {
 		return fmt.Errorf("%w: given together with oauth.CallbackURL; the redirect URI has one source", ErrCallbackOrigin)
 	}
-	if baseURL == "" {
-		return fmt.Errorf("%w: needs auth.WithBaseURL, the origin callbacks are relayed to", ErrCallbackOrigin)
-	}
-	b, err := parseOrigin(baseURL)
+	c, err := NewCallbacks(baseURL, p.callbackOrigin, p.callbackKeep...)
 	if err != nil {
-		return fmt.Errorf("%w: the base URL %w", ErrCallbackOrigin, err)
+		return err
 	}
-	c, err := parseOrigin(p.callbackOrigin)
-	if err != nil {
-		return fmt.Errorf("%w: the origin %w", ErrCallbackOrigin, err)
-	}
-	if strings.EqualFold(b.Host, c.Host) {
-		return fmt.Errorf("%w: the origin must use another host than the base URL", ErrCallbackOrigin)
-	}
-	p.relay = &callbackRelay{base: b, callback: c}
-	base, origin, keep := b.String(), c.String(), p.callbackKeep
-	p.callback = func(provider string) string {
-		if slices.Contains(keep, provider) {
-			return base + callbackPath(provider)
-		}
-		return origin + callbackPath(provider)
-	}
+	p.relay, p.callback = c, c.RedirectURI
 	return nil
 }
 
@@ -132,22 +221,17 @@ func relayHost(r *http.Request) string {
 // The relay redirects nowhere but the base URL given to auth.WithBaseURL,
 // so it can never send a browser to another site. Without CallbackOrigin,
 // and before auth.New has wired the plugin, it passes everything to next.
+// An app with no provider configured yet has no plugin to ask: NewCallbacks
+// gives it the same relay.
 //
 //ds:def id=oauth-callbackrelay-8wk2nq4x owner=@khanakia stability=stable
 func (p *Plugin) CallbackRelay(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		relay := p.relay
-		if relay == nil || r.Method != http.MethodGet || !isCallbackPath(r.URL.Path) || !strings.EqualFold(relayHost(r), relay.callback.Host) {
+		// Read per request: auth.New sets the relay after an app may have
+		// built its handler chain.
+		if !p.relay.relay(w, r) {
 			next.ServeHTTP(w, r)
-			return
 		}
-		to := *relay.base
-		to.Path = r.URL.Path
-		to.RawQuery = r.URL.RawQuery
-		// No caching: a code is single-use and must not be replayed from a
-		// cached redirect.
-		w.Header().Set("Cache-Control", "no-store")
-		http.Redirect(w, r, to.String(), http.StatusFound)
 	})
 }
 
@@ -156,7 +240,9 @@ func (p *Plugin) CallbackRelay(next http.Handler) http.Handler {
 // "/auth/oauth/<provider>/callback"), or what CallbackURL or CallbackOrigin
 // make of it. It answers for any provider name, configured or not, so an app
 // can show the address to register before the provider is set up; "" before
-// auth.New has wired the plugin.
+// auth.New has wired the plugin. An app with no provider at all cannot build
+// the plugin (New refuses an empty list): NewCallbacks answers the same
+// question without one.
 //
 //ds:def id=oauth-redirecturi-5kq9wn3x owner=@khanakia stability=stable
 func (p *Plugin) RedirectURI(provider string) string {

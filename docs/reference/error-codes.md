@@ -278,11 +278,14 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `organization.last_owner` | 409 | An organization needs at least one owner. | organization |
 | `organization.last_team` | 409 | An organization needs at least one team. | organization |
 | `organization.limit_reached` | 409 | You have reached the number of organizations you can own. | organization |
+| `organization.member_gone` | 404 | This person is not a member of this organization. | organization |
 | `organization.members_limit` | 409 | This organization is full. | organization |
+| `organization.members_role` | 403 | Your role does not allow managing members. | organization |
 | `organization.name_required` | 400 | Give the organization a name. | organization |
 | `organization.no_active` | 400 | No organization is active. | organization |
 | `organization.no_active_team` | 400 | No team is active. | organization |
 | `organization.not_member` | 404 | Not found. | organization |
+| `organization.owners_only` | 403 | Only an owner can change or remove an owner, or make someone an owner. | organization |
 | `organization.predefined_role` | 400 | This role is part of the configuration and cannot be changed here. | organization |
 | `organization.public_domain` | 400 | This is a public email domain and cannot belong to an organization. | organization |
 | `organization.request_invalid` | 404 | This request is not valid any more. | organization |

@@ -8,12 +8,15 @@
 
 import {
   createAuthClient,
+  DEFAULT_RETURN_PATH,
   device,
   lastLoginMethod,
   memoryTokenStore,
   oauthPopup,
   oauthprovider,
+  ORGANIZATION_SLUG_PATTERN,
   password,
+  safeReturnPath,
   type PopupHost,
   type PopupMessageEvent,
   type PopupWindow,
@@ -472,6 +475,48 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   const auth = createAuthClient({ baseURL: `${AUTH_ORIGIN}/auth`, plugins: [oauthPopup()], fetch: answering(OK_EMPTY) });
   const { error } = await auth.oauthPopup.signIn({ provider: "google" });
   expect("no window (Node) is popup.unavailable", error?.code === "popup.unavailable", JSON.stringify(error));
+}
+
+// safeReturnPath: only a path on the app's own origin is followed after
+// sign-in; everything else falls back.
+for (const [input, want] of [
+  ["/dashboard", "/dashboard"],
+  ["/dashboard?tab=a#b", "/dashboard?tab=a#b"],
+  ["/a/../dashboard", "/dashboard"],
+] as const) {
+  expect(`safeReturnPath keeps the same-site path ${input}`, safeReturnPath(input) === want, safeReturnPath(input));
+}
+for (const input of [
+  undefined,
+  null,
+  42,
+  "",
+  "dashboard",
+  "//evil.example/x",
+  "/\\evil.example",
+  "\\\\evil.example",
+  "/a\\b",
+  "https://evil.example/",
+  "javascript:alert(1)",
+  "/\t/evil.example",
+  "/\n/evil.example",
+  "/x\u007f",
+]) {
+  expect(`safeReturnPath falls back for ${JSON.stringify(input)}`, safeReturnPath(input) === DEFAULT_RETURN_PATH && safeReturnPath(input, "/home") === "/home", safeReturnPath(input));
+}
+// ORGANIZATION_SLUG_PATTERN: the organization plugin's slug rule.
+for (const [slug, ok] of [
+  ["acme", true],
+  ["acme-data", true],
+  ["a1", true],
+  ["a", false],
+  ["-acme", false],
+  ["Acme", false],
+  ["acme data", false],
+  ["a".repeat(48), true],
+  ["a".repeat(49), false],
+] as const) {
+  expect(`ORGANIZATION_SLUG_PATTERN ${ok ? "accepts" : "refuses"} ${JSON.stringify(slug)}`, ORGANIZATION_SLUG_PATTERN.test(slug) === ok, slug);
 }
 
 if (failed > 0) {

@@ -24,7 +24,7 @@ A plugin's methods exist on the client only when its factory is passed to `creat
 | `metadata()` | [`client.metadata`](#metadata) | 4 | [metadata](../plugins/metadata.md) |
 | `oauth()` | [`client.oauth`](#oauth) | 15 | [oauth](../plugins/oauth.md) |
 | `oauthprovider()` | [`client.oauthprovider`](#oauthprovider) | 14 | [oauthprovider](../plugins/oauthprovider.md) |
-| `organization()` | [`client.organization`](#organization) | 45 | [organization](../plugins/organization.md) |
+| `organization()` | [`client.organization`](#organization) | 46 | [organization](../plugins/organization.md) |
 | `passkey()` | [`client.passkey`](#passkey) | 11 | [passkey](../plugins/passkey.md) |
 | `password()` | [`client.password`](#password) | 7 | [password](../plugins/password.md) |
 | `phone()` | [`client.phone`](#phone) | 10 | [phone](../plugins/phone.md) |
@@ -272,6 +272,7 @@ Enable with `organization()`; call as `client.organization.<method>`. Plugin gui
 | `organization.acceptSuggestion` | `POST /auth/organization/accept-suggestion` | `signed_in` | `OrganizationDomainRequest` | `OrganizationMembershipRequest` |
 | `organization.active` | `GET /auth/organization/active` | `signed_in` | `EmptyInput` | `OrganizationActiveResult` |
 | `organization.addDomain` | `POST /auth/organization/add-domain` | `signed_in` | `OrganizationAddDomainRequest` | `OrganizationOrgDomain` |
+| `organization.addMember` | `POST /auth/organization/add-member` | `signed_in` | `OrganizationAddByAddressRequest` | `OrganizationAddByAddressResult` |
 | `organization.addTeamMember` | `POST /auth/organization/add-team-member` | `signed_in` | `OrganizationTeamMemberRequest` | `AuthDone` |
 | `organization.approveMembershipRequest` | `POST /auth/organization/approve-membership-request` | `signed_in` | `OrganizationRequestIDRequest` | `AuthDone` |
 | `organization.cancel` | `POST /auth/organization/cancel-invitation` | `signed_in` | `OrganizationAcceptRequest` | `AuthDone` |
@@ -279,7 +280,7 @@ Enable with `organization()`; call as `client.organization.<method>`. Plugin gui
 | `organization.create` | `POST /auth/organization/create` | `signed_in` | `OrganizationCreateRequest` | `OrganizationOrg` |
 | `organization.createRole` | `POST /auth/organization/create-role` | `signed_in` | `OrganizationCreateRoleRequest` | `OrganizationOrgRole` |
 | `organization.createTeam` | `POST /auth/organization/create-team` | `signed_in` | `OrganizationCreateTeamRequest` | `OrganizationTeam` |
-| `organization.delete` | `POST /auth/organization/delete` | `signed_in` | `OrganizationOrgRequest` | `AuthDone` |
+| `organization.delete` | `POST /auth/organization/delete` | `signed_in` | `OrganizationOrgRequest` | `OrganizationDeleteResult` |
 | `organization.deleteRole` | `POST /auth/organization/delete-role` | `signed_in` | `OrganizationRoleRequest` | `AuthDone` |
 | `organization.domainSuggestions` | `GET /auth/organization/domain-suggestions` | `signed_in` | `EmptyInput` | `OrganizationSuggestionsResult` |
 | `organization.get` | `GET /auth/organization/get-organization` | `signed_in` | `OrganizationGetRequest` | `OrganizationOrg` |
@@ -301,7 +302,7 @@ Enable with `organization()`; call as `client.organization.<method>`. Plugin gui
 | `organization.reject` | `POST /auth/organization/reject-invitation` | `signed_in` | `OrganizationAcceptRequest` | `AuthDone` |
 | `organization.rejectMembershipRequest` | `POST /auth/organization/reject-membership-request` | `signed_in` | `OrganizationRequestIDRequest` | `AuthDone` |
 | `organization.removeDomain` | `POST /auth/organization/remove-domain` | `signed_in` | `OrganizationDomainRequest` | `AuthDone` |
-| `organization.removeMember` | `POST /auth/organization/remove-member` | `signed_in` | `OrganizationMemberRequest` | `AuthDone` |
+| `organization.removeMember` | `POST /auth/organization/remove-member` | `signed_in` | `OrganizationMemberRequest` | `OrganizationRemoveResult` |
 | `organization.removeTeam` | `POST /auth/organization/remove-team` | `signed_in` | `OrganizationTeamRequest` | `AuthDone` |
 | `organization.removeTeamMember` | `POST /auth/organization/remove-team-member` | `signed_in` | `OrganizationTeamMemberRequest` | `AuthDone` |
 | `organization.role` | `GET /auth/organization/role` | `signed_in` | `OrganizationOrgRequest` | `OrganizationRoleResult` |

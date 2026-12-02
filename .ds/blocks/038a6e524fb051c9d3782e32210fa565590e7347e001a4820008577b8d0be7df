@@ -1,0 +1,58 @@
+func (a *Auth) SweepIfDue(ctx context.Context, every, retention time.Duration) (SweepOutcome, error) {
+	var out SweepOutcome
+	if a.db == nil {
+		return out, ErrNoDatabase
+	}
+	if !a.sweepSchedule {
+		return out, ErrSweepScheduleOff
+	}
+	a.sweepMu.Lock()
+	defer a.sweepMu.Unlock()
+	if engine := a.Engine(); engine != EngineSQLite {
+		conn, err := a.db.Conn(ctx)
+		if err != nil {
+			return out, fmt.Errorf("auth: sweep schedule: a connection: %w", err)
+		}
+		defer conn.Close()
+		unlock, err := lockNamed(ctx, conn, engine, sweepLockName, sweepLockKey, "sweep")
+		if err != nil {
+			return out, err
+		}
+		defer unlock()
+	}
+	now := a.now()
+	var last time.Time
+	q := a.Select().Columns(sqlb.Bind(sweepRunLastRanAt, &last)).From(TableSweepRun).Where(sqlb.Eq(sweepRunNameCol, sweepRunName))
+	recorded := true
+	switch err := a.One(ctx, q); {
+	case err == nil:
+		out.LastRanAt = last.UTC()
+		if now.Sub(last) < every {
+			return out, nil
+		}
+	case errors.Is(err, sqlb.ErrNoRows):
+		recorded = false
+	default:
+		return out, fmt.Errorf("auth: sweep schedule: last run: %w", err)
+	}
+	res, err := a.Sweep(ctx, retention)
+	if err != nil {
+		return out, err
+	}
+	out.Ran, out.LastRanAt, out.Deleted = true, now, res
+	counts, err := json.Marshal(sortedSweepCounts(res))
+	if err != nil {
+		return out, fmt.Errorf("auth: sweep schedule: record the run: %w", err)
+	}
+	d := a.cfg.Dialect
+	var st Statement = sqlb.NewInsert(d).Into(TableSweepRun).Row(sqlb.Set(sweepRunNameCol, sweepRunName),
+		sqlb.Set(sweepRunLastRanAt, now), sqlb.Set(sweepRunDeleted, out.Total()), sqlb.Set(sweepRunCounts, string(counts)))
+	if recorded {
+		st = sqlb.NewUpdate(d).Table(TableSweepRun).Set(sqlb.Set(sweepRunLastRanAt, now), sqlb.Set(sweepRunDeleted, out.Total()),
+			sqlb.Set(sweepRunCounts, string(counts))).Where(sqlb.Eq(sweepRunNameCol, sweepRunName))
+	}
+	if _, err := a.Exec(ctx, st); err != nil {
+		return out, fmt.Errorf("auth: sweep schedule: record the run: %w", err)
+	}
+	return out, nil
+}

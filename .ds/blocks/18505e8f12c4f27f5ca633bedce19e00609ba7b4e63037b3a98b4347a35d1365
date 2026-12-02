@@ -1,0 +1,43 @@
+func (a *Auth) UnknownMigrations(ctx context.Context) ([]string, error) {
+	if a.db == nil {
+		return nil, ErrNoDatabase
+	}
+	ms, err := a.Migrations()
+	if err != nil {
+		return nil, err
+	}
+	known := map[string]bool{
+		CorePluginName + "/" + rateLimitMigrationName: true,
+		CorePluginName + "/" + outboxMigrationName:    true,
+		CorePluginName + "/" + sweepRunMigrationName:  true,
+	}
+	owners := map[string]bool{CorePluginName: true}
+	for _, p := range a.plugins {
+		owners[p.Name()] = true
+	}
+	for _, m := range ms {
+		known[m.Owner+"/"+m.Name] = true
+		owners[m.Owner] = true
+	}
+	conn, err := a.db.Conn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+	recorded, err := readLedgerReadOnly(ctx, conn, a.Engine(), a.TableName(TableMigrations))
+	if err != nil {
+		return nil, err
+	}
+	out := []string{}
+	for _, r := range recorded {
+		if !owners[r[0]] || known[r[0]+"/"+r[1]] {
+			continue
+		}
+		if strings.HasPrefix(r[1], identityIndexMigrationPrefix) || strings.HasPrefix(r[1], columnMigrationPrefix) {
+			continue
+		}
+		out = append(out, r[0]+"/"+r[1])
+	}
+	sort.Strings(out)
+	return out, nil
+}

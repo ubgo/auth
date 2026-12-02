@@ -1644,9 +1644,21 @@
     "plugin": "organization"
   },
   {
+    "code": "organization.member_gone",
+    "status": 404,
+    "message": "This person is not a member of this organization.",
+    "plugin": "organization"
+  },
+  {
     "code": "organization.members_limit",
     "status": 409,
     "message": "This organization is full.",
+    "plugin": "organization"
+  },
+  {
+    "code": "organization.members_role",
+    "status": 403,
+    "message": "Your role does not allow managing members.",
     "plugin": "organization"
   },
   {
@@ -1671,6 +1683,12 @@
     "code": "organization.not_member",
     "status": 404,
     "message": "Not found.",
+    "plugin": "organization"
+  },
+  {
+    "code": "organization.owners_only",
+    "status": 403,
+    "message": "Only an owner can change or remove an owner, or make someone an owner.",
     "plugin": "organization"
   },
   {

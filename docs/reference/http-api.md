@@ -118,6 +118,7 @@ Every mutation is a `POST` with a JSON body; every query is a `GET` with its inp
 | `POST` | `/auth/organization/accept-suggestion` | `signed_in` | `organization.accept-suggestion` | [organization](../plugins/organization.md) |
 | `GET` | `/auth/organization/active` | `signed_in` | `organization.active` | [organization](../plugins/organization.md) |
 | `POST` | `/auth/organization/add-domain` | `signed_in` | `organization.add-domain` | [organization](../plugins/organization.md) |
+| `POST` | `/auth/organization/add-member` | `signed_in` | `organization.add-member` | [organization](../plugins/organization.md) |
 | `POST` | `/auth/organization/add-team-member` | `signed_in` | `organization.add-team-member` | [organization](../plugins/organization.md) |
 | `POST` | `/auth/organization/approve-membership-request` | `signed_in` | `organization.approve-membership-request` | [organization](../plugins/organization.md) |
 | `POST` | `/auth/organization/cancel-invitation` | `signed_in` | `organization.cancel` | [organization](../plugins/organization.md) |

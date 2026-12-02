@@ -12,7 +12,7 @@ The library creates and upgrades its own tables, keeps a ledger of what it appli
 `a.Migrate(ctx)` applies every migration not yet in the ledger — the core's, then each plugin's in list order — and returns their names. Run it at start-up, as most examples do, or from a deploy step with `authcli`. A second run finds nothing to do, so it is safe in every deploy.
 
 <!-- ds:block id=core-migrate-p4m2kwpk -->
-**Auth.Migrate** · [`migrate.go:195-230`](../../migrate.go#L195-L230)
+**Auth.Migrate** · [`migrate.go:198-233`](../../migrate.go#L198-L233)
 
 ```go
 func (a *Auth) Migrate(ctx context.Context) ([]string, error) {
@@ -80,7 +80,7 @@ The ledger, `auth_migrations`, records each migration by `owner/name` with the c
 <!-- /ds:block hash=9c6fab -->
 
 <!-- ds:block id=core-migrationstate-49ja73xz -->
-**MigrationState** · [`migrate.go:235-243`](../../migrate.go#L235-L243)
+**MigrationState** · [`migrate.go:238-246`](../../migrate.go#L238-L246)
 
 ```go
 type MigrationState struct {
@@ -96,7 +96,7 @@ type MigrationState struct {
 <!-- /ds:block hash=a3abdf -->
 
 <!-- ds:block id=core-migrationstatus-um9ygmfn -->
-**Auth.MigrationStatus** · [`migrate.go:249-265`](../../migrate.go#L249-L265)
+**Auth.MigrationStatus** · [`migrate.go:252-268`](../../migrate.go#L252-L268)
 
 ```go
 func (a *Auth) MigrationStatus(ctx context.Context) ([]MigrationState, error) {
@@ -123,7 +123,7 @@ Check: `a.MigrationStatus(ctx)` lists every migration with `Applied` and `Change
 
 ### A database a newer release migrated
 
-`Migrate` skips ledger rows it was not given and says nothing, so an app moved back to its previous release after a failed upgrade cannot tell that the database holds changes its code was never written for. [`a.UnknownMigrations(ctx)`](ds:block?id=core-unknownmigrations-fd9xwjf6) returns those rows as `owner/name`, sorted, and changes nothing (no lock; a missing ledger table is an empty list, not a table created). Only rows of the core and of the plugins configured now are judged; the core's optional migrations (the database rate limit store, the delivery outbox) count as known whether or not they are on, and migrations derived from configuration (identity indexes, column extensions) are never judged, so a change of configuration is never taken for a newer release. An app that runs its older release on a newer database on purpose, because every change only adds, uses it to report what the newer release added and to leave such a ledger alone instead of calling `Migrate`.
+`Migrate` skips ledger rows it was not given and says nothing, so an app moved back to its previous release after a failed upgrade cannot tell that the database holds changes its code was never written for. [`a.UnknownMigrations(ctx)`](ds:block?id=core-unknownmigrations-fd9xwjf6) returns those rows as `owner/name`, sorted, and changes nothing (no lock; a missing ledger table is an empty list, not a table created). Only rows of the core and of the plugins configured now are judged; the core's optional migrations (the database rate limit store, the delivery outbox, the sweep schedule) count as known whether or not they are on, and migrations derived from configuration (identity indexes, column extensions) are never judged, so a change of configuration is never taken for a newer release. An app that runs its older release on a newer database on purpose, because every change only adds, uses it to report what the newer release added and to leave such a ledger alone instead of calling `Migrate`.
 
 The cli example calls it at start, after it has refused a schema that is behind, and keeps serving:
 
@@ -231,7 +231,7 @@ Check: `myapp auth migrate --dry-run` on production before a deploy shows exactl
 `a.MigrationSQL()` and `myapp auth migrate sql` print every migration as one script in the engine's dialect. A team that applies schema changes through its own migration tool reviews or imports it; the ledger is then not written, so `Migrate` must not run as well, or it would apply everything again.
 
 <!-- ds:block id=core-migrationsql-8w4m33nv -->
-**Auth.MigrationSQL** · [`migrate.go:137-152`](../../migrate.go#L137-L152)
+**Auth.MigrationSQL** · [`migrate.go:140-155`](../../migrate.go#L140-L155)
 
 ```go
 func (a *Auth) MigrationSQL() (string, error) {
@@ -349,6 +349,29 @@ core.auth_verification	0
 ```
 
 Check: after a day with sign-ins and a few expired sessions, `myapp auth sweep` prints a non-zero `core.auth_session`.
+
+### Once a day, whichever process looks
+
+An app without cron (a single binary, several copies of it behind a load balancer) wants the sweep to run once a day whichever copy looks first, and to know when it last ran. [`auth.WithSweepSchedule()`](ds:block?id=opt-withsweepschedule-7n4kx2qm) creates the one-row table `auth_sweep_run`, and `a.SweepIfDue(ctx, every, retention)` runs `Sweep` when the last run was `every` ago or longer, or never, and records it:
+
+<!-- ds:block id=membersonly-sweeponce-9q3tk6wm -->
+**sweepOnce** · [`examples/members-only/main.go:197-199`](../../examples/members-only/main.go#L197-L199)
+
+```go
+func sweepOnce(ctx context.Context, a *auth.Auth) (auth.SweepOutcome, error) {
+	return a.SweepIfDue(ctx, sweepEvery, auth.DefaultSweepRetention)
+}
+```
+<!-- /ds:block hash=442236 -->
+
+Call it from your own loop, at any interval shorter than `every`; the library still starts no timer. The [`SweepOutcome`](ds:block?id=core-sweepoutcome-3v9tq6wd) says whether this call ran (`Ran`), when the sweep last ran (`LastRanAt`: now, or the recorded time), and what it deleted (`Deleted`, `Total()`).
+
+- The decision and the run happen under a lock: of several callers at once exactly one sweeps and the others find it done. Within a process it is a mutex; across processes the mechanism `Migrate` uses, a Postgres advisory lock or MySQL `GET_LOCK`, under a name of its own so a sweep never makes a deployment's `Migrate` wait. The lock holds a connection of its own for the run, so the pool needs a second one for the sweep itself. On SQLite there is no cross-process lock, as for `Migrate`: two processes on one file may both sweep, which is harmless, since `Sweep` is idempotent. On MySQL a caller that has waited a minute for another process's sweep gives up with an error and looks again at its next turn.
+- The run is recorded only after `Sweep` succeeded. A failed sweep leaves the last run as it was, and the next call tries again.
+- An `every` of zero or less is always due. The time is the library's clock (`auth.WithClock` in tests).
+- Without the option `SweepIfDue` answers [`auth.ErrSweepScheduleOff`](ds:block?id=core-sweepifdue-8k3wm5tq) and no migration creates the table: an app that sweeps from cron needs neither.
+
+Check: `TestSweepIfDue` lets four callers look at once and finds exactly one run, then a look within the interval that does nothing and one an interval later that sweeps, on the three engines; `TestSweep_RunsOnceADay` in [examples/members-only](../../examples/members-only) is the same day in an app.
 
 ### Plugins' scheduled jobs: Maintain
 

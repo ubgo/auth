@@ -20,7 +20,7 @@ Postgres, MySQL and SQLite are supported the same way; the library's own tests r
 The core module depends on sqlb and the standard library only, so the driver is yours to choose and import; the dialect tells the library how to render placeholders and quoting.
 
 <!-- ds:block id=opt-withdb-6nvjnp2w -->
-**WithDB** · [`auth.go:460-467`](../../auth.go#L460-L467)
+**WithDB** · [`auth.go:467-474`](../../auth.go#L467-L474)
 
 ```go
 func WithDB(db *sql.DB, d sqlb.Dialect) Option {
@@ -215,7 +215,7 @@ Check: `a.TableName(auth.TableUser)` returns `members` in the example above, `a.
 The types are the same few on every engine, spelled per engine by `auth.TypesFor`:
 
 <!-- ds:block id=core-sqltypes-m9pb5g5x -->
-**SQLTypes** · [`migrate.go:400-434`](../../migrate.go#L400-L434)
+**SQLTypes** · [`migrate.go:410-444`](../../migrate.go#L410-L444)
 
 ```go
 type SQLTypes struct {
