@@ -2,7 +2,8 @@
 // up. The people who can sign in are the first owners the operator named in
 // configuration, and whoever an owner or admin adds to an organization by
 // email address; a person removed from their last organization stops being a
-// user. Sign-in is a mailed link.
+// user. Sign-in is a mailed link, and Google or the company's own single
+// sign-on once an owner sets one up on the settings page, with no restart.
 //
 //	OWNER_EMAILS=alice@example.com go run ./members-only
 //
@@ -19,6 +20,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ubgo/auth"
@@ -42,6 +44,8 @@ const (
 	signInsPath   = "/settings/sign-ins"
 	historyPath   = "/settings/history"
 	redirectsPath = "/setup/redirects"
+	signInPath    = "/settings/sign-in"
+	signInOffPath = "/settings/sign-in/remove"
 	// firstOrgName names the organization made at the first start.
 	firstOrgName = "Acme"
 	// sweepEvery is how often the library's sweep runs, whichever process
@@ -66,7 +70,7 @@ var (
 	// send cookie-authenticated POSTs, and links in mail point at it.
 	baseURL = "http://localhost:" + port
 	// providerKinds are the providers the set-up page shows a redirect
-	// address for, before any of them is configured.
+	// address for, and the ones an owner may set up on the settings page.
 	providerKinds = []oauth.Settings{{Kind: oauth.KindGoogle}, {Kind: oauth.KindOIDC}}
 )
 
@@ -88,7 +92,14 @@ func main() {
 	}
 	defer db.Close()
 
-	a, err := newAuth(db, logMailer{})
+	// A bad callback origin fails the start, with or without a provider.
+	origin := os.Getenv("CALLBACK_ORIGIN")
+	callbacks, err := oauth.NewCallbacks(baseURL, origin)
+	if err != nil {
+		log.Fatal(err)
+	}
+	signIn := newSignInSettings()
+	a, err := newAuth(db, logMailer{}, signIn, origin)
 	if err != nil {
 		log.Fatal(err) // a broken plugin combination fails here, not in production
 	}
@@ -102,12 +113,7 @@ func main() {
 		log.Fatal(err)
 	}
 	log.Printf("first owners: made %v, already users %v, not put back %v", res.Created, res.Existing, res.NotPutBack)
-	// A bad callback origin fails the start, with or without a provider.
-	callbacks, err := oauth.NewCallbacks(baseURL, os.Getenv("CALLBACK_ORIGIN"))
-	if err != nil {
-		log.Fatal(err)
-	}
-	h, err := newHandler(a, callbacks)
+	h, err := newHandler(a, callbacks, signIn)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -150,13 +156,18 @@ func newAudit() *audit.Plugin {
 
 // plugins is the plugin list, shared with the test's harness. The mailed
 // link signs in and never signs up: only a person brought in by address has
-// a user to sign in to.
-func plugins(m email.Mailer) []auth.Plugin {
+// a user to sign in to. The same holds for the providers an owner sets up
+// (NoSignUp); they are asked of signIn on every request
+// (WithProviderSource), so one saved on the settings page is a way in at
+// once and one removed is gone at once. origin is CALLBACK_ORIGIN, given to
+// the plugin as to NewCallbacks so both name the same redirect addresses.
+func plugins(m email.Mailer, signIn *signInSettings, origin string) []auth.Plugin {
 	return []auth.Plugin{
 		email.New(email.Login(), email.WithMailer(m)),
 		magiclink.New(),
 		newOrganizations(),
 		newAudit(),
+		oauth.New(oauth.WithProviderSource(signIn, signIn.names()...), oauth.NoSignUp(), oauth.CallbackOrigin(origin)),
 	}
 }
 
@@ -179,11 +190,11 @@ func sweepLock() auth.Option {
 }
 
 // newAuth wires the library.
-func newAuth(db *sql.DB, m email.Mailer) (*auth.Auth, error) {
+func newAuth(db *sql.DB, m email.Mailer, signIn *signInSettings, origin string) (*auth.Auth, error) {
 	return auth.New(append(options(),
 		auth.WithDB(db, sqlb.SQLiteDialect{}),
 		auth.WithBaseURL(baseURL),
-		auth.WithPlugins(plugins(m)...),
+		auth.WithPlugins(plugins(m, signIn, origin)...),
 	)...)
 }
 
@@ -228,7 +239,7 @@ func sweepDaily(ctx context.Context, a *auth.Auth) {
 
 // newHandler mounts the library's routes and the app's own, behind the
 // callback relay.
-func newHandler(a *auth.Auth, callbacks *oauth.Callbacks) (http.Handler, error) {
+func newHandler(a *auth.Auth, callbacks *oauth.Callbacks, signIn *signInSettings) (http.Handler, error) {
 	orgs, err := auth.PluginOf[*organization.Plugin](a)
 	if err != nil {
 		return nil, err
@@ -244,6 +255,8 @@ func newHandler(a *auth.Auth, callbacks *oauth.Callbacks) (http.Handler, error) 
 	mux.Handle("GET "+signInsPath, signedIn(authhttp.RequireUser(signInsHandler(orgs, events))))
 	mux.Handle("GET "+historyPath, signedIn(authhttp.RequireUser(historyHandler(a, orgs, events))))
 	mux.Handle("GET "+redirectsPath, redirectsHandler(callbacks))
+	mux.Handle("POST "+signInPath, signedIn(authhttp.RequireUser(saveSignInHandler(orgs, signIn))))
+	mux.Handle("POST "+signInOffPath, signedIn(authhttp.RequireUser(removeSignInHandler(orgs, signIn))))
 	return callbacks.Relay(mux), nil
 }
 
@@ -402,8 +415,9 @@ func historyHandler(a *auth.Auth, orgs *organization.Plugin, events *audit.Plugi
 
 // redirects is what the set-up page shows before any provider is
 // configured: the redirect address to register for each kind the app can be
-// given. No oauth plugin exists yet (it refuses an empty provider list), so
-// the addresses come from Callbacks, the code the plugin itself runs on.
+// given. The addresses come from Callbacks, the code the plugin itself runs
+// on, so the page needs no plugin and answers the same before and after a
+// provider is set up.
 //
 //ds:def id=membersonly-redirects-8w4qk7nm owner=@khanakia stability=stable
 func redirects(callbacks *oauth.Callbacks) map[string]string {
@@ -416,6 +430,127 @@ func redirects(callbacks *oauth.Callbacks) map[string]string {
 
 func redirectsHandler(callbacks *oauth.Callbacks) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, redirects(callbacks)) })
+}
+
+// signInSettings are the sign-in providers an owner set up on the settings
+// page, one per kind, kept in memory: a real app keeps them in its database
+// with the client secret sealed (auth.Sealer), and builds a provider again
+// only when the row changed, so every process sees the same providers.
+type signInSettings struct {
+	mu   sync.RWMutex
+	byID map[string]oauth.Provider
+}
+
+func newSignInSettings() *signInSettings {
+	return &signInSettings{byID: map[string]oauth.Provider{}}
+}
+
+// names are the provider names the plugin mounts routes for: one per kind
+// an owner may set up (google, sso).
+func (s *signInSettings) names() []string {
+	out := make([]string, 0, len(providerKinds))
+	for _, k := range providerKinds {
+		out = append(out, k.RouteID())
+	}
+	return out
+}
+
+// Provider is the oauth.ProviderSource the plugin asks on every request.
+//
+//ds:def id=membersonly-signinsource-6wq3kn8x owner=@khanakia stability=stable
+func (s *signInSettings) Provider(_ context.Context, name string) (oauth.Provider, bool, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	p, ok := s.byID[name]
+	return p, ok, nil
+}
+
+// errSignInOwnersOnly refuses the sign-in settings to a member who is no owner.
+var errSignInOwnersOnly = auth.NewError("widgets.sign_in_owners_only", http.StatusForbidden, "Only an owner sets up sign-in.")
+
+// errSignInKind is a kind the settings page does not offer.
+var errSignInKind = auth.NewError("widgets.sign_in_kind", http.StatusBadRequest, "Set up Google or single sign-on.")
+
+// signInRequest is what the settings page sends: the organization the owner
+// acts from and one provider's settings (the secret only on save).
+type signInRequest struct {
+	OrgID        string             `json:"orgId"`
+	Kind         oauth.ProviderKind `json:"kind"`
+	Title        string             `json:"title,omitempty"`
+	Issuer       string             `json:"issuer,omitempty"`
+	ClientID     string             `json:"clientId,omitempty"`
+	ClientSecret string             `json:"clientSecret,omitempty"`
+}
+
+// ownerOf refuses anyone who is not an owner of orgID.
+func ownerOf(ctx context.Context, orgs *organization.Plugin, orgID string) error {
+	role, err := orgs.Role(ctx, orgID) // the caller's own; ErrNotMember for anyone else
+	if err != nil {
+		return err
+	}
+	if !role.Has(organization.RoleOwner) {
+		return errSignInOwnersOnly
+	}
+	return nil
+}
+
+// saveSignIn checks the settings the way the plugin will use them
+// (FromSettings: a half-set provider, an issuer that is no http(s) URL) and
+// puts the provider in use: the next request to its routes or to the
+// providers list finds it.
+//
+//ds:def id=membersonly-savesignin-3nq8wk5x owner=@khanakia stability=stable
+func (s *signInSettings) saveSignIn(ctx context.Context, orgs *organization.Plugin, in signInRequest) error {
+	if err := ownerOf(ctx, orgs, in.OrgID); err != nil {
+		return err
+	}
+	if in.Kind != oauth.KindGoogle && in.Kind != oauth.KindOIDC {
+		return errSignInKind
+	}
+	built, err := oauth.FromSettings(oauth.Settings{Kind: in.Kind, Title: in.Title, Issuer: in.Issuer, ClientID: in.ClientID, ClientSecret: in.ClientSecret})
+	if err != nil {
+		return auth.NewError("widgets.sign_in_settings", http.StatusBadRequest, strings.TrimPrefix(err.Error(), oauth.ErrSettings.Error()+": "))
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.byID[built[0].Name()] = built[0]
+	return nil
+}
+
+// removeSignIn takes a provider out of use; its routes answer
+// oauth.provider_not_set_up from the next request on.
+func (s *signInSettings) removeSignIn(ctx context.Context, orgs *organization.Plugin, in signInRequest) error {
+	if err := ownerOf(ctx, orgs, in.OrgID); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.byID, oauth.Settings{Kind: in.Kind}.RouteID())
+	return nil
+}
+
+func saveSignInHandler(orgs *organization.Plugin, s *signInSettings) http.Handler {
+	return signInHandler(orgs, s.saveSignIn)
+}
+
+func removeSignInHandler(orgs *organization.Plugin, s *signInSettings) http.Handler {
+	return signInHandler(orgs, s.removeSignIn)
+}
+
+// signInHandler decodes the request and answers {"ok":true} or the error.
+func signInHandler(orgs *organization.Plugin, do func(context.Context, *organization.Plugin, signInRequest) error) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var in signInRequest
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			authhttp.WriteErrorFor(w, r, auth.NewError("widgets.bad_request", http.StatusBadRequest, "The request is not valid JSON."))
+			return
+		}
+		if err := do(r.Context(), orgs, in); err != nil {
+			authhttp.WriteErrorFor(w, r, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
+	})
 }
 
 // writeJSON answers v as JSON.

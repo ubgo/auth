@@ -1,6 +1,10 @@
 package oauth
 
-import "github.com/ubgo/auth/authhttp"
+import (
+	"context"
+
+	"github.com/ubgo/auth/authhttp"
+)
 
 // UIMethodKind is the SignInMethod.Kind of every provider's button, so a
 // page styles them as one group.
@@ -16,7 +20,8 @@ var _ authhttp.UIMethod = (*Plugin)(nil)
 // order, to pages that render sign-in methods (authui's sign-in and sign-up
 // pages among them): ID "oauth.<provider>", Kind UIMethodKind, Label
 // "Continue with <display name>", Route the provider's GET start operation.
-// A provider SkipBrokenProviders left out, or whose start operation
+// A WithProviderSource name gets a button only while its source has a
+// provider. A provider SkipBrokenProviders left out, or whose start operation
 // auth.WithDisabledOperations switched off, gets no button. Before auth.New
 // wires the plugin there are no routes, so the list is empty.
 //
@@ -29,9 +34,19 @@ func (p *Plugin) SignInMethods() []authhttp.SignInMethod {
 	for _, prov := range p.providers {
 		byName[prov.Name()] = prov
 	}
+	// A WithProviderSource name has a button only while its source has a
+	// provider (asked with context.Background(): the interface takes none).
+	for _, name := range p.sourceNames() {
+		if prov := p.fromSource(context.Background(), name); prov != nil {
+			byName[name] = prov
+		}
+	}
 	var out []authhttp.SignInMethod
 	for _, po := range p.starts {
 		if _, gone := p.skipped[po.provider]; gone {
+			continue
+		}
+		if _, set := byName[po.provider]; !set {
 			continue
 		}
 		op, wired := p.core.Operation(po.op.Info().ID)
