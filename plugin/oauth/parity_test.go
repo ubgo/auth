@@ -376,7 +376,7 @@ func TestSkipBroken_LeavesOutWhatCannotBeLoaded(t *testing.T) {
 		if !strings.Contains(buf.String(), "provider="+name) {
 			t.Errorf("%s: not logged: %s", name, buf)
 		}
-		if p.provider(name) != nil {
+		if p.provider(context.Background(), name) != nil {
 			t.Errorf("%s: still found by name", name)
 		}
 		if _, ok := findOp(p, StartEndpoint(name)); ok {
@@ -430,7 +430,7 @@ func TestSkipBroken_AnOIDCProviderLoadsItsKeySetAndAFallbackCounts(t *testing.T)
 	if _, err := wireWith(p, auth.WithLogger(log)); err != nil {
 		t.Fatal(err)
 	}
-	if !errors.Is(p.skipped["badkeys"], ErrJWKSFailed) || p.provider("fb") == nil {
+	if !errors.Is(p.skipped["badkeys"], ErrJWKSFailed) || p.provider(context.Background(), "fb") == nil {
 		t.Fatalf("skipped = %v", p.skipped)
 	}
 }

@@ -16,6 +16,17 @@ No module changes and no tag: guides, examples and the feature index for additio
 - plugin/organization `MemberEmails` (v0.1.6) and `UserOrgsFor` (v0.1.7): compiled code in the [organization guide](docs/plugins/organization.md), two feature index rows, and [examples/org-admin-screen](examples/org-admin-screen), a Members page with addresses and an operator's page of users with their organizations.
 - README, [examples/README.md](examples/README.md) and llms.txt name the options and the four new examples.
 
+## v0.1.13, 2026-12-04
+
+The core (`github.com/ubgo/auth`) is tagged v0.1.13; every other module is unchanged and keeps working with it. Sign-in providers that an administrator sets up while the app runs.
+
+Use case. widgets is installed once per customer, and the customer's administrator chooses how their people sign in: Google, or the company's own single sign-on. Up to v0.1.12 the providers were fixed when the oauth plugin was built, so the only way to add one was to put the client id and secret into the app's environment and restart it, something the administrator of a hosted install cannot reach. With v0.1.13 widgets has a settings page where an owner enters the client, the button is on the sign-in page at once in every process, and switching it off removes it just as fast.
+
+### Added
+
+- **`oauth.WithProviderSource(src, names...)`**: names whose provider is asked of a `ProviderSource` (`Provider(ctx, name) (Provider, bool, error)`; `ProviderSourceFunc` adapts a function) at every request and listing. Each name has its start and callback routes and a start rate limit from the start; while its source has no provider it is not listed, has no sign-in method, and its start and callback answer the new `ErrProviderNotSetUp` (`oauth.provider_not_set_up`, 404; a callback lands on `ErrorURL`). A source error, a provider of another name, or one that fails `ValidateProvider` counts as none and is logged without values. It serves the redirect flow, re-authentication, tokens, profile reads and revocation; ID-token, logout and form-post routes, `AllowProviderInitiated`, `SkipBrokenProviders` and AllowList's `hd` hint stay with `WithProviders`. `auth.New` refuses a nil source, no names, a name that is not route-safe, or one used twice or also given to `WithProviders` (`ErrProviderSource`); a plugin with only a source is a sign-in method. Guide: [oauth › Step 22](docs/plugins/oauth.md#step-22--let-an-administrator-set-up-providers-while-the-app-runs); [examples/members-only](examples/members-only) lets an owner set up Google or single sign-on.
+- **`(*oauth.Plugin).ProvidersContext(ctx)`**: `Providers` with the context the sources are asked with; `GET /oauth/providers` uses the request's. `Providers()` keeps its signature and lists source providers too.
+
 ## v0.1.12, 2026-12-02
 
 The core (`github.com/ubgo/auth`) is tagged v0.1.12; every other module is unchanged and keeps working with it (no plugin needs the new core). A fix, as the default, for an app behind a connection pooler in transaction mode, and options to choose the locks of `Migrate` and `SweepIfDue`.

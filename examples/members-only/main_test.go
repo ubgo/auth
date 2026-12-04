@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -39,14 +40,15 @@ type app struct {
 
 func newApp(t *testing.T) *app {
 	t.Helper()
+	signIn := newSignInSettings()
 	env := authtest.New(t, authtest.WithBaseURL(baseURL), authtest.WithOptions(options()...), authtest.WithPlugins(func(e *authtest.Env) []auth.Plugin {
-		return plugins(e.Mail)
+		return plugins(e.Mail, signIn, callbackOrigin)
 	}))
 	callbacks, err := oauth.NewCallbacks(baseURL, callbackOrigin)
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := newHandler(env.Auth, callbacks)
+	h, err := newHandler(env.Auth, callbacks, signIn)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -365,4 +367,53 @@ func TestSetup_ShowsRedirectAddressesAndRelays(t *testing.T) {
 	if _, err := oauth.NewCallbacks(baseURL, "localhost:2350"); err == nil {
 		t.Fatal("a callback origin without a scheme was accepted")
 	}
+}
+
+// TestSignInSettings_OwnerSetsUpAProviderWithoutRestart: nothing is set up
+// at first (no button, its start answers oauth.provider_not_set_up); an
+// admin may not set one up; alice, an owner, saves Google, and at once it
+// is listed and its start sends the browser to Google with the redirect
+// address the set-up page showed; half-set settings are refused with what
+// is missing and no secret; removed, it is gone at once.
+func TestSignInSettings_OwnerSetsUpAProviderWithoutRestart(t *testing.T) {
+	a := newApp(t)
+	a.add(aliceEmail, bobEmail, organization.RoleAdmin)
+	providers := func() string {
+		t.Helper()
+		var out oauth.ProvidersResult
+		a.env.Browser(a.h).Get(authPrefix + "/oauth/providers").Expect(http.StatusOK).Decode(&out)
+		var ids []string
+		for _, p := range out.Providers {
+			ids = append(ids, p.ID)
+		}
+		return strings.Join(ids, ",")
+	}
+	if got := providers(); got != "" {
+		t.Fatalf("before set up: %q", got)
+	}
+	if code := a.env.Browser(a.h).Get(authPrefix + "/oauth/google/start").Expect(http.StatusNotFound).ErrorCode(); code != oauth.ErrProviderNotSetUp.Code {
+		t.Fatalf("start before set up: %q", code)
+	}
+	google := signInRequest{OrgID: a.acme, Kind: oauth.KindGoogle, ClientID: "cid.apps.googleusercontent.com", ClientSecret: "never-in-an-answer"}
+	if code := a.as(bobEmail).Post(signInPath, google).Expect(http.StatusForbidden).ErrorCode(); code != errSignInOwnersOnly.Code {
+		t.Fatalf("an admin sets up sign-in: %q", code)
+	}
+	half := google
+	half.ClientSecret = ""
+	if body := a.as(aliceEmail).Post(signInPath, half).Expect(http.StatusBadRequest).Body; !strings.Contains(string(body), "client secret") || strings.Contains(string(body), "never-in") {
+		t.Fatalf("half-set settings: %s", body)
+	}
+	a.as(aliceEmail).Post(signInPath, google).Expect(http.StatusOK)
+	if got := providers(); got != "google" {
+		t.Fatalf("after set up: %q", got)
+	}
+	to := a.env.Browser(a.h).Get(authPrefix + "/oauth/google/start").Expect(http.StatusFound).Header.Get("Location")
+	if !strings.HasPrefix(to, "https://accounts.google.com/") || !strings.Contains(to, "redirect_uri="+url.QueryEscape(callbackOrigin+"/auth/oauth/google/callback")) {
+		t.Fatalf("start after set up: %s", to)
+	}
+	a.as(aliceEmail).Post(signInOffPath, signInRequest{OrgID: a.acme, Kind: oauth.KindGoogle}).Expect(http.StatusOK)
+	if got := providers(); got != "" {
+		t.Fatalf("after removal: %q", got)
+	}
+	a.env.Browser(a.h).Get(authPrefix + "/oauth/google/start").Expect(http.StatusNotFound)
 }

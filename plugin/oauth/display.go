@@ -75,11 +75,23 @@ type ProvidersResult struct {
 // Providers lists the providers in use, in configuration order, with their
 // display names, icon keys and development marks: what a sign-in page needs
 // to draw one button per provider (each linking to /oauth/<id>/start). A
-// provider SkipBrokenProviders left out is not listed.
+// provider SkipBrokenProviders left out is not listed. The names declared
+// with WithProviderSource follow WithProviders' providers, each listed only
+// while its source has a provider; Providers asks the sources with
+// context.Background(), ProvidersContext with the caller's context.
 //
 //ds:def id=plugin-providers-q4wm8xkn owner=@khanakia stability=stable
-func (p *Plugin) Providers() []ProviderInfo {
+func (p *Plugin) Providers() []ProviderInfo { return p.ProvidersContext(context.Background()) }
+
+// ProvidersContext is Providers with the context the sources are asked
+// with (WithProviderSource); the providers route uses the request's.
+func (p *Plugin) ProvidersContext(ctx context.Context) []ProviderInfo {
 	live := p.live()
+	for _, name := range p.sourceNames() {
+		if prov := p.fromSource(ctx, name); prov != nil {
+			live = append(live, prov)
+		}
+	}
 	out := make([]ProviderInfo, 0, len(live))
 	for _, prov := range live {
 		info := ProviderInfo{ID: prov.Name(), Name: labelOf(prov)}
@@ -100,6 +112,6 @@ func labelOf(prov Provider) string {
 	return prov.Name()
 }
 
-func (p *Plugin) doProviders(context.Context, *auth.Call, struct{}) (ProvidersResult, error) {
-	return ProvidersResult{Providers: p.Providers()}, nil
+func (p *Plugin) doProviders(ctx context.Context, _ *auth.Call, _ struct{}) (ProvidersResult, error) {
+	return ProvidersResult{Providers: p.ProvidersContext(ctx)}, nil
 }

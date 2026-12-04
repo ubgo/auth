@@ -144,7 +144,7 @@ type AccessTokenResult struct {
 // Tokens, which refreshes it when due; a provider the user never linked, or
 // one with no stored token, is ErrNoTokens.
 func (p *Plugin) doAccessToken(ctx context.Context, c *auth.Call, in AccessTokenRequest) (AccessTokenResult, error) {
-	if p.provider(in.Provider) == nil {
+	if p.provider(ctx, in.Provider) == nil {
 		return AccessTokenResult{}, ErrNoTokens
 	}
 	ts, err := p.Tokens(ctx, c.User.ID, in.Provider)
