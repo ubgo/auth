@@ -1,0 +1,1 @@
+func (p *Plugin) Providers() []ProviderInfo { return p.ProvidersContext(context.Background()) }

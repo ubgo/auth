@@ -202,7 +202,7 @@ func (p *Plugin) doReauthIDToken(ctx context.Context, c *auth.Call, in Reauthent
 	if err := c.Auth.CanReauthenticate(c); err != nil {
 		return auth.Reauthentication{}, err
 	}
-	prov := p.provider(in.Provider)
+	prov := p.provider(ctx, in.Provider)
 	if prov == nil {
 		return auth.Reauthentication{}, ErrReauthNotLinked
 	}
@@ -235,7 +235,7 @@ func (p *Plugin) doReauthStart(ctx context.Context, c *auth.Call, in Reauthentic
 	if err := c.Auth.CanReauthenticate(c); err != nil {
 		return StartResult{}, err
 	}
-	prov := p.provider(in.Provider)
+	prov := p.provider(ctx, in.Provider)
 	if prov == nil {
 		return StartResult{}, ErrReauthNotLinked
 	}

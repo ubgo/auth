@@ -380,8 +380,11 @@ type flowMeta struct {
 type Plugin struct {
 	// optErrs collects what the options found while they ran, such as a
 	// nil func or interface (auth.ErrNilOption); see OptionErr.
-	optErrs    auth.OptionErrors
-	providers  []Provider
+	optErrs   auth.OptionErrors
+	providers []Provider
+	// sources are the WithProviderSource calls: names whose provider is
+	// asked of a source while the app runs (source.go).
+	sources    []sourceSlot
 	hc         *http.Client
 	stateTTL   time.Duration
 	callback   func(provider string) string
@@ -1060,6 +1063,7 @@ func New(opts ...Option) *Plugin {
 				})})
 		}
 	}
+	p.sourceOps()
 	p.unlink = auth.Define(auth.OpInfo{ID: EndpointUnlink, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: pathUnlink}, p.doUnlink)
 	p.accounts = auth.Define(auth.OpInfo{ID: EndpointAccounts, Kind: auth.Query, Require: auth.SignedIn, Path: pathAccounts}, p.doAccounts)
 	p.providerList = auth.Define(auth.OpInfo{ID: EndpointProviders, Kind: auth.Query, Require: auth.Public, Path: pathProviders}, p.doProviders)
@@ -1080,8 +1084,9 @@ func New(opts ...Option) *Plugin {
 func (p *Plugin) Name() string { return PluginName }
 
 // SignsIn reports that providers are a way in, so an app with only OAuth
-// passes auth.New's "no sign-in method" check.
-func (p *Plugin) SignsIn() bool { return len(p.providers) > 0 }
+// passes auth.New's "no sign-in method" check. Names declared with
+// WithProviderSource count, even while their source has no provider yet.
+func (p *Plugin) SignsIn() bool { return len(p.providers) > 0 || len(p.sources) > 0 }
 
 // Tables declares auth_account and its alias, so auth.New can refuse a
 // second owner of either.
@@ -1098,7 +1103,10 @@ func (p *Plugin) UserTables() []auth.UserTable {
 // its own check is recorded as skipped (Init logs it) instead of failing
 // auth.New.
 func (p *Plugin) Validate(c *auth.Config) error {
-	if len(p.providers) == 0 {
+	if err := p.validateSources(); err != nil {
+		return err
+	}
+	if len(p.providers) == 0 && len(p.sourceNames()) == 0 {
 		return ErrNoProviders
 	}
 	for _, prov := range p.providers {
@@ -1281,6 +1289,9 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 	rules := reauthRules()
 	if p.reauthIDToken != nil {
 		rules = append(rules, reauthIDTokenRules()...)
+	}
+	for _, name := range p.sourceNames() {
+		rules = append(rules, auth.RateRule{Match: StartEndpoint(name), Key: auth.ByIP, Limit: startIPLimit, Window: startIPWindow})
 	}
 	for _, prov := range p.live() {
 		rules = append(rules, auth.RateRule{Match: StartEndpoint(prov.Name()), Key: auth.ByIP, Limit: startIPLimit, Window: startIPWindow})
@@ -2281,7 +2292,7 @@ func (p *Plugin) Tokens(ctx context.Context, userID, provider string) (TokenSet,
 	if ts.ExpiresAt.IsZero() || ts.RefreshToken == "" || p.core.Now().Add(RefreshMargin).Before(ts.ExpiresAt) {
 		return ts, nil
 	}
-	r, ok := p.provider(provider).(Refresher)
+	r, ok := p.provider(ctx, provider).(Refresher)
 	if !ok {
 		return ts, nil
 	}
@@ -2300,7 +2311,7 @@ func (p *Plugin) Refresh(ctx context.Context, userID, provider string) (TokenSet
 	if err != nil {
 		return TokenSet{}, err
 	}
-	r, ok := p.provider(provider).(Refresher)
+	r, ok := p.provider(ctx, provider).(Refresher)
 	if !ok || ts.RefreshToken == "" {
 		return TokenSet{}, ErrCannotRefresh
 	}
@@ -2339,7 +2350,7 @@ func (p *Plugin) refresh(ctx context.Context, provider string, r Refresher, acco
 //
 //ds:def id=plugin-profile-a3zr7xpq owner=@khanakia stability=stable
 func (p *Plugin) Profile(ctx context.Context, userID, provider string) (Profile, error) {
-	f, ok := p.provider(provider).(ProfileFetcher)
+	f, ok := p.provider(ctx, provider).(ProfileFetcher)
 	if !ok {
 		return Profile{}, ErrProfileUnsupported
 	}
@@ -2359,15 +2370,16 @@ func (p *Plugin) Profile(ctx context.Context, userID, provider string) (Profile,
 	return prof, nil
 }
 
-// provider finds a provider in use by name; nil when there is none, or
-// when SkipBrokenProviders left it out.
-func (p *Plugin) provider(name string) Provider {
+// provider finds a provider in use by name; nil when there is none, when
+// SkipBrokenProviders left it out, or when the name is a
+// WithProviderSource name whose source has none now.
+func (p *Plugin) provider(ctx context.Context, name string) Provider {
 	for _, prov := range p.live() {
 		if prov.Name() == name {
 			return prov
 		}
 	}
-	return nil
+	return p.fromSource(ctx, name)
 }
 
 // loadTokens reads and opens an account's stored tokens.
@@ -2479,7 +2491,7 @@ func (p *Plugin) ImportAccount(ctx context.Context, in ImportAccount) error {
 	if in.UserID == "" || in.ProviderAccountID == "" {
 		return ErrImportSubject
 	}
-	if p.provider(in.Provider) == nil {
+	if p.provider(ctx, in.Provider) == nil {
 		return fmt.Errorf("%w: %q", ErrProviderUnknown, in.Provider)
 	}
 	if _, err := p.core.User(ctx, in.UserID); err != nil {
@@ -2541,7 +2553,7 @@ func (p *Plugin) Callback(ctx context.Context, provider string, in CallbackReque
 // HTTP one. A provider that is not in use has no operation to run.
 func callProvider[In, Out any](ctx context.Context, p *Plugin, group []providerOp, provider string, in In) (Out, error) {
 	var zero Out
-	if p.provider(provider) == nil {
+	if p.provider(ctx, provider) == nil {
 		return zero, fmt.Errorf("%w: %q", ErrProviderUnknown, provider)
 	}
 	for _, po := range group {
@@ -2603,7 +2615,7 @@ func (p *Plugin) doUnlink(ctx context.Context, c *auth.Call, in UnlinkRequest) (
 // provider is a Revoker and tokens are stored; a zero TokenSet otherwise.
 // Read before the delete, because the row is gone after it.
 func (p *Plugin) tokensToRevoke(ctx context.Context, userID, provider string) (TokenSet, error) {
-	if _, ok := p.provider(provider).(Revoker); !ok || p.ring == nil {
+	if _, ok := p.provider(ctx, provider).(Revoker); !ok || p.ring == nil {
 		return TokenSet{}, nil
 	}
 	_, ts, err := p.loadTokens(ctx, userID, provider)
@@ -2617,7 +2629,7 @@ func (p *Plugin) tokensToRevoke(ctx context.Context, userID, provider string) (T
 // already gone, so a provider that cannot be reached does not undo the
 // unlink, and the failure is logged for the operator.
 func (p *Plugin) revoke(ctx context.Context, c *auth.Call, provider string, ts TokenSet) {
-	r, ok := p.provider(provider).(Revoker)
+	r, ok := p.provider(ctx, provider).(Revoker)
 	if !ok || (ts.AccessToken == "" && ts.RefreshToken == "") {
 		return
 	}

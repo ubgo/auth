@@ -234,7 +234,7 @@ func (p *Plugin) doLogoutAny(ctx context.Context, c *auth.Call, in LogoutRequest
 	if in.Provider == "" {
 		return LogoutResult{}, ErrLogoutProvider
 	}
-	l, ok := p.provider(in.Provider).(Logouter)
+	l, ok := p.provider(ctx, in.Provider).(Logouter)
 	if !ok {
 		return LogoutResult{}, ErrLogoutUnsupported
 	}

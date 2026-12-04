@@ -846,7 +846,7 @@ Check: `auth.New` refuses the option beside `WithoutInvitations` (`organization:
 Use this in an app installed for one company, where nobody signs up: an owner types bob@example.com on the Members page and Bob is a member at once, and a user if he was not one. No mail is sent and nothing waits to be accepted. [`organization.AddByAddress()`](ds:block?id=organization-addbyaddress-5n8kq3wt) registers the route `POST /auth/organization/add-member`; it is off by default, and without it the route does not exist. The same example wires the four options of the next three steps:
 
 <!-- ds:block id=membersonly-neworganizations-5t8kq3wn -->
-**newOrganizations** · [`examples/members-only/main.go:130-140`](../../examples/members-only/main.go#L130-L140)
+**newOrganizations** · [`examples/members-only/main.go:136-146`](../../examples/members-only/main.go#L136-L146)
 
 ```go
 func newOrganizations() *organization.Plugin {
@@ -963,7 +963,7 @@ Check: `TestOrgPeople_RemovalEndsAccess`, `TestOrgPeople_RemovalIsOneTransaction
 Use this when the first people of an app are configuration: the operator sets `OWNER_EMAILS=alice@example.com` and, with sign-up closed, alice must exist before anyone can sign in. [`organization.FirstOwners()`](ds:block?id=organization-firstowners-3q9tk5nw) turns on [`EnsureOwners`](ds:block?id=organization-ensureowners-4w6kt9nm), a Go-only call for the app's start, and creates the table it needs:
 
 <!-- ds:block id=membersonly-bringownersin-7k4wm2xq -->
-**bringOwnersIn** · [`examples/members-only/main.go:196-202`](../../examples/members-only/main.go#L196-L202)
+**bringOwnersIn** · [`examples/members-only/main.go:207-213`](../../examples/members-only/main.go#L207-L213)
 
 ```go
 func bringOwnersIn(ctx context.Context, a *auth.Auth, addresses []string) (organization.EnsureOwnersResult, error) {

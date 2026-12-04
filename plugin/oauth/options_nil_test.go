@@ -17,13 +17,14 @@ import (
 // takes a func or an interface is missing from this table.
 func TestOptions_RefuseNil(t *testing.T) {
 	for name, opt := range map[string]oauth.Option{
-		"oauth.CallbackURL":       oauth.CallbackURL(nil),
-		"oauth.OnResolved":        oauth.OnResolved(nil),
-		"oauth.PostLogoutURL":     oauth.PostLogoutURL(nil),
-		"oauth.StoreTokensWith":   oauth.StoreTokensWith(nil),
-		"oauth.ValidateProfile":   oauth.ValidateProfile(nil),
-		"oauth.WithProviders":     oauth.WithProviders(nil),
-		"oauth.WithServerContext": oauth.WithServerContext(nil),
+		"oauth.CallbackURL":        oauth.CallbackURL(nil),
+		"oauth.OnResolved":         oauth.OnResolved(nil),
+		"oauth.PostLogoutURL":      oauth.PostLogoutURL(nil),
+		"oauth.StoreTokensWith":    oauth.StoreTokensWith(nil),
+		"oauth.ValidateProfile":    oauth.ValidateProfile(nil),
+		"oauth.WithProviders":      oauth.WithProviders(nil),
+		"oauth.WithProviderSource": oauth.WithProviderSource(nil, "corp"),
+		"oauth.WithServerContext":  oauth.WithServerContext(nil),
 		// A nil guard is refused; turning the check off is
 		// AllowIDTokenReplay.
 		"oauth.WithIDTokenReplayGuard": oauth.WithIDTokenReplayGuard(nil),
