@@ -443,6 +443,7 @@ var edgeRegistry = map[string]any{
 	"oauth.WithHTTPClient":                           oauth.WithHTTPClient,
 	"oauth.WithIDTokenReplayGuard":                   oauth.WithIDTokenReplayGuard,
 	"oauth.WithProviders":                            oauth.WithProviders,
+	"oauth.WithProviderSource":                       oauth.WithProviderSource,
 	"oauth.WithServerContext":                        oauth.WithServerContext,
 	"oauth.WithStateTTL":                             oauth.WithStateTTL,
 	"oauthpopup.HTTPOptions":                         oauthpopup.HTTPOptions,

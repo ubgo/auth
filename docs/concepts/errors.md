@@ -507,6 +507,7 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `oauth.state_invalid` | 400 | This sign-in link has expired. Start again. |
 | `oauth.denied` | 400 | Sign-in was cancelled at the provider. |
 | `oauth.provider_failed` | 502 | The provider could not be reached. Try again. |
+| `oauth.provider_not_set_up` | 404 | This way of signing in is not set up. |
 | `oauth.account_exists` | 409 | An account with this email already exists. Sign in, then link this provider in settings. |
 | `oauth.linked_elsewhere` | 409 | This provider account is linked to another user. |
 | `oauth.not_linked` | 404 | Not found. |
