@@ -1,0 +1,9 @@
+type TxLocker interface {
+	Locker
+	// TryLockTx tries the lock once inside tx, without waiting, and
+	// reports whether it was got.
+	TryLockTx(ctx context.Context, tx sqlb.DBTX) (bool, error)
+	// TxWait is how long to keep trying: zero until ctx ends, a positive
+	// duration gives up after it with ErrLocked, and LockNoWait tries once.
+	TxWait() time.Duration
+}
