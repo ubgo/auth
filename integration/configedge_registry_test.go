@@ -387,6 +387,7 @@ var edgeRegistry = map[string]any{
 	"jwt.JWKSPath":                                   jwt.JWKSPath,
 	"jwt.Payload":                                    jwt.Payload,
 	"jwt.PreviousKeys":                               jwt.PreviousKeys,
+	"jwt.PublishAhead":                               jwt.PublishAhead,
 	"jwt.RemoteJWKS":                                 jwt.RemoteJWKS,
 	"jwt.Subject":                                    jwt.Subject,
 	"jwt.WithSigner":                                 jwt.WithSigner,
