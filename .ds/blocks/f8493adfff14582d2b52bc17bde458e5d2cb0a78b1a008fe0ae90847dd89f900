@@ -1,0 +1,7 @@
+func newOrganizations() *organization.Plugin {
+	return organization.New(
+		organization.ReservedSlugs(appWords...),
+		organization.SlugRule(routableSlug),
+		organization.KeepFormerSlugs(),
+	)
+}

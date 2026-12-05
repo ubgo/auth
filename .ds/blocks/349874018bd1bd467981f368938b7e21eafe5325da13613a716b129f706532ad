@@ -1,0 +1,19 @@
+func FromSettings(list ...Settings) ([]Provider, error) {
+	out := make([]Provider, 0, len(list))
+	seen := make([]string, 0, len(list))
+	for _, s := range list {
+		prov, err := s.build()
+		if err != nil {
+			return nil, err
+		}
+		if slices.Contains(seen, prov.Name()) {
+			return nil, fmt.Errorf("%w: the provider id %q is used twice", ErrSettings, prov.Name())
+		}
+		if err := ValidateProvider(prov); err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrSettings, err)
+		}
+		seen = append(seen, prov.Name())
+		out = append(out, prov)
+	}
+	return out, nil
+}

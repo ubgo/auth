@@ -543,7 +543,8 @@ var (
 	ErrForbidden = auth.NewError("organization.forbidden", http.StatusForbidden, "Your role does not allow this.")
 	// ErrSlugTaken is a slug another organization already uses.
 	ErrSlugTaken = auth.NewError("organization.slug_taken", http.StatusConflict, "This address is already in use.")
-	// ErrBadSlug is a slug that does not match SlugPattern.
+	// ErrBadSlug is a slug that does not match SlugPattern, or the app's
+	// SlugRule.
 	ErrBadSlug = auth.NewError("organization.bad_slug", http.StatusBadRequest, "Use lowercase letters, digits and dashes.")
 	// ErrNameRequired is an organization name that is empty or only
 	// whitespace, on create or update. Names are trimmed before the check.
@@ -698,7 +699,12 @@ type Plugin struct {
 	// confirmDeleteName makes delete require the organization's name typed
 	// exactly (ConfirmDeleteWithName). See orgcrud.go.
 	confirmDeleteName bool
-	hooks             Hooks
+	// reservedSlugs, slugRule and formerSlugs are the slug options
+	// (ReservedSlugs, SlugRule, KeepFormerSlugs). See slugs.go.
+	reservedSlugs map[string]bool
+	slugRule      func(slug string) bool
+	formerSlugs   bool
+	hooks         Hooks
 	// hooksSet is true once WithHooks ran; hooksFrom is WithHooksFrom's
 	// builder, run in Init. Validate refuses both, since one would silently
 	// replace the other.
@@ -1081,6 +1087,9 @@ func (p *Plugin) Tables() []sqlb.Table {
 	if p.firstOwners {
 		t = append(t, TableFirstOwner)
 	}
+	if p.formerSlugs {
+		t = append(t, TableFormerSlug)
+	}
 	return t
 }
 
@@ -1253,7 +1262,8 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 // selection; 0004 and 0005 the team and role tables when their option is on;
 // 0006 the invitation's identifier kind and value (InviteBy); 0007 the
 // domain tables when Domains is on; 0008 the record of first owners when
-// FirstOwners is on.
+// FirstOwners is on; 0009 the record of former slugs when KeepFormerSlugs
+// is on.
 func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
@@ -1351,6 +1361,9 @@ func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migrati
 	if p.firstOwners {
 		out = append(out, p.firstOwnerMigration(t))
 	}
+	if p.formerSlugs {
+		out = append(out, p.formerSlugMigration(engine, t))
+	}
 	return append(out, p.fieldMigrations(t)...), nil
 }
 
@@ -1403,7 +1416,9 @@ type SlugRequest struct {
 }
 
 // SlugResult says whether a slug may be used, and the normalized form that
-// create would store. A slug that fails SlugPattern is not available.
+// create would store. A slug that fails SlugPattern or SlugRule, is
+// reserved (ReservedSlugs) or is a former slug (KeepFormerSlugs) is not
+// available.
 type SlugResult struct {
 	Slug      string `json:"slug"`
 	Available bool   `json:"available"`
@@ -1764,7 +1779,7 @@ func (p *Plugin) doCreate(ctx context.Context, c *auth.Call, in CreateRequest) (
 // createOrg inserts the organization, its creator with the creator role and,
 // with Teams, its default team, between the organization hooks.
 func (p *Plugin) createOrg(ctx context.Context, creator auth.User, in CreateRequest, client bool) (Org, error) {
-	slug := normalizeSlug(in.Slug)
+	slug := p.acceptSlug(in.Slug)
 	if slug == "" {
 		return Org{}, ErrBadSlug
 	}
@@ -1795,7 +1810,7 @@ func (p *Plugin) createOrg(ctx context.Context, creator auth.User, in CreateRequ
 		}
 		// A hook may change the slug and the name; both are held to the
 		// same rules.
-		if o.Slug = normalizeSlug(o.Slug); o.Slug == "" {
+		if o.Slug = p.acceptSlug(o.Slug); o.Slug == "" {
 			return Org{}, ErrBadSlug
 		}
 		if o.Name = strings.TrimSpace(o.Name); o.Name == "" {
@@ -1804,6 +1819,11 @@ func (p *Plugin) createOrg(ctx context.Context, creator auth.User, in CreateRequ
 		if err := checkMetadata(o.Metadata); err != nil {
 			return Org{}, err
 		}
+	}
+	// Reserved and former slugs (ReservedSlugs, KeepFormerSlugs); a live
+	// organization's slug is the insert's unique violation below.
+	if err := p.slugFree(ctx, "", o.Slug); err != nil {
+		return Org{}, err
 	}
 	// The hook may set any field, server-only ones included.
 	extra, err := fs.set(o.Fields, false, true)
@@ -1844,16 +1864,24 @@ func (p *Plugin) createOrg(ctx context.Context, creator auth.User, in CreateRequ
 // the slug column, and a taken slug is public anyway (it is in URLs), so
 // the answer leaks nothing.
 func (p *Plugin) doCheckSlug(ctx context.Context, _ *auth.Call, in SlugRequest) (SlugResult, error) {
-	slug := normalizeSlug(in.Slug)
+	slug := p.acceptSlug(in.Slug)
 	if slug == "" {
 		return SlugResult{Slug: strings.ToLower(strings.TrimSpace(in.Slug))}, nil
 	}
-	var n int64
-	q := p.core.Select().Columns(sqlb.Bind(sqlb.Count(), &n)).From(TableOrg).Where(sqlb.Eq(OrgSlug, slug))
-	if err := p.core.One(ctx, q); err != nil {
+	// A reserved slug, or any organization's former slug, is not available
+	// to a new organization (KeepFormerSlugs lets only its holder take it
+	// back, by a rename).
+	switch err := p.slugFree(ctx, "", slug); {
+	case errors.Is(err, ErrSlugReserved), errors.Is(err, ErrSlugTaken):
+		return SlugResult{Slug: slug}, nil
+	case err != nil:
 		return SlugResult{}, err
 	}
-	return SlugResult{Slug: slug, Available: n == 0}, nil
+	used, err := p.slugInUse(ctx, slug)
+	if err != nil {
+		return SlugResult{}, err
+	}
+	return SlugResult{Slug: slug, Available: !used}, nil
 }
 
 // doRole answers the caller's own role (the active member role);

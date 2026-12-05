@@ -1,0 +1,4 @@
+export async function newMemberRoles(orgId: string): Promise<{ add: string[]; invite: string[] }> {
+  const { data } = await auth.organization.members({ orgId, limit: "1" });
+  return { add: data?.caller?.addRoles ?? [], invite: data?.caller?.inviteRoles ?? [] };
+}

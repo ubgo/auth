@@ -1,0 +1,8 @@
+func BackchannelDelivery(fn BackchannelDeliverFunc) Option {
+	return func(p *Plugin) {
+		if p.optErrs.RefuseNil("oauthprovider.BackchannelDelivery", fn) {
+			return
+		}
+		p.backchannelDeliver = fn
+	}
+}

@@ -1,0 +1,8 @@
+func rename(ctx context.Context, events *audit.Plugin, orgID, name string) error {
+	ok := strings.TrimSpace(name) != ""
+	ev := audit.Event{Op: renameOp, Plugin: appPlugin, OK: ok, OrgID: orgID}
+	if !ok {
+		ev.Code = "widgets.name_required"
+	}
+	return events.RecordRequest(ctx, ev)
+}

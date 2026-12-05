@@ -1,0 +1,3 @@
+func retireBot(ctx context.Context, ak *apikey.Plugin, botID, keyID string) error {
+	return ak.RevokeFor(ctx, botID, keyID)
+}

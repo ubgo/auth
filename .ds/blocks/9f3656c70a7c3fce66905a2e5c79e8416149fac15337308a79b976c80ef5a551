@@ -1,0 +1,17 @@
+func TestSSOServer_EnableSignOutRefuses(t *testing.T) {
+	ctx := context.Background()
+	op := newProvider(t)
+	if _, err := enableSignOut(ctx, op, "nobody", signedOutURI); !errors.Is(err, oauthprovider.ErrClientNotFound) {
+		t.Fatalf("unknown app: err = %v, want ErrClientNotFound", err)
+	}
+	if _, err := op.CreateClient(ctx, oauthprovider.ClientSpec{ClientMetadata: oauthprovider.ClientMetadata{Name: "wiki", RedirectURIs: []string{appRedirect}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := enableSignOut(ctx, op, "wiki", "javascript:alert(1)"); err == nil {
+		t.Fatal("a javascript: sign-out URI was stored")
+	}
+	stored, err := clientByName(ctx, op, "wiki")
+	if err != nil || len(stored.PostLogoutRedirectURIs) != 0 || stored.EndSession {
+		t.Fatalf("a refused patch changed the client: %+v %v", stored, err)
+	}
+}

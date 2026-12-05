@@ -1,0 +1,14 @@
+func (p *app) publicRoutes() []authhttp.Public {
+	list := []authhttp.Public{
+		{Pattern: "GET " + signInPage, Reason: "the sign-in page itself"},
+		{Pattern: "GET " + routeSignIn, Reason: "the signed-out sign-in page reads which buttons to draw and the refusal sentence; it holds no secret"},
+		{Pattern: "GET " + authPrefix + "/oauth/{provider}/start", Reason: "sign-in start: a signed-out browser begins the flow here"},
+		{Pattern: "GET " + authPrefix + "/oauth/{provider}/callback", Reason: "the provider sends a not-yet-signed-in browser back here; the library checks the state"},
+		{Pattern: "POST " + authPrefix + "/sign-out", Reason: "sign-out must work for an expired session too"},
+		{Pattern: "GET " + routeHealth, Reason: "liveness probe"},
+	}
+	if p.dev != nil {
+		list = append(list, p.dev.Public()...)
+	}
+	return list
+}

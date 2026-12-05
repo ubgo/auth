@@ -1,0 +1,9 @@
+const (
+	// DefaultOIDCID is the provider's name (its route id, and the provider
+	// name its accounts are stored under) when Settings.ID is empty:
+	// /auth/oauth/sso/start.
+	DefaultOIDCID = "sso"
+	// DefaultOIDCTitle is the provider's display name when Settings.Title
+	// is empty: "Continue with Single sign-on".
+	DefaultOIDCTitle = "Single sign-on"
+)

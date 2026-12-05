@@ -1,0 +1,16 @@
+func TestSSOServer_ListedUserGetsACode(t *testing.T) {
+	res, reg, op := signIn(t, "Bob@Example.com", "wiki")
+	loc, _ := url.Parse(res.Header.Get("Location"))
+	code := loc.Query().Get("code")
+	if res.StatusCode != http.StatusFound || code == "" {
+		t.Fatalf("answer = %d %s", res.StatusCode, loc)
+	}
+	tok, err := op.Token(context.Background(), oauthprovider.TokenRequest{GrantType: oauthprovider.GrantAuthorizationCode, Code: code, RedirectURI: appRedirect, CodeVerifier: verifier, ClientID: reg.ClientID, ClientSecret: reg.Secret, ClientAuthMethod: oauthprovider.AuthMethodBasic})
+	if err != nil || tok.IDToken == "" {
+		t.Fatalf("token: %+v %v", tok, err)
+	}
+	payload, _ := base64.RawURLEncoding.DecodeString(strings.Split(tok.IDToken, ".")[1])
+	if !strings.Contains(string(payload), `"email":"bob@example.com"`) {
+		t.Fatalf("id token = %s", payload)
+	}
+}

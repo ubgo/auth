@@ -1,0 +1,11 @@
+func home(orgs *organization.Plugin) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		list, err := orgs.List(r.Context())
+		if err != nil {
+			authhttp.WriteErrorFor(w, r, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(homeResponse{User: authhttp.MustUser(r).ID, Organizations: list}) // a client that hung up cannot be told
+	}
+}

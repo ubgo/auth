@@ -1,0 +1,7 @@
+func home(w http.ResponseWriter, r *http.Request) {
+	u, _ := oidcclient.UserFrom(r.Context()) // always there behind Require
+	logout := oidcclient.PathsUnder(oidcclient.DefaultRoutePrefix).Logout
+	if err := homePage.Execute(w, homeView{Name: u.Name, Email: u.Email, Logout: logout}); err != nil {
+		log.Printf("home: %v", err) // the browser hung up; nothing more to tell it
+	}
+}

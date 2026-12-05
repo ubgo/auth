@@ -1,0 +1,28 @@
+func TestSSOServer_EnableSignOutKeepsTheRest(t *testing.T) {
+	ctx := context.Background()
+	op := newProvider(t)
+	if _, err := op.CreateClient(ctx, oauthprovider.ClientSpec{SkipConsent: true, ClientMetadata: oauthprovider.ClientMetadata{Name: "wiki", RedirectURIs: []string{appRedirect}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := op.CreateClient(ctx, oauthprovider.ClientSpec{ClientMetadata: oauthprovider.ClientMetadata{Name: "ops", RedirectURIs: []string{"https://ops.example.com/callback"}}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := enableSignOut(ctx, op, "wiki", signedOutURI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := op.Client(ctx, got.ClientID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(stored.PostLogoutRedirectURIs, []string{signedOutURI}) || !stored.EndSession {
+		t.Fatalf("sign-out not set: %v end-session=%v", stored.PostLogoutRedirectURIs, stored.EndSession)
+	}
+	if !slices.Equal(stored.RedirectURIs, []string{appRedirect}) || !stored.SkipConsent || stored.Name != "wiki" {
+		t.Fatalf("other fields changed: %+v", stored)
+	}
+	ops, err := clientByName(ctx, op, "ops")
+	if err != nil || ops.EndSession || len(ops.PostLogoutRedirectURIs) != 0 {
+		t.Fatalf("the other app changed: %+v %v", ops, err)
+	}
+}

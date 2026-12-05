@@ -1,0 +1,22 @@
+type Allow struct {
+	// Domains are the email domains admitted ("example.com").
+	Domains []string
+	// Emails are the single addresses admitted ("alice@example.com").
+	Emails []string
+	// Anyone turns the lists off on purpose (a public demo): every profile
+	// of every provider is admitted, and Domains and Emails are ignored.
+	Anyone bool
+	// Exempt are provider names (route ids) never held to the list, such as
+	// a development stand-in that signs in made-up people.
+	Exempt []string
+	// Contact is whom a refused person should ask ("it@example.com", "the
+	// data team"). Optional; RefusalMessage and the refusal's message name
+	// it.
+	Contact string
+	// Development says the app runs in development, where a list that
+	// names nobody is not a mistake: auth.New starts, and every sign-in
+	// through a provider that is not exempt is refused until someone is
+	// named. Outside development (the default) auth.New refuses such a
+	// list with ErrAllowNobody.
+	Development bool
+}

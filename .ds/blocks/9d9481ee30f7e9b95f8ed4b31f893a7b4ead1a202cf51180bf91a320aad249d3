@@ -1,0 +1,12 @@
+func ReservedSlugs(slugs ...string) Option {
+	return func(p *Plugin) {
+		if p.reservedSlugs == nil {
+			p.reservedSlugs = map[string]bool{}
+		}
+		for _, s := range slugs {
+			if s = strings.ToLower(strings.TrimSpace(s)); s != "" {
+				p.reservedSlugs[s] = true
+			}
+		}
+	}
+}

@@ -1,0 +1,1 @@
+func FirstOwners() Option { return func(p *Plugin) { p.firstOwners = true } }

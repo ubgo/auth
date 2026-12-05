@@ -1,0 +1,42 @@
+func (a *App) handleCallback(w http.ResponseWriter, r *http.Request) {
+	deleteCookie(w, cookieLogin, a.secure())
+	var st loginState
+	if err := readCookie(r, cookieLogin, a.cfg.SessionSecret, purposeLogin, a.cfg.Now(), &st); err != nil {
+		a.refuse(w, errLoginCookie)
+		return
+	}
+	q := r.URL.Query()
+	if subtle.ConstantTimeCompare([]byte(q.Get("state")), []byte(st.State)) != 1 {
+		a.refuse(w, errStateMismatch)
+		return
+	}
+	// RFC 9207: the login server names itself on the callback, so an app
+	// that trusts several servers can tell which one answered.
+	if iss := q.Get("iss"); iss != "" && iss != a.cfg.Issuer {
+		a.refuse(w, errWrongIssuer)
+		return
+	}
+	code := q.Get("code")
+	if code == "" {
+		a.refuse(w, fmt.Errorf("%w (error=%q)", errNoCode, q.Get("error")))
+		return
+	}
+	tok, err := a.exchangeCode(r.Context(), code, st.Verifier)
+	if err != nil {
+		a.refuse(w, err)
+		return
+	}
+	claims, err := a.verifyIDToken(r.Context(), tok.IDToken, st.Nonce)
+	if err != nil {
+		a.refuse(w, err)
+		return
+	}
+	s := session{Subject: claims.Subject, Email: claims.Email, Name: claims.Name, IDToken: tok.IDToken, Expires: a.cfg.Now().Add(sessionTTL).Unix()}
+	sealed, err := seal(a.cfg.SessionSecret, purposeSession, s)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	setCookie(w, cookieSession, sealed, sessionTTL, a.secure())
+	http.Redirect(w, r, pathHome, http.StatusFound)
+}

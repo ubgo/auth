@@ -1,0 +1,12 @@
+func clientByName(ctx context.Context, op *oauthprovider.Plugin, name string) (oauthprovider.Client, error) {
+	all, err := op.AllClients(ctx)
+	if err != nil {
+		return oauthprovider.Client{}, err
+	}
+	for _, c := range all {
+		if c.Name == name {
+			return c, nil
+		}
+	}
+	return oauthprovider.Client{}, oauthprovider.ErrClientNotFound
+}

@@ -1,0 +1,7 @@
+func RequestClient(ctx context.Context) (Client, bool) {
+	st := stateFrom(ctx)
+	if st == nil {
+		return Client{}, false
+	}
+	return st.req.Client, true
+}

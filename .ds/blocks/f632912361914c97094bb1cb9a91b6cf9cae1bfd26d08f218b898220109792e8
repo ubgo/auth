@@ -1,0 +1,8 @@
+func Texts(cat auth.MessageCatalog) Option {
+	return func(c *config) {
+		if c.optErrs.RefuseNil("social.Texts", cat) {
+			return
+		}
+		c.texts = cat
+	}
+}

@@ -1,0 +1,1 @@
+var ErrOriginRefused = auth.NewError("social.origin_refused", http.StatusForbidden, "This form was sent from another site. Open the page again and retry.")

@@ -1,0 +1,47 @@
+func TestOIDCApp_RemovedUserIsRefusedWithinRecheck(t *testing.T) {
+	w := newWorld(t)
+	b := w.newBrowser()
+	w.signIn(b)
+	saved := w.savedCopy(b)
+	if res, body := w.withCopy(saved, pathMe, acceptJSON); res.StatusCode != http.StatusOK {
+		t.Fatalf("before the revoke the saved copy was refused: %d %s", res.StatusCode, body)
+	}
+
+	// The operator's two steps, in the order the revoke's doc gives: change
+	// the rule first, so a fresh sign-in is refused too, then revoke.
+	w.access.set(appName, oauthprovider.AllowList{})
+	got, err := w.op.RevokeUserForClient(context.Background(), oauthprovider.RevokeUserRequest{ClientID: w.clientID, UserID: w.subject(b)})
+	if err != nil || got.Tokens == 0 {
+		t.Fatalf("RevokeUserForClient = %+v, %v", got, err)
+	}
+
+	// The bound, stated honestly: until the last "yes" is a recheck interval
+	// old, the app has not asked again and the copy still works.
+	if res, _ := w.withCopy(saved, pathMe, acceptJSON); res.StatusCode != http.StatusOK {
+		t.Fatalf("inside the recheck interval the copy was refused already: %d (the bound this test pins moved)", res.StatusCode)
+	}
+
+	w.clk.Advance(sinceStart)
+	res, body := w.withCopy(saved, pathMe, acceptJSON)
+	if res.StatusCode != http.StatusUnauthorized || !strings.Contains(body, `"error":"`+string(oidcclient.RefusalLoginRequired)+`"`) {
+		t.Fatalf("an API call with the saved copy after the interval = %d %s, want 401 login_required", res.StatusCode, body)
+	}
+	res, _ = w.withCopy(saved, pathHome, acceptHTML)
+	if loc := res.Header.Get("Location"); res.StatusCode != http.StatusFound || !strings.HasPrefix(loc, oidcclient.PathsUnder(oidcclient.DefaultRoutePrefix).Login) {
+		t.Fatalf("a page with the saved copy = %d Location %q, want a redirect to sign-in", res.StatusCode, loc)
+	}
+	if _, reasons := w.count(oidcclient.EventRefuse); len(reasons) == 0 || reasons[0] != oidcclient.ReasonServerRefused {
+		t.Fatalf("refusal reasons = %v, want %s first", reasons, oidcclient.ReasonServerRefused)
+	}
+
+	// Sam's own browser follows the redirect: the app sends him to the login
+	// server, which still knows him but asks the rule again and shows its
+	// no-access page. The app never gets a code.
+	res, page := w.open(b, pathHome)
+	if res.StatusCode != http.StatusForbidden || res.Request.URL.Host != loginHost || !strings.Contains(page, appName) {
+		t.Fatalf("Sam's browser ended on %d %s, want the login server's no-access page:\n%s", res.StatusCode, res.Request.URL, page)
+	}
+	if n, _ := w.count(oidcclient.EventRefresh); n != 0 {
+		t.Fatalf("%d refreshes succeeded after the revoke", n)
+	}
+}

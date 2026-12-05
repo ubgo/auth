@@ -1,0 +1,7 @@
+func (i *Issuer) Public() []authhttp.Public {
+	return []authhttp.Public{
+		{Pattern: http.MethodGet + " " + PathPrefix + pathAuthorize, Reason: "development stand-in provider: its account picker, shown before any session exists"},
+		{Pattern: http.MethodGet + " " + PathPrefix + pathApprove, Reason: "development stand-in provider: issues the code and redirects to the app's own callback"},
+		{Pattern: http.MethodPost + " " + PathPrefix + pathToken, Reason: "development stand-in provider: the server-to-server code exchange made by the oauth plugin itself"},
+	}
+}

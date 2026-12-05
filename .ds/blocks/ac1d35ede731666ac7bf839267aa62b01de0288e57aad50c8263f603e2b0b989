@@ -1,0 +1,42 @@
+func Gate(a *auth.Auth, public []Public, opts ...Option) (func(http.Handler) http.Handler, error) {
+	m, err := newPublicMatcher(public)
+	if err != nil {
+		return nil, err
+	}
+	cfg := newConfig(opts)
+	library := libraryPaths(a, cfg)
+	// refuse writes RequireUser's own refusal; the handler it wraps is
+	// never reached.
+	refuse := RequireUser(gateNoop)
+	return func(next http.Handler) http.Handler {
+		app := Middleware(a, opts...)(RequireUser(next))
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if m.public(r) {
+				next.ServeHTTP(w, r)
+				return
+			}
+			path := r.URL.Path
+			if cfg.lenientPaths && len(path) > 1 && strings.HasSuffix(path, "/") {
+				path = strings.TrimSuffix(path, "/")
+			}
+			if !library[path] {
+				app.ServeHTTP(w, r)
+				return
+			}
+			ctx := requestContext(a, r, cfg)
+			rr := r.WithContext(ctx)
+			if err := a.Peek(ctx); err != nil {
+				if auth.ErrorOf(err).Code == auth.ErrInternal.Code {
+					cfg.logger.Error("auth session lookup failed", "error", err)
+				}
+				cfg.writeError(w, r, err, auth.ErrorOf(err))
+				return
+			}
+			if _, ok := auth.CurrentUser(rr.Context()); !ok {
+				refuse.ServeHTTP(w, rr)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}, nil
+}

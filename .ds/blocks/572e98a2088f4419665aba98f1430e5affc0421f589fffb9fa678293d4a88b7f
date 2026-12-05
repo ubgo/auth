@@ -1,0 +1,14 @@
+func open(secret []byte, purpose, sealed string, now time.Time, v expiring) error {
+	payload, sig, ok := strings.Cut(sealed, sealSeparator)
+	if !ok || !hmac.Equal([]byte(sig), []byte(sign(secret, purpose, payload))) {
+		return errBadSeal
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(payload)
+	if err != nil || json.Unmarshal(raw, v) != nil {
+		return errBadSeal
+	}
+	if now.Unix() >= v.expiresAt() {
+		return errBadSeal
+	}
+	return nil
+}
