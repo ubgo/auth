@@ -1,0 +1,1 @@
+func (i *Issuer) Path() string { return i.path }

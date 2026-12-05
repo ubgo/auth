@@ -1,0 +1,6 @@
+func MountPrefix(prefix string) Option {
+	return func(p *Plugin) {
+		p.mountPrefix = prefix
+		p.mountPrefixSet = true
+	}
+}

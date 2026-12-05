@@ -178,7 +178,7 @@ curl -s -b bob.txt localhost:8081/auth/organization/list
 Accepting as someone who is already a member changes nothing: an invitation never promotes or demotes. Invitations expire after [a week](ds:block?id=defaultinvitettl-q2vrh7rg) (`organization.WithInviteTTL` changes it); `auth sweep` deletes expired unaccepted ones through the plugin's `Sweep`, together with the active-organization selections of expired sessions, and accepted ones stay as a record of who invited whom.
 
 <!-- ds:block id=plugin-sweep-3qf5nypp -->
-**Plugin.Sweep** · [`plugin/organization/organization.go:2785-2794`](../../plugin/organization/organization.go#L2785-L2794)
+**Plugin.Sweep** · [`plugin/organization/organization.go:2815-2824`](../../plugin/organization/organization.go#L2815-L2824)
 
 ```go
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
@@ -275,7 +275,7 @@ From Go: `org.SetRole(ctx, organization.SetRoleRequest{…})`, `org.RemoveMember
 `RequireRole` is middleware for the app's routes. It takes a function that finds the organization in the request (a path value, a header, a subdomain) and the least role allowed, and it must sit inside `authhttp.Middleware`. A stranger gets 404, a lower role 403:
 
 <!-- ds:block id=plugin-requirerole-nk7tdwhr -->
-**Plugin.RequireRole** · [`plugin/organization/organization.go:2803-2818`](../../plugin/organization/organization.go#L2803-L2818)
+**Plugin.RequireRole** · [`plugin/organization/organization.go:2833-2848`](../../plugin/organization/organization.go#L2833-L2848)
 
 ```go
 func (p *Plugin) RequireRole(orgID func(r *http.Request) string, role Role) func(http.Handler) http.Handler {
@@ -349,7 +349,7 @@ Everything of yours that belongs to a workspace references `auth_org.id`, the wa
 To bring one organization's membership into a composite user query, join with `UserJoin` and bind with `UserBindings`. The join is LEFT, so a non-member still comes back, with an empty role and a nil `JoinedAt`:
 
 <!-- ds:block id=userjoin-m9umxmfp -->
-**UserJoin** · [`plugin/organization/organization.go:2754-2763`](../../plugin/organization/organization.go#L2754-L2763)
+**UserJoin** · [`plugin/organization/organization.go:2784-2793`](../../plugin/organization/organization.go#L2784-L2793)
 
 ```go
 func UserJoin(orgID string) sqlb.Join {
@@ -366,7 +366,7 @@ func UserJoin(orgID string) sqlb.Join {
 <!-- /ds:block hash=5f6400 -->
 
 <!-- ds:block id=usermembership-2dd9ujgq -->
-**UserMembership** · [`plugin/organization/organization.go:2720-2734`](../../plugin/organization/organization.go#L2720-L2734)
+**UserMembership** · [`plugin/organization/organization.go:2750-2764`](../../plugin/organization/organization.go#L2750-L2764)
 
 ```go
 type UserMembership struct {
@@ -388,7 +388,7 @@ type UserMembership struct {
 <!-- /ds:block hash=7185a9 -->
 
 <!-- ds:block id=userbindings-dcvjmyv7 -->
-**UserBindings** · [`plugin/organization/organization.go:2773-2778`](../../plugin/organization/organization.go#L2773-L2778)
+**UserBindings** · [`plugin/organization/organization.go:2803-2808`](../../plugin/organization/organization.go#L2803-L2808)
 
 ```go
 func UserBindings(dst *UserMembership) []sqlb.Binding {
@@ -524,7 +524,7 @@ Check: `TestOrgTeams_TeamsRolesAndInvites` (the selection after create, and afte
 
 An invitation is `pending`, `accepted`, `rejected` or `canceled` (`organization.InviteStatusValues`). The invitee declines with `POST /auth/organization/reject-invitation {inviteId}`, matched through the same verified address as accept. A member with `invitation:cancel` (owner, admin) withdraws one with `POST /auth/organization/cancel-invitation {inviteId}`; a stranger, an unknown id and an invitation that is no longer pending all get `404 organization.invite_invalid`. `GET /auth/organization/list-invitations?orgId=` lists every invitation of the organization, newest first, with its status, inviter and team, for any member.
 
-To send a pending invitation again, invite the same address with `"resend": true`: the invitation keeps its id, role and team, gets a fresh expiry and a new mail, and no second invitation is created. With nothing pending, `resend` is an ordinary invite. To make a plain second invite fail instead of adding another pending invitation, turn on `organization.RefuseRepeatInvites()`; the second invite is then `409 organization.already_invited`.
+To send a pending invitation again, invite the same address with `"resend": true`: the invitation keeps its id, role and team, gets a fresh expiry and a new mail, and no second invitation is created. An invitation that expired unaccepted, and that the sweep has not deleted yet, is renewed the same way, so an admin's Resend on an expired row brings that row back rather than adding a second one beside it; renewed, it is live again and counts toward `InvitationLimit` (at the cap the resend is `organization.invitation_limit`). With nothing pending, `resend` is an ordinary invite. To make a plain second invite fail instead of adding another pending invitation, turn on `organization.RefuseRepeatInvites()`; the second invite is then `409 organization.already_invited`.
 
 An organization holds at most 100 pending invitations by default (`organization.InvitationLimit(n)`; `0` is no cap); one more is `409 organization.invitation_limit`. Inviting an existing member is allowed by default and accepting keeps their role; `organization.RejectExistingMembers()` refuses it with `409 organization.already_member`, and refuses `AddMember` of a member too.
 

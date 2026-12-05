@@ -1,0 +1,23 @@
+func (p *app) handler() (http.Handler, error) {
+	opts := []authhttp.Option{authhttp.Prefix(authPrefix)}
+	mux := http.NewServeMux()
+	mux.Handle(authPrefix+"/", authhttp.Handler(p.auth, opts...))
+	mux.Handle(p.dev.Path()+"/", p.dev)
+	mux.HandleFunc("GET "+routeMe, me)
+	public := append(p.dev.Public(),
+		authhttp.Public{Pattern: "GET " + authPrefix + "/oauth/{provider}/start", Reason: "sign-in start: a signed-out browser begins the flow"},
+		authhttp.Public{Pattern: "GET " + authPrefix + "/oauth/{provider}/callback", Reason: "the provider's redirect back to a not-yet-signed-in browser"},
+	)
+	gate, err := authhttp.Gate(p.auth, public, opts...)
+	if err != nil {
+		return nil, err
+	}
+	app := gate(mux)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == appPrefix || strings.HasPrefix(r.URL.Path, appPrefix+"/") {
+			app.ServeHTTP(w, r)
+			return
+		}
+		workspace(w, r)
+	}), nil
+}

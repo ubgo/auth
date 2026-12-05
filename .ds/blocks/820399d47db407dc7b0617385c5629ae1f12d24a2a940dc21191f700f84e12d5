@@ -1,0 +1,3 @@
+func PublishAhead(d time.Duration) RotatingOption {
+	return func(r *rotatingSigner) { r.ahead = d }
+}

@@ -1,0 +1,37 @@
+func New(cfg Config) (*Mailer, error) {
+	if cfg.Security == "" {
+		cfg.Security = StartTLS
+	}
+	if strings.TrimSpace(cfg.Host) == "" {
+		return nil, fmt.Errorf("%w: Host is required", ErrConfig)
+	}
+	from, err := mail.ParseAddress(cfg.From)
+	if err != nil {
+		return nil, fmt.Errorf("%w: From must be an address or \"Name <address>\": %w", ErrConfig, err)
+	}
+	if cfg.Port < 0 || cfg.Port > 65535 {
+		return nil, fmt.Errorf("%w: Port %d is out of range", ErrConfig, cfg.Port)
+	}
+	if cfg.Timeout < 0 {
+		return nil, fmt.Errorf("%w: Timeout must not be negative", ErrConfig)
+	}
+	switch cfg.Security {
+	case StartTLS, ImplicitTLS:
+	case None:
+		if !isLoopback(cfg.Host) {
+			return nil, fmt.Errorf("%w: Security None is allowed only to a loopback host, not %q: use StartTLS or ImplicitTLS", ErrConfig, cfg.Host)
+		}
+	default:
+		return nil, fmt.Errorf("%w: Security %q is none of starttls, tls, none", ErrConfig, cfg.Security)
+	}
+	if cfg.Port == 0 {
+		cfg.Port = map[Security]int{StartTLS: 587, ImplicitTLS: 465, None: 25}[cfg.Security]
+	}
+	if cfg.Timeout == 0 {
+		cfg.Timeout = DefaultTimeout
+	}
+	if cfg.LocalName == "" {
+		cfg.LocalName = "localhost"
+	}
+	return &Mailer{cfg: cfg, from: from, addr: net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port))}, nil
+}
