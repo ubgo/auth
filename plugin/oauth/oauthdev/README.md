@@ -35,11 +35,11 @@ mux.Handle(oauthdev.PathPrefix+"/", dev)
 
 | API | What it does |
 |---|---|
-| [`New(baseURL, opts...) (*Issuer, error)`](ds:block?id=oauthdev-new-4wk9nq3x) | Builds the stand-in for the app at `baseURL`, the origin given to `auth.WithBaseURL`. Refuses with `ErrNotDevelopment` unless `Development(true)` is among the options, with `ErrBaseURL` for a base URL that is not an http(s) origin, and with an error naming the option for a bad `Personas` list |
+| [`New(baseURL, opts...) (*Issuer, error)`](ds:block?id=oauthdev-new-4wk9nq3x) | Builds the stand-in for the app at `baseURL`, the origin given to `auth.WithBaseURL`. Refuses with `ErrNotDevelopment` unless `Development(true)` is among the options, with `ErrBaseURL` for a base URL that is not an http(s) origin, with an error naming the option for a bad `Personas` list, and with `ErrPath` for a bad `Mount` or `AuthPrefix` |
 | [`(*Issuer).Provider() oauth.Provider`](ds:block?id=oauthdev-provider-7nk2wq5x) | The provider for `oauth.WithProviders`, after the real ones so its button comes last. Named [`dev`](ds:block?id=oauthdev-names-6wq3nk8x), shown as "Dev sign-in" with `oauth.IconSSO`, and marked `"development": true` in the providers list |
-| `(*Issuer).ServeHTTP` | The stand-in's pages, to mount at `oauthdev.PathPrefix + "/"` (`/dev/oauth/`): `GET authorize` (the consent page; each button carries `data-persona="<key>"`), `GET approve` (issues a code that works once and redirects to the app's callback) and `POST token` (exchanges the code). Another method is 405, another page 404 |
-| `(*Issuer).RedirectURI() string` | The only redirect URI the stand-in accepts: `baseURL + "/auth/oauth/dev/callback"`. `authorize` and `approve` refuse any other, and any client id but the stand-in's own, with 400, so it cannot send a browser to another site |
-| [`(*Issuer).Public() []authhttp.Public`](ds:block?id=oauthdev-public-3wq8nk6x) | The three request shapes for `authhttp.Gate`'s public list, each with its reason |
+| `(*Issuer).ServeHTTP` | The stand-in's pages, to mount at [`(*Issuer).Path()`](ds:block?id=oauthdev-issuer-path-vxanww8f) `+ "/"` (`oauthdev.PathPrefix + "/"`, `/dev/oauth/`, unless `Mount` names another path): `GET authorize` (the consent page; each button carries `data-persona="<key>"`), `GET approve` (issues a code that works once and redirects to the app's callback) and `POST token` (exchanges the code). Another method is 405, another page 404 |
+| `(*Issuer).RedirectURI() string` | The only redirect URI the stand-in accepts: `baseURL + "/auth/oauth/dev/callback"` (the auth prefix is `AuthPrefix`'s when given). `authorize` and `approve` refuse any other, and any client id but the stand-in's own, with 400, so it cannot send a browser to another site |
+| [`(*Issuer).Public() []authhttp.Public`](ds:block?id=oauthdev-public-3wq8nk6x) | The three request shapes for `authhttp.Gate`'s public list, each with its reason, under `Path()` |
 | [`DefaultPersonas() []Persona`](ds:block?id=oauthdev-defaultpersonas-8wk2nq4x) | The people on the consent page unless `Personas` names others: alice, bob, carol and erin at `example.com`. A fresh slice each call |
 
 ## Options
@@ -49,6 +49,8 @@ mux.Handle(oauthdev.PathPrefix+"/", dev)
 | [`Development(on bool)`](ds:block?id=oauthdev-development-5nq8wk2x) | The app's statement of whether it runs in development. Required: `New` builds the stand-in only for `true` | none: `New` refuses without it |
 | [`Personas(list ...Persona)`](ds:block?id=oauthdev-personas-2wq7nk9x) | The people the consent page lists. [`Persona`](ds:block?id=oauthdev-persona-3nk8wq5x) is `{Key, Name, Email}`; `Key` is the rest of the account's subject and the `data-persona` value, so it must not change once accounts exist. An empty list, a persona without a key or an address, and a key used twice are refused | `DefaultPersonas()` |
 | [`BackendURL(u string)`](ds:block?id=oauthdev-backendurl-9kq3wn6x) | Where the app reaches its own server for the token exchange when that is not the base URL (an app behind a development proxy whose public name the server cannot resolve) | the base URL |
+| [`Mount(path string)`](ds:block?id=oauthdev-mount-nd7aegpp) | Where the stand-in's pages live, for an app whose top-level paths are not its own (`/-/dev/oauth`); the provider's URLs, `Public` and `ServeHTTP` follow it. A path that does not start with `/`, ends with one, or holds a query, fragment or space is refused (`ErrPath`) | `PathPrefix` (`/dev/oauth`) |
+| [`AuthPrefix(prefix string)`](ds:block?id=oauthdev-authprefix-fgygywpe) | Where the app mounts the oauth plugin's handler (the value of `authhttp.Prefix` and `oauth.MountPrefix`), so `RedirectURI` is `baseURL + prefix + "/oauth/dev/callback"`; refused like `Mount` | `oauth.DefaultMountPrefix` (`/auth`) |
 
 ## What to know
 
