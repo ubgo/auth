@@ -41,8 +41,9 @@ const (
 	// (/auth/oauth/dev/start), and the name its accounts are stored under.
 	// Deliberately not a real provider's name.
 	ProviderID = "dev"
-	// PathPrefix is where the stand-in's three pages live on the app:
-	// mount the Issuer at PathPrefix + "/".
+	// PathPrefix is where the stand-in's three pages live on the app
+	// unless Mount names another place: mount the Issuer at
+	// (*Issuer).Path() + "/", which is PathPrefix + "/" by default.
 	PathPrefix = "/dev/oauth"
 	// DisplayName is the stand-in's name on a sign-in button.
 	DisplayName = "Dev sign-in"
@@ -51,7 +52,7 @@ const (
 	SubjectPrefix = "dev|"
 )
 
-// The stand-in's own pages, relative to PathPrefix.
+// The stand-in's own pages, relative to its path (PathPrefix or Mount's).
 const (
 	pathAuthorize = "/authorize"
 	pathApprove   = "/approve"
@@ -95,8 +96,13 @@ func DefaultPersonas() []Persona {
 // tokens in memory; a restart forgets them, which only cancels sign-ins in
 // flight.
 type Issuer struct {
-	baseURL     string
-	backendURL  string
+	baseURL    string
+	backendURL string
+	// path is where the stand-in's pages live (Mount, else PathPrefix);
+	// authPrefix is where the app mounts the oauth plugin (AuthPrefix, else
+	// oauth.DefaultMountPrefix), for RedirectURI.
+	path        string
+	authPrefix  string
 	development bool
 	personas    []Persona
 	optErrs     []error
@@ -154,6 +160,39 @@ func BackendURL(u string) Option {
 	return func(i *Issuer) { i.backendURL = strings.TrimSuffix(strings.TrimSpace(u), "/") }
 }
 
+// Mount moves the stand-in's pages from PathPrefix to path: an app whose
+// top-level paths belong to someone else, such as one that keeps every page
+// of its own under "/-/", mounts them at "/-/dev/oauth". The provider's
+// authorize and token URLs, Public and ServeHTTP follow it; mount the Issuer
+// at Path() + "/". path must start with "/" and may not end with one or be
+// "/" alone; New refuses anything else with an error wrapping ErrPath.
+//
+//ds:def id=oauthdev-mount-nd7aegpp owner=@khanakia stability=stable
+func Mount(path string) Option { return func(i *Issuer) { i.path = path } }
+
+// AuthPrefix is where the app mounts the oauth plugin's handler (the value
+// it gives authhttp.Prefix and oauth.MountPrefix), when that is not
+// oauth.DefaultMountPrefix: the only redirect URI the stand-in accepts
+// (RedirectURI) is the base URL + prefix + "/oauth/dev/callback". New
+// refuses a prefix that is no path, as Mount does.
+//
+//ds:def id=oauthdev-authprefix-fgygywpe owner=@khanakia stability=stable
+func AuthPrefix(prefix string) Option { return func(i *Issuer) { i.authPrefix = prefix } }
+
+// ErrPath wraps New's refusal of a Mount path or an AuthPrefix that is not
+// a plain path starting with "/" and not ending with one.
+var ErrPath = errors.New("oauthdev: a path must start with \"/\" and not end with one, such as \"/dev/oauth\", with no query, fragment, space or control character")
+
+// checkPath is the rule of Mount and AuthPrefix, the same as
+// oauth.MountPrefix's.
+func checkPath(option, path string) error {
+	if !strings.HasPrefix(path, "/") || strings.HasSuffix(path, "/") || strings.ContainsAny(path, "?#") ||
+		strings.IndexFunc(path, func(r rune) bool { return r <= ' ' || r == 0x7f }) >= 0 {
+		return fmt.Errorf("%w: %s(%q)", ErrPath, option, path)
+	}
+	return nil
+}
+
 // ErrNotDevelopment is New's refusal to build the stand-in for an app that
 // has not said it runs in development: a provider that approves whoever
 // clicks must never exist anywhere else.
@@ -168,12 +207,14 @@ var ErrBaseURL = errors.New("oauthdev: the base URL must be the app's http(s) or
 // ProviderID.
 //
 // It refuses with ErrNotDevelopment unless Development(true) is among the
-// options, with ErrBaseURL for a base URL that is not an origin, and with an
-// error naming the option for a bad Personas list.
+// options, with ErrBaseURL for a base URL that is not an origin, with an
+// error naming the option for a bad Personas list, and with ErrPath for a
+// bad Mount or AuthPrefix.
 //
 //ds:def id=oauthdev-new-4wk9nq3x owner=@khanakia stability=stable
 func New(baseURL string, opts ...Option) (*Issuer, error) {
-	i := &Issuer{codes: map[string]Persona{}, tokens: map[string]Persona{}, personas: DefaultPersonas()}
+	i := &Issuer{codes: map[string]Persona{}, tokens: map[string]Persona{}, personas: DefaultPersonas(),
+		path: PathPrefix, authPrefix: oauth.DefaultMountPrefix}
 	for _, o := range opts {
 		if o != nil {
 			o(i)
@@ -183,6 +224,9 @@ func New(baseURL string, opts ...Option) (*Issuer, error) {
 		return nil, ErrNotDevelopment
 	}
 	if err := errors.Join(i.optErrs...); err != nil {
+		return nil, err
+	}
+	if err := errors.Join(checkPath("oauthdev.Mount", i.path), checkPath("oauthdev.AuthPrefix", i.authPrefix)); err != nil {
 		return nil, err
 	}
 	base := strings.TrimSuffix(strings.TrimSpace(baseURL), "/")
@@ -212,20 +256,27 @@ func (i *Issuer) Provider() oauth.Provider {
 		Development:  true,
 		ClientID:     client,
 		ClientSecret: client,
-		AuthURL:      i.baseURL + PathPrefix + pathAuthorize,
-		TokenURL:     i.backendURL + PathPrefix + pathToken,
+		AuthURL:      i.baseURL + i.path + pathAuthorize,
+		TokenURL:     i.backendURL + i.path + pathToken,
 		Scopes:       []string{"openid", "profile", "email"},
 		FetchProfile: i.profile,
 	}
 }
 
 // RedirectURI is the only redirect URI the stand-in accepts: the app's own
-// callback for ProviderID on the base URL. An app that moves its other
+// callback for ProviderID on the base URL, under oauth.DefaultMountPrefix or
+// AuthPrefix's prefix. An app that moves its other
 // providers' callbacks with oauth.CallbackOrigin keeps the stand-in on the
 // base URL: oauth.CallbackOrigin(origin, oauthdev.ProviderID).
 func (i *Issuer) RedirectURI() string {
-	return i.baseURL + oauth.DefaultMountPrefix + "/" + oauth.PluginName + "/" + ProviderID + "/callback"
+	return i.baseURL + i.authPrefix + "/" + oauth.PluginName + "/" + ProviderID + "/callback"
 }
+
+// Path is where the stand-in's pages live: PathPrefix, or Mount's path.
+// Mount the Issuer at Path() + "/".
+//
+//ds:def id=oauthdev-issuer-path-vxanww8f owner=@khanakia stability=stable
+func (i *Issuer) Path() string { return i.path }
 
 // Public are the stand-in's three request shapes for authhttp.Gate's public
 // list, each with its reason: the consent page and its approval are opened
@@ -235,9 +286,9 @@ func (i *Issuer) RedirectURI() string {
 //ds:def id=oauthdev-public-3wq8nk6x owner=@khanakia stability=stable
 func (i *Issuer) Public() []authhttp.Public {
 	return []authhttp.Public{
-		{Pattern: http.MethodGet + " " + PathPrefix + pathAuthorize, Reason: "development stand-in provider: its account picker, shown before any session exists"},
-		{Pattern: http.MethodGet + " " + PathPrefix + pathApprove, Reason: "development stand-in provider: issues the code and redirects to the app's own callback"},
-		{Pattern: http.MethodPost + " " + PathPrefix + pathToken, Reason: "development stand-in provider: the server-to-server code exchange made by the oauth plugin itself"},
+		{Pattern: http.MethodGet + " " + i.path + pathAuthorize, Reason: "development stand-in provider: its account picker, shown before any session exists"},
+		{Pattern: http.MethodGet + " " + i.path + pathApprove, Reason: "development stand-in provider: issues the code and redirects to the app's own callback"},
+		{Pattern: http.MethodPost + " " + i.path + pathToken, Reason: "development stand-in provider: the server-to-server code exchange made by the oauth plugin itself"},
 	}
 }
 
@@ -284,14 +335,14 @@ type consentData struct {
 	Personas    []Persona
 }
 
-// ServeHTTP serves the stand-in's pages under PathPrefix: GET authorize (the
+// ServeHTTP serves the stand-in's pages under Path(): GET authorize (the
 // account picker), GET approve (issues a code that works once and redirects
 // to the app's callback) and POST token (exchanges a code once). Anything
 // else is 404, a wrong method 405. authorize and approve refuse any client
 // id but the stand-in's own and any redirect URI but RedirectURI, so the
 // stand-in cannot send a browser to another site.
 func (i *Issuer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	page, under := strings.CutPrefix(r.URL.Path, PathPrefix)
+	page, under := strings.CutPrefix(r.URL.Path, i.path)
 	want := map[string]string{pathAuthorize: http.MethodGet, pathApprove: http.MethodGet, pathToken: http.MethodPost}[page]
 	if !under || want == "" {
 		http.NotFound(w, r)
