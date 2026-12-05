@@ -1,0 +1,12 @@
+func (p *Plugin) FormerSlugOwner(ctx context.Context, slug string) (orgID string, ok bool, err error) {
+	if p.core == nil {
+		return "", false, auth.ErrOperationNotWired
+	}
+	if !p.formerSlugs {
+		return "", false, ErrFormerSlugsOff
+	}
+	if slug = normalizeSlug(slug); slug == "" {
+		return "", false, nil
+	}
+	return p.formerSlugOwner(ctx, slug)
+}

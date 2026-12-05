@@ -1,0 +1,3 @@
+func (a *app) resourceRule() oauthprovider.Option {
+	return oauthprovider.AccessRule(oauthprovider.ResourceAllowList(a.allowList))
+}

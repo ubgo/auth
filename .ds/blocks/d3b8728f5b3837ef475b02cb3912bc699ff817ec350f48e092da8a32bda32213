@@ -1,0 +1,23 @@
+func TestOIDCApp_AllowedUserStaysSignedIn(t *testing.T) {
+	w := newWorld(t)
+	b := w.newBrowser()
+	w.signIn(b)
+	before := w.savedCopy(b)[0].Value
+	for i := 1; i <= 3; i++ {
+		w.clk.Advance(sinceStart)
+		if res, body := w.do(b.Client, appURL+pathMe, acceptJSON, nil); res.StatusCode != http.StatusOK {
+			t.Fatalf("re-check %d: /api/me = %d %s", i, res.StatusCode, body)
+		}
+		if n, _ := w.count(oidcclient.EventRefresh); n != i {
+			t.Fatalf("after re-check %d: %d refreshes", i, n)
+		}
+		now := w.savedCopy(b)[0].Value
+		if now == before {
+			t.Fatalf("re-check %d did not save the rotated tokens into a new cookie", i)
+		}
+		before = now
+	}
+	if n, _ := w.count(oidcclient.EventRefuse); n != 0 {
+		t.Fatalf("%d refusals for a person still on the list", n)
+	}
+}

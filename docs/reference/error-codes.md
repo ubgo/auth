@@ -295,6 +295,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `organization.role_not_found` | 404 | This role does not exist. | organization |
 | `organization.role_taken` | 409 | A role with this name already exists. | organization |
 | `organization.roles_limit` | 409 | This organization has reached its number of roles. | organization |
+| `organization.slug_reserved` | 409 | This address is reserved. | organization |
 | `organization.slug_taken` | 409 | This address is already in use. | organization |
 | `organization.team_members_limit` | 409 | This team is full. | organization |
 | `organization.team_name_required` | 400 | Give the team a name. | organization |

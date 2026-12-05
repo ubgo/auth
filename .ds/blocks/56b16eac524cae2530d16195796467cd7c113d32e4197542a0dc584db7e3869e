@@ -1,0 +1,4 @@
+type OperationServer interface {
+	auth.Plugin
+	ServeOperation(id auth.EndpointID, opts ...Option) http.Handler
+}

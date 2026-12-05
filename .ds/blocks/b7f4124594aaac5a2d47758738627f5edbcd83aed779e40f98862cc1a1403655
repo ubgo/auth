@@ -1,0 +1,9 @@
+func (p *Plugin) ServeOperation(id auth.EndpointID, opts ...authhttp.Option) http.Handler {
+	switch id {
+	case EndpointCode:
+		return p.CodeHandler(opts...)
+	case EndpointToken:
+		return p.TokenHandler(opts...)
+	}
+	return nil
+}

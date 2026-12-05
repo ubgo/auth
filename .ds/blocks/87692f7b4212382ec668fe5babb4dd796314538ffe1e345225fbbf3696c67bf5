@@ -1,0 +1,4 @@
+var allowLists = map[string]oauthprovider.AllowList{
+	"wiki": {Domains: []string{"example.com"}},
+	"ops":  {Emails: []string{"alice@example.com"}},
+}

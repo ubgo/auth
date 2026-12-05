@@ -1,0 +1,20 @@
+export function sdkPassword(sdk: IdentitySdk): KnownPlugins["password"] {
+  return {
+    async signIn(input): Promise<AuthResult<PasswordSignInResult>> {
+      try {
+        const user = await sdk.signIn(input.identifier, input.password)
+        return { data: { user: { id: user.uid, name: user.displayName, image: "" }, verificationRequired: false, secondFactorRequired: false }, error: null }
+      } catch (cause) {
+        if (cause instanceof IdentitySdkError && cause.code === "network") return fail("client.network_error", "The request did not reach the server.", 0)
+        // Wrong password and unknown account answer alike, so the form does not tell which emails have accounts.
+        return fail("password.invalid_credentials", "Wrong email or password.", 401)
+      }
+    },
+    signUp: () => unsupported("password.signUp"),
+    change: () => unsupported("password.change"),
+    forgot: () => unsupported("password.forgot"),
+    reauthenticate: () => unsupported("password.reauthenticate"),
+    reset: () => unsupported("password.reset"),
+    verify: () => unsupported("password.verify"),
+  }
+}

@@ -1,0 +1,37 @@
+func TestOIDCApp_ClosingTheBrowserKeepsTheSession(t *testing.T) {
+	w := newWorld(t)
+	b := w.newBrowser()
+	w.signIn(b)
+
+	var kept []*http.Cookie
+	for _, c := range b.fromCallback {
+		if c.Value == "" {
+			continue // a deleted cookie, such as the spent sign-in flow cookie
+		}
+		if c.Name != oidcclient.DefaultCookieName {
+			t.Fatalf("the callback set %q, want only %s", c.Name, oidcclient.DefaultCookieName)
+		}
+		if want := int(oidcclient.DefaultIdleLifetime / time.Second); c.Expires.IsZero() || c.MaxAge < want-60 || c.MaxAge > want {
+			t.Fatalf("session cookie Expires %v Max-Age %d: a browser would drop it on close; want about %d seconds", c.Expires, c.MaxAge, want)
+		}
+		if !c.Secure || !c.HttpOnly {
+			t.Fatalf("session cookie Secure=%v HttpOnly=%v", c.Secure, c.HttpOnly)
+		}
+		kept = append(kept, c)
+	}
+	if len(kept) == 0 {
+		t.Fatal("the callback set no session cookie")
+	}
+
+	// The browser restarts: only the cookies with an expiry survive, in a
+	// new process. Two days pass.
+	w.clk.Advance(48 * time.Hour)
+	reopened := w.newBrowser(kept...)
+	res, page := w.open(reopened, pathHome)
+	if res.StatusCode != http.StatusOK || res.Request.URL.Host != appHost || !strings.Contains(page, "Signed in as Sam") {
+		t.Fatalf("two days after a restart the console answered %d %s:\n%s", res.StatusCode, res.Request.URL, page)
+	}
+	if n, _ := w.count(oidcclient.EventRefresh); n != 1 {
+		t.Fatalf("refreshes = %d, want the one re-check of a two-day-old yes", n)
+	}
+}

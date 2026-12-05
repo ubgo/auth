@@ -1,0 +1,9 @@
+func enableSignOut(ctx context.Context, op *oauthprovider.Plugin, name, uri string) (oauthprovider.Client, error) {
+	c, err := clientByName(ctx, op, name)
+	if err != nil {
+		return oauthprovider.Client{}, err
+	}
+	uris := append(slices.Clone(c.PostLogoutRedirectURIs), uri)
+	on := true
+	return op.PatchClient(ctx, c.ClientID, oauthprovider.ClientPatch{PostLogoutRedirectURIs: &uris, EnableEndSession: &on})
+}

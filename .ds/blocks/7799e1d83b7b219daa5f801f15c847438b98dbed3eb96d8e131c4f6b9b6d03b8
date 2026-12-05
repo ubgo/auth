@@ -1,0 +1,28 @@
+func (p *Plugin) RecordRequest(ctx context.Context, e Event) error {
+	if err := p.core.Resolve(ctx); err != nil {
+		return err
+	}
+	if u, ok := auth.CurrentUser(ctx); ok && e.ActorID == "" {
+		e.ActorID = u.ID
+	}
+	if s, ok := auth.CurrentSession(ctx); ok {
+		if e.SessionID == "" {
+			e.SessionID = s.ID
+		}
+		if e.ImpersonatorID == "" && s.ImpersonatedBy != nil {
+			e.ImpersonatorID = *s.ImpersonatedBy
+		}
+	}
+	if c, ok := auth.RequestClient(ctx); ok {
+		if e.IP == "" && p.core.TracksIP() {
+			e.IP = c.IP
+		}
+		if e.UserAgent == "" {
+			e.UserAgent = auth.TruncateRunes(c.UserAgent, maxUserAgentLength)
+		}
+	}
+	if e.Transport == "" {
+		e.Transport = auth.RequestTransport(ctx)
+	}
+	return p.Record(ctx, e)
+}

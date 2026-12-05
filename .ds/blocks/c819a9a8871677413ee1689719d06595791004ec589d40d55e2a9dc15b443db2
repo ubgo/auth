@@ -1,0 +1,1 @@
+func KeepFormerSlugs() Option { return func(p *Plugin) { p.formerSlugs = true } }

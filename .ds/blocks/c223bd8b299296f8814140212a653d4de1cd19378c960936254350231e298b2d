@@ -1,0 +1,8 @@
+func Templates(fsys fs.FS) Option {
+	return func(c *config) {
+		if c.optErrs.RefuseNil("social.Templates", fsys) {
+			return
+		}
+		c.templates = fsys
+	}
+}

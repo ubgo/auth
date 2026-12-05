@@ -1,0 +1,19 @@
+func configFromEnv(getenv func(string) string, readFile func(string) ([]byte, error)) (oidcclient.Config, error) {
+	secret, err := readFile(cmp.Or(getenv(envClientSecretFile), defaultSecretFile))
+	if err != nil {
+		return oidcclient.Config{}, fmt.Errorf("client secret: %w", err)
+	}
+	cfg := oidcclient.Config{
+		Issuer:        getenv(envIssuer),
+		ClientID:      getenv(envClientID),
+		ClientSecret:  oidcclient.Secret(strings.TrimSpace(string(secret))),
+		AppURL:        getenv(envAppURL),
+		SessionSecret: oidcclient.Secret(getenv(envSessionSecret)),
+	}
+	for _, env := range []string{envIssuer, envClientID, envAppURL, envSessionSecret} {
+		if getenv(env) == "" {
+			return oidcclient.Config{}, fmt.Errorf("%w: %s", errMissingEnv, env)
+		}
+	}
+	return cfg, nil
+}

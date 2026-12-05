@@ -1,0 +1,59 @@
+func TestOAuthProvider_ResourceJWTAccessTokens(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		o := newOPEnv(t, e, oauthprovider.Scopes("openid", "profile", "email", "offline_access", "api:read", "other:read"),
+			oauthprovider.ProtectedResource(opResource, "api:read"), oauthprovider.ProtectedResource("https://other.example.com/x", "other:read"),
+			oauthprovider.RegistrationDefaultResources(opResource, "https://other.example.com/x"))
+		reg := o.client(t, oauthprovider.ClientSpec{SkipConsent: true, ClientCredentialsScopes: []string{"api:read"}, ClientMetadata: oauthprovider.ClientMetadata{GrantTypes: []string{"authorization_code", "refresh_token", "client_credentials"}}})
+		in := authzReq(reg.ClientID)
+		in.Scope, in.Resource = "openid offline_access api:read", opResource
+		code := o.code(t, in)
+		// A different resource at the exchange is refused, and leaves the code.
+		bad := exchange(reg, code, opVerifier)
+		bad.Resource = "https://other.example.com/x"
+		if _, err := o.op.Token(anon(o.a), bad); !errors.Is(err, oauthprovider.ErrInvalidTarget) {
+			t.Fatalf("other resource at exchange: %v", err)
+		}
+		tok := must[oauthprovider.TokenResponse](t)(o.op.Token(anon(o.a), exchange(reg, code, opVerifier)))
+		v := jwt.Verifier{Keys: jwt.KeysFromJWKS(o.jw.PublicKeys()), Issuer: testBaseURL, Audience: opResource, Now: e.clock.Now, Types: []string{oauthprovider.AccessTokenType}}
+		claims, err := v.Verify(tok.AccessToken)
+		if err != nil || claims.Subject != o.user.ID || string(claims.Extra["client_id"]) != `"`+reg.ClientID+`"` || string(claims.Extra["scope"]) != `"openid offline_access api:read"` {
+			t.Fatalf("JWT access token = %+v %v", claims, err)
+		}
+		at := must[oauthprovider.AccessToken](t)(o.op.VerifyAccessToken(context.Background(), tok.AccessToken))
+		if at.Resource != opResource {
+			t.Fatalf("verified = %+v", at)
+		}
+		intro := must[oauthprovider.Introspection](t)(o.op.Introspect(anon(o.a), oauthprovider.IntrospectRequest{Token: tok.AccessToken, ClientID: reg.ClientID, ClientSecret: reg.Secret, ClientAuthMethod: oauthprovider.AuthMethodBasic}))
+		if !intro.Active || intro.Audience != opResource {
+			t.Fatalf("introspection = %+v", intro)
+		}
+		// at_hash: the left half of SHA-512 (EdDSA) of the access token.
+		idt := must[jwt.Verified](t)(jwt.Verifier{Keys: jwt.KeysFromJWKS(o.jw.PublicKeys()), Issuer: testBaseURL, Audience: reg.ClientID, Now: e.clock.Now}.Verify(tok.IDToken))
+		sum := sha512.Sum512([]byte(tok.AccessToken))
+		if string(idt.Extra["at_hash"]) != `"`+base64.RawURLEncoding.EncodeToString(sum[:32])+`"` {
+			t.Fatalf("at_hash = %s", idt.Extra["at_hash"])
+		}
+		// The refreshed token stays bound to the resource.
+		ref := must[oauthprovider.TokenResponse](t)(o.op.Token(anon(o.a), oauthprovider.TokenRequest{GrantType: "refresh_token", RefreshToken: tok.RefreshToken, ClientID: reg.ClientID, ClientSecret: reg.Secret, ClientAuthMethod: oauthprovider.AuthMethodBasic}))
+		if _, err := v.Verify(ref.AccessToken); err != nil {
+			t.Fatalf("refreshed token lost its audience: %v", err)
+		}
+		// A revoked JWT access token stops at verification, signature or not.
+		if err := o.op.Revoke(anon(o.a), oauthprovider.RevokeRequest{Token: ref.AccessToken, ClientID: reg.ClientID, ClientSecret: reg.Secret, ClientAuthMethod: oauthprovider.AuthMethodBasic}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := o.op.VerifyAccessToken(context.Background(), ref.AccessToken); !errors.Is(err, oauthprovider.ErrInvalidToken) {
+			t.Fatalf("revoked JWT access token: %v", err)
+		}
+		// Unknown resource, and a scope the resource did not declare.
+		in.Resource = "https://unknown.example.com"
+		if _, err := o.op.Authorize(request(o.a, o.token), in); !errors.Is(err, oauthprovider.ErrInvalidTarget) {
+			t.Fatalf("unknown resource: %v", err)
+		}
+		// client_credentials for a resource: the subject is the client.
+		cc := must[oauthprovider.TokenResponse](t)(o.op.Token(anon(o.a), oauthprovider.TokenRequest{GrantType: "client_credentials", Scope: "api:read", Resource: opResource, ClientID: reg.ClientID, ClientSecret: reg.Secret, ClientAuthMethod: oauthprovider.AuthMethodBasic}))
+		if c, err := v.Verify(cc.AccessToken); err != nil || c.Subject != reg.ClientID {
+			t.Fatalf("client credentials JWT = %+v %v", c, err)
+		}
+	})
+}

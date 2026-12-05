@@ -1,0 +1,12 @@
+func (s Settings) RouteID() string {
+	switch s.Kind {
+	case KindGoogle:
+		return googleName
+	case KindOIDC:
+		if s.ID == "" {
+			return DefaultOIDCID
+		}
+		return s.ID
+	}
+	return ""
+}

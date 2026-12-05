@@ -1,0 +1,42 @@
+func (p *Plugin) authenticateClient(ctx context.Context, cred ClientCredentials, audience string) (clientRow, error) {
+	r, err := p.resolveClient(ctx, cred.ID)
+	if err != nil && !errors.Is(err, ErrClientNotFound) {
+		return r, err
+	}
+	stored := p.hashSecret(SecretClient, dummySecret)
+	if err == nil && r.secretHash != nil {
+		stored = r.secretHash
+	}
+	given := p.hashSecret(SecretClient, cred.Secret)
+	match := subtle.ConstantTimeCompare(given, stored) == 1
+	if err == nil && r.disabledAt == nil {
+		if m, ok := p.authMethod(r.c.AuthMethod); ok {
+			return p.authenticateExtension(ctx, m, r, cred)
+		}
+	}
+	switch {
+	case err != nil, r.disabledAt != nil:
+		return clientRow{}, ErrInvalidClient
+	case cred.AssertionType != "":
+		// An extension's assertion presented for a client registered with
+		// another method.
+		return clientRow{}, ErrInvalidClient
+	case r.c.AuthMethod == AuthMethodNone:
+		if cred.Secret != "" || cred.Assertion != "" || (cred.Method != AuthMethodNone && cred.Method != "") {
+			return clientRow{}, ErrInvalidClient
+		}
+	case r.c.AuthMethod == AuthMethodPrivateKeyJWT:
+		if cred.Method != AuthMethodPrivateKeyJWT || cred.Secret != "" {
+			return clientRow{}, ErrInvalidClient
+		}
+		if err := p.verifyAssertion(ctx, r, cred.Assertion, audience); err != nil {
+			return clientRow{}, err
+		}
+	case cred.Method != r.c.AuthMethod || !match:
+		return clientRow{}, ErrInvalidClient
+	case r.secretExpires != nil && !p.core.Now().Before(*r.secretExpires):
+		// An expired secret authenticates nothing, as an unknown one.
+		return clientRow{}, ErrInvalidClient
+	}
+	return r, nil
+}

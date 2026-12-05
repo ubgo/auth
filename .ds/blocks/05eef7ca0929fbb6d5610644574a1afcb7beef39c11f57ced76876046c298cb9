@@ -1,0 +1,60 @@
+func TestOAuthProvider_IDGeneratorFailures(t *testing.T) {
+	errIDs := errors.New("id service down")
+	const grantType = "urn:example:grant"
+	for _, prefix := range []string{"oac", "oacn", "oaco", "oat", "oaf"} {
+		t.Run(prefix, func(t *testing.T) {
+			eachEngine(t, func(t *testing.T, e *env) {
+				var failOn string
+				gen := func(p string) (string, error) {
+					if p == failOn {
+						return "", errIDs
+					}
+					return auth.NewID(p)
+				}
+				grant := oauthprovider.ExtensionGrant{Type: grantType, Handle: func(context.Context, oauthprovider.Client, oauthprovider.TokenRequest) (oauthprovider.GrantDecision, error) {
+					return oauthprovider.GrantDecision{Scopes: []string{"api:read"}}, nil
+				}}
+				o := newOPEnvWith(t, e, []auth.Option{auth.WithIDs(gen), auth.WithSecret([]byte(strings.Repeat("s", auth.MinSecretSize)))},
+					oauthprovider.Scopes("openid", "profile", "email", "offline_access", "api:read"), oauthprovider.WithGrant(grant))
+				reg := o.client(t, oauthprovider.ClientSpec{ClientCredentialsScopes: []string{"api:read"}, ClientMetadata: oauthprovider.ClientMetadata{GrantTypes: []string{"authorization_code", "refresh_token", "client_credentials", grantType}}})
+				var code string
+				if prefix == "oat" || prefix == "oaf" {
+					code = o.code(t, authzReq(reg.ClientID))
+				}
+				failOn = prefix
+				var err error
+				switch prefix {
+				case "oac":
+					_, err = o.op.CreateClient(context.Background(), oauthprovider.ClientSpec{ClientMetadata: oauthprovider.ClientMetadata{Name: "x", RedirectURIs: []string{opRedirect}}})
+				case "oacn":
+					res := must[oauthprovider.AuthorizeResult](t)(o.op.Authorize(request(o.a, o.token), authzReq(reg.ClientID)))
+					_, err = o.op.Consent(request(o.a, o.token), oauthprovider.ConsentRequest{Query: must[*url.URL](t)(url.Parse(res.RedirectTo)).RawQuery, Accept: true})
+				case "oaco":
+					failOn = ""
+					res := must[oauthprovider.AuthorizeResult](t)(o.op.Authorize(request(o.a, o.token), authzReq(reg.ClientID)))
+					failOn = prefix
+					_, err = o.op.Consent(request(o.a, o.token), oauthprovider.ConsentRequest{Query: must[*url.URL](t)(url.Parse(res.RedirectTo)).RawQuery, Accept: true})
+				case "oat":
+					_, err = o.op.Token(anon(o.a), exchange(reg, code, opVerifier))
+				case "oaf":
+					cred := func(in oauthprovider.TokenRequest) oauthprovider.TokenRequest {
+						in.ClientID, in.ClientSecret, in.ClientAuthMethod = reg.ClientID, reg.Secret, oauthprovider.AuthMethodBasic
+						return in
+					}
+					if _, err := o.op.Token(anon(o.a), cred(oauthprovider.TokenRequest{GrantType: grantType})); !errors.Is(err, errIDs) {
+						t.Fatalf("extension grant: %v", err)
+					}
+					_, err = o.op.Token(anon(o.a), cred(oauthprovider.TokenRequest{GrantType: "client_credentials"}))
+				}
+				if !errors.Is(err, errIDs) {
+					t.Fatalf("%s: %v", prefix, err)
+				}
+				failOn = ""
+				// The code was not spent by the failed exchange.
+				if code != "" && prefix == "oat" {
+					must[oauthprovider.TokenResponse](t)(o.op.Token(anon(o.a), exchange(reg, code, opVerifier)))
+				}
+			})
+		})
+	}
+}

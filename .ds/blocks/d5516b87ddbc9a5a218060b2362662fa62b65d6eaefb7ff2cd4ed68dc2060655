@@ -1,0 +1,20 @@
+func (a *App) startLogin(w http.ResponseWriter, r *http.Request) {
+	st := loginState{State: random(), Verifier: random(), Nonce: random(), Expires: a.cfg.Now().Add(loginTTL).Unix()}
+	sealed, err := seal(a.cfg.SessionSecret, purposeLogin, st)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	setCookie(w, cookieLogin, sealed, loginTTL, a.secure())
+	q := url.Values{
+		"response_type":         {responseTypeCode},
+		"client_id":             {a.cfg.ClientID},
+		"redirect_uri":          {a.redirectURI()},
+		"scope":                 {scopeOpenIDEmail},
+		"state":                 {st.State},
+		"nonce":                 {st.Nonce},
+		"code_challenge":        {challenge(st.Verifier)},
+		"code_challenge_method": {challengeMethodS256},
+	}
+	http.Redirect(w, r, a.meta.AuthorizationEndpoint+"?"+q.Encode(), http.StatusFound)
+}

@@ -1,0 +1,14 @@
+const (
+	// ProviderID is the stand-in's provider name and route segment
+	// (/auth/oauth/dev/start), and the name its accounts are stored under.
+	// Deliberately not a real provider's name.
+	ProviderID = "dev"
+	// PathPrefix is where the stand-in's three pages live on the app:
+	// mount the Issuer at PathPrefix + "/".
+	PathPrefix = "/dev/oauth"
+	// DisplayName is the stand-in's name on a sign-in button.
+	DisplayName = "Dev sign-in"
+	// SubjectPrefix starts every subject the stand-in issues: a persona's
+	// account is stored as SubjectPrefix + its Key.
+	SubjectPrefix = "dev|"
+)

@@ -521,6 +521,7 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `organization.not_member` | 404 | Not found. |
 | `organization.forbidden` | 403 | Your role does not allow this. |
 | `organization.slug_taken` | 409 | This address is already in use. |
+| `organization.slug_reserved` | 409 | This address is reserved. |
 | `organization.bad_slug` | 400 | Use lowercase letters, digits and dashes. |
 | `organization.name_required` | 400 | Give the organization a name. |
 | `organization.bad_role` | 400 | This role does not exist. |

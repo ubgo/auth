@@ -1,0 +1,1 @@
+func UsersNeedMembership() Option { return func(p *Plugin) { p.usersNeedMembership = true } }

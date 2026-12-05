@@ -1,0 +1,21 @@
+func Personas(list ...Persona) Option {
+	return func(i *Issuer) {
+		if len(list) == 0 {
+			i.optErrs = append(i.optErrs, errors.New("oauthdev.Personas: no persona given"))
+			return
+		}
+		seen := map[string]bool{}
+		for _, p := range list {
+			if p.Key == "" || p.Email == "" {
+				i.optErrs = append(i.optErrs, errors.New("oauthdev.Personas: a persona needs a Key and an Email"))
+				return
+			}
+			if seen[p.Key] {
+				i.optErrs = append(i.optErrs, fmt.Errorf("oauthdev.Personas: the key %q is used twice", p.Key))
+				return
+			}
+			seen[p.Key] = true
+		}
+		i.personas = append([]Persona(nil), list...)
+	}
+}

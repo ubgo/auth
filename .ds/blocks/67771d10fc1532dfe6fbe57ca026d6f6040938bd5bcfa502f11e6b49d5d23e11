@@ -1,0 +1,8 @@
+func DefaultPersonas() []Persona {
+	return []Persona{
+		{Key: "alice", Name: "Alice Example", Email: "alice@example.com"},
+		{Key: "bob", Name: "Bob Example", Email: "bob@example.com"},
+		{Key: "carol", Name: "Carol Example", Email: "carol@example.com"},
+		{Key: "erin", Name: "Erin Example", Email: "erin@example.com"},
+	}
+}

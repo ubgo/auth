@@ -1,0 +1,8 @@
+func RenderPage(fn PageRenderer) Option {
+	return func(p *Plugin) {
+		if p.optErrs.RefuseNil("oauthprovider.RenderPage", fn) {
+			return
+		}
+		p.renderPage = fn
+	}
+}

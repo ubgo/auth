@@ -1,0 +1,1 @@
+	ErrNeedsMail                = errors.New("email: NoMail sends no mail, so it cannot be combined with an option that does")

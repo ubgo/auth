@@ -1,0 +1,66 @@
+func TestOAuthProvider_AccessRuleBrowserSteps(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		l := newLists()
+		x := newAccessEnv(t, e, oauthprovider.AccessRule(l.rule()), oauthprovider.NoAccessPage(acmeNoAccess))
+		reg := x.register(t)
+		ctx := request(x.a, x.token)
+
+		// Allowed: the consent page, after a decision at authorize for docs
+		// with the scopes as they will be granted.
+		path, cq := pageOf(t, must[oauthprovider.AuthorizeResult](t)(x.op.Authorize(ctx, authzFor(reg, acmeDocs))))
+		req, ok := l.last(oauthprovider.AccessStageAuthorize)
+		if path != "/consent" || !ok || !slices.Equal(identifiers(req), []string{acmeDocs}) || req.User.User.ID != x.user.ID || req.Client.ClientID != reg.ClientID ||
+			!slices.Equal(req.Scopes, strings.Fields(acmeScopes)) || !slices.Contains(req.User.VerifiedEmails, alice) {
+			t.Fatalf("authorize for docs: %s, %+v", path, req)
+		}
+		// Refused: the no-access page.
+		if path, _ := pageOf(t, must[oauthprovider.AuthorizeResult](t)(x.op.Authorize(ctx, authzFor(reg, acmeBilling)))); path != acmeNoAccess {
+			t.Fatalf("authorize for billing: %s", path)
+		}
+		// Refused for one of two: the whole request, never a narrowed one.
+		path, nq := pageOf(t, must[oauthprovider.AuthorizeResult](t)(x.op.Authorize(ctx, authzFor(reg, acmeDocs, acmeBilling))))
+		if req, _ := l.last(oauthprovider.AccessStageAuthorize); path != acmeNoAccess || !slices.Equal(identifiers(req), []string{acmeDocs, acmeBilling}) {
+			t.Fatalf("authorize for docs and billing: %s, %v", path, identifiers(req))
+		}
+		// No resource: the rule sees none (the provider applies no
+		// default) and ResourceAllowList leaves it to the audience check.
+		if path, _ := pageOf(t, must[oauthprovider.AuthorizeResult](t)(x.op.Authorize(ctx, authzFor(reg)))); path != "/consent" {
+			t.Fatalf("authorize for no resource: %s", path)
+		}
+		if req, _ := l.last(oauthprovider.AccessStageAuthorize); len(req.Resources) != 0 {
+			t.Fatalf("no resource asked, the rule saw %v", identifiers(req))
+		}
+
+		// Continue with the refused query: refused again, as continue.
+		if r, err := x.op.Continue(ctx, oauthprovider.ContinueRequest{Query: nq, PostLogin: true}); err != nil || !strings.HasPrefix(r.RedirectTo, acmeNoAccess+"?") {
+			t.Fatalf("continue while refused = %+v, %v", r, err)
+		}
+		if req, ok := l.last(oauthprovider.AccessStageContinue); !ok || !slices.Equal(identifiers(req), []string{acmeDocs, acmeBilling}) {
+			t.Fatalf("continue decision = %+v", req)
+		}
+		// Once billing lets Alice in, the same query continues to consent.
+		l.set(acmeBilling, alice)
+		if r, err := x.op.Continue(ctx, oauthprovider.ContinueRequest{Query: nq, PostLogin: true}); err != nil || strings.HasPrefix(r.RedirectTo, acmeNoAccess) {
+			t.Fatalf("continue once allowed = %+v, %v", r, err)
+		}
+		l.set(acmeBilling, bobAddress)
+
+		// Consent: the page's answer after docs dropped her issues no code.
+		l.set(acmeDocs, bobAddress)
+		if r, err := x.op.Consent(ctx, oauthprovider.ConsentRequest{Query: cq, Accept: true}); err != nil || !strings.HasPrefix(r.RedirectTo, acmeNoAccess+"?") {
+			t.Fatalf("consent after removal = %+v, %v", r, err)
+		}
+		if req, ok := l.last(oauthprovider.AccessStageConsent); !ok || !slices.Equal(identifiers(req), []string{acmeDocs}) {
+			t.Fatalf("consent decision = %+v", req)
+		}
+		l.set(acmeDocs, alice, bobAddress)
+		// Allowed, the code is issued with the scopes the person granted.
+		res := must[oauthprovider.AuthorizeResult](t)(x.op.Consent(ctx, oauthprovider.ConsentRequest{Query: cq, Accept: true, Scope: "openid " + acmeScope}))
+		if !strings.Contains(res.RedirectTo, "code=") {
+			t.Fatalf("consent while allowed = %s", res.RedirectTo)
+		}
+		if req, ok := l.last(oauthprovider.AccessStageCodeIssue); !ok || !slices.Equal(req.Scopes, []string{"openid", acmeScope}) || !slices.Equal(identifiers(req), []string{acmeDocs}) {
+			t.Fatalf("code issue decision = %+v", req)
+		}
+	})
+}

@@ -1,0 +1,6 @@
+func newAuth(db *sql.DB) (*auth.Auth, *apikey.Plugin, error) {
+	ak := apikey.New(apikey.Scopes(scopeReportsWrite))
+	a, err := auth.New(auth.WithDB(db, sqlb.SQLiteDialect{}), auth.WithBaseURL(baseURL),
+		auth.WithPlugins(email.New(email.Login(), email.NoMail()), password.New(password.WithoutRecovery()), ak))
+	return a, ak, err
+}

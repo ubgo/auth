@@ -1,0 +1,31 @@
+func TestOAuthProvider_ClientAccessSeesWholeClient(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		var seen []oauthprovider.Client
+		o := newOPEnv(t, e,
+			oauthprovider.ClientAccess(oauthprovider.AllowListAccess(func(_ context.Context, c oauthprovider.Client) (oauthprovider.AllowList, bool) {
+				seen = append(seen, c)
+				if c.ReferenceID != "tenant_1" {
+					return oauthprovider.AllowList{}, false
+				}
+				return oauthprovider.AllowList{Emails: []string{alice}}, true
+			})),
+			oauthprovider.NoAccessPage("/no-access"))
+		reg := o.client(t, oauthprovider.ClientSpec{SkipConsent: true, ReferenceID: "tenant_1"})
+		code := o.code(t, authzReq(reg.ClientID))
+		if _, err := o.op.Token(anon(o.a), exchange(reg, code, opVerifier)); err != nil {
+			t.Fatalf("exchange for a client allowed by its reference: %v", err)
+		}
+		want, err := o.op.Client(context.Background(), reg.ClientID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(seen) < 2 {
+			t.Fatalf("ClientAccess asked %d times; want authorize and the exchange", len(seen))
+		}
+		for i, c := range seen {
+			if c.ReferenceID != want.ReferenceID || !slices.Equal(c.RedirectURIs, want.RedirectURIs) || len(c.RedirectURIs) == 0 || c.OwnerID != want.OwnerID {
+				t.Fatalf("decision %d saw %+v; want the client as Client returns it", i, c)
+			}
+		}
+	})
+}

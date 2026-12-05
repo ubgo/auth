@@ -216,7 +216,7 @@ func (p *Plugin) applyUpdate(ctx context.Context, old Org, data OrgUpdate, clien
 		}
 		o.ID, o.CreatedAt = old.ID, old.CreatedAt
 	}
-	if o.Slug = normalizeSlug(o.Slug); o.Slug == "" {
+	if o.Slug = p.acceptSlug(o.Slug); o.Slug == "" {
 		return Org{}, ErrBadSlug
 	}
 	// The name follows the create rule whenever it is set, by the request or
@@ -230,12 +230,16 @@ func (p *Plugin) applyUpdate(ctx context.Context, old Org, data OrgUpdate, clien
 	}
 	if o.Slug != old.Slug {
 		// Checked first: a unique violation would abort a Postgres
-		// transaction, and it needs to answer slug_taken.
-		r, err := p.doCheckSlug(ctx, nil, SlugRequest{Slug: o.Slug})
+		// transaction, and it needs to answer slug_taken. The organization
+		// may take back a former slug of its own (KeepFormerSlugs).
+		if err := p.slugFree(ctx, o.ID, o.Slug); err != nil {
+			return Org{}, err
+		}
+		used, err := p.slugInUse(ctx, o.Slug)
 		if err != nil {
 			return Org{}, err
 		}
-		if !r.Available {
+		if used {
 			return Org{}, ErrSlugTaken
 		}
 	}
@@ -248,6 +252,11 @@ func (p *Plugin) applyUpdate(ctx context.Context, old Org, data OrgUpdate, clien
 	}, extra...)...).Where(sqlb.Eq(OrgID, o.ID))
 	if _, err := p.core.Exec(ctx, upd); err != nil {
 		return Org{}, err
+	}
+	if p.formerSlugs && o.Slug != old.Slug {
+		if err := p.retireSlug(ctx, o.ID, old.Slug, o.Slug); err != nil {
+			return Org{}, err
+		}
 	}
 	if len(fs.fields) > 0 {
 		if o, err = p.org(ctx, o.ID); err != nil {
@@ -316,6 +325,10 @@ func (p *Plugin) removeOrg(ctx context.Context, o Org) ([]string, error) {
 		dels = append(dels,
 			sqlb.NewDelete(d).From(TableDomainRequest).Where(sqlb.Eq(RequestOrgID, o.ID)),
 			sqlb.NewDelete(d).From(TableDomain).Where(sqlb.Eq(DomainOrgID, o.ID)))
+	}
+	if p.formerSlugs {
+		// Released with the organization (KeepFormerSlugs).
+		dels = append(dels, sqlb.NewDelete(d).From(TableFormerSlug).Where(sqlb.Eq(FormerSlugOrgID, o.ID)))
 	}
 	dels = append(dels, sqlb.NewDelete(d).From(TableOrg).Where(sqlb.Eq(OrgID, o.ID)))
 	for _, del := range dels {

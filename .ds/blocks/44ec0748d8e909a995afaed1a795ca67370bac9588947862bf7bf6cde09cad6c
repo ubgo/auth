@@ -1,0 +1,1 @@
+const NoLimit time.Duration = math.MaxInt64

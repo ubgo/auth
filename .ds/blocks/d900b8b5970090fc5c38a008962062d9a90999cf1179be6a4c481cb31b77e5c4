@@ -1,0 +1,3 @@
+export function legacyClient(upstream: typeof fetch = fetch) {
+  return createAuthClient({ baseURL: "/auth", plugins: [password()], fetch: legacyFetch("/auth", "https://legacy.example.com", upstream) })
+}

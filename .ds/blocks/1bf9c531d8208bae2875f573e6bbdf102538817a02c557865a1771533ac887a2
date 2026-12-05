@@ -1,0 +1,3 @@
+func AdminEmails(addresses ...string) Option {
+	return func(p *Plugin) { p.adminEmails = append(p.adminEmails, addresses...) }
+}

@@ -1,0 +1,4 @@
+type CommandProvider interface {
+	auth.Plugin
+	Commands() []Command
+}
