@@ -1,0 +1,20 @@
+func TestOIDCApp_RevokeAloneSignsBackIn(t *testing.T) {
+	w := newWorld(t)
+	b := w.newBrowser()
+	w.signIn(b)
+	saved := w.savedCopy(b)
+	if _, err := w.op.RevokeUserForClient(context.Background(), oauthprovider.RevokeUserRequest{ClientID: w.clientID, UserID: w.subject(b)}); err != nil {
+		t.Fatal(err)
+	}
+	w.clk.Advance(sinceStart)
+	if res, body := w.withCopy(saved, pathMe, acceptJSON); res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("the saved copy after the revoke = %d %s, want 401", res.StatusCode, body)
+	}
+	res, page := w.open(b, pathHome)
+	if res.StatusCode != http.StatusOK || res.Request.URL.String() != appURL+pathHome || !strings.Contains(page, "Signed in as Sam") {
+		t.Fatalf("with the rule unchanged Sam's browser ended on %d %s, want signed in again:\n%s", res.StatusCode, res.Request.URL, page)
+	}
+	if res, _ := w.withCopy(saved, pathMe, acceptJSON); res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("the old copy works again after the new sign-in: %d", res.StatusCode)
+	}
+}

@@ -1,0 +1,12 @@
+func TestSSOClient_RefusesWrongState(t *testing.T) {
+	w := newWorld(t, listed)
+	b, loc, _ := w.atCallback()
+	q := loc.Query()
+	q.Set("state", "planted-by-an-attacker")
+	loc.RawQuery = q.Encode()
+	res := w.get(b, loc.String())
+	body(res)
+	if res.StatusCode != http.StatusBadRequest || cookie(b, wikiHost, cookieSession) != "" || w.tokens.Load() != 0 {
+		t.Fatalf("wrong state: %d, session %q, token calls %d", res.StatusCode, cookie(b, wikiHost, cookieSession), w.tokens.Load())
+	}
+}

@@ -1,0 +1,1 @@
+func JoinOnSignIn() Option { return func(p *Plugin) { p.joinOnSignIn = true } }

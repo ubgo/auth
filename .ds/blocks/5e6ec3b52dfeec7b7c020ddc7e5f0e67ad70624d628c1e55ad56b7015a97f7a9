@@ -1,0 +1,10 @@
+type Persona struct {
+	// Key identifies the persona: it is the rest of the account's subject
+	// and the value of the consent button's data-persona attribute, which a
+	// browser test clicks. It must not change once accounts exist.
+	Key string
+	// Name is the display name of the profile.
+	Name string
+	// Email is the address of the profile, always reported as verified.
+	Email string
+}

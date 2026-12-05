@@ -1,0 +1,1 @@
+	DefaultAbsoluteLifetime = 30 * 24 * time.Hour

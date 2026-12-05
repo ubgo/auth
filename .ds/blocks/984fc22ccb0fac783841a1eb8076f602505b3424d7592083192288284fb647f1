@@ -1,0 +1,7 @@
+func bringOwnersIn(ctx context.Context, a *auth.Auth, addresses []string) (organization.EnsureOwnersResult, error) {
+	orgs, err := auth.PluginOf[*organization.Plugin](a)
+	if err != nil {
+		return organization.EnsureOwnersResult{}, err
+	}
+	return orgs.EnsureOwners(ctx, organization.EnsureOwnersRequest{Emails: addresses, OrgName: firstOrgName})
+}

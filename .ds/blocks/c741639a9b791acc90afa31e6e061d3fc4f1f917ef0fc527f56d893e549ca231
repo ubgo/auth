@@ -1,0 +1,7 @@
+const (
+	// IconGoogle is Google's mark.
+	IconGoogle = "google"
+	// IconSSO is the generic single sign-on mark: an OpenID Connect issuer,
+	// a development stand-in.
+	IconSSO = "sso"
+)

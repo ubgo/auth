@@ -1,0 +1,3 @@
+func sweepOnce(ctx context.Context, a *auth.Auth) (auth.SweepOutcome, error) {
+	return a.SweepIfDue(ctx, sweepEvery, auth.DefaultSweepRetention)
+}

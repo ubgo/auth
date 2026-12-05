@@ -1,0 +1,3 @@
+func (p *Plugin) RevokeFor(ctx context.Context, userID, id string) error {
+	return p.revokeFor(ctx, userID, RevokeRequest{ID: id})
+}

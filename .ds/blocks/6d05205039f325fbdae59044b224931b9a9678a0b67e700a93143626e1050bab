@@ -1,0 +1,7 @@
+func (r Allow) HostedDomain() string {
+	r = r.normalized()
+	if r.Anyone || len(r.Domains) != 1 || len(r.Emails) != 0 {
+		return ""
+	}
+	return r.Domains[0]
+}

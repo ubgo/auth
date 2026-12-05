@@ -1,0 +1,10 @@
+func (p *Plugin) BanOf(ctx context.Context, userID string) (Ban, bool, error) {
+	r, err := p.load(ctx, userID)
+	if err != nil {
+		return Ban{}, false, err
+	}
+	if !isBanned(r.cols, p.core.Now()) {
+		return Ban{}, false, nil
+	}
+	return Ban{UserID: userID, Reason: r.cols.BanReason, BannedAt: *r.cols.BannedAt, ExpiresAt: r.cols.BanExpiresAt}, true, nil
+}

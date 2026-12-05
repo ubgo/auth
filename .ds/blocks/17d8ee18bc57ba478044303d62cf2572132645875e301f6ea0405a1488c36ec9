@@ -1,0 +1,15 @@
+func newHandler(a *auth.Auth) (http.Handler, error) {
+	ad, err := auth.PluginOf[*admin.Plugin](a)
+	if err != nil {
+		return nil, err
+	}
+	mw := authhttp.Middleware(a)
+	mux := http.NewServeMux()
+	mux.Handle(authPrefix+"/", authhttp.Handler(a, authhttp.Prefix(authPrefix)))
+	mux.HandleFunc("GET "+magiclink.DefaultPage, linkPage)
+	mux.Handle("GET "+homePage, mw(authhttp.RequireUser(http.HandlerFunc(me))))
+	mux.Handle("GET "+routeUsers, mw(users(ad)))
+	mux.Handle("POST "+routeBan, mw(ban(ad)))
+	mux.Handle("GET "+routeAudit, mw(auditLog(ad)))
+	return mux, nil
+}

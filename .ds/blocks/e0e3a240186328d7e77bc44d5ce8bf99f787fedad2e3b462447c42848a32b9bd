@@ -1,0 +1,24 @@
+export function sdkCore(sdk: IdentitySdk): AnyAuthClient {
+  const session = async (): Promise<AuthResult<AuthSessionResult>> => {
+    const user = sdk.currentUser()
+    return user === null ? fail("auth.signed_out", "Sign in to continue.", 401) : { data: sessionOf(user), error: null }
+  }
+  const signOut = async (): Promise<AuthResult<AuthDone>> => {
+    await sdk.signOut()
+    return { data: { ok: true }, error: null }
+  }
+  return {
+    session,
+    sessionRefresh: session,
+    signOut,
+    signOutAll: signOut,
+    accountDelete: () => unsupported("accountDelete"),
+    accountDeleteConfirm: () => unsupported("accountDeleteConfirm"),
+    deviceSessions: () => unsupported("deviceSessions"),
+    deviceSessionsRevoke: () => unsupported("deviceSessionsRevoke"),
+    deviceSessionsSwitch: () => unsupported("deviceSessionsSwitch"),
+    profile: () => unsupported("profile"),
+    sessions: () => unsupported("sessions"),
+    sessionsRevoke: () => unsupported("sessionsRevoke"),
+  }
+}

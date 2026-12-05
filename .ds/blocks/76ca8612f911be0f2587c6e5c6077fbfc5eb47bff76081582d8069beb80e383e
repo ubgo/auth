@@ -1,0 +1,23 @@
+func NewCallbacks(baseURL, origin string, keep ...string) (*Callbacks, error) {
+	origin = strings.TrimSpace(origin)
+	c := &Callbacks{base: strings.TrimSuffix(baseURL, "/"), keep: keep}
+	if origin == "" || strings.TrimSuffix(origin, "/") == c.base {
+		return c, nil
+	}
+	if baseURL == "" {
+		return nil, fmt.Errorf("%w: needs auth.WithBaseURL, the origin callbacks are relayed to", ErrCallbackOrigin)
+	}
+	b, err := parseOrigin(baseURL)
+	if err != nil {
+		return nil, fmt.Errorf("%w: the base URL %w", ErrCallbackOrigin, err)
+	}
+	o, err := parseOrigin(origin)
+	if err != nil {
+		return nil, fmt.Errorf("%w: the origin %w", ErrCallbackOrigin, err)
+	}
+	if strings.EqualFold(b.Host, o.Host) {
+		return nil, fmt.Errorf("%w: the origin must use another host than the base URL", ErrCallbackOrigin)
+	}
+	c.base, c.to, c.origin = b.String(), b, o
+	return c, nil
+}

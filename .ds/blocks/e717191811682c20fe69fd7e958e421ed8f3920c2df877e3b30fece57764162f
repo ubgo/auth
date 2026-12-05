@@ -1,0 +1,35 @@
+func (a *App) verifyIDToken(ctx context.Context, raw, nonce string) (idClaims, error) {
+	parts := strings.Split(raw, ".")
+	if len(parts) != 3 {
+		return idClaims{}, errBadIDToken
+	}
+	var header struct {
+		Alg string `json:"alg"`
+		Kid string `json:"kid"`
+	}
+	if err := decodeSegment(parts[0], &header); err != nil || header.Alg != algEdDSA {
+		return idClaims{}, errBadIDToken
+	}
+	key, err := a.publicKey(ctx, header.Kid)
+	if err != nil {
+		return idClaims{}, err
+	}
+	sig, err := base64.RawURLEncoding.DecodeString(parts[2])
+	if err != nil || !ed25519.Verify(key, []byte(parts[0]+"."+parts[1]), sig) {
+		return idClaims{}, errBadIDToken
+	}
+	var c idClaims
+	if err := decodeSegment(parts[1], &c); err != nil {
+		return idClaims{}, errBadIDToken
+	}
+	switch {
+	case c.Issuer != a.cfg.Issuer,
+		!slices.Contains(c.Audience, a.cfg.ClientID),
+		c.AZP != "" && c.AZP != a.cfg.ClientID,
+		!a.cfg.Now().Before(time.Unix(c.Expiry, 0).Add(clockSkew)),
+		nonce == "" || subtle.ConstantTimeCompare([]byte(c.Nonce), []byte(nonce)) != 1,
+		c.Subject == "":
+		return idClaims{}, errBadIDToken
+	}
+	return c, nil
+}

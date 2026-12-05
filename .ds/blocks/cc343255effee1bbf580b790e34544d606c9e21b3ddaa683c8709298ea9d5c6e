@@ -1,0 +1,13 @@
+func TestSSOClient_UnregisteredRedirect(t *testing.T) {
+	w := newWorld(t, listed)
+	b := w.browser(false)
+	q := url.Values{
+		"response_type": {responseTypeCode}, "client_id": {w.app.cfg.ClientID}, "redirect_uri": {wikiURL + "/callback/../evil"},
+		"scope": {scopeOpenIDEmail}, "state": {random()}, "code_challenge": {challenge(random())}, "code_challenge_method": {challengeMethodS256},
+	}
+	res := w.get(b, w.app.meta.AuthorizationEndpoint+"?"+q.Encode())
+	body(res)
+	if res.StatusCode != http.StatusBadRequest || res.Request.URL.Host != loginHost {
+		t.Fatalf("unregistered redirect: %d at %s, want 400 on the login server", res.StatusCode, res.Request.URL)
+	}
+}

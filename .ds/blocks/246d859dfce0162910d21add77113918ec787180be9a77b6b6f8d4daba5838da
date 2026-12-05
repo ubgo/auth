@@ -1,0 +1,1 @@
+const MaxCookieLifetime = 400 * 24 * time.Hour

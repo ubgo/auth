@@ -1,0 +1,7 @@
+func RequestTransport(ctx context.Context) Transport {
+	st := stateFrom(ctx)
+	if st == nil {
+		return ""
+	}
+	return st.req.Transport
+}

@@ -293,6 +293,7 @@ export const AUTH_ERROR_CODES = {
   "organization.role_not_found": { status: 404, message: "This role does not exist.", plugin: "organization" },
   "organization.role_taken": { status: 409, message: "A role with this name already exists.", plugin: "organization" },
   "organization.roles_limit": { status: 409, message: "This organization has reached its number of roles.", plugin: "organization" },
+  "organization.slug_reserved": { status: 409, message: "This address is reserved.", plugin: "organization" },
   "organization.slug_taken": { status: 409, message: "This address is already in use.", plugin: "organization" },
   "organization.team_members_limit": { status: 409, message: "This team is full.", plugin: "organization" },
   "organization.team_name_required": { status: 400, message: "Give the team a name.", plugin: "organization" },

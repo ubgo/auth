@@ -1,0 +1,10 @@
+func reportNewerSchema(ctx context.Context, a *auth.Auth) ([]string, error) {
+	newer, err := a.UnknownMigrations(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(newer) > 0 {
+		log.Printf("auth tables are newer than this release: %v", newer)
+	}
+	return newer, nil
+}

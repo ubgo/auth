@@ -1,0 +1,7 @@
+func signExportToken(ctx context.Context, jw *jwt.Plugin, userID string) (jwt.TokenResult, error) {
+	return jw.Sign(ctx, jwt.SignRequest{
+		Subject: userID,
+		TTL:     exportTTL,
+		Claims:  map[string]any{claimScope: scopeExport},
+	})
+}

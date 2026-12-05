@@ -1,0 +1,16 @@
+func (s *signInSettings) saveSignIn(ctx context.Context, orgs *organization.Plugin, in signInRequest) error {
+	if err := ownerOf(ctx, orgs, in.OrgID); err != nil {
+		return err
+	}
+	if in.Kind != oauth.KindGoogle && in.Kind != oauth.KindOIDC {
+		return errSignInKind
+	}
+	built, err := oauth.FromSettings(oauth.Settings{Kind: in.Kind, Title: in.Title, Issuer: in.Issuer, ClientID: in.ClientID, ClientSecret: in.ClientSecret})
+	if err != nil {
+		return auth.NewError("widgets.sign_in_settings", http.StatusBadRequest, strings.TrimPrefix(err.Error(), oauth.ErrSettings.Error()+": "))
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.byID[built[0].Name()] = built[0]
+	return nil
+}

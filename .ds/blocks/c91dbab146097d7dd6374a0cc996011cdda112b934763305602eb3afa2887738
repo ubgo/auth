@@ -1,0 +1,129 @@
+type Store interface {
+	// Client returns the client with this id.
+	Client(ctx context.Context, id string) (ClientRecord, error)
+	// InsertClient saves a new client; ErrRecordExists when the id is
+	// taken. Of concurrent inserts of one id exactly one succeeds.
+	InsertClient(ctx context.Context, c ClientRecord) error
+	// UpdateClient writes the fields u.Fields names, taken from u.Record, to
+	// client u.ID, and reports whether a client matched. Every other field
+	// keeps its stored value, even when another update of the same client
+	// runs at the same time: a metadata edit racing a disable must not
+	// enable the client again. With u.IfDiscovery set, only a client whose
+	// Discovery equals it matches. A field outside ClientFields is
+	// ErrBadClientField and writes nothing.
+	UpdateClient(ctx context.Context, u ClientUpdate) (bool, error)
+	// DeleteClient removes the client and every code, token and consent of
+	// it, and reports whether the client existed.
+	DeleteClient(ctx context.Context, id string) (bool, error)
+	// Clients returns the clients f selects, oldest first, ties by id.
+	Clients(ctx context.Context, f ClientFilter) ([]ClientRecord, error)
+	// CountClients is how many clients f selects.
+	CountClients(ctx context.Context, f ClientFilter) (int64, error)
+
+	// InsertCode saves a new authorization code under c.Hash.
+	InsertCode(ctx context.Context, c CodeRecord) error
+	// RedeemCode spends the code whose hash is hash, atomically: when it is
+	// unspent it sets ConsumedAt to now and returns the record and true;
+	// when it is spent already it returns the record, unchanged, and false
+	// (the provider reads that as a replay and revokes the code's tokens).
+	// Of any number of concurrent calls with one hash exactly one returns
+	// true. Expiry is the provider's to judge on the record.
+	RedeemCode(ctx context.Context, hash []byte, now time.Time) (CodeRecord, bool, error)
+	// RestoreCode unspends the code whose hash is hash and reports whether
+	// it did: what the SQL store's rollback does when the request that
+	// redeemed the code then fails without spending it on purpose (a
+	// refusal after the code's bindings held, a failed write). The provider
+	// calls it only for a store outside the database, only for a code its
+	// own failed request redeemed, after that request's transaction ended
+	// and before any burn of the same request, so a refusal that spends the
+	// code still does.
+	RestoreCode(ctx context.Context, hash []byte) (bool, error)
+	// BurnCode spends the code whose hash is hash if it is unspent and
+	// reports whether this call spent it; an unknown hash is false, nil.
+	// The provider calls it after a refused exchange's rollback, so a
+	// refused code cannot be redeemed again.
+	BurnCode(ctx context.Context, hash []byte, now time.Time) (bool, error)
+	// DeleteCodes deletes the codes f selects and reports how many.
+	DeleteCodes(ctx context.Context, f CodeFilter) (int64, error)
+
+	// InsertToken saves a new token issuance: an access token and, when
+	// t.RefreshHash is set, its refresh token.
+	InsertToken(ctx context.Context, t TokenRecord) error
+	// TokenByAccessHash returns the issuance whose access token hashes to
+	// hash, as last committed.
+	TokenByAccessHash(ctx context.Context, hash []byte) (TokenRecord, error)
+	// TokenByRefreshHash returns the issuance whose refresh token hashes to
+	// hash, as last committed.
+	TokenByRefreshHash(ctx context.Context, hash []byte) (TokenRecord, error)
+	// RotateRefresh spends the refresh token whose hash is hash,
+	// atomically: when neither RotatedAt nor RevokedAt is set it sets
+	// RotatedAt to now and returns the record and true. Otherwise it
+	// returns false and the record as last committed by anyone, so a
+	// rotation another request committed a moment ago shows: the provider
+	// judges the reuse window, and whether a reuse revokes the family, on
+	// it. Of any number of concurrent calls with one hash exactly one
+	// returns true.
+	RotateRefresh(ctx context.Context, hash []byte, now time.Time) (TokenRecord, bool, error)
+	// RestoreRefresh clears the RotatedAt of the refresh token whose hash is
+	// hash, only while its RevokedAt is unset, and reports whether it did:
+	// RestoreCode's counterpart for a rotation whose request failed, called
+	// on the same terms. A family revoked in the meantime stays revoked.
+	RestoreRefresh(ctx context.Context, hash []byte) (bool, error)
+	// RevokeTokens sets RevokedAt to now on every token f selects whose
+	// RevokedAt is unset, and reports how many it changed. A token already
+	// revoked is never counted again, so a repeat returns 0 and concurrent
+	// calls count each token once in total: the provider notifies clients
+	// and reports events only for a non-zero count. A filter that selects
+	// by nothing is ErrEmptyFilter. A family revoke is TokenFilter{Family}.
+	RevokeTokens(ctx context.Context, f TokenFilter, now time.Time) (int64, error)
+	// RevokeAccess sets AccessRevokedAt to now on token id when it is unset
+	// (RevokeAccessTokenOnly: the refresh token stays usable), reporting
+	// how many it changed.
+	RevokeAccess(ctx context.Context, id string, now time.Time) (int64, error)
+	// Tokens returns the tokens f selects, in no particular order. A filter
+	// that selects by nothing is ErrEmptyFilter.
+	Tokens(ctx context.Context, f TokenFilter) ([]TokenRecord, error)
+	// EndTokenSession ends token id because its session ended: its access
+	// token expires now (AccessExpiresAt = now) and, with revokeRefresh,
+	// RevokedAt is set to now as well. Nothing else changes.
+	EndTokenSession(ctx context.Context, id string, now time.Time, revokeRefresh bool) error
+	// MoveSession moves every token issued on session from to session to.
+	MoveSession(ctx context.Context, from, to string) error
+	// SetReplay stores RefreshReplay's sealed first answer on token id,
+	// replacing any earlier one.
+	SetReplay(ctx context.Context, id string, r ReplayRecord) error
+	// Replay returns what SetReplay stored on token id, as last committed
+	// by anyone, and whether there is one; ErrRecordNotFound when the token
+	// is unknown.
+	Replay(ctx context.Context, id string) (ReplayRecord, bool, error)
+
+	// Consent returns the user's consent to the client.
+	Consent(ctx context.Context, userID, clientID string) (ConsentRecord, error)
+	// ConsentByID returns the consent id of the user; another user's is
+	// ErrRecordNotFound, the same as an unknown one.
+	ConsentByID(ctx context.Context, userID, id string) (ConsentRecord, error)
+	// Consents returns the user's consents, oldest first, ties by id.
+	Consents(ctx context.Context, userID string) ([]ConsentRecord, error)
+	// InsertConsent saves a new consent; ErrRecordExists when the user has
+	// one for the client already. A user has at most one per client.
+	InsertConsent(ctx context.Context, c ConsentRecord) error
+	// UpdateConsent replaces the Scopes, Claims, Resources, ReferenceID and
+	// UpdatedAt of consent c.ID with c's, never merging, and reports
+	// whether it matched. Whether a new approval widens or replaces a grant
+	// is the provider's decision (an expired one is replaced).
+	UpdateConsent(ctx context.Context, c ConsentRecord) (bool, error)
+	// DeleteConsent deletes the user's consent to the client and reports
+	// whether there was one.
+	DeleteConsent(ctx context.Context, userID, clientID string) (bool, error)
+
+	// Sweep deletes codes that expired before cutoff and tokens whose access
+	// token expired before cutoff and whose refresh token, if any, did too,
+	// and reports how many. A token whose refresh token is still live stays,
+	// rotated or not: a replay of a rotated refresh token must still find
+	// its family to revoke it. A store that expires records itself returns
+	// 0.
+	Sweep(ctx context.Context, cutoff time.Time) (int64, error)
+	// DeleteUser deletes every client the user owns and every code, token
+	// and consent of the user.
+	DeleteUser(ctx context.Context, userID string) error
+}

@@ -1,0 +1,5 @@
+type Describer interface {
+	Provider
+	// Describe is what the providers list adds to the id and the name.
+	Describe() Description
+}

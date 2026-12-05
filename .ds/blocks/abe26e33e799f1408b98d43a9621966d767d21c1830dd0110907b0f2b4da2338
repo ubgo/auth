@@ -1,0 +1,8 @@
+func (a *Auth) Peek(ctx context.Context) error {
+	st := stateFrom(ctx)
+	if st == nil {
+		return nil
+	}
+	st.peek = true
+	return st.resolve(ctx, a)
+}

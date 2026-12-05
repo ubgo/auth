@@ -1,0 +1,3 @@
+func sweepLock() auth.Option {
+	return auth.WithSweepLock(auth.LockConfig{Wait: auth.LockNoWait, OnTimeout: auth.LockTimeoutSkip})
+}

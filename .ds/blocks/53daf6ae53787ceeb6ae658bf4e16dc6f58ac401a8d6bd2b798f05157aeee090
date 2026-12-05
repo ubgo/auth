@@ -1,0 +1,13 @@
+func TestSSOClient_UnlistedUserSeesNoAccess(t *testing.T) {
+	w := newWorld(t, unlisted)
+	w.trace = true
+	b := w.browser(false)
+	res := w.signIn(b)
+	page := body(res)
+	if res.StatusCode != http.StatusForbidden || res.Request.URL.Host != loginHost || res.Request.URL.Path != social.DefaultNoAccessPath || !strings.Contains(page, wikiName) {
+		t.Fatalf("ended on %d %s:\n%s", res.StatusCode, res.Request.URL, page)
+	}
+	if cookie(b, wikiHost, cookieSession) != "" || w.tokens.Load() != 0 {
+		t.Fatal("an unlisted person must get no code and no wiki session")
+	}
+}

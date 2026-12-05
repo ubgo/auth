@@ -1,0 +1,35 @@
+func TestOAuthProvider_PatchClient(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		o := newOPEnv(t, e)
+		reg := o.client(t, oauthprovider.ClientSpec{SkipConsent: true, EnableEndSession: true, ReferenceID: "org_1", Metadata: []byte(`{"team":"a"}`),
+			ClientMetadata: oauthprovider.ClientMetadata{Name: "App", Scope: "openid email", PostLogoutRedirectURIs: []string{"https://client.example/out"}, ClientURI: "https://client.example"}})
+		before := must[oauthprovider.Client](t)(o.op.Client(context.Background(), reg.ClientID))
+		out := []string{"https://client.example/bye", "https://client.example/out"}
+		after := must[oauthprovider.Client](t)(o.op.PatchClient(context.Background(), reg.ClientID, oauthprovider.ClientPatch{PostLogoutRedirectURIs: &out}))
+		if strings.Join(after.PostLogoutRedirectURIs, " ") != strings.Join(out, " ") {
+			t.Fatalf("post-logout URIs = %v", after.PostLogoutRedirectURIs)
+		}
+		after.PostLogoutRedirectURIs, after.UpdatedAt = before.PostLogoutRedirectURIs, before.UpdatedAt
+		if a, b := must[[]byte](t)(json.Marshal(after)), must[[]byte](t)(json.Marshal(before)); string(a) != string(b) {
+			t.Fatalf("other fields changed:\n%s\n%s", a, b)
+		}
+		name := "Renamed"
+		if c := must[oauthprovider.Client](t)(o.op.PatchClient(context.Background(), reg.ClientID, oauthprovider.ClientPatch{Name: &name})); c.Name != name || len(c.PostLogoutRedirectURIs) != 2 {
+			t.Fatalf("rename = %+v", c)
+		}
+		bad := []string{"not a url"}
+		if _, err := o.op.PatchClient(context.Background(), reg.ClientID, oauthprovider.ClientPatch{RedirectURIs: &bad}); err == nil {
+			t.Fatal("a patch stored an invalid redirect URI")
+		}
+		if _, err := o.op.PatchClient(context.Background(), "oac_missing", oauthprovider.ClientPatch{Name: &name}); !errors.Is(err, oauthprovider.ErrClientNotFound) {
+			t.Fatalf("unknown client: %v", err)
+		}
+		second := o.client(t, oauthprovider.ClientSpec{})
+		all := must[[]oauthprovider.Client](t)(o.op.AllClients(context.Background()))
+		// Oldest first; the test clock stands still, so the id breaks the tie.
+		ids := []string{all[0].ClientID, all[1].ClientID}
+		if len(all) != 2 || !slices.Contains(ids, reg.ClientID) || !slices.Contains(ids, second.ClientID) || ids[0] > ids[1] {
+			t.Fatalf("all clients = %+v", all)
+		}
+	})
+}

@@ -1,0 +1,33 @@
+func newApp(db *sql.DB, base string, cfg config) (*app, error) {
+	providers, err := oauth.FromSettings(cfg.Providers...)
+	if err != nil {
+		return nil, err
+	}
+	var dev *oauthdev.Issuer
+	if cfg.Development {
+		dev, err = oauthdev.New(base, oauthdev.Development(cfg.Development), oauthdev.BackendURL(cfg.BackendURL))
+		if err != nil {
+			return nil, err
+		}
+		providers = append(providers, dev.Provider())
+	}
+	allow := cfg.Allow
+	allow.Exempt = []string{oauthdev.ProviderID}
+	allow.Development = cfg.Development
+
+	op := oauth.New(
+		oauth.WithProviders(providers...),
+		oauth.AllowList(allow),
+		oauth.CallbackOrigin(cfg.CallbackOrigin, oauthdev.ProviderID),
+		oauth.ErrorURL(signInPage),
+	)
+	a, err := auth.New(
+		auth.WithDB(db, sqlb.SQLiteDialect{}),
+		auth.WithBaseURL(base),
+		auth.WithPlugins(email.New(email.WithMailer(logMailer{})), op),
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &app{auth: a, oauth: op, dev: dev, allow: allow}, nil
+}

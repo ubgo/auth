@@ -1746,6 +1746,12 @@
     "plugin": "organization"
   },
   {
+    "code": "organization.slug_reserved",
+    "status": 409,
+    "message": "This address is reserved.",
+    "plugin": "organization"
+  },
+  {
     "code": "organization.slug_taken",
     "status": 409,
     "message": "This address is already in use.",

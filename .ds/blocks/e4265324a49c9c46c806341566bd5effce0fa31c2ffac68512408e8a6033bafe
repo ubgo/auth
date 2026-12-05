@@ -1,0 +1,11 @@
+func newOrganizations() *organization.Plugin {
+	return organization.New(
+		organization.WithoutInvitations(),
+		organization.AddByAddress(),
+		organization.MemberEmails(),
+		organization.MemberActions(),
+		organization.PreciseRefusals(),
+		organization.UsersNeedMembership(),
+		organization.FirstOwners(),
+	)
+}

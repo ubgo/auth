@@ -1,0 +1,1 @@
+func Development(on bool) Option { return func(i *Issuer) { i.development = on } }

@@ -1,0 +1,3 @@
+func BackendURL(u string) Option {
+	return func(i *Issuer) { i.backendURL = strings.TrimSuffix(strings.TrimSpace(u), "/") }
+}

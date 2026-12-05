@@ -1,0 +1,17 @@
+func TestBotKeys_Ownership(t *testing.T) {
+	ctx := context.Background()
+	ak, provision := newTestAuth(t)
+	aID, aKey, _ := provision("bot a")
+	_, bKey, bSecret := provision("bot b")
+	keys, err := botKeys(ctx, ak, aID)
+	if err != nil || len(keys) != 1 || keys[0].ID != aKey {
+		t.Fatalf("bot a's keys = %+v, %v", keys, err)
+	}
+	if err := retireBot(ctx, ak, aID, bKey); !errors.Is(err, apikey.ErrNotFound) {
+		t.Fatalf("revoking another bot's key: err = %v, want ErrNotFound", err)
+	}
+	v, err := ak.Verify(ctx, bSecret, scopeReportsWrite)
+	if err != nil || !v.Valid {
+		t.Fatalf("bot b's key stopped working: %+v %v", v, err)
+	}
+}

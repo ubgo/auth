@@ -1,0 +1,15 @@
+func checkPKCE(r codeRow, verifier string) error {
+	if r.challenge == nil {
+		if verifier != "" {
+			return ErrInvalidGrant
+		}
+		return nil
+	}
+	if !validVerifier(verifier) || deref(r.method) != methodS256 {
+		return ErrInvalidGrant
+	}
+	if subtle.ConstantTimeCompare([]byte(s256(verifier)), []byte(*r.challenge)) != 1 {
+		return ErrInvalidGrant
+	}
+	return nil
+}

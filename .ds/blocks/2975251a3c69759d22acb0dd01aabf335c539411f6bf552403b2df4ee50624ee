@@ -1,0 +1,1 @@
+	DefaultClientJWKSFetchTimeout = 5 * time.Second

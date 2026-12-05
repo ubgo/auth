@@ -1,0 +1,1 @@
+func MemberActions() Option { return func(p *Plugin) { p.memberActions = true } }

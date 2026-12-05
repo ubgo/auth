@@ -1,0 +1,16 @@
+export async function addByAddress(orgId: string, email: string): Promise<string> {
+  const { data, error } = await auth.organization.addMember({ orgId, email, role: "member" });
+  if (!error) return data.created ? `${data.member.email} can now sign in.` : `${data.member.email} was added.`;
+  switch (error.code) {
+    case "organization.already_member":
+      return "This person is already a member.";
+    case "organization.members_role":
+      return "Only owners and admins add members.";
+    case "organization.owners_only":
+      return "Only an owner adds an owner.";
+    case "auth.identifier_invalid":
+      return "Enter an email address such as name@example.com.";
+    default:
+      return error.message;
+  }
+}

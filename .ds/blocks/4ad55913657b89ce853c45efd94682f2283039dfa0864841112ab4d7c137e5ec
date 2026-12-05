@@ -1,0 +1,11 @@
+func TestSSOClient_CodeWorksOnce(t *testing.T) {
+	w := newWorld(t, listed)
+	b, loc, st := w.atCallback()
+	if res := w.get(b, loc.String()); !strings.Contains(body(res), "Signed in as") {
+		t.Fatal("the first use of the code must sign in")
+	}
+	_, err := w.app.exchangeCode(context.Background(), loc.Query().Get("code"), st.Verifier)
+	if err == nil || !strings.Contains(err.Error(), "invalid_grant") {
+		t.Fatalf("second exchange = %v, want invalid_grant", err)
+	}
+}

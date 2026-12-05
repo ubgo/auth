@@ -1,0 +1,25 @@
+func TestOAuthProvider_FailedRefreshRevokesFamily(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		// One world: each case starts from a pair of its own, issued after
+		// any earlier case moved the clock.
+		w := newRefreshWorld(t, e)
+		for name, c := range refreshBurnCases() {
+			t.Run(name, func(t *testing.T) {
+				owner := c.owner(w)
+				tok := w.pair(t, owner)
+				if c.before != nil {
+					c.before(t, w)
+				}
+				if _, err := w.o.op.Token(anon(w.o.a), c.req(t, w, tok.RefreshToken)); !errors.Is(err, c.want) {
+					t.Fatalf("refused request = %v, want %v", err, c.want)
+				}
+				if _, err := w.o.op.VerifyAccessToken(context.Background(), tok.AccessToken); !errors.Is(err, oauthprovider.ErrInvalidToken) {
+					t.Errorf("the family's access token after the refusal = %v, want invalid_token", err)
+				}
+				if _, err := w.o.op.Token(anon(w.o.a), w.refreshReq(t, owner, tok.RefreshToken)); !errors.Is(err, oauthprovider.ErrInvalidGrant) {
+					t.Errorf("the right request after the refused one = %v, want invalid_grant", err)
+				}
+			})
+		}
+	})
+}

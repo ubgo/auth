@@ -1,0 +1,23 @@
+func people(ctx context.Context, ad *admin.Plugin, orgs *organization.Plugin, in admin.UsersRequest) (peopleAnswer, error) {
+	users, err := ad.Users(ctx, in)
+	if err != nil {
+		return peopleAnswer{}, err
+	}
+	ids := make([]string, 0, len(users.Users))
+	for _, u := range users.Users {
+		ids = append(ids, u.ID)
+	}
+	byUser, err := orgs.UserOrgsFor(ctx, ids...)
+	if err != nil {
+		return peopleAnswer{}, err
+	}
+	out := peopleAnswer{People: make([]personRow, 0, len(users.Users)), Total: users.Total}
+	for _, u := range users.Users {
+		row := personRow{ID: u.ID, Name: u.Name, Email: u.Email, Orgs: []membership{}}
+		for _, o := range byUser[u.ID] { // absent for a person in no organization
+			row.Orgs = append(row.Orgs, membership{Org: o.Name, Slug: o.Slug, Role: o.Role})
+		}
+		out.People = append(out.People, row)
+	}
+	return out, nil
+}

@@ -1,0 +1,6 @@
+func users(ad *admin.Plugin) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		page, err := ad.Users(r.Context(), admin.UsersRequest{Sort: admin.UserSortNameAsc})
+		answer(w, r, page, err)
+	}
+}

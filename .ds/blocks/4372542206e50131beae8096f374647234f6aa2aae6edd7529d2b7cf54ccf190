@@ -1,0 +1,1 @@
+func ScopeText(scope string) TextKey { return TextKey(scopeTextPrefix + scope) }

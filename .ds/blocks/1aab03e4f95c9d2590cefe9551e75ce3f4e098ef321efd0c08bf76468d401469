@@ -1,0 +1,8 @@
+type Settings struct {
+	Kind         ProviderKind
+	ID           string
+	Title        string
+	Issuer       string
+	ClientID     string
+	ClientSecret string
+}

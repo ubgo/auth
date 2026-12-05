@@ -1,0 +1,4 @@
+func botKeys(ctx context.Context, ak *apikey.Plugin, botID string) ([]apikey.Key, error) {
+	res, err := ak.ListFor(ctx, botID, apikey.ListRequest{})
+	return res.Keys, err
+}

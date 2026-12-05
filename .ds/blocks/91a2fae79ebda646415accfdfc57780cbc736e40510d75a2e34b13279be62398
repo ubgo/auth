@@ -1,0 +1,28 @@
+export function legacyFetch(baseURL: string, legacyBase: string, upstream: typeof fetch = fetch): typeof fetch {
+  return async (input, init) => {
+    const path = pathOf(input, baseURL)
+    if (path === "/password/sign-in") {
+      const sent = bodyOf(init)
+      const res = await upstream(`${legacyBase}/api/login`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: sent["identifier"], password: sent["password"] }),
+      })
+      const user = res.ok ? legacyUser(await res.json()) : null
+      if (user === null) return reply(401, { error: { code: "password.invalid_credentials", message: "Wrong email or password." } })
+      return reply(200, { user: { id: user.id, name: user.name, image: "" }, verificationRequired: false, secondFactorRequired: false })
+    }
+    if (path === "/session") {
+      const res = await upstream(`${legacyBase}/api/me`, { credentials: "include" })
+      const user = res.ok ? legacyUser(await res.json()) : null
+      if (user === null) return reply(401, { error: { code: "auth.signed_out", message: "Sign in to continue." } })
+      return reply(200, { user: { id: user.id, name: user.name, image: "" }, expiresAt: new Date(Date.now() + 3_600_000).toISOString() })
+    }
+    if (path === "/sign-out") {
+      await upstream(`${legacyBase}/api/logout`, { method: "POST", credentials: "include" })
+      return reply(200, { ok: true })
+    }
+    return reply(501, { error: { code: "legacy.unsupported", message: `${path} has no legacy equivalent.` } })
+  }
+}

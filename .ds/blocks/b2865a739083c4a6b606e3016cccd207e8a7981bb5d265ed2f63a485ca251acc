@@ -1,0 +1,3 @@
+export function slugProblem(slug: string): string | null {
+  return ORGANIZATION_SLUG_PATTERN.test(slug) ? null : "Use 2 to 48 lowercase letters, digits and dashes, not starting with a dash.";
+}

@@ -1,0 +1,12 @@
+func newHandler(a *auth.Auth, op *oauthprovider.Plugin) (http.Handler, error) {
+	pages, err := social.New(a, op, social.Brand("Example login"))
+	if err != nil {
+		return nil, err
+	}
+	mux := http.NewServeMux()
+	mux.Handle(authPrefix+"/", authhttp.Handler(a, authhttp.Prefix(authPrefix)))
+	mux.Handle("/.well-known/", op.Handler())
+	mux.Handle(oauthprovider.DefaultBasePath+"/", op.Handler())
+	mux.Handle("/", pages.Handler())
+	return mux, nil
+}

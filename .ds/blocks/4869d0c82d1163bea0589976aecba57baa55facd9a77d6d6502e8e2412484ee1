@@ -1,0 +1,3 @@
+func WithSweepSchedule() Option {
+	return func(s *settings) { s.sweepSchedule = true }
+}

@@ -1,0 +1,11 @@
+func (p *Plugin) refuseAccess(z authzContext, in AuthorizeRequest, none bool, err error) (AuthorizeResult, error) {
+	switch {
+	case !errors.Is(err, ErrNoAccess):
+		return AuthorizeResult{}, err
+	case none:
+		return AuthorizeResult{}, p.fail(z, ErrAccessDenied)
+	case p.noAccessPage != "":
+		return AuthorizeResult{RedirectTo: p.pageURL(p.noAccessPage, in, true, nil)}, nil
+	}
+	return AuthorizeResult{}, ErrNoAccess
+}

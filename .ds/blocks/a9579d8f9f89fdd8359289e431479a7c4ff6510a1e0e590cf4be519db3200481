@@ -1,0 +1,11 @@
+func provisionBot(ctx context.Context, a *auth.Auth, ak *apikey.Plugin, name string) (botID, keyID, secret string, err error) {
+	bot, err := a.CreateUser(ctx, auth.NewUser{Name: name})
+	if err != nil {
+		return "", "", "", err
+	}
+	res, err := ak.CreateFor(ctx, bot.ID, apikey.CreateRequest{Name: botKeyName, Scopes: []string{scopeReportsWrite}}, apikey.Limits{})
+	if err != nil {
+		return "", "", "", err
+	}
+	return bot.ID, res.Key.ID, res.Secret, nil
+}

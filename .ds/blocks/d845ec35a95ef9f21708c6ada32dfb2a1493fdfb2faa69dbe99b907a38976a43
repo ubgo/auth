@@ -1,0 +1,3 @@
+func WithSweepLock(c LockConfig) Option {
+	return func(s *settings) { s.sweepLock = &c }
+}

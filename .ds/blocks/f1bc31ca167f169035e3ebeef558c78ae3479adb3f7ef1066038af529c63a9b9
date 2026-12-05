@@ -1,0 +1,18 @@
+func (p *app) handler() (http.Handler, error) {
+	opts := []authhttp.Option{authhttp.Prefix(authPrefix)}
+	mux := http.NewServeMux()
+	mux.Handle(authPrefix+"/", authhttp.Handler(p.auth, opts...))
+	if p.dev != nil {
+		mux.Handle(oauthdev.PathPrefix+"/", p.dev)
+	}
+	mux.HandleFunc("GET "+signInPage, signIn)
+	mux.HandleFunc("GET "+routeSignIn, p.signInInfo)
+	mux.HandleFunc("GET "+routeMe, me)
+	mux.HandleFunc("GET "+routeHealth, health)
+
+	gate, err := authhttp.Gate(p.auth, p.publicRoutes(), opts...)
+	if err != nil {
+		return nil, err
+	}
+	return p.oauth.CallbackRelay(gate(mux)), nil
+}

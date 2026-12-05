@@ -1,0 +1,6 @@
+func CallbackOrigin(origin string, keep ...string) Option {
+	return func(p *Plugin) {
+		p.callbackOrigin = strings.TrimSpace(origin)
+		p.callbackKeep = append(p.callbackKeep, keep...)
+	}
+}

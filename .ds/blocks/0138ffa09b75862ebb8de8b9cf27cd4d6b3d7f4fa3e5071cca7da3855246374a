@@ -1,0 +1,1 @@
+	DefaultClientJWKSCacheTTL = 5 * time.Minute

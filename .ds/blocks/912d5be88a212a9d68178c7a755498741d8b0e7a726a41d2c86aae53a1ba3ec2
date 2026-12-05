@@ -1,0 +1,9 @@
+type Public struct {
+	// Pattern is a net/http ServeMux pattern with its method:
+	// "GET /auth/oauth/{provider}/start", "POST /auth/sign-out",
+	// "GET /healthz". A pattern without a method opens every method.
+	Pattern string
+	// Reason says why an anonymous caller must reach it. Required: an
+	// entry nobody can justify does not belong on the list.
+	Reason string
+}

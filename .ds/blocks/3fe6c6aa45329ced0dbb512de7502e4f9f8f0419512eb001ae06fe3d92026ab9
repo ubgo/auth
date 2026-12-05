@@ -1,0 +1,24 @@
+func New(baseURL string, opts ...Option) (*Issuer, error) {
+	i := &Issuer{codes: map[string]Persona{}, tokens: map[string]Persona{}, personas: DefaultPersonas()}
+	for _, o := range opts {
+		if o != nil {
+			o(i)
+		}
+	}
+	if !i.development {
+		return nil, ErrNotDevelopment
+	}
+	if err := errors.Join(i.optErrs...); err != nil {
+		return nil, err
+	}
+	base := strings.TrimSuffix(strings.TrimSpace(baseURL), "/")
+	u, err := url.Parse(base)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+		return nil, ErrBaseURL
+	}
+	i.baseURL = base
+	if i.backendURL == "" {
+		i.backendURL = base
+	}
+	return i, nil
+}

@@ -1,0 +1,6 @@
+func newAudit() *audit.Plugin {
+	return audit.New(
+		audit.AllSignIns(),
+		audit.Types(map[auth.EndpointID]audit.EventType{auth.EndpointDeleteAccount: audit.TypeUserDeleted}),
+	)
+}

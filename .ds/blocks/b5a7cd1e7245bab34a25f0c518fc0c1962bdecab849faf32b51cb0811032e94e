@@ -1,0 +1,12 @@
+func newAuth(db *sql.DB, m email.Mailer, admins []string) (*auth.Auth, error) {
+	return auth.New(
+		auth.WithDB(db, sqlb.SQLiteDialect{}),
+		auth.WithBaseURL(baseURL),
+		auth.WithPlugins(
+			email.New(email.Login(), email.Recover(), email.WithMailer(m)),
+			magiclink.New(magiclink.SignUp()),
+			admin.New(admin.AdminEmails(admins...), admin.WithoutRoutes()),
+			audit.New(),
+		),
+	)
+}

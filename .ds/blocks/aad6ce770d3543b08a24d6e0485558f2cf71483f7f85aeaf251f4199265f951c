@@ -1,0 +1,68 @@
+func TestOAuthProvider_RevokeUserForClient(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		w := newRevokeWorld(t, e)
+		o := w.o
+		got, err := o.op.RevokeUserForClient(context.Background(), oauthprovider.RevokeUserRequest{ClientID: w.main.ClientID, UserID: o.user.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := oauthprovider.RevokeUserResult{Tokens: 3, Codes: 1, Consent: true, LogoutNotices: 2}
+		if got != want {
+			t.Fatalf("result = %+v, want %+v", got, want)
+		}
+
+		// The client heard it: one notice for alice's session (sub and sid),
+		// one for the token issued on no session (sub alone).
+		notices := w.rp.since(o.a)
+		if len(notices) != 2 {
+			t.Fatalf("logout notices = %d, want 2: %+v", len(notices), notices)
+		}
+		v := jwt.Verifier{Keys: jwt.KeysFromJWKS(o.jw.PublicKeys()), Issuer: testBaseURL, Audience: w.main.ClientID, Now: e.clock.Now, Types: []string{oauthprovider.LogoutTokenType}}
+		sids := map[string]bool{}
+		for _, n := range notices {
+			if n.path != revokePathMain {
+				t.Fatalf("a notice reached %s, want only %s", n.path, revokePathMain)
+			}
+			lt, err := v.Verify(n.token)
+			if err != nil || lt.Subject != o.user.ID || !strings.Contains(string(lt.Extra["events"]), "backchannel-logout") {
+				t.Fatalf("logout token = %+v %v", lt, err)
+			}
+			sids[lt.SessionID] = true
+		}
+		if !sids[w.aliceSession] || !sids[""] {
+			t.Fatalf("logout token sids = %v, want alice's session %q and none", sids, w.aliceSession)
+		}
+
+		for name, tok := range map[string]oauthprovider.TokenResponse{"alice at main": w.aliceMain, "alice's second pair at main": w.aliceMain2, "alice's sessionless token at main": w.aliceNoSession} {
+			w.assertRevoked(t, name, w.main, tok)
+		}
+		if _, err := o.op.Token(anon(o.a), exchange(w.main, w.aliceCode, opVerifier)); !errors.Is(err, oauthprovider.ErrInvalidGrant) {
+			t.Errorf("alice's unexchanged code after the revoke = %v, want invalid_grant", err)
+		}
+		if !w.asksConsent(t, o, w.main) {
+			t.Error("alice's consent to main survived the revoke")
+		}
+
+		// Untouched: alice elsewhere, bob here, and their consents.
+		w.assertAlive(t, "alice at other", w.other, w.aliceOther)
+		w.assertAlive(t, "alice at strict", w.strict, w.aliceStrict)
+		w.assertAlive(t, "bob at main", w.main, w.bobMain)
+		asBob := o
+		asBob.token = w.bob.Token
+		if w.asksConsent(t, asBob, w.main) || w.asksConsent(t, o, w.other) {
+			t.Error("a consent of another user or another client was deleted")
+		}
+		if n := w.rp.since(o.a); len(n) != 0 {
+			t.Fatalf("the checks above sent logout notices: %+v", n)
+		}
+
+		// Idempotent: nothing left, so all zero and no notice.
+		again, err := o.op.RevokeUserForClient(context.Background(), oauthprovider.RevokeUserRequest{ClientID: w.main.ClientID, UserID: o.user.ID})
+		if err != nil || again != (oauthprovider.RevokeUserResult{}) {
+			t.Fatalf("second revoke = %+v %v, want all zero", again, err)
+		}
+		if n := w.rp.since(o.a); len(n) != 0 {
+			t.Fatalf("the second revoke sent logout notices: %+v", n)
+		}
+	})
+}

@@ -1,0 +1,1 @@
+var ErrLocked = errors.New("auth: another process holds the lock")

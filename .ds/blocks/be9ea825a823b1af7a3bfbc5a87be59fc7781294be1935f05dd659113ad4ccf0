@@ -1,0 +1,1 @@
+func ConsentTTL(d time.Duration) Option { return func(p *Plugin) { p.consentTTL = d } }

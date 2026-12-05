@@ -1,0 +1,48 @@
+func TestOAuthProvider_AccessRuleAudit(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		l := newLists()
+		x := newAccessEnv(t, e, oauthprovider.AccessRule(l.rule()), oauthprovider.NoAccessPage(acmeNoAccess))
+		reg := x.register(t)
+		code := x.codeFor(t, x.token, reg, acmeDocs)
+		l.set(acmeDocs, bobAddress)
+		if _, err := x.exchange(reg, code, ""); !errors.Is(err, oauthprovider.ErrInvalidGrant) {
+			t.Fatalf("exchange after removal: %v", err)
+		}
+		// The test clock stands still, so events share an instant and the
+		// newest-first order is the id's: each event is found by its facts.
+		events := func(op auth.EndpointID) []audit.Event {
+			return must[audit.Page](t)(x.au.Events(context.Background(), audit.Query{Op: op})).Events
+		}
+		refused := func(ev audit.Event) bool { return ev.ClientID != "" }
+		tokenEvents := events(oauthprovider.EndpointToken)
+		if len(tokenEvents) != 1 {
+			t.Fatalf("token events = %+v", tokenEvents)
+		}
+		if ev := tokenEvents[0]; ev.OK || ev.Code != "oauthprovider.invalid_grant" || ev.ClientID != reg.ClientID || ev.Resources != acmeDocs || ev.SubjectID != x.user.ID || ev.ActorID != "" {
+			t.Fatalf("token refusal event = %+v", ev)
+		}
+		// A successful exchange carries none of it.
+		l.set(acmeDocs, alice)
+		must[oauthprovider.TokenResponse](t)(x.exchange(reg, x.codeFor(t, x.token, reg, acmeDocs), ""))
+		tokenEvents = events(oauthprovider.EndpointToken)
+		if i := slices.IndexFunc(tokenEvents, func(ev audit.Event) bool { return ev.OK }); len(tokenEvents) != 2 || i < 0 || refused(tokenEvents[i]) || tokenEvents[i].SubjectID != "" {
+			t.Fatalf("token events after a success = %+v", tokenEvents)
+		}
+
+		// Consent refused (prompt=consent asks again): the person is the
+		// actor, not repeated as subject.
+		_, consentQuery := pageOf(t, must[oauthprovider.AuthorizeResult](t)(x.op.Authorize(request(x.a, x.token), oauthprovider.AuthorizeRequest{
+			ResponseType: "code", ClientID: reg.ClientID, RedirectURI: acmeCallback, Scope: "openid " + acmeScope, State: "st2",
+			CodeChallenge: opChallenge(opVerifier), CodeChallengeMethod: "S256", Resource: acmeDocs, Prompt: "consent"})))
+		l.set(acmeDocs, bobAddress)
+		must[oauthprovider.AuthorizeResult](t)(x.op.Consent(request(x.a, x.token), oauthprovider.ConsentRequest{Query: consentQuery, Accept: true}))
+		consents := events(oauthprovider.EndpointConsent)
+		i := slices.IndexFunc(consents, refused)
+		if i < 0 {
+			t.Fatalf("no consent refusal among %+v", consents)
+		}
+		if ev := consents[i]; ev.ActorID != x.user.ID || ev.SubjectID != "" || ev.ClientID != reg.ClientID || ev.Resources != acmeDocs {
+			t.Fatalf("consent refusal event = %+v", ev)
+		}
+	})
+}

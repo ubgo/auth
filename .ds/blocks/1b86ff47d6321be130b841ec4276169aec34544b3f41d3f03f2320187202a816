@@ -1,0 +1,17 @@
+func (p *Plugin) FormerSlugs(ctx context.Context, orgID string) ([]FormerSlug, error) {
+	if p.core == nil {
+		return nil, auth.ErrOperationNotWired
+	}
+	if !p.formerSlugs {
+		return nil, ErrFormerSlugsOff
+	}
+	var row FormerSlug
+	q := p.core.Select().Columns(sqlb.Bind(FormerSlugSlug, &row.Slug), sqlb.Bind(FormerSlugRetiredAt, &row.RetiredAt)).
+		From(TableFormerSlug).Where(sqlb.Eq(FormerSlugOrgID, orgID)).
+		Order(sqlb.OrderBy(FormerSlugRetiredAt, sqlb.SortDesc), sqlb.OrderBy(FormerSlugSlug, sqlb.SortAsc))
+	out := []FormerSlug{}
+	if err := p.core.Each(ctx, q, func() error { out = append(out, row); return nil }); err != nil {
+		return nil, err
+	}
+	return out, nil
+}

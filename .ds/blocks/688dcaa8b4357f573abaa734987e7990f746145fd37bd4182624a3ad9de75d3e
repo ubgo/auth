@@ -1,0 +1,1 @@
+var defaultScopes = []string{ScopeOpenID, "email", "profile", "offline_access"}

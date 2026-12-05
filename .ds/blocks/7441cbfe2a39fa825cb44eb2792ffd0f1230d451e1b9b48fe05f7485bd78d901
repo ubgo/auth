@@ -1,0 +1,1 @@
+func PreciseRefusals() Option { return func(p *Plugin) { p.preciseRefusals = true } }

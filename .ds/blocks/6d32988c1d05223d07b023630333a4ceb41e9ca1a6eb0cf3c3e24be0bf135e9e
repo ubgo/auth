@@ -1,0 +1,29 @@
+func TestNoLimit_Absolute(t *testing.T) {
+	f := newFixture(t, algEdDSA, WithLifetimes(Lifetimes{Absolute: NoLimit}))
+	b := f.signIn("alice", "/")
+	for day := 6; day <= 120; day += 6 {
+		f.clock.advance(6 * 24 * time.Hour)
+		if r := apiGet(b, "/"); r.code != http.StatusOK {
+			t.Fatalf("day %d: %d", day, r.code)
+		}
+	}
+	s := f.sessionOf(b)
+	if want := f.clock.now().Add(DefaultIdleLifetime); !s.ExpiresAt.Equal(want) {
+		t.Fatalf("ExpiresAt %v, want LastSeenAt + idle %v", s.ExpiresAt, want)
+	}
+	if n := f.op.tokenCalls.Load(); n != 20 {
+		t.Fatalf("refreshes %d, want one per visit (20)", n)
+	}
+	f.op.deny("alice")
+	f.clock.advance(DefaultRecheckInterval)
+	if r := apiGet(b, "/"); r.code != http.StatusUnauthorized {
+		t.Fatalf("after removal %d", r.code)
+	}
+
+	g := newFixture(t, algEdDSA, WithLifetimes(Lifetimes{Absolute: NoLimit}))
+	b = g.signIn("alice", "/")
+	g.clock.advance(DefaultIdleLifetime)
+	if r := apiGet(b, "/"); r.code != http.StatusUnauthorized || !g.events.has(EventRefuse, ReasonIdleExpired) {
+		t.Fatalf("idle gap without absolute: %d %v", r.code, g.events.kinds())
+	}
+}

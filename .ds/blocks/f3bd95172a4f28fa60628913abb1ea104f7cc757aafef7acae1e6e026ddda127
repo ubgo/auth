@@ -1,0 +1,19 @@
+func TestOAuthProvider_ConcurrentRefreshInsideReuseWindow(t *testing.T) {
+	eachRaceEngine(t, func(t *testing.T, e *env) {
+		o, _, _, first, second := raceRefresh(t, e, oauthprovider.RefreshReuseInterval(refreshReuseWindow))
+		if first.err != nil {
+			t.Fatalf("first refresh: %v", first.err)
+		}
+		if second.err != nil {
+			t.Fatalf("second refresh inside the reuse window: %v, want a new pair", second.err)
+		}
+		if first.res.RefreshToken == second.res.RefreshToken || second.res.RefreshToken == "" {
+			t.Fatalf("the second refresh's refresh token %q is not a pair of its own", second.res.RefreshToken)
+		}
+		for name, res := range map[string]oauthprovider.TokenResponse{"first": first.res, "second": second.res} {
+			if _, err := o.op.VerifyAccessToken(context.Background(), res.AccessToken); err != nil {
+				t.Errorf("the %s refresh's access token = %v, want valid (the family must stay alive)", name, err)
+			}
+		}
+	})
+}

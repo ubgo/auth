@@ -1,0 +1,7 @@
+type MySQLNamedLock struct {
+	Name string
+	// Wait is how long Lock waits for another holder, in whole seconds
+	// rounded up: zero is 60 seconds, the wait of earlier releases, and
+	// LockNoWait tries once.
+	Wait time.Duration
+}

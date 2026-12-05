@@ -37,7 +37,7 @@ Check: `auth.New` refuses a setup nobody could be invited in. Without the email 
 
 ## Step 2 — Create an organization
 
-`POST /auth/organization/create` with a name and a slug. The name is trimmed and may not be empty or only whitespace (`400 organization.name_required`). The slug appears in URLs, so it is 2 to 48 lowercase letters, digits and dashes and may not start with a dash; it is lowercased before the check, and it is unique across the deployment. The creator becomes the owner.
+`POST /auth/organization/create` with a name and a slug. The name is trimmed and may not be empty or only whitespace (`400 organization.name_required`). The slug appears in URLs, so it is 2 to 48 lowercase letters, digits and dashes and may not start with a dash; it is lowercased before the check, and it is unique across the deployment. An app can reserve words, add its own rule and keep renamed organizations' old slugs (Step 22). The creator becomes the owner.
 
 ```sh
 O='Origin: http://localhost:8081'
@@ -178,7 +178,7 @@ curl -s -b bob.txt localhost:8081/auth/organization/list
 Accepting as someone who is already a member changes nothing: an invitation never promotes or demotes. Invitations expire after [a week](ds:block?id=defaultinvitettl-q2vrh7rg) (`organization.WithInviteTTL` changes it); `auth sweep` deletes expired unaccepted ones through the plugin's `Sweep`, together with the active-organization selections of expired sessions, and accepted ones stay as a record of who invited whom.
 
 <!-- ds:block id=plugin-sweep-3qf5nypp -->
-**Plugin.Sweep** · [`plugin/organization/organization.go:2757-2766`](../../plugin/organization/organization.go#L2757-L2766)
+**Plugin.Sweep** · [`plugin/organization/organization.go:2785-2794`](../../plugin/organization/organization.go#L2785-L2794)
 
 ```go
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
@@ -275,7 +275,7 @@ From Go: `org.SetRole(ctx, organization.SetRoleRequest{…})`, `org.RemoveMember
 `RequireRole` is middleware for the app's routes. It takes a function that finds the organization in the request (a path value, a header, a subdomain) and the least role allowed, and it must sit inside `authhttp.Middleware`. A stranger gets 404, a lower role 403:
 
 <!-- ds:block id=plugin-requirerole-nk7tdwhr -->
-**Plugin.RequireRole** · [`plugin/organization/organization.go:2775-2790`](../../plugin/organization/organization.go#L2775-L2790)
+**Plugin.RequireRole** · [`plugin/organization/organization.go:2803-2818`](../../plugin/organization/organization.go#L2803-L2818)
 
 ```go
 func (p *Plugin) RequireRole(orgID func(r *http.Request) string, role Role) func(http.Handler) http.Handler {
@@ -349,7 +349,7 @@ Everything of yours that belongs to a workspace references `auth_org.id`, the wa
 To bring one organization's membership into a composite user query, join with `UserJoin` and bind with `UserBindings`. The join is LEFT, so a non-member still comes back, with an empty role and a nil `JoinedAt`:
 
 <!-- ds:block id=userjoin-m9umxmfp -->
-**UserJoin** · [`plugin/organization/organization.go:2726-2735`](../../plugin/organization/organization.go#L2726-L2735)
+**UserJoin** · [`plugin/organization/organization.go:2754-2763`](../../plugin/organization/organization.go#L2754-L2763)
 
 ```go
 func UserJoin(orgID string) sqlb.Join {
@@ -366,7 +366,7 @@ func UserJoin(orgID string) sqlb.Join {
 <!-- /ds:block hash=5f6400 -->
 
 <!-- ds:block id=usermembership-2dd9ujgq -->
-**UserMembership** · [`plugin/organization/organization.go:2692-2706`](../../plugin/organization/organization.go#L2692-L2706)
+**UserMembership** · [`plugin/organization/organization.go:2720-2734`](../../plugin/organization/organization.go#L2720-L2734)
 
 ```go
 type UserMembership struct {
@@ -388,7 +388,7 @@ type UserMembership struct {
 <!-- /ds:block hash=7185a9 -->
 
 <!-- ds:block id=userbindings-dcvjmyv7 -->
-**UserBindings** · [`plugin/organization/organization.go:2745-2750`](../../plugin/organization/organization.go#L2745-L2750)
+**UserBindings** · [`plugin/organization/organization.go:2773-2778`](../../plugin/organization/organization.go#L2773-L2778)
 
 ```go
 func UserBindings(dst *UserMembership) []sqlb.Binding {
@@ -995,6 +995,55 @@ The third row is what the table `auth_org_first_owner` is for: one row per addre
 
 Check: `TestOrgPeople_EnsureOwners` walks four starts (the first, a repeat, one after a removal, one after the record was lost) on the three engines; without the option `EnsureOwners` answers `organization.ErrFirstOwnersOff` and no migration creates the table (`TestOrgPeople_OffByDefault`). [`examples/members-only`](../../examples/members-only) is the runnable program for Steps 18 to 21.
 
+## Step 22 — Reserved words, your router's rule, and old slugs after a rename
+
+Use this when organizations live at the top of your own URLs, `example.com/acme/reports`. Three options keep those addresses sound; each is off by default, and [examples/org-addresses](../../examples/org-addresses) uses all three:
+
+<!-- ds:block id=orgaddresses-neworganizations-2k8wq5nx -->
+**newOrganizations** · [`examples/org-addresses/main.go:108-114`](../../examples/org-addresses/main.go#L108-L114)
+
+```go
+func newOrganizations() *organization.Plugin {
+	return organization.New(
+		organization.ReservedSlugs(appWords...),
+		organization.SlugRule(routableSlug),
+		organization.KeepFormerSlugs(),
+	)
+}
+```
+<!-- /ds:block hash=f8493a -->
+
+- [`organization.ReservedSlugs(slugs...)`](ds:block?id=organization-reservedslugs-8q3wn5kx) names words no organization may take: the first segments your own pages use (`auth`, `admin`, `settings`). Create (the request, `CreateFor` and the organization `EnsureOwners` makes), a rename and `check-slug` refuse them after the usual folding (trimmed, lower-cased); the refusal is `409 organization.slug_reserved` (`ErrSlugReserved`) and `check-slug` answers `available: false`. Several calls add up, and an entry the slug pattern never accepts (`-`, `_internal`) is allowed and changes nothing, so you can pass the one list your router uses. An organization that already holds a word you reserve later keeps it until it is renamed.
+- [`organization.SlugRule(fn)`](ds:block?id=organization-slugrule-5k9wq2nx) adds your rule to the plugin's pattern: a slug must match both. The plugin's pattern accepts `acme-` and `a--b`; a router that serves only letters and digits joined by single dashes passes ``regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`).MatchString``. A slug the rule refuses is `400 organization.bad_slug` on create, on a rename and when a Before hook sets it, and `check-slug` answers `available: false`. Looking an organization up by slug is not held to the rule, so one created before it is still found.
+- [`organization.KeepFormerSlugs()`](ds:block?id=organization-keepformerslugs-3n7xk4qw) keeps a renamed organization's old slugs for it, in the table `auth_org_former_slug` (migration `0009_organization_former_slugs`, created only under the option). Nobody else may take a former slug: create, a rename and `check-slug` treat it as in use (`409 organization.slug_taken`), so a link the organization shared can never open a stranger's pages. The organization itself may take a former slug back with another rename, which removes it from the record. Deleting the organization releases its former slugs with its other rows; a product that must keep names after a delete keeps the organization for a while instead (a grace period before the delete).
+
+Two Go-only calls read the record, and answer `organization.ErrFormerSlugsOff` without the option: [`FormerSlugOwner(ctx, slug)`](ds:block?id=organization-formerslugowner-6w2kq9xn) is the organization an old slug belongs to (`ok` false when it is nobody's former slug), and [`FormerSlugs(ctx, orgID)`](ds:block?id=organization-formerslugs-9x4nw7kq) lists an organization's, the most recent first, for its settings page. The example sends an old link on to the current address before it serves the page:
+
+<!-- ds:block id=orgaddresses-sendoldlink-7n3xk9wq -->
+**sendOldLink** · [`examples/org-addresses/main.go:162-177`](../../examples/org-addresses/main.go#L162-L177)
+
+```go
+func sendOldLink(w http.ResponseWriter, r *http.Request, orgs *organization.Plugin, slug, rest string) (bool, error) {
+	orgID, ok, err := orgs.FormerSlugOwner(r.Context(), slug)
+	if err != nil || !ok {
+		return false, err
+	}
+	o, err := orgs.GetFor(r.Context(), orgID)
+	if err != nil {
+		return false, err
+	}
+	target := "/" + o.Slug + rest
+	if r.URL.RawQuery != "" {
+		target += "?" + r.URL.RawQuery
+	}
+	http.Redirect(w, r, target, http.StatusPermanentRedirect)
+	return true, nil
+}
+```
+<!-- /ds:block hash=908c45 -->
+
+Check: `TestOrg_ReservedSlugs`, `TestOrg_ReservedSlugsEnsureOwners`, `TestOrg_SlugRule`, `TestOrg_KeepFormerSlugs` (a rename, the refusals for everyone else, taking a slug back, a delete releasing it) and `TestOrg_SlugOptionsOffByDefault` on the three engines, and `TestOrg_KeepFormerSlugsFaults`, which fails each database call of create, rename, check-slug, delete and the two lookups in turn. The example's tests walk the same flow over HTTP.
+
 ## Options you may want
 
 | Option | What it does | Default |
@@ -1021,6 +1070,9 @@ Check: `TestOrgPeople_EnsureOwners` walks four starts (the first, a repeat, one 
 | `organization.ConfirmDeleteWithName()` | `delete` refuses with `400 organization.confirm_name` unless `confirmName` is the organization's name exactly (no trimming, case-sensitive), checked after membership and permission; covers the route, `Delete`, `DeleteReport` and `DeleteConfirmed`, not `DeleteFor` (Step 8) | off: `confirmName` is not read |
 | `organization.UsersNeedMembership()` | A person removed from, or leaving, their last organization stops being a user, in the same transaction; deleting an organization does the same for its only-members, except the person deleting it (Step 20). It deletes accounts | off: a removed member stays a user |
 | `organization.FirstOwners()` | Turns on `EnsureOwners`, which brings the operator's first owners in at every start, and creates `auth_org_first_owner` (Step 21) | off: no table |
+| `organization.ReservedSlugs(slugs...)` | Words no organization may take as its slug: create, a rename and `check-slug` refuse them with `409 organization.slug_reserved` (Step 22) | none reserved |
+| `organization.SlugRule(func(slug string) bool)` | Your own rule on top of the slug pattern, such as no trailing or double dash; a slug it refuses is `400 organization.bad_slug` (Step 22) | the pattern alone |
+| `organization.KeepFormerSlugs()` | A renamed organization keeps its old slugs, nobody else may take them, `FormerSlugOwner` and `FormerSlugs` read them; creates `auth_org_former_slug` (Step 22) | off: a rename frees the old slug at once |
 | `organization.CreatorRole(r)` | The role the creator gets, and the one the owner protections guard | `owner` |
 | `organization.WithAccessControl(ac)`, `organization.WithRoles(map)` | Your permission vocabulary and roles (Step 11) | `DefaultStatements`, `DefaultRoles()` |
 | `organization.Teams(organization.TeamsConfig{…})` | Teams (Step 12): `MaxTeams`, `MaxMembersPerTeam`, `AllowRemovingAllTeams`, `NoDefaultTeam`, `DefaultTeamName` | off |

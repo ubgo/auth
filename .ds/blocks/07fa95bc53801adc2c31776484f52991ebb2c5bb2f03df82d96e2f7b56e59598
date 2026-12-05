@@ -1,0 +1,39 @@
+func TestOAuthProvider_RevokeUserForResource(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		x := newAccessEnv(t, e)
+		first, second := x.register(t), x.register(t)
+		billing := must[oauthprovider.TokenResponse](t)(x.exchange(first, x.codeFor(t, x.bobToken, first, acmeBilling), ""))
+		both := must[oauthprovider.TokenResponse](t)(x.exchange(second, x.codeFor(t, x.bobToken, second, acmeDocs, acmeBilling), ""))
+		docs := must[oauthprovider.TokenResponse](t)(x.exchange(first, x.codeFor(t, x.bobToken, first, acmeDocs), ""))
+		aliceClient := x.register(t)
+		aliceDocs := must[oauthprovider.TokenResponse](t)(x.exchange(aliceClient, x.codeFor(t, x.token, aliceClient, acmeDocs), ""))
+
+		ctx := context.Background()
+		n, err := x.op.RevokeUserForResource(ctx, oauthprovider.RevokeResourceRequest{UserID: x.bob.ID, Resource: acmeBilling})
+		if err != nil || n != 2 {
+			t.Fatalf("revoke = %d, %v; want the billing token and the one for both", n, err)
+		}
+		for name, tok := range map[string]string{"billing": billing.AccessToken, "both": both.AccessToken} {
+			if _, err := x.op.VerifyAccessToken(ctx, tok); !errors.Is(err, oauthprovider.ErrInvalidToken) {
+				t.Fatalf("%s token after revoke: %v", name, err)
+			}
+		}
+		if _, err := x.refresh(first, billing.RefreshToken); !errors.Is(err, oauthprovider.ErrInvalidGrant) {
+			t.Fatalf("refresh of a revoked billing token: %v", err)
+		}
+		for name, tok := range map[string]string{"bob's docs": docs.AccessToken, "alice's docs": aliceDocs.AccessToken} {
+			if _, err := x.op.VerifyAccessToken(ctx, tok); err != nil {
+				t.Fatalf("%s token after revoke: %v", name, err)
+			}
+		}
+		if n, err := x.op.RevokeUserForResource(ctx, oauthprovider.RevokeResourceRequest{UserID: x.bob.ID, Resource: acmeBilling}); err != nil || n != 0 {
+			t.Fatalf("second revoke = %d, %v", n, err)
+		}
+		if _, err := x.op.RevokeUserForResource(ctx, oauthprovider.RevokeResourceRequest{UserID: x.bob.ID}); !errors.Is(err, oauthprovider.ErrNoResource) {
+			t.Fatalf("no resource: %v", err)
+		}
+		if _, err := x.op.RevokeUserForResource(ctx, oauthprovider.RevokeResourceRequest{UserID: "usr_missing", Resource: acmeDocs}); !errors.Is(err, auth.ErrUserNotFound) {
+			t.Fatalf("unknown user: %v", err)
+		}
+	})
+}

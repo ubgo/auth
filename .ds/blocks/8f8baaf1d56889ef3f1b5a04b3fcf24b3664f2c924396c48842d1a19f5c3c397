@@ -1,0 +1,18 @@
+func TestOAuthProvider_FailedExchangeBurnsCode(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		o := newOPEnv(t, e)
+		reg := o.client(t, oauthprovider.ClientSpec{})
+		other := o.client(t, oauthprovider.ClientSpec{})
+		for name, c := range burnCases() {
+			code := o.code(t, authzReq(reg.ClientID))
+			if _, err := o.op.Token(anon(o.a), c.req(reg, other, code)); !errors.Is(err, c.want) {
+				t.Fatalf("%s: %v, want %v", name, err, c.want)
+			}
+			if _, err := o.op.Token(anon(o.a), exchange(reg, code, opVerifier)); !errors.Is(err, oauthprovider.ErrInvalidGrant) {
+				t.Errorf("%s: the right request after the refused one = %v, want invalid_grant", name, err)
+			}
+		}
+		// A code no one tried is untouched by the others' refusals.
+		must[oauthprovider.TokenResponse](t)(o.op.Token(anon(o.a), exchange(reg, o.code(t, authzReq(reg.ClientID)), opVerifier)))
+	})
+}

@@ -1,0 +1,74 @@
+func TestOAuthClientCLI_RevokeUser(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		w := newRevokeWorld(t, e)
+		o := w.o
+		carol := w.signUpOther(t, carolEmail, false)
+		cli := func(args ...string) (int, string, string) {
+			var out, errb bytes.Buffer
+			code := authcli.MainWithStdin(context.Background(), o.a, append([]string{oauthprovider.CmdOAuthClient, oauthprovider.SubClientRevokeUser}, args...), strings.NewReader(""), &out, &errb)
+			return code, out.String(), errb.String()
+		}
+
+		for name, args := range map[string][]string{
+			"no arguments":   nil,
+			"one argument":   {w.main.ClientID},
+			"three":          {w.main.ClientID, o.user.ID, "extra"},
+			"flag first":     {"--json", w.main.ClientID, o.user.ID},
+			"unknown flag":   {w.main.ClientID, o.user.ID, "--force"},
+			"flag as client": {"-x", o.user.ID},
+		} {
+			if code, _, _ := cli(args...); code != authcli.ExitUsage {
+				t.Errorf("%s: exit %d, want ExitUsage", name, code)
+			}
+		}
+		for name, c := range map[string]struct {
+			args []string
+			msg  string
+		}{
+			"unknown client":   {[]string{"Nobody", o.user.ID}, "oauthprovider.not_found"},
+			"unknown user id":  {[]string{w.main.ClientID, "usr_nobody"}, "auth.user_not_found"},
+			"unknown email":    {[]string{w.main.ClientID, "dave@example.com"}, "auth.user_not_found"},
+			"unverified email": {[]string{w.main.ClientID, carolEmail}, "auth.user_not_found"},
+		} {
+			if code, _, errOut := cli(c.args...); code != authcli.ExitFailed || !strings.Contains(errOut, c.msg) {
+				t.Errorf("%s: exit %d %q, want ExitFailed naming %s", name, code, errOut, c.msg)
+			}
+		}
+		if _, err := o.op.RevokeUserForClient(context.Background(), oauthprovider.RevokeUserRequest{ClientID: w.main.ClientID, UserID: carol.User.ID}); err != nil {
+			t.Fatalf("carol by id: %v", err)
+		}
+		w.assertAlive(t, "alice at main after the refusals", w.main, w.aliceMain)
+
+		// By verified email (any case) and client name: alice at main.
+		code, out, errOut := cli("Client", "  ALICE@example.com ")
+		if code != authcli.ExitFailed || !strings.Contains(errOut, "use the client id") {
+			// Every client of the world is named "Client": the name is ambiguous.
+			t.Fatalf("ambiguous client name: %d %q %q", code, out, errOut)
+		}
+		code, out, errOut = cli(w.main.ClientID, "ALICE@example.com")
+		if code != authcli.ExitOK {
+			t.Fatalf("revoke by email: %d %q", code, errOut)
+		}
+		// 4 rows: the refresh in the check above rotated alice's first pair.
+		wantLine := "revoked 4 tokens, 1 code and the consent of user " + o.user.ID + " (ALICE@example.com) at client " + w.main.ClientID + " (Client); 2 logout notices scheduled\n"
+		if out != wantLine {
+			t.Fatalf("output = %q, want %q", out, wantLine)
+		}
+		w.assertRevoked(t, "alice at main", w.main, w.aliceMain)
+
+		// By user id with --json: bob at main.
+		code, out, errOut = cli(w.main.ClientID, w.bob.User.ID, "--json")
+		var res oauthprovider.RevokeUserResult
+		if code != authcli.ExitOK || json.Unmarshal([]byte(out), &res) != nil || res != (oauthprovider.RevokeUserResult{Tokens: 1, Consent: true, LogoutNotices: 1}) {
+			t.Fatalf("revoke --json: %d %q %q", code, out, errOut)
+		}
+		w.assertRevoked(t, "bob at main", w.main, w.bobMain)
+
+		// Again: nothing left is success, all zero.
+		code, out, _ = cli(w.main.ClientID, w.bob.User.ID)
+		if code != authcli.ExitOK || out != "revoked 0 tokens, 0 codes and no consent of user "+w.bob.User.ID+" at client "+w.main.ClientID+" (Client); 0 logout notices scheduled\n" {
+			t.Fatalf("second run: %d %q", code, out)
+		}
+		w.assertAlive(t, "alice at other", w.other, w.aliceOther)
+	})
+}

@@ -1,0 +1,3 @@
+func ImpersonatedSeverity(min Severity) Option {
+	return func(p *Plugin) { p.impersonatedMin, p.impersonatedSet = min, true }
+}

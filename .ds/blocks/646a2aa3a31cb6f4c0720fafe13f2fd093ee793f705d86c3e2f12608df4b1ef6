@@ -1,0 +1,33 @@
+func EnsureUser(ctx context.Context, a *auth.Auth, address string) (userID string, created bool, err error) {
+	err = a.Tx(ctx, func(ctx context.Context, _ *sql.Tx) error {
+		value, err := a.Normalize(KindEmail, address)
+		if err != nil {
+			return err
+		}
+		idn, err := a.FindIdentity(ctx, KindEmail, value, true)
+		switch {
+		case err == nil:
+			userID = idn.UserID
+			return nil
+		case !errors.Is(err, auth.ErrIdentityNotFound):
+			return err
+		}
+		name := value
+		if at := strings.LastIndexByte(value, '@'); at > 0 {
+			name = value[:at]
+		}
+		u, err := a.CreateUser(ctx, auth.NewUser{Name: name})
+		if err != nil {
+			return err
+		}
+		if _, err := a.CreateIdentity(ctx, auth.NewIdentity{UserID: u.ID, Kind: KindEmail, Raw: value, Verified: true, Primary: true}); err != nil {
+			return err
+		}
+		userID, created = u.ID, true
+		return nil
+	})
+	if err != nil {
+		return "", false, err
+	}
+	return userID, created, nil
+}

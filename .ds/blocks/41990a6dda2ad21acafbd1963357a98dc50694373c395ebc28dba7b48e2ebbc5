@@ -1,0 +1,10 @@
+export async function memberRows(orgId: string): Promise<string[]> {
+  const { data } = await auth.organization.members({ orgId });
+  return (data?.members ?? []).map((m) => {
+    const can = m.actions;
+    if (!can) return `${m.email ?? m.user.name}: ${m.role}`; // the option is off
+    const offers = [...(can.roleChoices ?? []).map((r) => `make ${r}`), ...(can.removable ? ["remove"] : [])];
+    const locked = can.locked === "organization.owners_only" ? "only an owner manages an owner" : can.locked === "organization.last_owner" ? "the last owner stays" : "";
+    return `${m.email ?? m.user.name}: ${m.role} (${offers.join(", ") || locked || "nothing to do"})`;
+  });
+}

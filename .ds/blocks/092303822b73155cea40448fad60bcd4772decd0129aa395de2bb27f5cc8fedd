@@ -1,0 +1,8 @@
+export function SdkSignInPage({ sdk, onSignedIn }: { readonly sdk: IdentitySdk; readonly onSignedIn: (userId: string) => void }) {
+  const [client] = useState(() => sdkAdapter(sdk))
+  return (
+    <AuthProvider client={client}>
+      <SignInForm showSignUp={false} onSuccess={(result) => onSignedIn(result.userId)} />
+    </AuthProvider>
+  )
+}

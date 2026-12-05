@@ -1,0 +1,7 @@
+func TestSSOServer_UnlistedUserSeesNoAccess(t *testing.T) {
+	res, _, _ := signIn(t, "bob@example.com", "ops")
+	body, _ := io.ReadAll(res.Body)
+	if res.StatusCode != http.StatusForbidden || !strings.Contains(string(body), "ops") || strings.Contains(res.Request.URL.String(), "code=") {
+		t.Fatalf("answer = %d %s\n%s", res.StatusCode, res.Request.URL, body)
+	}
+}

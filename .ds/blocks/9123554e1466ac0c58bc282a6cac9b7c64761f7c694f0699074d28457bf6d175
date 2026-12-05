@@ -1,0 +1,8 @@
+func Annotate(ctx context.Context, key, value string) bool {
+	c, ok := callOf(ctx)
+	if !ok || c == nil {
+		return false
+	}
+	c.Annotate(key, value)
+	return true
+}

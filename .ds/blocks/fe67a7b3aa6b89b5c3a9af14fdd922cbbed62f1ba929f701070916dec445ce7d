@@ -1,0 +1,5 @@
+func TestMemoryStore_Conforms(t *testing.T) {
+	storetest.Run(t, func(*testing.T) oauthprovider.Store {
+		return storetest.NewMemoryStore()
+	})
+}

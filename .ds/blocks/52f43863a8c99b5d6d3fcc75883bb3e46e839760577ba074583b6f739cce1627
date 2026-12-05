@@ -1,0 +1,4 @@
+func (p *Plugin) GetFor(ctx context.Context, userID, id string) (Key, error) {
+	r, err := p.ownedKey(ctx, id, userID, "", ActionRead)
+	return r.k, err
+}

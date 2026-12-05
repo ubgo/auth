@@ -1,0 +1,13 @@
+func AllowList(rule Allow) Option {
+	return func(p *Plugin) {
+		p.allowLists++
+		p.allow = &rule
+		refusal := rule.refusal()
+		p.validate = append(p.validate, func(_ context.Context, _ *auth.Call, ev ProfileEvent) error {
+			if rule.Admits(ev.Provider, ev.Profile) {
+				return nil
+			}
+			return refusal
+		})
+	}
+}

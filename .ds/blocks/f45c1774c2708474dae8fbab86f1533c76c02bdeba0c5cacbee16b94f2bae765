@@ -1,0 +1,14 @@
+func (i *Issuer) Provider() oauth.Provider {
+	return &oauth.OAuth2{
+		ID:           ProviderID,
+		DisplayName:  DisplayName,
+		Icon:         oauth.IconSSO,
+		Development:  true,
+		ClientID:     client,
+		ClientSecret: client,
+		AuthURL:      i.baseURL + PathPrefix + pathAuthorize,
+		TokenURL:     i.backendURL + PathPrefix + pathToken,
+		Scopes:       []string{"openid", "profile", "email"},
+		FetchProfile: i.profile,
+	}
+}

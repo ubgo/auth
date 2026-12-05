@@ -1,0 +1,1 @@
+func SignOnly() Option { return func(p *Plugin) { p.signOnly = true } }

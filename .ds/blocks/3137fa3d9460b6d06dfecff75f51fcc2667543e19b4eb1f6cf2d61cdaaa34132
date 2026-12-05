@@ -1,0 +1,10 @@
+type Command struct {
+	// Name is the word Main routes on; it never shadows a built-in command
+	// (Main refuses to run with a clash rather than pick one).
+	Name string
+	// Usage is the command's lines in the usage text, each starting with
+	// "auth <Name>", as the built-in lines do.
+	Usage string
+	// Run runs the command.
+	Run func(ctx context.Context, a *auth.Auth, args []string, io IO) int
+}

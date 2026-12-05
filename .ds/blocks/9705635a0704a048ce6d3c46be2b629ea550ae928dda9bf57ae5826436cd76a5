@@ -1,0 +1,7 @@
+func newVerifier(jw *jwt.Plugin) jwt.Verifier {
+	return jwt.Verifier{
+		Keys:     jwt.KeysFromJWKS(jw.PublicKeys()),
+		Issuer:   auth.OriginOf(baseURL),
+		Audience: audience,
+	}
+}

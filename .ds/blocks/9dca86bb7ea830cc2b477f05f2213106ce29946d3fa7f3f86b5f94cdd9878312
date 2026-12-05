@@ -1,0 +1,9 @@
+const (
+	// KindGoogle is Google sign-in through the Google preset. Its name
+	// (route id) is always "google".
+	KindGoogle ProviderKind = "google"
+	// KindOIDC is any OpenID Connect issuer (Okta, Entra ID, Keycloak, a
+	// customer's own single sign-on): an issuer, a client id and a secret
+	// are all it needs.
+	KindOIDC ProviderKind = "oidc"
+)

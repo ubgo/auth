@@ -1,0 +1,9 @@
+func (p *Plugin) RevokeAdmin(ctx context.Context, userID string) error {
+	return p.core.Tx(ctx, func(ctx context.Context, _ *sql.Tx) error {
+		changed, err := p.applyAdmin(ctx, userID, false)
+		if err != nil || !changed || p.recorder == nil {
+			return err
+		}
+		return p.recorder.Record(ctx, audit.Event{Op: EndpointSetAdmin, Plugin: PluginName, OK: true, SubjectID: userID})
+	})
+}

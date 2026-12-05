@@ -1,0 +1,6 @@
+func (r Allow) RefusalMessage() string {
+	if c := strings.TrimSpace(r.Contact); c != "" {
+		return allowRefusal + " Ask " + c + " to add your address or its domain."
+	}
+	return allowRefusal + " " + allowAskNobody
+}

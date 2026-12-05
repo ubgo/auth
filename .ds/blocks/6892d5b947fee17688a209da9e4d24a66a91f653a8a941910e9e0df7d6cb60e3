@@ -1,0 +1,3 @@
+func migrationLock() auth.Option {
+	return auth.WithMigrationLock(auth.LockConfig{Wait: 2 * time.Minute})
+}

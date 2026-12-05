@@ -1,0 +1,3 @@
+func newAudit() *audit.Plugin {
+	return audit.New(audit.AllSignIns(), audit.ImpersonatedSeverity(audit.SeverityWarn))
+}

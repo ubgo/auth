@@ -1,0 +1,10 @@
+func SlugOf(name string) string {
+	s := strings.Trim(slugNotAllowed.ReplaceAllString(strings.ToLower(name), "-"), "-")
+	if len(s) > maxSlugLength {
+		s = strings.Trim(s[:maxSlugLength], "-")
+	}
+	if !SlugPattern.MatchString(s) {
+		return ""
+	}
+	return s
+}

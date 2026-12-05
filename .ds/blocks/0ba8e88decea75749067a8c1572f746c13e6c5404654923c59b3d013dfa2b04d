@@ -1,0 +1,1 @@
+func WithoutRoutes() Option { return func(p *Plugin) { p.noRoutes = true } }

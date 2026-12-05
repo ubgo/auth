@@ -1,0 +1,8 @@
+func seal(secret []byte, purpose string, v any) (string, error) {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return "", err
+	}
+	payload := base64.RawURLEncoding.EncodeToString(raw)
+	return payload + sealSeparator + sign(secret, purpose, payload), nil
+}

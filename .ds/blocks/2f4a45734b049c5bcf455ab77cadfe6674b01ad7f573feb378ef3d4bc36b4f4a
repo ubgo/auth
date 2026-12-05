@@ -1,0 +1,11 @@
+func (p *Plugin) UnbanFor(ctx context.Context, userID string) error {
+	return p.core.Tx(ctx, func(ctx context.Context, _ *sql.Tx) error {
+		if err := p.clearBan(ctx, userID); err != nil {
+			return err
+		}
+		if p.recorder == nil {
+			return nil
+		}
+		return p.recorder.Record(ctx, audit.Event{Op: EndpointUnban, Plugin: PluginName, OK: true, SubjectID: userID})
+	})
+}

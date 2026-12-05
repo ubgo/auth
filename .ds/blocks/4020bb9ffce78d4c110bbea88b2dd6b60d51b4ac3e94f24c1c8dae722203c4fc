@@ -1,0 +1,11 @@
+func (a *App) logout(w http.ResponseWriter, r *http.Request) {
+	var s session
+	signedIn := readCookie(r, cookieSession, a.cfg.SessionSecret, purposeSession, a.cfg.Now(), &s) == nil
+	deleteCookie(w, cookieSession, a.secure())
+	if !signedIn || a.meta.EndSessionEndpoint == "" {
+		http.Redirect(w, r, pathHome, http.StatusSeeOther)
+		return
+	}
+	q := url.Values{"id_token_hint": {s.IDToken}, "post_logout_redirect_uri": {a.cfg.BaseURL + pathHome}}
+	http.Redirect(w, r, a.meta.EndSessionEndpoint+"?"+q.Encode(), http.StatusSeeOther)
+}
