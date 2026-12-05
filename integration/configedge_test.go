@@ -379,6 +379,13 @@ var edgeBuilders = map[string]edgeBuild{
 	"jwt.Option": func(ee *edgeEnv, opts []reflect.Value) ([]auth.Plugin, []auth.Option) {
 		return edgeBase(ee, jwt.New(append([]jwt.Option{jwt.WithSigningKey(ee.sig)}, edgeAs[jwt.Option](opts)...)...)), nil
 	},
+	// A rotating signer with a one-hour period and a five-minute grace, so
+	// an edge value of PublishAhead meets a real interval to be checked
+	// against.
+	"jwt.RotatingOption": func(ee *edgeEnv, opts []reflect.Value) ([]auth.Plugin, []auth.Option) {
+		seed := []byte("edge-rotating-seed-0123456789abc")
+		return edgeBase(ee, jwt.New(jwt.WithSigner(jwt.Rotating(seed, time.Hour, 5*time.Minute, edgeAs[jwt.RotatingOption](opts)...)))), nil
+	},
 	"lastlogin.Option": func(ee *edgeEnv, opts []reflect.Value) ([]auth.Plugin, []auth.Option) {
 		return edgeBase(ee, lastlogin.New(edgeAs[lastlogin.Option](opts)...)), nil
 	},

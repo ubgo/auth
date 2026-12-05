@@ -1,0 +1,9 @@
+func Rotating(seed []byte, interval, grace time.Duration, opts ...RotatingOption) Signer {
+	r := &rotatingSigner{seed: seed, interval: interval, grace: grace, now: time.Now}
+	for _, o := range opts {
+		if o != nil {
+			o(r)
+		}
+	}
+	return r
+}

@@ -75,10 +75,13 @@ func sqliteDSN(path string) string {
 // The rotation schedule: a new Ed25519 key every rotationInterval, and the
 // key of a period that ended within rotationGrace still published, so a
 // token signed just before a rotation verifies until it expires. The grace
-// must be at least the token TTL (jwt.DefaultTTL here).
+// must be at least the token TTL (jwt.DefaultTTL here). The next period's
+// key is published rotationAhead before it signs, so a consumer that
+// refreshes its copy of the key set within that hour has it in time.
 const (
 	rotationInterval = 24 * time.Hour
 	rotationGrace    = time.Hour
+	rotationAhead    = time.Hour
 )
 
 // audience is the aud claim every token carries and the report service
@@ -168,7 +171,7 @@ func rotationSeed(getenv func(string) string) ([]byte, error) {
 //ds:def id=jwtkeys-newjwt-p6c2xr8v
 func newJWT(seed []byte, rsaKey crypto.Signer) *jwt.Plugin {
 	return jwt.New(
-		jwt.WithSigner(jwt.Rotating(seed, rotationInterval, rotationGrace)),
+		jwt.WithSigner(jwt.Rotating(seed, rotationInterval, rotationGrace, jwt.PublishAhead(rotationAhead))),
 		jwt.AlgorithmKeys(rsaKey),
 		jwt.Audience(audience),
 	)

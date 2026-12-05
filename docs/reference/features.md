@@ -218,6 +218,7 @@ Credentials for scripts and for other services.
 | Publish the keys (JWKS) | `plugin/jwt` | [jwt › Step 4](../plugins/jwt.md#step-4--publish-the-keys) | [auth-server](../../examples/auth-server/) |
 | Verify the JWT in another service, in Go or another language | `plugin/jwt` | [other-services › Step 2](../integrations/other-services.md#step-2--verify-in-a-go-service) | [api-keys-and-jwt](../../examples/api-keys-and-jwt/) |
 | Rotate the signing key | `plugin/jwt` | [jwt › Step 6](../plugins/jwt.md#step-6--rotate-the-key) | [jwt-keys](../../examples/jwt-keys/) |
+| Publish the next rotating key before it signs (`PublishAhead`) | `plugin/jwt` | [jwt › Step 6](../plugins/jwt.md#step-6--rotate-the-key) | [jwt-keys](../../examples/jwt-keys/) |
 | Sign with a key in a KMS (`WithSigner`) | `plugin/jwt` | [jwt › Step 7](../plugins/jwt.md#step-7--keep-the-private-key-in-a-kms) | [jwt-keys](../../examples/jwt-keys/) |
 | Follow rotations from a remote JWKS | `plugin/jwt` | [jwt › Step 8](../plugins/jwt.md#step-8--let-the-other-service-follow-rotations-by-itself) | [jwt-keys](../../examples/jwt-keys/) |
 | Mint a token without a session | `plugin/jwt` | [jwt › Step 9](../plugins/jwt.md#step-9--mint-a-token-without-a-session) | [jwt-keys](../../examples/jwt-keys/) |

@@ -162,7 +162,7 @@ Check: `Verified.Subject` is the user id and `Verified.Extra["name"]` is the app
 A verifier that loads the set once stops verifying at the app's next rotation. [`examples/jwt-keys`](../../examples/jwt-keys/) builds its report service on `jwt.RemoteKeys` instead, which fetches on first use and again when a token names a key it does not know ([JWT, Step 8](../plugins/jwt.md#step-8--let-the-other-service-follow-rotations-by-itself)):
 
 <!-- ds:block id=jwtkeys-newverifier-m3k8vq2t -->
-**newVerifier** · [`examples/jwt-keys/main.go:213-217`](../../examples/jwt-keys/main.go#L213-L217)
+**newVerifier** · [`examples/jwt-keys/main.go:216-220`](../../examples/jwt-keys/main.go#L216-L220)
 
 ```go
 func newVerifier(jwksURL, issuer string, hc *http.Client, now func() time.Time) (jwt.Verifier, *jwt.RemoteKeys) {
