@@ -74,6 +74,25 @@ Links in mail open pages of your app: `DefaultVerifyPage` ([`/verify-email`](ds:
 
 Check: `go run ./quickstart` prints `listening on http://localhost:8081`, and the log of the first sign-up below shows a mail.
 
+### Send through SMTP
+
+[`contrib/smtpmail`](../../contrib/smtpmail/README.md) is a ready `Mailer` for any SMTP server, its own module (`go get github.com/ubgo/auth/contrib/smtpmail`). STARTTLS on port 587 is the default and a server that does not offer it is refused; `ImplicitTLS` speaks TLS on connect (port 465); `None` sends in plain text and only to a loopback relay. From its compiled [example](../../contrib/smtpmail/example_test.go):
+
+```go
+mailer, err := smtpmail.New(smtpmail.Config{
+	Host:     "smtp.example.com",
+	Username: "apikey",
+	Password: os.Getenv("SMTP_PASSWORD"),
+	From:     "Acme <no-reply@acme.example.com>",
+})
+if err != nil {
+	panic(err)
+}
+_ = auth.WithPlugins(email.New(email.Login(), email.Recover(), email.WithMailer(mailer)))
+```
+
+Check: `go test ./...` in `contrib/smtpmail` sends to a small SMTP server on loopback over STARTTLS with AUTH, over implicit TLS and plainly to a loopback relay, and refuses a server without STARTTLS before the password leaves.
+
 ## Step 2 — Verify an address, and resend the link
 
 Sign-up with the password plugin creates the address unverified and mails a verify link, however the address was created: the email plugin's data hooks send the link for every new unverified address, so a sign-up through OAuth or an admin tool gets one too.
