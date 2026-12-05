@@ -1,0 +1,23 @@
+type Config struct {
+	// Host is the server's name, also checked against its certificate.
+	Host string
+	// Port is the server's port; 0 means 587 for StartTLS, 465 for
+	// ImplicitTLS and 25 for None.
+	Port int
+	// Username and Password sign in with AUTH PLAIN, only ever over TLS
+	// (or to a loopback relay); empty Username sends without signing in.
+	Username string
+	Password string
+	// From is the sender, an address or "Name <address>".
+	From string
+	// Security protects the connection; empty means StartTLS.
+	Security Security
+	// TLSConfig, when set, replaces the TLS settings (its ServerName
+	// defaults to Host). For a test server's own certificate authority.
+	TLSConfig *tls.Config
+	// Timeout bounds one Send; 0 means DefaultTimeout. The context given to
+	// Send can end it sooner.
+	Timeout time.Duration
+	// LocalName is the name given in EHLO; empty means "localhost".
+	LocalName string
+}

@@ -1488,7 +1488,9 @@ type InviteRequest struct {
 	TeamID     string                  `json:"teamId,omitempty"`
 	// Resend, when the address already holds a pending invitation to the
 	// organization, sends that invitation again with a fresh expiry instead
-	// of creating another. The existing invitation
+	// of creating another; an invitation that expired unaccepted and was
+	// not swept yet is renewed the same way (it then counts again toward
+	// InvitationLimit). The existing invitation
 	// keeps its id, role and team; Role must still be one the caller may
 	// invite with. With no pending invitation it is an ordinary invite.
 	Resend bool `json:"resend,omitempty"`
@@ -2147,12 +2149,29 @@ func (p *Plugin) doInvite(ctx context.Context, c *auth.Call, in InviteRequest) (
 		if err != nil {
 			return auth.Done{}, err
 		}
+		renew := false
+		if len(open) == 0 && in.Resend && !p.replacePending {
+			// An invitation that expired unaccepted (and was not swept
+			// yet) is the one to send again: renewing it keeps its id,
+			// role and team, as resending a live one does, instead of
+			// leaving it beside a second one. It counts again toward
+			// InvitationLimit.
+			if open, err = p.invitations(ctx, orgID, sqlb.Eq(InviteKind, kind), sqlb.Eq(InviteIdent, addr), sqlb.Eq(InviteStatusCol, StatusPending)); err != nil {
+				return auth.Done{}, err
+			}
+			renew = len(open) > 0
+		}
 		switch {
 		case len(open) > 0 && in.Resend:
 			// The invitation keeps its own role, so the creator-role rule
 			// is checked against that role too.
 			if err := p.guardCreator(mine, open[0].Role); err != nil {
 				return auth.Done{}, err
+			}
+			if renew {
+				if err := p.underInvitationLimit(ctx, c, orgID); err != nil {
+					return auth.Done{}, err
+				}
 			}
 			return p.resend(ctx, c, open[0], org)
 		case len(open) > 0:
@@ -2166,16 +2185,8 @@ func (p *Plugin) doInvite(ctx context.Context, c *auth.Call, in InviteRequest) (
 			return auth.Done{}, err
 		}
 	}
-	if p.invitationLimit > 0 {
-		var n int64
-		q := c.Auth.Select().Columns(sqlb.Bind(sqlb.Count(), &n)).From(TableInvite).
-			Where(sqlb.Eq(InviteOrgID, orgID), sqlb.Eq(InviteStatusCol, StatusPending), sqlb.Greater(InviteExpiresAt, c.Auth.Now()))
-		if err := p.core.One(ctx, q); err != nil {
-			return auth.Done{}, err
-		}
-		if n >= int64(p.invitationLimit) {
-			return auth.Done{}, ErrInvitationLimit
-		}
+	if err := p.underInvitationLimit(ctx, c, orgID); err != nil {
+		return auth.Done{}, err
 	}
 	id, err := c.Auth.NewID(idPrefixInvite)
 	if err != nil {
@@ -2293,6 +2304,25 @@ func (p *Plugin) resend(ctx context.Context, c *auth.Call, row Invitation, org O
 		return auth.Done{}, err
 	}
 	return auth.Done{OK: true}, nil
+}
+
+// underInvitationLimit refuses one more live invitation to orgID when it
+// already holds InvitationLimit pending, unexpired ones
+// (ErrInvitationLimit); no cap at zero.
+func (p *Plugin) underInvitationLimit(ctx context.Context, c *auth.Call, orgID string) error {
+	if p.invitationLimit <= 0 {
+		return nil
+	}
+	var n int64
+	q := c.Auth.Select().Columns(sqlb.Bind(sqlb.Count(), &n)).From(TableInvite).
+		Where(sqlb.Eq(InviteOrgID, orgID), sqlb.Eq(InviteStatusCol, StatusPending), sqlb.Greater(InviteExpiresAt, c.Auth.Now()))
+	if err := p.core.One(ctx, q); err != nil {
+		return err
+	}
+	if n >= int64(p.invitationLimit) {
+		return ErrInvitationLimit
+	}
+	return nil
 }
 
 func (p *Plugin) pending(ctx context.Context, userID string) ([]Invite, error) {

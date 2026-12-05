@@ -1,0 +1,29 @@
+{
+  "_hlc": "2026-12-05T19:29:33.996Z/0000/act_37d8d9abb963780c89ba8b10c771b437",
+  "_o": {
+    "cmd": "secrets allow",
+    "git": {
+      "branch": "org-resend-expired-v2",
+      "commit": "9cda1f66e1edf2e2887973342da8ba6632d5167a",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "secret_allows",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "created_at": "2026-12-05T19:29:33.996000000Z",
+  "created_by": "act_37d8d9abb963780c89ba8b10c771b437",
+  "field": "file",
+  "id": "sal_01a247aee50174c2be7ef9cfb62e4005",
+  "match_hash": 1716169748,
+  "path": ".ds/blocks/52d162de25c95c2c72a3ea80a556826666513ca778834e54cda28aadbefe2199",
+  "reason": "TypeScript type declaration (password: string / KnownPlugins[\"password\"]) in a docs block, no value",
+  "row_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "rule_id": "password_pair",
+  "updated_at": "2026-12-05T19:29:33.996000000Z",
+  "updated_by": "act_37d8d9abb963780c89ba8b10c771b437"
+}
