@@ -12,7 +12,7 @@ The library creates and upgrades its own tables, keeps a ledger of what it appli
 `a.Migrate(ctx)` applies every migration not yet in the ledger — the core's, then each plugin's in list order — and returns their names. Run it at start-up, as most examples do, or from a deploy step with `authcli`. A second run finds nothing to do, so it is safe in every deploy.
 
 <!-- ds:block id=core-migrate-p4m2kwpk -->
-**Auth.Migrate** · [`migrate.go:204-243`](../../migrate.go#L204-L243)
+**Auth.Migrate** · [`migrate.go:208-247`](../../migrate.go#L208-L247)
 
 ```go
 func (a *Auth) Migrate(ctx context.Context) ([]string, error) {
@@ -67,7 +67,7 @@ func (a *Auth) Migrate(ctx context.Context) ([]string, error) {
 2026/10/01 09:48:00 migrated password/0001_password
 ```
 
-Two instances starting at once do not race: a cross-process lock serializes them. On Postgres it is the transaction-level advisory lock [`pg_advisory_xact_lock`](ds:block?id=core-postgresxactlock-4k8nds3w), taken as the first statement of every transaction `Migrate` opens (one that creates and reads the ledger, then one per pending migration, which reads the ledger again and skips what the other instance applied meanwhile) and ended by the server with that transaction, so it works behind a connection pooler in transaction mode as well as directly ([connection poolers](connection-poolers.md)); on MySQL a named lock held for the whole run; SQLite has one writer anyway. [Choose the locks](#choose-the-locks) for another kind, a wait, or a lock of your own. On Postgres and SQLite each migration and its ledger row commit together, in a transaction of their own; MySQL commits every DDL statement by itself, so a failure part-way leaves earlier statements applied and no row, and the error names the migration for you to repair before running again.
+Two instances starting at once do not race: a cross-process lock serializes them. On Postgres it is the transaction-level advisory lock [`pg_advisory_xact_lock`](ds:block?id=core-postgresxactlock-4k8nds3w), taken as the first statement of every transaction `Migrate` opens (one that creates and reads the ledger, then one per pending migration, which reads the ledger again and skips what the other instance applied meanwhile) and ended by the server with that transaction, so it works behind a connection pooler in transaction mode as well as directly ([connection poolers](connection-poolers.md)); an instance that finds it held waits between single tries with nothing open, so it never deadlocks with a `CREATE INDEX CONCURRENTLY` another process runs under the same key; on MySQL a named lock held for the whole run; SQLite has one writer anyway. [Choose the locks](#choose-the-locks) for another kind, a wait, or a lock of your own. On Postgres and SQLite each migration and its ledger row commit together, in a transaction of their own; MySQL commits every DDL statement by itself, so a failure part-way leaves earlier statements applied and no row, and the error names the migration for you to repair before running again.
 
 Check: `select owner, name from auth_migrations` lists every applied migration; running `Migrate` again returns an empty list.
 
@@ -84,7 +84,7 @@ The ledger, `auth_migrations`, records each migration by `owner/name` with the c
 <!-- /ds:block hash=9c6fab -->
 
 <!-- ds:block id=core-migrationstate-49ja73xz -->
-**MigrationState** · [`migrate.go:248-256`](../../migrate.go#L248-L256)
+**MigrationState** · [`migrate.go:252-260`](../../migrate.go#L252-L260)
 
 ```go
 type MigrationState struct {
@@ -100,7 +100,7 @@ type MigrationState struct {
 <!-- /ds:block hash=a3abdf -->
 
 <!-- ds:block id=core-migrationstatus-um9ygmfn -->
-**Auth.MigrationStatus** · [`migrate.go:262-278`](../../migrate.go#L262-L278)
+**Auth.MigrationStatus** · [`migrate.go:266-282`](../../migrate.go#L266-L282)
 
 ```go
 func (a *Auth) MigrationStatus(ctx context.Context) ([]MigrationState, error) {
@@ -370,7 +370,7 @@ func sweepOnce(ctx context.Context, a *auth.Auth) (auth.SweepOutcome, error) {
 
 Call it from your own loop, at any interval shorter than `every`; the library still starts no timer. The [`SweepOutcome`](ds:block?id=core-sweepoutcome-3v9tq6wd) says whether this call ran (`Ran`), when the sweep last ran (`LastRanAt`: now, or the recorded time), and what it deleted (`Deleted`, `Total()`), and, under `auth.WithSweepLock`'s `LockTimeoutSkip`, whether it skipped because another process held the lock (`Skipped`).
 
-- The decision and the run happen under a lock: of several callers at once exactly one sweeps and the others find it done. Within a process it is a mutex; across processes the sweep lock, under a name of its own so a sweep never makes a deployment's `Migrate` wait. On Postgres it is `pg_advisory_xact_lock` in a transaction of the sweep's own, which reads the last run, stays open while `Sweep` runs on other connections, and records the run before it commits, so it works behind a connection pooler in transaction mode and ends the moment a killed process's connection does; on MySQL it is `GET_LOCK`. The lock holds a connection of its own for the run, so the pool needs a second one for the sweep itself. On SQLite there is no cross-process lock, as for `Migrate`: two processes on one file may both sweep, which is harmless, since `Sweep` is idempotent. On MySQL a caller that has waited a minute for another process's sweep gives up with an error and looks again at its next turn. [`auth.WithSweepLock`](ds:block?id=opt-withsweeplock-2d7kfm9s) changes the wait and can make a caller skip instead of failing (below).
+- The decision and the run happen under a lock: of several callers at once exactly one sweeps and the others find it done. Within a process it is a mutex; across processes the sweep lock, under a name of its own so a sweep never makes a deployment's `Migrate` wait. On Postgres it is `pg_advisory_xact_lock` in a transaction of the sweep's own, which reads the last run, stays open while `Sweep` runs on other connections, and records the run before it commits, so it works behind a connection pooler in transaction mode and ends the moment a killed process's connection does; a caller that finds it held tries again in short transactions with nothing open between tries; on MySQL it is `GET_LOCK`. The lock holds a connection of its own for the run, so the pool needs a second one for the sweep itself. On SQLite there is no cross-process lock, as for `Migrate`: two processes on one file may both sweep, which is harmless, since `Sweep` is idempotent. On MySQL a caller that has waited a minute for another process's sweep gives up with an error and looks again at its next turn. [`auth.WithSweepLock`](ds:block?id=opt-withsweeplock-2d7kfm9s) changes the wait and can make a caller skip instead of failing (below).
 - The run is recorded only after `Sweep` succeeded. A failed sweep leaves the last run as it was, and the next call tries again.
 - An `every` of zero or less is always due. The time is the library's clock (`auth.WithClock` in tests).
 - Without the option `SweepIfDue` answers [`auth.ErrSweepScheduleOff`](ds:block?id=core-sweepifdue-8k3wm5tq) and no migration creates the table: an app that sweeps from cron needs neither.
@@ -417,7 +417,7 @@ func sweepLock() auth.Option {
 ```
 <!-- /ds:block hash=4b5301 -->
 
-A lock of the app's own is any type with `Lock` and `Unlock`; one that also has `LockTx(ctx, sqlb.DBTX)` is taken inside each transaction instead. Its method sets are the ones of `sqlb/contrib/migrate`'s `Locker` and `TxLocker`, so one type can serve both libraries:
+A lock of the app's own is any type with `Lock` and `Unlock`; one that also has `TryLockTx(ctx, sqlb.DBTX) (bool, error)` and `TxWait() time.Duration` is taken inside each transaction instead: the library tries it once as the transaction's first statement, rolls the transaction back at once when it is held, and tries again in a new transaction until `TxWait` has passed (zero: until the context ends; `auth.LockNoWait`: once). On Postgres a `Lock` of your own should wait the same way, between single tries, never inside one blocked statement: a blocked statement holds a snapshot that a concurrent index build under the lock waits for. Its method sets are the ones of `sqlb/contrib/migrate`'s `Locker` and `TxLocker`, so one type can serve both libraries:
 
 <!-- ds:block id=coreoptions-releasejoblock-5m8wz2kc -->
 **releaseJobLock** · [`examples/core-options/main.go:175-184`](../../examples/core-options/main.go#L175-L184)

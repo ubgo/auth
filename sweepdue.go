@@ -109,7 +109,9 @@ func (o SweepOutcome) Total() int64 {
 // reads the last run, stays open while Sweep runs on other connections, and
 // records the run before it commits; the server ends the lock with that
 // transaction, so it works behind a connection pooler in transaction mode
-// and is gone the moment a killed process's connection is. On MySQL it is
+// and is gone the moment a killed process's connection is; a process that
+// finds it held waits between single tries, each in a transaction of its own
+// rolled back at once, so it holds no snapshot while it waits. On MySQL it is
 // GET_LOCK held on the connection for the whole run (a caller that waits a
 // minute gives up), and LockSession on Postgres is pg_advisory_lock held the
 // same way. On SQLite there is no cross-process lock, as for Migrate: two
@@ -157,12 +159,11 @@ func (a *Auth) SweepIfDue(ctx context.Context, every, retention time.Duration) (
 	}
 	// The lock's transaction: it reads the last run and records this one,
 	// and its commit ends the lock; Sweep itself runs outside it.
-	tx, err := conn.BeginTx(ctx, nil)
+	// beginLocked waits between single tries, each in a transaction of its
+	// own, so a waiting sweep holds no snapshot while another process holds
+	// the key.
+	tx, err := beginLocked(ctx, conn, tl)
 	if err != nil {
-		return out, fmt.Errorf("auth: sweep schedule: begin: %w", err)
-	}
-	if err := tl.LockTx(ctx, tx); err != nil {
-		_ = tx.Rollback()
 		return busy(err)
 	}
 	out, err = a.sweepDue(ctx, context.WithValue(ctx, txKey{}, &txState{tx: tx}), every, retention)

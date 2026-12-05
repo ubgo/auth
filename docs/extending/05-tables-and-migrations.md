@@ -97,7 +97,7 @@ type Migration struct {
 <!-- /ds:block hash=602f90 -->
 
 <!-- ds:block id=core-sqltypes-m9pb5g5x -->
-**SQLTypes** · [`migrate.go:464-498`](../../migrate.go#L464-L498)
+**SQLTypes** · [`migrate.go:465-499`](../../migrate.go#L465-L499)
 
 ```go
 type SQLTypes struct {

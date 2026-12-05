@@ -36,18 +36,21 @@ type LockKind uint8
 // on SQLite none, since SQLite has one writer at a time already.
 const (
 	// LockTransaction takes Postgres's transaction-level advisory lock
-	// (pg_advisory_xact_lock, PostgresXactLock) inside the transaction that
-	// does the work, and the server ends it with that transaction. It
+	// (pg_try_advisory_xact_lock, PostgresXactLock) inside the transaction
+	// that does the work, and the server ends it with that transaction. It
 	// cannot outlive its transaction or be released on another server
 	// connection, so it works on a direct connection and behind a
 	// connection pooler in transaction mode (PgBouncer's pool_mode =
-	// transaction) alike.
+	// transaction) alike. A process that finds it held waits between
+	// single tries, each in a transaction of its own that is rolled back at
+	// once, so it holds nothing while it waits.
 	LockTransaction LockKind = iota
 	// LockSession holds Postgres's session-level advisory lock
-	// (pg_advisory_lock, PostgresAdvisoryLock) on a pinned connection for the
-	// whole run, the lock of v0.1.11 and earlier. Only for a direct
-	// connection or a session pool: behind a transaction pooler the lock and
-	// its unlock can land on two server connections and the lock stays held.
+	// (pg_try_advisory_lock, PostgresAdvisoryLock) on a pinned connection for
+	// the whole run, the lock of v0.1.11 and earlier, tried outside any
+	// transaction until it is got. Only for a direct connection or a session
+	// pool: behind a transaction pooler the lock and its unlock can land on
+	// two server connections and the lock stays held.
 	LockSession
 	// LockNone takes no lock, for a caller that serializes its own way, for
 	// example an app that runs one process only or migrates from a single
@@ -165,12 +168,25 @@ type Locker interface {
 // with Lock and Unlock instead. Its method set is the one of
 // github.com/ubgo/sqlb/contrib/migrate's TxLocker.
 //
+// The library, not the lock, does the waiting, and never inside a
+// transaction: each attempt is a transaction of its own whose first
+// statement is TryLockTx, rolled back at once when the lock is held, and the
+// pause between attempts runs with no transaction open, until TxWait has
+// passed. A transaction left open while it waits holds a snapshot, and
+// Postgres's CREATE INDEX CONCURRENTLY waits for every older snapshot to
+// end, so a process waiting for the key while another builds an index under
+// it would be waited for by the build it waits for: "deadlock detected"
+// (40P01), and an invalid index.
+//
 //ds:def id=core-txlocker-9c2fyh5m owner=@khanakia stability=stable
 type TxLocker interface {
 	Locker
-	// LockTx takes the lock inside tx, waiting as the lock's settings say,
-	// and fails with an error wrapping ErrLocked when it is not got in time.
-	LockTx(ctx context.Context, tx sqlb.DBTX) error
+	// TryLockTx tries the lock once inside tx, without waiting, and
+	// reports whether it was got.
+	TryLockTx(ctx context.Context, tx sqlb.DBTX) (bool, error)
+	// TxWait is how long to keep trying: zero until ctx ends, a positive
+	// duration gives up after it with ErrLocked, and LockNoWait tries once.
+	TxWait() time.Duration
 }
 
 // AdvisoryKey is a lock name as Postgres's bigint advisory key: the first
@@ -186,27 +202,33 @@ func AdvisoryKey(name string) int64 {
 // taken inside a transaction and released by the server when that
 // transaction ends, never by a statement of the client's, so behind a
 // transaction pooler it is taken and ended on the same server connection and
-// cannot be left held. Lock and Unlock are the session lock under the same
-// key (pg_advisory_lock), which the two forms share, so either excludes the
-// other; Migrate and SweepIfDue use LockTx.
+// cannot be left held. It is tried with pg_try_advisory_xact_lock, one
+// attempt per transaction (TxLocker), so a waiting process never holds a
+// snapshot that another's CREATE INDEX CONCURRENTLY would wait for. Lock and
+// Unlock are the session lock under the same key (pg_advisory_lock), which
+// the two forms share, so either excludes the other; Lock waits the same
+// way, between single tries. Migrate and SweepIfDue use TryLockTx.
 //
 //ds:def id=core-postgresxactlock-4k8nds3w owner=@khanakia stability=stable
 type PostgresXactLock struct {
 	Key int64
 	// Wait is how long to wait for another holder: zero waits until ctx
 	// ends, a positive duration gives up after it with ErrLocked, and
-	// LockNoWait tries once (pg_try_advisory_xact_lock).
+	// LockNoWait tries once.
 	Wait time.Duration
 }
 
-// LockTx takes pg_advisory_xact_lock in tx.
-func (p PostgresXactLock) LockTx(ctx context.Context, tx sqlb.DBTX) error {
-	return pgLock(ctx, tx, pgXactLock, p.Key, p.Wait)
+// TryLockTx tries pg_try_advisory_xact_lock once in tx.
+func (p PostgresXactLock) TryLockTx(ctx context.Context, tx sqlb.DBTX) (bool, error) {
+	return tryLock(ctx, tx, "pg_try_advisory_xact_lock", p.Key)
 }
+
+// TxWait is Wait.
+func (p PostgresXactLock) TxWait() time.Duration { return p.Wait }
 
 // Lock takes the session lock under the same key on conn.
 func (p PostgresXactLock) Lock(ctx context.Context, conn *sql.Conn) error {
-	return pgLock(ctx, conn, pgSessionLock, p.Key, p.Wait)
+	return pgSessionLock(ctx, conn, p.Key, p.Wait)
 }
 
 // Unlock releases the session lock Lock took.
@@ -228,9 +250,12 @@ type PostgresAdvisoryLock struct {
 	Wait time.Duration
 }
 
-// Lock takes the lock on conn.
+// Lock takes the lock on conn, trying pg_try_advisory_lock outside any
+// transaction rather than blocking in pg_advisory_lock, so a waiting process
+// holds no snapshot that the holder's CREATE INDEX CONCURRENTLY would wait
+// for.
 func (p PostgresAdvisoryLock) Lock(ctx context.Context, conn *sql.Conn) error {
-	return pgLock(ctx, conn, pgSessionLock, p.Key, p.Wait)
+	return pgSessionLock(ctx, conn, p.Key, p.Wait)
 }
 
 // Unlock releases it.
@@ -282,34 +307,68 @@ type noLock struct{}
 func (noLock) Lock(context.Context, *sql.Conn) error   { return nil }
 func (noLock) Unlock(context.Context, *sql.Conn) error { return nil }
 
-// pgLockFuncs are the blocking and the trying form of one advisory lock.
-type pgLockFuncs struct{ block, try string }
-
-var (
-	pgXactLock    = pgLockFuncs{block: "pg_advisory_xact_lock", try: "pg_try_advisory_xact_lock"}
-	pgSessionLock = pgLockFuncs{block: "pg_advisory_lock", try: "pg_try_advisory_lock"}
+// Between two attempts on a held lock retryLock sleeps lockPoll, doubling
+// after every attempt up to lockPollMax: prompt when the holder is quick, and
+// a few statements a second per waiting process when it builds an index for
+// minutes.
+const (
+	lockPoll    = 50 * time.Millisecond
+	lockPollMax = time.Second
 )
 
-// lockPoll is how often a lock with a wait tries again.
-const lockPoll = 50 * time.Millisecond
+// pgSessionLock takes the session advisory lock key on conn, outside any
+// transaction, by trying pg_try_advisory_lock until wait has passed. It never
+// blocks in pg_advisory_lock: a statement blocked on a lock holds a snapshot
+// for as long as it waits, and the holder's CREATE INDEX CONCURRENTLY waits
+// for that snapshot, which is a deadlock. Trying also sends no cancel request
+// through a pooler and leaves the server's lock_timeout to the work's own
+// statements.
+func pgSessionLock(ctx context.Context, conn *sql.Conn, key int64, wait time.Duration) error {
+	return retryLock(ctx, wait, fmt.Sprintf("advisory lock %d", key), func() (bool, error) {
+		return tryLock(ctx, conn, "pg_try_advisory_lock", key)
+	})
+}
 
-// pgLock takes the advisory lock key with f on q. A zero wait blocks in the
-// server until the lock is free or ctx ends; otherwise it tries, and tries
-// again every lockPoll, until wait has passed (once for LockNoWait). Trying
-// rather than blocking under a statement deadline keeps the transaction
-// usable when the wait runs out, sends no cancel request through a pooler,
-// and leaves the server's lock_timeout to the work's own statements.
-func pgLock(ctx context.Context, q sqlb.DBTX, f pgLockFuncs, key int64, wait time.Duration) error {
-	if wait == 0 {
-		_, err := q.ExecContext(ctx, "SELECT "+f.block+"($1)", key)
-		if err != nil && ctx.Err() != nil {
-			return fmt.Errorf("%w: %w", ErrLocked, ctx.Err())
+// beginLocked returns an open transaction on conn in which tl's lock is held.
+// Each attempt is a transaction of its own that tries the lock once and is
+// rolled back at once when another process holds it; the pause between
+// attempts runs with no transaction open. A transaction that waited for the
+// lock would hold a snapshot while it waited, and another process's CREATE
+// INDEX CONCURRENTLY under the same key waits for every older snapshot to
+// end: the two would wait for each other.
+func beginLocked(ctx context.Context, conn *sql.Conn, tl TxLocker) (*sql.Tx, error) {
+	var locked *sql.Tx
+	err := retryLock(ctx, tl.TxWait(), "the lock", func() (bool, error) {
+		tx, err := conn.BeginTx(ctx, nil)
+		if err != nil {
+			return false, fmt.Errorf("begin: %w", err)
 		}
-		return err
+		got, err := tl.TryLockTx(ctx, tx)
+		if err != nil || !got {
+			_ = tx.Rollback()
+			return false, err
+		}
+		locked = tx
+		return true, nil
+	})
+	return locked, err
+}
+
+// retryLock calls try until it reports the lock got, fails, or wait has
+// passed: zero waits until ctx ends, a positive duration gives up after it,
+// and LockNoWait (any negative wait) tries once. A wait that runs out, or a
+// ctx that ends, is an error wrapping ErrLocked; what names the lock in it.
+// try must hold nothing when it reports the lock not got, so the pause
+// between attempts holds nothing either. It is a plain loop on the caller's
+// goroutine.
+func retryLock(ctx context.Context, wait time.Duration, what string, try func() (bool, error)) error {
+	var giveUp time.Time
+	if wait != 0 {
+		giveUp = time.Now().Add(max(wait, 0))
 	}
-	giveUp := time.Now().Add(max(wait, 0))
+	pause := lockPoll
 	for {
-		got, err := tryLock(ctx, q, f.try, key)
+		got, err := try()
 		if err != nil {
 			if ctx.Err() != nil {
 				return fmt.Errorf("%w: %w", ErrLocked, ctx.Err())
@@ -319,14 +378,21 @@ func pgLock(ctx context.Context, q sqlb.DBTX, f pgLockFuncs, key int64, wait tim
 		if got {
 			return nil
 		}
-		if !time.Now().Before(giveUp) {
-			return fmt.Errorf("%w: advisory lock %d still held after %s", ErrLocked, key, max(wait, 0))
+		sleep := pause
+		if !giveUp.IsZero() {
+			if !time.Now().Before(giveUp) {
+				return fmt.Errorf("%w: %s still held after %s", ErrLocked, what, max(wait, 0))
+			}
+			sleep = min(sleep, time.Until(giveUp))
 		}
+		t := time.NewTimer(sleep)
 		select {
 		case <-ctx.Done():
+			t.Stop()
 			return fmt.Errorf("%w: %w", ErrLocked, ctx.Err())
-		case <-time.After(min(lockPoll, time.Until(giveUp))):
+		case <-t.C:
 		}
+		pause = min(2*pause, lockPollMax)
 	}
 }
 

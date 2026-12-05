@@ -1,0 +1,55 @@
+func (a *Auth) SweepIfDue(ctx context.Context, every, retention time.Duration) (SweepOutcome, error) {
+	var out SweepOutcome
+	if a.db == nil {
+		return out, ErrNoDatabase
+	}
+	if !a.sweepSchedule {
+		return out, ErrSweepScheduleOff
+	}
+	a.sweepMu.Lock()
+	defer a.sweepMu.Unlock()
+	if a.sweepLock == nil {
+		return a.sweepDue(ctx, ctx, every, retention)
+	}
+	conn, err := a.db.Conn(ctx)
+	if err != nil {
+		return out, fmt.Errorf("auth: sweep schedule: a connection: %w", err)
+	}
+	defer conn.Close()
+	busy := func(err error) (SweepOutcome, error) {
+		if a.sweepSkip && errors.Is(err, ErrLocked) {
+			return SweepOutcome{Skipped: true}, nil
+		}
+		return out, fmt.Errorf("auth: take sweep lock: %w", err)
+	}
+	tl, ok := a.sweepLock.(TxLocker)
+	if !ok {
+		if err := a.sweepLock.Lock(ctx, conn); err != nil {
+			return busy(err)
+		}
+		defer func() { _ = a.sweepLock.Unlock(context.WithoutCancel(ctx), conn) }()
+		return a.sweepDue(ctx, ctx, every, retention)
+	}
+	// The lock's transaction: it reads the last run and records this one,
+	// and its commit ends the lock; Sweep itself runs outside it.
+	// beginLocked waits between single tries, each in a transaction of its
+	// own, so a waiting sweep holds no snapshot while another process holds
+	// the key.
+	tx, err := beginLocked(ctx, conn, tl)
+	if err != nil {
+		return busy(err)
+	}
+	out, err = a.sweepDue(ctx, context.WithValue(ctx, txKey{}, &txState{tx: tx}), every, retention)
+	if err != nil {
+		_ = tx.Rollback()
+		return out, err
+	}
+	if err := tx.Commit(); err != nil {
+		// The server ended the transaction under the sweep, for example
+		// with idle_in_transaction_session_timeout: the rows are deleted,
+		// the run is not recorded, and the next call sweeps again, which
+		// Sweep's idempotence makes harmless.
+		return out, fmt.Errorf("auth: sweep schedule: record the run: %w", err)
+	}
+	return out, nil
+}
