@@ -4,6 +4,14 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+### Added
+
+- plugin/oauth: **`oauth.MountPrefix(prefix)`**, **`oauth.NewCallbacksAt(prefix, baseURL, origin, keep...)`** and **`oauth.ErrMountPrefix`**; plugin/oauth/oauthdev: **`oauthdev.Mount(path)`**, **`oauthdev.AuthPrefix(prefix)`**, **`(*Issuer).Path()`** and **`oauthdev.ErrPath`**. Core only (`github.com/ubgo/auth`); every default is unchanged byte for byte.
+
+  Use case. acme serves workspaces at path addresses: `/acme` is a workspace's page and `/acme/<anything>` its content, so the app keeps every path of its own under `/-/` and mounts the auth handler at `/-/auth` with `authhttp.Prefix`. The routes moved, but the oauth plugin still sent `https://app.example.com/auth/oauth/google/callback` to Google, the callback relay of `CallbackOrigin` and `NewCallbacks` still answered only `/auth/…`, and the development stand-in still lived at `/dev/oauth` and accepted only the `/auth` callback. `CallbackURL` could move the redirect URI, but not beside `CallbackOrigin`, and nothing moved the relay or the stand-in, so a workspace named `auth` or `dev` lost its paths and the provider's callback landed on a workspace page.
+
+  `MountPrefix` tells the plugin where the handler is mounted: the default redirect URI, `CallbackOrigin`'s redirect URIs and relay, and `(*Plugin).RedirectURI` follow it (`CallbackURL` still wins). `NewCallbacksAt` is `NewCallbacks` at a prefix, for an app with no provider yet; `NewCallbacks` is `NewCallbacksAt(DefaultMountPrefix, …)`. `oauthdev.Mount` moves the stand-in's pages (its provider URLs, `Public` and `ServeHTTP` follow), `oauthdev.AuthPrefix` the one callback it accepts, and `Path()` says where to mount it. A prefix that does not start with `/`, ends with one, is `/` alone or holds a query, fragment, space or control character is refused: by `auth.New` and `NewCallbacksAt` with an error wrapping `ErrMountPrefix`, by `oauthdev.New` with `ErrPath`. Guide: [oauth › Step 23](docs/plugins/oauth.md#step-23--mount-the-auth-handler-somewhere-else); example: [examples/dash-mount](examples/dash-mount); tests: `TestOAuthMountPrefix_RedirectURIsAndRelay`, `TestOAuthMountPrefix_Refusals`, `TestOAuthDev_SignsInAtAnotherMount` (integration), `TestMount_PagesAndRedirectURIFollow`, `TestMount_Refusals` (oauthdev), `TestDashMount_SignsInUnderTheAppPrefix` (examples).
+
 ### Fixed
 
 The core (`github.com/ubgo/auth`), for its next patch tag (v0.1.14); every other module is unchanged.
