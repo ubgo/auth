@@ -1,0 +1,5 @@
+type Mailer struct {
+	cfg  Config
+	from *mail.Address
+	addr string
+}

@@ -1,0 +1,1 @@
+export type SignInAdapter = AnyAuthClient & { readonly password: KnownPlugins["password"] }

@@ -1,0 +1,29 @@
+func (p *Plugin) DeleteKeysByMetadata(ctx context.Context, match map[string]string) (int64, error) {
+	if len(match) == 0 {
+		return 0, ErrEmptyMetadataMatch
+	}
+	var deleted int64
+	err := p.core.Tx(ctx, func(ctx context.Context, _ *sql.Tx) error {
+		ids, hashes, err := p.keysByMetadata(ctx, match)
+		if err != nil {
+			return err
+		}
+		for _, h := range hashes {
+			if err := p.cacheDrop(ctx, h); err != nil {
+				return err
+			}
+		}
+		for chunk := range slices.Chunk(ids, deleteChunk) {
+			n, err := p.core.Exec(ctx, sqlb.NewDelete(p.core.Dialect()).From(TableKey).Where(sqlb.In(KeyID, chunk...)))
+			if err != nil {
+				return err
+			}
+			deleted += n
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return deleted, nil
+}

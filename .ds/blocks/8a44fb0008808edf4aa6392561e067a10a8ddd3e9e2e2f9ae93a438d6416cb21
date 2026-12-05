@@ -1,0 +1,17 @@
+func newApp(db *sql.DB, base string, development bool) (*app, error) {
+	dev, err := oauthdev.New(base, oauthdev.Development(development),
+		oauthdev.Mount(devPath), oauthdev.AuthPrefix(authPrefix))
+	if err != nil {
+		return nil, errors.Join(errNotDevelopment, err)
+	}
+	op := oauth.New(oauth.WithProviders(dev.Provider()), oauth.MountPrefix(authPrefix))
+	a, err := auth.New(
+		auth.WithDB(db, sqlb.SQLiteDialect{}),
+		auth.WithBaseURL(base),
+		auth.WithPlugins(email.New(email.WithMailer(logMailer{})), op),
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &app{auth: a, oauth: op, dev: dev}, nil
+}

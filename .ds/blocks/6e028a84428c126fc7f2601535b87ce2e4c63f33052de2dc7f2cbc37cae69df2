@@ -1,0 +1,1 @@
+func AuthPrefix(prefix string) Option { return func(i *Issuer) { i.authPrefix = prefix } }

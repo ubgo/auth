@@ -1,0 +1,14 @@
+func TestOrgBoundKeys_Run(t *testing.T) {
+	var out bytes.Buffer
+	if err := run(context.Background(), &out); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"before: alice@acme key valid=true", "before: bob (left acme) key valid=true",
+		"after: alice@acme key valid=false", "after: bob (left acme) key valid=false", "after: carol@widgets key valid=true",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("output lacks %q:\n%s", want, out.String())
+		}
+	}
+}

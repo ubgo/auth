@@ -1,0 +1,14 @@
+func handlerUnderDash(a *auth.Auth, dev *oauthdev.Issuer) (http.Handler, error) {
+	opts := []authhttp.Option{authhttp.Prefix(dashPrefix)}
+	mux := http.NewServeMux()
+	mux.Handle(dashPrefix+"/", authhttp.Handler(a, opts...))
+	mux.Handle(dev.Path()+"/", dev)
+	gate, err := authhttp.Gate(a, append(dev.Public(),
+		authhttp.Public{Pattern: "GET " + dashPrefix + "/oauth/{provider}/start", Reason: "sign-in start"},
+		authhttp.Public{Pattern: "GET " + dashPrefix + "/oauth/{provider}/callback", Reason: "the provider's redirect back"},
+	), opts...)
+	if err != nil {
+		return nil, err
+	}
+	return gate(mux), nil
+}

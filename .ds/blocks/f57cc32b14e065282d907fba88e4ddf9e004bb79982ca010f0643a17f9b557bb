@@ -1,0 +1,3 @@
+export function sdkAdapter(sdk: IdentitySdk): SignInAdapter {
+  return { ...sdkCore(sdk), password: sdkPassword(sdk) }
+}

@@ -1,0 +1,12 @@
+func newAuth(db *sql.DB) (*auth.Auth, *apikey.Plugin, *organization.Plugin, error) {
+	ak := apikey.New(apikey.Scopes(scopeReportsRead))
+	org := organization.New(organization.WithHooks(organization.Hooks{
+		AfterDeleteOrg: func(ctx context.Context, o organization.Org) error {
+			_, err := ak.DeleteKeysByMetadata(ctx, map[string]string{orgMember: o.ID})
+			return err
+		},
+	}))
+	a, err := auth.New(auth.WithDB(db, sqlb.SQLiteDialect{}), auth.WithBaseURL(baseURL),
+		auth.WithPlugins(email.New(email.Login(), email.NoMail()), password.New(password.WithoutRecovery()), ak, org))
+	return a, ak, org, err
+}

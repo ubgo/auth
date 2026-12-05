@@ -1,0 +1,32 @@
+func (m *Mailer) Send(ctx context.Context, msg email.Mail) error {
+	to, err := mail.ParseAddress(msg.To)
+	if err != nil {
+		return fmt.Errorf("smtpmail: the recipient %q is no address: %w", msg.To, err)
+	}
+	body, err := m.message(to, msg)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, m.cfg.Timeout)
+	defer cancel()
+	conn, err := m.dial(ctx)
+	if err != nil {
+		return err
+	}
+	// The deadline holds for the whole exchange, not only the dial.
+	if dl, ok := ctx.Deadline(); ok {
+		_ = conn.SetDeadline(dl)
+	}
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
+	c, err := smtp.NewClient(conn, m.cfg.Host)
+	if err != nil {
+		_ = conn.Close()
+		return fmt.Errorf("smtpmail: %w", err)
+	}
+	defer func() { _ = c.Close() }()
+	if err := m.exchange(c, to.Address, body); err != nil {
+		return fmt.Errorf("smtpmail: %w", err)
+	}
+	return nil
+}

@@ -1,0 +1,7 @@
+func keyFor(ctx context.Context, ak *apikey.Plugin, userID, orgID string) (apikey.CreateResult, error) {
+	meta, err := json.Marshal(map[string]string{orgMember: orgID})
+	if err != nil {
+		return apikey.CreateResult{}, err
+	}
+	return ak.CreateFor(ctx, userID, apikey.CreateRequest{Name: "reports", Scopes: []string{scopeReportsRead}, Metadata: meta}, apikey.Limits{})
+}
