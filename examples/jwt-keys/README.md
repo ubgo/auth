@@ -22,7 +22,7 @@ It creates `jwt-keys.db` (SQLite), serves the app on `http://localhost:8081` and
 
 ## Walkthrough
 
-Sign up, take a token, and look at the key set: the rotating key first, the RSA key after it.
+Sign up, take a token, and look at the key set: the rotating key first, the RSA key after it (in the last hour before midnight UTC the next day's key is listed between them, `jwt.PublishAhead`).
 
 ```sh
 curl -s -c ck.txt -X POST localhost:8081/auth/password/sign-up -H 'Origin: http://localhost:8081' \
@@ -58,6 +58,7 @@ A rotation cannot be shown live without waiting a day; the tests move a clock in
 | Test | What it checks |
 |---|---|
 | `TestRotation_TheReportServiceFollowsANewKey` | A token signed two minutes before midnight and one signed after carry different key ids; the report service refetches on the new id and accepts both, because the old key stays published for the grace period |
+| `TestRotation_TheNextKeyIsPublishedAhead` | Two minutes before midnight the key set lists the next day's key after the current one (`jwt.PublishAhead`, an hour here); the first token after midnight carries that key id; mid-day the next key is gone |
 | `TestRotation_EveryInstanceDerivesTheSameKey` | Two instances on two databases, one seed: the same signing key, and a token from one verifies against the other's key set |
 | `TestJobToken_RS256WithoutASession` | The job token's header says `RS256`, it names no session, carries `role`, and is refused once expired |
 | `TestRotationSeed_FromTheEnvironment` | A set seed is used as given; a malformed one is refused |

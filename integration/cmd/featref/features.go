@@ -214,6 +214,7 @@ var areas = []area{
 			{Feature: "Publish the keys (JWKS)", Package: "plugin/jwt", Guide: "plugins/jwt.md|Step 4", Example: "auth-server", Uses: `jwks`},
 			{Feature: "Verify the JWT in another service, in Go or another language", Package: "plugin/jwt", Guide: "integrations/other-services.md|Step 2", Example: "api-keys-and-jwt", Uses: `jwks|VerifySignature|KeysFromJWKS`},
 			{Feature: "Rotate the signing key", Package: "plugin/jwt", Guide: "plugins/jwt.md|Step 6", Example: "jwt-keys", Uses: `RotationSeed`},
+			{Feature: "Publish the next rotating key before it signs (`PublishAhead`)", Package: "plugin/jwt", Guide: "plugins/jwt.md|Step 6", Example: "jwt-keys", Uses: `jwt\.PublishAhead`},
 			{Feature: "Sign with a key in a KMS (`WithSigner`)", Package: "plugin/jwt", Guide: "plugins/jwt.md|Step 7", Example: "jwt-keys", Uses: `jwt\.WithSigner`},
 			{Feature: "Follow rotations from a remote JWKS", Package: "plugin/jwt", Guide: "plugins/jwt.md|Step 8", Example: "jwt-keys", Uses: `RemoteKeys`},
 			{Feature: "Mint a token without a session", Package: "plugin/jwt", Guide: "plugins/jwt.md|Step 9", Example: "jwt-keys", Uses: `Mint|Sign\(`},

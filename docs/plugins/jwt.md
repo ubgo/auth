@@ -352,30 +352,48 @@ Two ways. By hand: generate a new key, put the old public key in `PreviousKeys`,
 Automatically: `jwt.Rotating(seed, interval, grace)` is a signer that derives a fresh Ed25519 key for every `interval` from one 32-byte seed with HKDF, so every instance of your app derives the same key for the same period with no shared storage and no coordination. The key set publishes the current key first, then the keys of the periods that ended within `grace`, which must be at least the TTL; a service that refetches on an unknown `kid` never misses one. The seed is the one secret: it stands in for the stored private key, so rotating the seed is how a leak is handled.
 
 <!-- ds:block id=rotating-q3nx8wtd -->
-**Rotating** · [`plugin/jwt/signer.go:118-120`](../../plugin/jwt/signer.go#L118-L120)
+**Rotating** · [`plugin/jwt/signer.go:127-135`](../../plugin/jwt/signer.go#L127-L135)
 
 ```go
-func Rotating(seed []byte, interval, grace time.Duration) Signer {
-	return &rotatingSigner{seed: seed, interval: interval, grace: grace, now: time.Now}
+func Rotating(seed []byte, interval, grace time.Duration, opts ...RotatingOption) Signer {
+	r := &rotatingSigner{seed: seed, interval: interval, grace: grace, now: time.Now}
+	for _, o := range opts {
+		if o != nil {
+			o(r)
+		}
+	}
+	return r
 }
 ```
-<!-- /ds:block hash=e19da3 -->
+<!-- /ds:block hash=ba6e66 -->
 
 <!-- ds:block id=jwtkeys-newjwt-p6c2xr8v -->
-**newJWT** · [`examples/jwt-keys/main.go:169-175`](../../examples/jwt-keys/main.go#L169-L175)
+**newJWT** · [`examples/jwt-keys/main.go:172-178`](../../examples/jwt-keys/main.go#L172-L178)
 
 ```go
 func newJWT(seed []byte, rsaKey crypto.Signer) *jwt.Plugin {
 	return jwt.New(
-		jwt.WithSigner(jwt.Rotating(seed, rotationInterval, rotationGrace)),
+		jwt.WithSigner(jwt.Rotating(seed, rotationInterval, rotationGrace, jwt.PublishAhead(rotationAhead))),
 		jwt.AlgorithmKeys(rsaKey),
 		jwt.Audience(audience),
 	)
 }
 ```
-<!-- /ds:block hash=75a7a6 -->
+<!-- /ds:block hash=2c43bd -->
 
 The interval is at least [an hour](ds:block?id=minrotationinterval-h7zt2vcp), so the key set does not churn faster than verifiers refetch it.
+
+Ahead of time: `jwt.Rotating(seed, interval, grace, jwt.PublishAhead(d))` also publishes the next period's key during the last `d` of the current period, after the current key, which still signs every token until its period ends. A service that caches your key set for at most `d` (or fetches it at least that often) already holds the new key when the first token signed with it arrives, so a rotation costs it no fetch; one that refetches on an unknown `kid` works either way. `d` is below the interval (`jwt.ErrRotationAhead` otherwise); `0`, the default, publishes nothing ahead. The example's `newJWT` above publishes the next day's key an hour before midnight; a weekly rotation for a service that refreshes its copy daily would pass `jwt.PublishAhead(24*time.Hour)`.
+
+<!-- ds:block id=publishahead-w6tq3nzk -->
+**PublishAhead** · [`plugin/jwt/signer.go:151-153`](../../plugin/jwt/signer.go#L151-L153)
+
+```go
+func PublishAhead(d time.Duration) RotatingOption {
+	return func(r *rotatingSigner) { r.ahead = d }
+}
+```
+<!-- /ds:block hash=820399 -->
 
 <!-- ds:block id=previouskeys-rek5vjkg -->
 **PreviousKeys** · [`plugin/jwt/jwt.go:167-174`](../../plugin/jwt/jwt.go#L167-L174)
@@ -392,7 +410,7 @@ func PreviousKeys(keys ...crypto.PublicKey) Option {
 ```
 <!-- /ds:block hash=5f5548 -->
 
-Check: `TestRotation_PreviousKeysStillVerify` and `TestRotating_DerivesTheSameKeysEverywhereAndPublishesWithinGrace` in the plugin pin both ways; in the example, `TestRotation_TheReportServiceFollowsANewKey` signs one token two minutes before midnight and one after, and `TestRotation_EveryInstanceDerivesTheSameKey` checks two instances built from one seed.
+Check: `TestRotation_PreviousKeysStillVerify` and `TestRotating_DerivesTheSameKeysEverywhereAndPublishesWithinGrace` in the plugin pin both ways, and `TestRotating_PublishAhead` that the next key is listed only within `d` of its period, never signs before it, and verifies the first token of the new period with the key set fetched before; in the example, `TestRotation_TheReportServiceFollowsANewKey` signs one token two minutes before midnight and one after, and `TestRotation_EveryInstanceDerivesTheSameKey` checks two instances built from one seed.
 
 ## Step 7 — Keep the private key in a KMS
 
@@ -462,7 +480,7 @@ type RemoteKeys struct {
 <!-- /ds:block hash=6aaad6 -->
 
 <!-- ds:block id=jwtkeys-newverifier-m3k8vq2t -->
-**newVerifier** · [`examples/jwt-keys/main.go:213-217`](../../examples/jwt-keys/main.go#L213-L217)
+**newVerifier** · [`examples/jwt-keys/main.go:216-220`](../../examples/jwt-keys/main.go#L216-L220)
 
 ```go
 func newVerifier(jwksURL, issuer string, hc *http.Client, now func() time.Time) (jwt.Verifier, *jwt.RemoteKeys) {
@@ -535,7 +553,7 @@ The token carries `sub`, `iss`, `aud`, `iat`, `nbf`, `exp` and `jti` but no `sid
 The example's nightly job, in RS256 for a consumer that accepts RSA only:
 
 <!-- ds:block id=jwtkeys-mintjobtoken-z9w4hd3k -->
-**mintJobToken** · [`examples/jwt-keys/main.go:196-203`](../../examples/jwt-keys/main.go#L196-L203)
+**mintJobToken** · [`examples/jwt-keys/main.go:199-206`](../../examples/jwt-keys/main.go#L199-L206)
 
 ```go
 func mintJobToken(ctx context.Context, jw *jwt.Plugin) (jwt.TokenResult, error) {
@@ -880,6 +898,7 @@ Check: in [examples/jwt-sign-only](../../examples/jwt-sign-only), `TestSignOnly_
 | `jwt.Payload(fn)` | A claim comes from the session too (its organization, its device): `fn(ctx, user, session)`. The default payload is the user id only, never the whole user |
 | `jwt.PreviousKeys(pub…)` | During a rotation by hand |
 | `jwt.WithSigner(jwt.Rotating(seed, 24*time.Hour, time.Hour))` | Keys should rotate on their own, with no key storage; the grace period is at least the TTL |
+| `jwt.Rotating(seed, interval, grace, jwt.PublishAhead(d))` | Verifiers that cache the key set should hold the next key before it signs: it is published `d` before its period (below the interval) |
 | `jwt.WithSigner(yourKMS)` | The private key lives in a key management service |
 | `jwt.WithSigningKey(rsaKey)` or `(ecdsaKey)` | A consumer accepts only RSA or ECDSA, such as AWS API Gateway's JWT authorizer; `jwt.RSAKey(key, jwt.PS256)` for an RSA algorithm other than `RS256` (Step 10) |
 | `jwt.JWKSPath("/.well-known/jwks.json")` | The key set should be served at another path (Step 11) |
@@ -954,7 +973,7 @@ Every method with its route and types: [TypeScript client reference › jwt](../
 - `404 jwt.unknown_template` from `/auth/jwt/template` — the name is not one the app registered with `jwt.WithTemplate`; names are case-sensitive.
 - `auth.New` fails with `jwt.ErrTemplateName`, `jwt.ErrHMACSecret` or `jwt.ErrTemplateKey` — a template name outside `a-z0-9-_` or given twice, an HMAC secret under 32 bytes, or a key that cannot sign for the template (no such published key, or an algorithm its receiver does not accept, such as `EdDSA` for Convex); see Step 14.
 - `500` with `jwt: the Signer's signature does not verify with its published key` — a KMS `Signer` signed with another key or returned the wrong encoding.
-- `auth.New` fails with "jwt: Rotating needs a 32-byte seed", "…interval is at least an hour" or "…grace period is at least the token TTL" — the rotation parameters.
+- `auth.New` fails with "jwt: Rotating needs a 32-byte seed", "…interval is at least an hour", "…grace period is at least the token TTL" or "…PublishAhead is between zero and the interval" — the rotation parameters.
 - `500` with `jwt: Signer has no published key to sign with` in the log — a custom `Signer` returned no public keys.
 - `jwt: remote key set could not be read` from `RemoteKeys.LastError` — the key-set URL is wrong, unreachable, or not JSON; the keys already fetched stay in use.
 

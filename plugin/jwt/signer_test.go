@@ -148,6 +148,83 @@ func TestRotating_DerivesTheSameKeysEverywhereAndPublishesWithinGrace(t *testing
 	}
 }
 
+// TestRotating_PublishAhead pins PublishAhead: the next period's key is
+// listed (after the signing key) only within d of its period, a token is
+// still signed with the current key then, and the first token of the next
+// period verifies with the key set fetched before the rotation.
+func TestRotating_PublishAhead(t *testing.T) {
+	seed := []byte(strings.Repeat("s", RotationSeedSize))
+	interval, grace, ahead := 4*time.Hour, 30*time.Minute, time.Hour
+	start := time.Unix(1_800_000_000, 0).Truncate(interval)
+	clock := start.Add(time.Hour)
+	r := Rotating(seed, interval, grace, PublishAhead(ahead)).(*rotatingSigner)
+	r.now = func() time.Time { return clock }
+	plain := Rotating(seed, interval, grace).(*rotatingSigner)
+	plain.now = r.now
+	current := KeyID(plain.PublicKeys()[0])
+
+	// Mid-period: the current key only, as without the option.
+	if keys := r.PublicKeys(); len(keys) != 1 || KeyID(keys[0]) != current {
+		t.Fatalf("mid-period keys = %d", len(keys))
+	}
+	// Just outside the ahead window: still only the current key.
+	clock = start.Add(interval - ahead - time.Second)
+	if keys := r.PublicKeys(); len(keys) != 1 {
+		t.Fatalf("keys before the ahead window = %d", len(keys))
+	}
+	// Inside it: current first (it signs), then the next period's key.
+	clock = start.Add(interval - ahead/2)
+	keys := r.PublicKeys()
+	if len(keys) != 2 || KeyID(keys[0]) != current {
+		t.Fatalf("keys inside the ahead window = %d", len(keys))
+	}
+	fetched := (&Plugin{signer: r}).PublicKeys()
+	nextKID := KeyID(keys[1])
+	claims := map[string]any{claimSubject: "u", claimExpires: clock.Add(10 * time.Minute).Unix()}
+	tok, err := signWith(context.Background(), r, tokenType, claims)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kid := headerKID(t, tok); kid != current {
+		t.Fatalf("signed ahead of its period with %q, want the current %q", kid, current)
+	}
+	// After the rotation the next key signs, and a verifier holding the key
+	// set fetched before it accepts the token at once.
+	clock = start.Add(interval + time.Minute)
+	keys = r.PublicKeys()
+	if KeyID(keys[0]) != nextKID {
+		t.Fatal("the key published ahead is not the one that signs after the rotation")
+	}
+	claims[claimExpires] = clock.Add(10 * time.Minute).Unix()
+	tok, err = signWith(context.Background(), r, tokenType, claims)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (Verifier{Keys: KeysFromJWKS(fetched), Now: func() time.Time { return clock }}).Verify(tok); err != nil {
+		t.Fatalf("the first token of the new period with the key set fetched before it: %v", err)
+	}
+	// The previous key stays within grace, after the current one.
+	if len(keys) != 2 || KeyID(keys[1]) != current {
+		t.Fatalf("keys after the rotation = %d", len(keys))
+	}
+}
+
+// headerKID is the kid of a compact JWS.
+func headerKID(t *testing.T, tok string) string {
+	t.Helper()
+	raw, err := base64.RawURLEncoding.DecodeString(strings.SplitN(tok, ".", 2)[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var h struct {
+		KID string `json:"kid"`
+	}
+	if err := json.Unmarshal(raw, &h); err != nil {
+		t.Fatal(err)
+	}
+	return h.KID
+}
+
 func TestRotating_Validation(t *testing.T) {
 	seed := []byte(strings.Repeat("s", RotationSeedSize))
 	wire := func(s Signer, opts ...Option) error {
@@ -162,6 +239,14 @@ func TestRotating_Validation(t *testing.T) {
 	}
 	if err := wire(Rotating(seed, time.Hour, time.Minute)); !errors.Is(err, ErrRotationGrace) {
 		t.Fatalf("grace below the TTL: %v", err)
+	}
+	for _, d := range []time.Duration{-time.Second, 24 * time.Hour, 25 * time.Hour} {
+		if err := wire(Rotating(seed, 24*time.Hour, time.Hour, PublishAhead(d))); !errors.Is(err, ErrRotationAhead) {
+			t.Fatalf("PublishAhead(%v): %v", d, err)
+		}
+	}
+	if err := wire(Rotating(seed, 24*time.Hour, time.Hour, PublishAhead(23*time.Hour))); err != nil {
+		t.Fatalf("PublishAhead below the interval: %v", err)
 	}
 	r := Rotating(seed, 24*time.Hour, time.Hour).(*rotatingSigner)
 	clock := time.Unix(1_800_000_000, 0)

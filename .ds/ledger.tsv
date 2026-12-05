@@ -1,4 +1,4 @@
-# docsync ledger format=2 extract=5 repo=auth commit=727785b scanned_at=2026-12-05T11:29:03Z
+# docsync ledger format=2 extract=5 repo=auth commit=821a4ad scanned_at=2026-12-05T12:38:37Z
 id	repo	kind	file	symbol	lines	hash	owner	stability	env	args
 accesstokeniplimit-x4wn8kqt	auth	const	plugin/oauth/clientaccess.go	accessTokenIPLimit	98	624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4	@khanakia	stable		id=accesstokeniplimit-x4wn8kqt owner=@khanakia stability=stable
 accesstokenipwindow-m7qk2xwn	auth	const	plugin/oauth/clientaccess.go	accessTokenIPWindow	100	9a24c52b7c6f8eb74643956369aba5ed0c892980a341c700ccb98ca61a12c23e	@khanakia	stable		id=accesstokenipwindow-m7qk2xwn owner=@khanakia stability=stable
@@ -1034,9 +1034,9 @@ jwksmaxage-m7tq3pwd	auth	const	plugin/oauth/idtoken.go	jwksMaxAge	113	05f22f08c4
 jwksminrefresh-c2hx4rtw	auth	const	plugin/oauth/idtoken.go	jwksMinRefresh	108	34ac0ecce29bdfd4a5ab0ed0cf0ab93c2fb1ba35783c63efb747dd9799a40592	@khanakia	stable		id=jwksminrefresh-c2hx4rtw owner=@khanakia stability=stable
 jwkspath-c7n4wq8z	auth	func	plugin/jwt/routes.go	JWKSPath	67	2360bf9d2871385a73796477ed6be7d073a3db3b03911920a0edbc454c61a528	@khanakia	stable		id=jwkspath-c7n4wq8z owner=@khanakia stability=stable
 jwt-refresh-margin-ms-5vq2nm8k	auth	const	clients/react/src/jwt.ts	JWT_REFRESH_MARGIN_MS	24	391585291af5d1b10159ddc594f1247f88ac1302d06fc210b03f4792669eeeb2	@khanakia	stable		id=jwt-refresh-margin-ms-5vq2nm8k owner=@khanakia stability=stable
-jwtkeys-mintjobtoken-z9w4hd3k	auth	func	examples/jwt-keys/main.go	mintJobToken	196-203	fdd3213c9e7efbc20e267c02581cf0cc17924b1319496e2555378cef4dbcb790		stable		id=jwtkeys-mintjobtoken-z9w4hd3k
-jwtkeys-newjwt-p6c2xr8v	auth	func	examples/jwt-keys/main.go	newJWT	169-175	75a7a68ff6ecb4c7394189d145cf7cd7c9a758e25a061f95a6385292338b6f2b		stable		id=jwtkeys-newjwt-p6c2xr8v
-jwtkeys-newverifier-m3k8vq2t	auth	func	examples/jwt-keys/main.go	newVerifier	213-217	67a43de55b307e329d49ebd82ce768a325e30ac4aebb864a55978da884ff632c		stable		id=jwtkeys-newverifier-m3k8vq2t
+jwtkeys-mintjobtoken-z9w4hd3k	auth	func	examples/jwt-keys/main.go	mintJobToken	199-206	fdd3213c9e7efbc20e267c02581cf0cc17924b1319496e2555378cef4dbcb790		stable		id=jwtkeys-mintjobtoken-z9w4hd3k
+jwtkeys-newjwt-p6c2xr8v	auth	func	examples/jwt-keys/main.go	newJWT	172-178	2c43bd73b9eb2a359e6a1e337b2199127849e2b42464cacbec799adfbeacfcab		stable		id=jwtkeys-newjwt-p6c2xr8v
+jwtkeys-newverifier-m3k8vq2t	auth	func	examples/jwt-keys/main.go	newVerifier	216-220	67a43de55b307e329d49ebd82ce768a325e30ac4aebb864a55978da884ff632c		stable		id=jwtkeys-newverifier-m3k8vq2t
 jwtsession-newauth-v7kx3pw9	auth	func	examples/jwt-session/main.go	newAuth	139-150	9fd615b3a36012f40c18365fa021bceee32e473c0fcb7ff06c42e81aef7afabf		stable		id=jwtsession-newauth-v7kx3pw9
 jwtsession-newjwt-4hq8mz2c	auth	func	examples/jwt-session/main.go	newJWT	127-133	48d9cdbfe55702f949f0301cf545a4c4244ea907709f598e4a8b228ac235938b		stable		id=jwtsession-newjwt-4hq8mz2c
 jwtsession-newverifier-2nd6tq8r	auth	func	examples/jwt-session/main.go	newVerifier	167-169	233f5a3cf417de156b5910010ceed66559e6f4b18fb49e6ad5d22a4a0abeaaa8		stable		id=jwtsession-newverifier-2nd6tq8r
@@ -1808,6 +1808,7 @@ protectpaths-captcha-5wq8kz3n	auth	func	plugin/captcha/captcha.go	ProtectPaths	1
 provider-9wm45phy	auth	type	plugin/oauth/provider.go	Provider	75-84	1df65640a548ef9da8947ab75db65e4d3336fc09da0db42e33e784ccb71ec250	@khanakia	stable		id=provider-9wm45phy owner=@khanakia stability=stable
 providerinfo-x2kt7wnq	auth	type	plugin/oauth/display.go	ProviderInfo	61-68	50a5bf2f589c0bce58f26903a33a568657539e7ee7852cc3ba9e08903d03c6c5	@khanakia	stable		id=providerinfo-x2kt7wnq owner=@khanakia stability=stable
 providersfromenv-tyx5rn7w	auth	func	examples/oauth/main.go	providersFromEnv	122-134	c5d0f51f07264e3bb9a089066958f00fe5e86adef21f74ace507a245c3e332af		stable		id=providersfromenv-tyx5rn7w
+publishahead-w6tq3nzk	auth	func	plugin/jwt/signer.go	PublishAhead	151-153	820399d47db407dc7b0617385c5629ae1f12d24a2a940dc21191f700f84e12d5	@khanakia	stable		id=publishahead-w6tq3nzk owner=@khanakia stability=stable
 purposechangetoken-uuqg97cm	auth	const	plugin/email/email.go	PurposeChangeToken	45	72f366065c689a5aac03435a99b06dc10c51e59477e38e4c75ba06514937423b	@khanakia	stable		id=purposechangetoken-uuqg97cm owner=@khanakia stability=stable
 purposecode-f9j2wt6x	auth	const	plugin/twofactor/twofactor.go	PurposeCode	120	0f1fb4d22632507106f1701d30a433318593d247cecf3ca6a3335f141e833411	@khanakia	stable		id=purposecode-f9j2wt6x owner=@khanakia stability=stable
 purposedeleteaccount-4m2kq9ef	auth	const	account.go	PurposeDeleteAccount	31	33ad03c641a3d6d4afc1ae646fff068d19eedfbf35b44f0e241cc9ec31ca6da9	@khanakia	stable		id=purposedeleteaccount-4m2kq9ef owner=@khanakia stability=stable
@@ -1872,7 +1873,7 @@ role-atleast-wxmtstyb	auth	func	plugin/organization/organization.go	Role.AtLeast
 roleadmin-cghbz3fj	auth	const	plugin/organization/organization.go	RoleAdmin	179	3d9a13ea8e39a9669cc31f7c8d07d051012e87bbca1e1d0df1b6dff28dd929dc	@khanakia	stable		id=roleadmin-cghbz3fj owner=@khanakia stability=stable
 rolemember-k755wabe	auth	const	plugin/organization/organization.go	RoleMember	181	68884b2d004b2e093caf976b47c84ff35072d9c46f4864bd4620faa22ec9f415	@khanakia	stable		id=rolemember-k755wabe owner=@khanakia stability=stable
 roleowner-szv8n5ye	auth	const	plugin/organization/organization.go	RoleOwner	177	622f06cbcd2e7e61637e17212e714e6c721d2dd5a9f7bc1aec911b65b34edcf5	@khanakia	stable		id=roleowner-szv8n5ye owner=@khanakia stability=stable
-rotating-q3nx8wtd	auth	func	plugin/jwt/signer.go	Rotating	118-120	e19da3d1af391f87ecf686d59f56397c85421fe3acfc1104e4cebd5473b2b36e	@khanakia	stable		id=rotating-q3nx8wtd owner=@khanakia stability=stable
+rotating-q3nx8wtd	auth	func	plugin/jwt/signer.go	Rotating	127-135	ba6e66c4aaa57e9124ecbdf39794a6adb407e2f07da015cf2ccfcb056c925329	@khanakia	stable		id=rotating-q3nx8wtd owner=@khanakia stability=stable
 rotationseedsize-f4wq9bkm	auth	const	plugin/jwt/signer.go	RotationSeedSize	77	e29c9c180c6279b0b02abd6a1801c7c04082cf486ec027aa13515e4f3884bb6b	@khanakia	stable		id=rotationseedsize-f4wq9bkm owner=@khanakia stability=stable
 routerlink-n2u39u8m	auth	func	examples/react-demo/web/src/components/demo-shell.tsx	RouterLink	22-34	edc69f1f924b949829302ca99ccc1975cdbf918e5b0210c29ff797e5bfbe5d51	@khanakia	stable		id=routerlink-n2u39u8m owner=@khanakia stability=stable
 routes-72e2hh2j	auth	const	examples/react-demo/web/src/router.tsx	routes	38-59	e5145a8fa91a9accaad29a22fbd58bc4fa19fc886a44173d38d7d400313bdfac	@khanakia	stable		id=routes-72e2hh2j owner=@khanakia stability=stable
