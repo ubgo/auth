@@ -210,6 +210,7 @@ export const AUTH_ERROR_CODES = {
   "oauth.profile_refused": { status: 403, message: "This account cannot sign in here.", plugin: "oauth" },
   "oauth.profile_unsupported": { status: 404, message: "This provider does not offer a profile to read.", plugin: "oauth" },
   "oauth.provider_failed": { status: 502, message: "The provider could not be reached. Try again.", plugin: "oauth" },
+  "oauth.provider_not_set_up": { status: 404, message: "This way of signing in is not set up.", plugin: "oauth" },
   "oauth.reauth_not_linked": { status: 403, message: "Continue with the provider account that is linked to this account.", plugin: "oauth" },
   "oauth.refresh_failed": { status: 502, message: "The provider did not renew access. Link the account again.", plugin: "oauth" },
   "oauth.sign_up_disabled": { status: 403, message: "Sign-up with this provider is not open. Sign in to an existing account first.", plugin: "oauth" },

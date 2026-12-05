@@ -212,6 +212,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `oauth.profile_refused` | 403 | This account cannot sign in here. | oauth |
 | `oauth.profile_unsupported` | 404 | This provider does not offer a profile to read. | oauth |
 | `oauth.provider_failed` | 502 | The provider could not be reached. Try again. | oauth |
+| `oauth.provider_not_set_up` | 404 | This way of signing in is not set up. | oauth |
 | `oauth.reauth_not_linked` | 403 | Continue with the provider account that is linked to this account. | oauth |
 | `oauth.refresh_failed` | 502 | The provider did not renew access. Link the account again. | oauth |
 | `oauth.sign_up_disabled` | 403 | Sign-up with this provider is not open. Sign in to an existing account first. | oauth |
