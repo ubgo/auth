@@ -39,6 +39,32 @@ func newTestServer(t *testing.T) (*httptest.Server, *app) {
 	return srv, a
 }
 
+// loopbackJar keeps the library's cookies for the plain-http test server.
+// They are always __Host- and Secure, and a browser sends a Secure cookie
+// to http://127.0.0.1 because it treats loopback as a secure context;
+// net/http/cookiejar does so only from Go 1.26, so on the Go 1.25 this
+// module supports the jar would drop the flow cookie and the callback would
+// fail as oauth.state_invalid. The jar files every loopback cookie under
+// the https form of the URL, which is what a browser does.
+type loopbackJar struct{ http.CookieJar }
+
+// SetCookies keeps the cookies as set over https.
+func (j loopbackJar) SetCookies(u *url.URL, cookies []*http.Cookie) {
+	j.CookieJar.SetCookies(asHTTPS(u), cookies)
+}
+
+// Cookies returns the cookies a browser would send to u.
+func (j loopbackJar) Cookies(u *url.URL) []*http.Cookie {
+	return j.CookieJar.Cookies(asHTTPS(u))
+}
+
+// asHTTPS is u with the https scheme.
+func asHTTPS(u *url.URL) *url.URL {
+	c := *u
+	c.Scheme = "https"
+	return &c
+}
+
 // TestDashMount_SignsInUnderTheAppPrefix: the stand-in sign-in runs with
 // the auth handler at /-/auth and the stand-in at /-/dev/oauth; the
 // redirect URIs are under /-/auth; /-/api/me needs the session and then
@@ -49,8 +75,8 @@ func TestDashMount_SignsInUnderTheAppPrefix(t *testing.T) {
 	if got := a.oauth.RedirectURI("google"); got != srv.URL+"/-/auth/oauth/google/callback" {
 		t.Fatalf("redirect URI = %s", got)
 	}
-	jar, _ := cookiejar.New(nil)
-	client := &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	inner, _ := cookiejar.New(nil)
+	client := &http.Client{Jar: loopbackJar{inner}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	get := func(target string, want int) (*http.Response, string) {
 		t.Helper()
 		res, err := client.Get(target)
