@@ -102,6 +102,7 @@ Email, phone and username are plugins over the one identity table.
 | Feature | Package | Guide | Example |
 |---|---|---|---|
 | Email addresses that sign in and recover (`Login`, `Recover`) | `plugin/email` | [email › Step 1](../plugins/email.md#step-1--wire-the-plugin) | [quickstart](../../examples/quickstart/) |
+| Send the mail through any SMTP server (`contrib/smtpmail`) | `contrib/smtpmail` | [email › Send through SMTP](../plugins/email.md#send-through-smtp) | — |
 | Verify an address, and resend the link | `plugin/email` | [email › Step 2](../plugins/email.md#step-2--verify-an-address-and-resend-the-link) | [quickstart](../../examples/quickstart/) |
 | Verify by code instead of link (`VerifyByCode`) | `plugin/email` | [email › Codes instead of links](../plugins/email.md#codes-instead-of-links) | [email-verify-code](../../examples/email-verify-code/) |
 | Several addresses per account (`Multiple`) | `plugin/email` | [email › Step 3](../plugins/email.md#step-3--several-addresses-per-account) | [multi-email](../../examples/multi-email/) |
