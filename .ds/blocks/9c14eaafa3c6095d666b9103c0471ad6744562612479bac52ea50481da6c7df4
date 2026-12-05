@@ -1,0 +1,3 @@
+func NewCallbacks(baseURL, origin string, keep ...string) (*Callbacks, error) {
+	return NewCallbacksAt(DefaultMountPrefix, baseURL, origin, keep...)
+}

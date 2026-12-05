@@ -60,11 +60,15 @@ func parseOrigin(raw string) (*url.URL, error) {
 // redirect address to register, a bad callback origin must already fail the
 // start, and callbacks must already be relayed. It is the code CallbackOrigin,
 // (*Plugin).RedirectURI and (*Plugin).CallbackRelay run on, so the two can
-// never disagree. Build it with NewCallbacks; the nil value relays nothing
-// and has no redirect URI.
+// never disagree. Build it with NewCallbacks (or NewCallbacksAt for a
+// handler mounted elsewhere than DefaultMountPrefix); the nil value relays
+// nothing and has no redirect URI.
 type Callbacks struct {
 	// base is the base URL without its trailing slash, as given.
 	base string
+	// prefix is where the app mounts the auth handler: the callback paths
+	// are prefix + "/oauth/<provider>/callback".
+	prefix string
 	// to and origin are the parsed base URL and callback origin when the
 	// relay is on; nil when it is off.
 	to     *url.URL
@@ -85,8 +89,26 @@ type Callbacks struct {
 //
 //ds:def id=oauth-newcallbacks-6t2wk9qm owner=@khanakia stability=stable
 func NewCallbacks(baseURL, origin string, keep ...string) (*Callbacks, error) {
+	return NewCallbacksAt(DefaultMountPrefix, baseURL, origin, keep...)
+}
+
+// NewCallbacksAt is NewCallbacks for an app that mounts the auth handler at
+// prefix instead of DefaultMountPrefix (the value it gives authhttp.Prefix
+// and MountPrefix): the redirect URIs and the paths Relay answers are
+// prefix + "/oauth/<provider>/callback". prefix must start with "/" and may
+// not end with one or be "/" alone; a bad prefix is refused with an error
+// wrapping ErrMountPrefix. The origin's refusals are NewCallbacks'.
+//
+// Give it the same prefix as MountPrefix, and its answers are the plugin's
+// own.
+//
+//ds:def id=oauth-newcallbacksat-z2fjywq6 owner=@khanakia stability=stable
+func NewCallbacksAt(prefix, baseURL, origin string, keep ...string) (*Callbacks, error) {
+	if err := checkMountPrefix(prefix); err != nil {
+		return nil, err
+	}
 	origin = strings.TrimSpace(origin)
-	c := &Callbacks{base: strings.TrimSuffix(baseURL, "/"), keep: keep}
+	c := &Callbacks{base: strings.TrimSuffix(baseURL, "/"), prefix: prefix, keep: keep}
 	if origin == "" || strings.TrimSuffix(origin, "/") == c.base {
 		return c, nil
 	}
@@ -112,8 +134,9 @@ func NewCallbacks(baseURL, origin string, keep ...string) (*Callbacks, error) {
 // URL, so Relay has something to do.
 func (c *Callbacks) Relays() bool { return c != nil && c.origin != nil }
 
-// RedirectURI is the redirect URI of provider under the default mount, the
-// address to register at that provider: the callback origin +
+// RedirectURI is the redirect URI of provider under the mount prefix
+// (DefaultMountPrefix unless NewCallbacksAt named another), the address to
+// register at that provider: the callback origin +
 // "/auth/oauth/<provider>/callback" when there is one and the provider is
 // not kept on the base URL, the base URL + the same path otherwise. It
 // answers for any provider name, configured or not; "" for a nil Callbacks
@@ -125,9 +148,9 @@ func (c *Callbacks) RedirectURI(provider string) string {
 		return ""
 	}
 	if c.origin != nil && !slices.Contains(c.keep, provider) {
-		return c.origin.String() + callbackPath(provider)
+		return c.origin.String() + callbackPath(c.prefix, provider)
 	}
-	return c.base + callbackPath(provider)
+	return c.base + callbackPath(c.prefix, provider)
 }
 
 // Relay is the handler half: mount it in front of every route of the app. A
@@ -152,7 +175,7 @@ func (c *Callbacks) Relay(next http.Handler) http.Handler {
 // relay answers r when it is a callback on the callback origin, and reports
 // whether it did.
 func (c *Callbacks) relay(w http.ResponseWriter, r *http.Request) bool {
-	if !c.Relays() || r.Method != http.MethodGet || !isCallbackPath(r.URL.Path) || !strings.EqualFold(relayHost(r), c.origin.Host) {
+	if !c.Relays() || r.Method != http.MethodGet || !isCallbackPath(c.prefix, r.URL.Path) || !strings.EqualFold(relayHost(r), c.origin.Host) {
 		return false
 	}
 	to := *c.to
@@ -175,7 +198,7 @@ func (p *Plugin) buildCallbackOrigin(baseURL string) error {
 	if p.callback != nil {
 		return fmt.Errorf("%w: given together with oauth.CallbackURL; the redirect URI has one source", ErrCallbackOrigin)
 	}
-	c, err := NewCallbacks(baseURL, p.callbackOrigin, p.callbackKeep...)
+	c, err := NewCallbacksAt(p.prefix(), baseURL, p.callbackOrigin, p.callbackKeep...)
 	if err != nil {
 		return err
 	}
@@ -183,15 +206,21 @@ func (p *Plugin) buildCallbackOrigin(baseURL string) error {
 	return nil
 }
 
-// callbackPath is a provider's callback path under the default mount.
-func callbackPath(provider string) string {
-	return DefaultMountPrefix + "/" + PluginName + stepPath(provider, stepCallback)
+// callbackPath is a provider's callback path under the mount prefix.
+func callbackPath(prefix, provider string) string {
+	if prefix == "" {
+		prefix = DefaultMountPrefix
+	}
+	return prefix + "/" + PluginName + stepPath(provider, stepCallback)
 }
 
-// isCallbackPath reports whether path is some provider's callback path,
-// the only paths the relay answers.
-func isCallbackPath(path string) bool {
-	rest, ok := strings.CutPrefix(path, DefaultMountPrefix+"/")
+// isCallbackPath reports whether path is some provider's callback path
+// under the mount prefix, the only paths the relay answers.
+func isCallbackPath(prefix, path string) bool {
+	if prefix == "" {
+		prefix = DefaultMountPrefix
+	}
+	rest, ok := strings.CutPrefix(path, prefix+"/")
 	if !ok {
 		return false
 	}
@@ -250,4 +279,50 @@ func (p *Plugin) RedirectURI(provider string) string {
 		return ""
 	}
 	return p.callback(provider)
+}
+
+// MountPrefix tells the plugin where the app mounts the auth handler (the
+// same value it gives authhttp.Prefix), when that is not DefaultMountPrefix:
+// an app whose top-level paths belong to someone else, such as one that
+// keeps every page of its own under "/-/" and mounts the handler at
+// "/-/auth". The default callback URL becomes the base URL + prefix +
+// "/oauth/<provider>/callback", and CallbackOrigin's redirect URIs and relay
+// follow it; (*Plugin).RedirectURI answers the same. CallbackURL, when
+// given, still sets the redirect URI itself.
+//
+// prefix must start with "/" and may not end with one or be "/" alone;
+// auth.New refuses anything else with an error wrapping ErrMountPrefix.
+// Without the option the prefix is DefaultMountPrefix, as before.
+//
+//ds:def id=oauth-mountprefix-6hdwd4v9 owner=@khanakia stability=stable
+func MountPrefix(prefix string) Option {
+	return func(p *Plugin) {
+		p.mountPrefix = prefix
+		p.mountPrefixSet = true
+	}
+}
+
+// ErrMountPrefix wraps every refusal of a mount prefix (MountPrefix,
+// NewCallbacksAt).
+var ErrMountPrefix = errors.New("oauth.MountPrefix")
+
+// checkMountPrefix accepts a path that starts with "/", does not end with
+// one, and holds no query, fragment, space or control character.
+func checkMountPrefix(prefix string) error {
+	switch {
+	case !strings.HasPrefix(prefix, "/") || strings.HasSuffix(prefix, "/"):
+		return fmt.Errorf("%w: %q must start with \"/\" and not end with one, such as \"/auth\"", ErrMountPrefix, prefix)
+	case strings.ContainsAny(prefix, "?#") || strings.IndexFunc(prefix, func(r rune) bool { return r <= ' ' || r == 0x7f }) >= 0:
+		return fmt.Errorf("%w: %q must be a plain path, with no query, fragment, space or control character", ErrMountPrefix, prefix)
+	}
+	return nil
+}
+
+// prefix is the plugin's mount prefix: MountPrefix's, else
+// DefaultMountPrefix.
+func (p *Plugin) prefix() string {
+	if p.mountPrefixSet {
+		return p.mountPrefix
+	}
+	return DefaultMountPrefix
 }

@@ -1,0 +1,9 @@
+func (c *Callbacks) RedirectURI(provider string) string {
+	if c == nil || c.base == "" {
+		return ""
+	}
+	if c.origin != nil && !slices.Contains(c.keep, provider) {
+		return c.origin.String() + callbackPath(c.prefix, provider)
+	}
+	return c.base + callbackPath(c.prefix, provider)
+}

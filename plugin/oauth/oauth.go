@@ -447,6 +447,10 @@ type Plugin struct {
 	callbackOrigin string
 	callbackKeep   []string
 	relay          *Callbacks
+	// mountPrefix is MountPrefix's argument, used when mountPrefixSet;
+	// DefaultMountPrefix otherwise (prefix).
+	mountPrefix    string
+	mountPrefixSet bool
 	// replayGuard claims every accepted ID token (WithIDTokenReplayGuard,
 	// else the store guard set at Init); allowReplay is AllowIDTokenReplay,
 	// the only way the check is skipped.
@@ -661,7 +665,8 @@ func firstSealer(ss ...auth.Sealer) auth.Sealer {
 }
 
 // CallbackURL sets the redirect URI registered at each provider. The default
-// is BaseURL + DefaultMountPrefix + "/oauth/<provider>/callback".
+// is BaseURL + DefaultMountPrefix (or MountPrefix's prefix) +
+// "/oauth/<provider>/callback".
 //
 //ds:def id=callbackurl-drghsqqe owner=@khanakia stability=stable
 func CallbackURL(fn func(provider string) string) Option {
@@ -1125,6 +1130,11 @@ func (p *Plugin) Validate(c *auth.Config) error {
 	if err := p.validateAllowList(); err != nil {
 		return err
 	}
+	if p.mountPrefixSet {
+		if err := checkMountPrefix(p.mountPrefix); err != nil {
+			return err
+		}
+	}
 	if p.relay == nil {
 		if err := p.buildCallbackOrigin(c.BaseURL); err != nil {
 			return err
@@ -1236,8 +1246,9 @@ func (p *Plugin) Init(a *auth.Auth) error {
 	p.hintHostedDomain()
 	base := strings.TrimSuffix(a.Config().BaseURL, "/")
 	if p.callback == nil {
+		prefix := p.prefix()
 		p.callback = func(provider string) string {
-			return base + DefaultMountPrefix + "/" + PluginName + stepPath(provider, stepCallback)
+			return base + callbackPath(prefix, provider)
 		}
 	}
 	if p.postLogout == nil {
