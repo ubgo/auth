@@ -81,6 +81,7 @@ Every page below is plain Markdown in the repository. Code blocks in the guides 
 - `github.com/ubgo/auth/authui`: optional server-rendered sign-in, sign-up, reset, verification, two-factor and settings pages.
 - `github.com/ubgo/auth/authui/social`: optional sign-in buttons, no-access and consent pages for an identity provider that signs users in only with OAuth providers (no password plugin).
 - `github.com/ubgo/auth/contrib/gin`, `contrib/echo`, `contrib/fiber`, `contrib/gqlgen`: framework adapters.
+- `github.com/ubgo/auth/contrib/smtpmail`: an `email.Mailer` over any SMTP server (STARTTLS by default, implicit TLS, a loopback relay).
 - `github.com/ubgo/auth/contrib/redis`: rate store, session store and session cache shared by several instances; `contrib/phonenumbers`: national phone numbers through libphonenumber. `contrib/goth`: any goth provider as an `oauth.Provider` (no PKCE). `plugin/oauth/oauthtest`: a conformance kit that proves an `oauth.Provider` against a fake authorization server. `plugin/oauth/oauthdev`: a stand-in provider for development, built only when the app states it runs in development. plugin/oauth also has `FromSettings` (providers from configuration), `AllowList` (who may sign in, by email domain or address) and `CallbackOrigin` with `CallbackRelay` (the redirect URI on another origin of the app).
 
 ## Install

@@ -13,6 +13,7 @@ use (
 	./contrib/otel
 	./contrib/phonenumbers
 	./contrib/redis
+	./contrib/smtpmail
 	./examples
 	./integration
 	./oidcclient

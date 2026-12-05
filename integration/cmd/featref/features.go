@@ -100,6 +100,7 @@ var areas = []area{
 		Intro: "Email, phone and username are plugins over the one identity table.",
 		Rows: []row{
 			{Feature: "Email addresses that sign in and recover (`Login`, `Recover`)", Package: "plugin/email", Guide: "plugins/email.md|Step 1", Example: "quickstart", Uses: `email\.Login\(\)`},
+			{Feature: "Send the mail through any SMTP server (`contrib/smtpmail`)", Package: "contrib/smtpmail", Guide: "plugins/email.md|Send through SMTP"},
 			{Feature: "Verify an address, and resend the link", Package: "plugin/email", Guide: "plugins/email.md|Step 2", Example: "quickstart", Uses: `/auth/email/verify`},
 			{Feature: "Verify by code instead of link (`VerifyByCode`)", Package: "plugin/email", Guide: "plugins/email.md|Codes instead of links", Example: "email-verify-code", Uses: `VerifyByCode`},
 			{Feature: "Several addresses per account (`Multiple`)", Package: "plugin/email", Guide: "plugins/email.md|Step 3", Example: "multi-email", Uses: `email\.Multiple\(`},
