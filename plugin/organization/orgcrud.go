@@ -3,6 +3,7 @@ package organization
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/ubgo/auth"
@@ -79,6 +80,37 @@ func (p *Plugin) Delete(ctx context.Context, orgID string) error {
 func (p *Plugin) DeleteReport(ctx context.Context, orgID string) (DeleteResult, error) {
 	return p.deleteOrg.Call(ctx, OrgRequest{OrgID: orgID})
 }
+
+// DeleteConfirmed is DeleteReport with the organization's name as the person
+// typed it, for a page rendered in Go under ConfirmDeleteWithName. Without
+// that option the name is not read.
+func (p *Plugin) DeleteConfirmed(ctx context.Context, orgID, confirmName string) (DeleteResult, error) {
+	return p.deleteOrg.Call(ctx, OrgRequest{OrgID: orgID, ConfirmName: confirmName})
+}
+
+// ConfirmDeleteWithName makes delete (POST /organization/delete, and Delete,
+// DeleteReport and DeleteConfirmed from Go, which call the same operation)
+// refuse with ErrConfirmName unless the request carries the organization's
+// name in confirmName exactly as it is stored: compared byte for byte, not
+// trimmed and case-sensitive. The check runs after the membership and
+// permission checks, so a caller who may not delete the organization still
+// gets ErrNotMember or ErrForbidden and learns nothing about its name.
+//
+// It is for an app where deleting an organization cannot be undone and the
+// page asks the person to type the name first: with the option, the API
+// itself holds that confirmation, so a script, a stale page or a second tab
+// cannot skip it. Delete and DeleteReport send no name, so under the option
+// they are always refused; a Go caller acting for a person uses
+// DeleteConfirmed. DeleteFor, the operator's delete with no caller, is not
+// covered and needs no name. Off by default: confirmName is not read and
+// delete works as before.
+//
+//ds:def id=organization-confirmdeletewithname-4h7rv2pz owner=@khanakia stability=stable
+func ConfirmDeleteWithName() Option { return func(p *Plugin) { p.confirmDeleteName = true } }
+
+// ErrConfirmName refuses a delete under ConfirmDeleteWithName whose
+// confirmName is not the organization's name exactly.
+var ErrConfirmName = auth.NewError("organization.confirm_name", http.StatusBadRequest, "Type the organization's name exactly to delete it.")
 
 // memberOrg resolves the organization in (by id, slug or the active one)
 // and requires the caller to be a member, returning the caller's role.
@@ -240,6 +272,10 @@ func (p *Plugin) doDelete(ctx context.Context, c *auth.Call, in OrgRequest) (Del
 	}
 	if err := p.authorize(ctx, c, o.ID, mine, access.Request{ResourceOrganization: access.All(ActionDelete)}); err != nil {
 		return DeleteResult{}, err
+	}
+	// Exact on purpose: what the person typed must be the name they see.
+	if p.confirmDeleteName && in.ConfirmName != o.Name {
+		return DeleteResult{}, ErrConfirmName
 	}
 	deleted, err := p.removeOrg(ctx, o)
 	if err != nil {

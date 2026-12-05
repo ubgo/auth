@@ -1353,6 +1353,7 @@ export interface OrganizationOrgRequest {
   filterField?: string;
   filterOperator?: string;
   filterValue?: string;
+  confirmName?: string;
 }
 
 /** The JSON of Go type organization.OrgRole. */

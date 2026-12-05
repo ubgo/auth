@@ -16,6 +16,14 @@ No module changes and no tag: guides, examples and the feature index for additio
 - plugin/organization `MemberEmails` (v0.1.6) and `UserOrgsFor` (v0.1.7): compiled code in the [organization guide](docs/plugins/organization.md), two feature index rows, and [examples/org-admin-screen](examples/org-admin-screen), a Members page with addresses and an operator's page of users with their organizations.
 - README, [examples/README.md](examples/README.md) and llms.txt name the options and the four new examples.
 
+## plugin/organization v0.1.10, 2026-12-05
+
+`plugin/organization` is tagged v0.1.10; it still requires core v0.1.11, and every other module is unchanged. Use case: acme's app lets an owner delete an organization, which cannot be undone, and its page asks the person to type the organization's name before the button works. That check lived only in the page, so a script, a stale page or a second tab could call `POST /organization/delete` with just the id. With the new option the API itself refuses a delete that does not carry the name. Nothing changes for an app that does not turn it on.
+
+### Added
+
+- plugin/organization: `organization.ConfirmDeleteWithName()` (off by default) makes `delete` refuse unless the request's new `confirmName` field (`OrgRequest.ConfirmName`) is the organization's name exactly as stored: byte for byte, no trimming, case-sensitive. The refusal is `organization.confirm_name` (400, `ErrConfirmName`: "Type the organization's name exactly to delete it.") and removes nothing. It is checked after the membership and permission checks, so a caller who may not delete the organization still gets `organization.not_member` or `organization.forbidden` and learns nothing about the name. It covers the operation: the route, and from Go `Delete` and `DeleteReport` (which send no name, so under the option they are refused) and the new `DeleteConfirmed(ctx, orgID, name)` for a page rendered in Go. `DeleteFor`, the operator's delete with no caller, needs no name. The TypeScript client's `OrganizationOrgRequest` gains `confirmName`. `TestOrg_ConfirmDeleteWithName`, `TestOrg_DeleteNeedsNoNameByDefault`.
+
 ## v0.1.13, 2026-12-04
 
 The core (`github.com/ubgo/auth`) is tagged v0.1.13; every other module is unchanged and keeps working with it. Sign-in providers that an administrator sets up while the app runs.
