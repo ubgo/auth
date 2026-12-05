@@ -167,6 +167,7 @@ var areas = []area{
 			{Feature: "A stand-in provider for development, built only when the app says it runs in development (`oauthdev`)", Package: "plugin/oauth/oauthdev", Guide: "plugins/oauth.md|Step 19", Example: "gated-app", Uses: `oauthdev\.New`},
 			{Feature: "The redirect URI on another origin of the same app, relayed to the base URL (`oauth.CallbackOrigin`, `CallbackRelay`)", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 20", Example: "gated-app", Uses: `oauth\.CallbackOrigin`},
 			{Feature: "Redirect addresses and the callback relay with no provider configured yet (`oauth.NewCallbacks`)", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 21", Example: "members-only", Uses: `oauth\.NewCallbacks`},
+			{Feature: "Providers an administrator sets up, switches off and removes while the app runs, with no restart (`oauth.WithProviderSource`, `ProviderSource`, `ErrProviderNotSetUp`)", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 22", Example: "members-only", Uses: `oauth\.WithProviderSource`},
 			{Feature: "Sign in in a popup", Package: "plugin/oauthproxy/oauthpopup", Guide: "plugins/oauthpopup.md|Step 1", Example: "oauth-popup", Uses: `oauthpopup\.`},
 			{Feature: "OAuth on preview deployments through production's callback", Package: "plugin/oauthproxy", Guide: "plugins/oauthproxy.md|Step 1", Example: "oauth-preview", Uses: `oauthproxy\.`},
 			{Feature: "Guest sessions that become an account", Package: "plugin/anonymous", Guide: "plugins/anonymous.md|Step 2", Example: "guest-sessions", Uses: `anonymous\.New`},
