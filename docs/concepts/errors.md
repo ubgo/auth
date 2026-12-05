@@ -590,6 +590,7 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `organization.owners_only` | 403 | Only an owner can change or remove an owner, or make someone an owner. |
 | `organization.members_role` | 403 | Your role does not allow managing members. |
 | `organization.member_gone` | 404 | This person is not a member of this organization. |
+| `organization.confirm_name` | 400 | Type the organization's name exactly to delete it. |
 | `organization.invitation_limit` | 409 | This organization has too many pending invitations. |
 | `organization.bad_metadata` | 400 | Metadata must be a JSON object of at most 16 KiB. |
 | `organization.team_not_found` | 404 | Not found. |

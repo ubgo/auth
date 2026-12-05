@@ -1248,6 +1248,12 @@
     "plugin": "oauth"
   },
   {
+    "code": "oauth.provider_not_set_up",
+    "status": 404,
+    "message": "This way of signing in is not set up.",
+    "plugin": "oauth"
+  },
+  {
     "code": "oauth.reauth_not_linked",
     "status": 403,
     "message": "Continue with the provider account that is linked to this account.",
@@ -1557,6 +1563,12 @@
     "code": "organization.bad_slug",
     "status": 400,
     "message": "Use lowercase letters, digits and dashes.",
+    "plugin": "organization"
+  },
+  {
+    "code": "organization.confirm_name",
+    "status": 400,
+    "message": "Type the organization's name exactly to delete it.",
     "plugin": "organization"
   },
   {

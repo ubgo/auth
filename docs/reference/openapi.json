@@ -3556,6 +3556,9 @@
       },
       "organization.OrgRequest": {
         "properties": {
+          "confirmName": {
+            "type": "string"
+          },
           "filterField": {
             "type": "string"
           },
@@ -12391,6 +12394,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "confirmName",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -12543,6 +12554,14 @@
           {
             "in": "query",
             "name": "filterValue",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "confirmName",
             "required": false,
             "schema": {
               "type": "string"
@@ -12703,6 +12722,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "confirmName",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -12845,6 +12872,14 @@
           {
             "in": "query",
             "name": "filterValue",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "confirmName",
             "required": false,
             "schema": {
               "type": "string"
@@ -13251,6 +13286,14 @@
           {
             "in": "query",
             "name": "filterValue",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "confirmName",
             "required": false,
             "schema": {
               "type": "string"

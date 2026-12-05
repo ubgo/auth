@@ -178,7 +178,7 @@ curl -s -b bob.txt localhost:8081/auth/organization/list
 Accepting as someone who is already a member changes nothing: an invitation never promotes or demotes. Invitations expire after [a week](ds:block?id=defaultinvitettl-q2vrh7rg) (`organization.WithInviteTTL` changes it); `auth sweep` deletes expired unaccepted ones through the plugin's `Sweep`, together with the active-organization selections of expired sessions, and accepted ones stay as a record of who invited whom.
 
 <!-- ds:block id=plugin-sweep-3qf5nypp -->
-**Plugin.Sweep** · [`plugin/organization/organization.go:2749-2758`](../../plugin/organization/organization.go#L2749-L2758)
+**Plugin.Sweep** · [`plugin/organization/organization.go:2757-2766`](../../plugin/organization/organization.go#L2757-L2766)
 
 ```go
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
@@ -275,7 +275,7 @@ From Go: `org.SetRole(ctx, organization.SetRoleRequest{…})`, `org.RemoveMember
 `RequireRole` is middleware for the app's routes. It takes a function that finds the organization in the request (a path value, a header, a subdomain) and the least role allowed, and it must sit inside `authhttp.Middleware`. A stranger gets 404, a lower role 403:
 
 <!-- ds:block id=plugin-requirerole-nk7tdwhr -->
-**Plugin.RequireRole** · [`plugin/organization/organization.go:2767-2782`](../../plugin/organization/organization.go#L2767-L2782)
+**Plugin.RequireRole** · [`plugin/organization/organization.go:2775-2790`](../../plugin/organization/organization.go#L2775-L2790)
 
 ```go
 func (p *Plugin) RequireRole(orgID func(r *http.Request) string, role Role) func(http.Handler) http.Handler {
@@ -349,7 +349,7 @@ Everything of yours that belongs to a workspace references `auth_org.id`, the wa
 To bring one organization's membership into a composite user query, join with `UserJoin` and bind with `UserBindings`. The join is LEFT, so a non-member still comes back, with an empty role and a nil `JoinedAt`:
 
 <!-- ds:block id=userjoin-m9umxmfp -->
-**UserJoin** · [`plugin/organization/organization.go:2718-2727`](../../plugin/organization/organization.go#L2718-L2727)
+**UserJoin** · [`plugin/organization/organization.go:2726-2735`](../../plugin/organization/organization.go#L2726-L2735)
 
 ```go
 func UserJoin(orgID string) sqlb.Join {
@@ -366,7 +366,7 @@ func UserJoin(orgID string) sqlb.Join {
 <!-- /ds:block hash=5f6400 -->
 
 <!-- ds:block id=usermembership-2dd9ujgq -->
-**UserMembership** · [`plugin/organization/organization.go:2684-2698`](../../plugin/organization/organization.go#L2684-L2698)
+**UserMembership** · [`plugin/organization/organization.go:2692-2706`](../../plugin/organization/organization.go#L2692-L2706)
 
 ```go
 type UserMembership struct {
@@ -388,7 +388,7 @@ type UserMembership struct {
 <!-- /ds:block hash=7185a9 -->
 
 <!-- ds:block id=userbindings-dcvjmyv7 -->
-**UserBindings** · [`plugin/organization/organization.go:2737-2742`](../../plugin/organization/organization.go#L2737-L2742)
+**UserBindings** · [`plugin/organization/organization.go:2745-2750`](../../plugin/organization/organization.go#L2745-L2750)
 
 ```go
 func UserBindings(dst *UserMembership) []sqlb.Binding {
@@ -467,6 +467,8 @@ Try it: `go test ./org-workspace` in `examples`. `TestOrgWorkspace_ImportIsAllOr
 `create` also takes `logo` (a URL) and `metadata` (a JSON object of at most 16 KiB, `organization.MaxMetadataSize`), and both come back on every read of the organization. A member reads one organization with `GET /auth/organization/get-organization?orgId=` (or `orgSlug=`), and a settings page reads everything at once with `GET /auth/organization/get-full-organization`: the organization, its members (`membersLimit`, default 50), its pending invitations and, with teams on, its teams.
 
 `POST /auth/organization/update` with `{orgId, data: {name, slug, logo, metadata}}` needs `organization:update` (owner, admin); a field left out stays, an empty `logo` clears it, and the name and the slug follow the create rules. A `Before` hook's name is held to the same rule. An organization stored with a blank name before this rule existed can still have its other fields changed; its name can only change to a real one. `POST /auth/organization/delete` with `{orgId}` needs `organization:delete` (owner only) and removes the organization with its members, invitations, teams, dynamic roles and every session's selection of it, in one transaction. From Go: `org.Get`, `org.GetFull`, `org.Update`, `org.Delete`.
+
+Where deleting an organization cannot be undone and the page asks the person to type its name first, [`organization.ConfirmDeleteWithName()`](ds:block?id=organization-confirmdeletewithname-4h7rv2pz) makes the API hold that confirmation too, so a script, a stale page or a second tab cannot skip it: `delete` then needs `{orgId, confirmName}`, and a `confirmName` that is missing or not the stored name exactly (compared byte for byte: no trimming, case-sensitive, so `acme` and `Acme ` do not delete `Acme`) is `400 organization.confirm_name` with nothing removed. The check comes after the membership and permission checks, so a caller who may not delete the organization still gets `organization.not_member` or `organization.forbidden`. It covers the operation, which is the route and, from Go, `org.Delete` and `org.DeleteReport` (which send no name, so under the option they are always refused) and `org.DeleteConfirmed(ctx, orgID, name)` for a page rendered in Go. `org.DeleteFor`, the operator's delete with no caller, is not covered. Off by default: `confirmName` is not read.
 
 ## Step 9 — The active organization
 
@@ -1016,6 +1018,7 @@ Check: `TestOrgPeople_EnsureOwners` walks four starts (the first, a repeat, one 
 | `organization.AddByAddress()` | `POST /organization/add-member`: a member with `member:create` adds a person by email address, who becomes a user at once when they are not one (Step 18). It makes users with a verified address on the caller's word | off: no route |
 | `organization.MemberActions()` | Every member row a signed-in member reads carries `actions`: the roles the caller may give, whether they may remove, and the code of the rule that locks the row; the result carries `caller`, the roles the caller may give a new member by invitation and by address (Step 19) | off: no `actions` and no `caller` key |
 | `organization.PreciseRefusals()` | `remove-member`, `set-role` and `add-member` answer `organization.owners_only`, `organization.members_role` and `organization.member_gone` instead of `organization.forbidden` and `organization.not_member` (Step 19) | off: the two general codes |
+| `organization.ConfirmDeleteWithName()` | `delete` refuses with `400 organization.confirm_name` unless `confirmName` is the organization's name exactly (no trimming, case-sensitive), checked after membership and permission; covers the route, `Delete`, `DeleteReport` and `DeleteConfirmed`, not `DeleteFor` (Step 8) | off: `confirmName` is not read |
 | `organization.UsersNeedMembership()` | A person removed from, or leaving, their last organization stops being a user, in the same transaction; deleting an organization does the same for its only-members, except the person deleting it (Step 20). It deletes accounts | off: a removed member stays a user |
 | `organization.FirstOwners()` | Turns on `EnsureOwners`, which brings the operator's first owners in at every start, and creates `auth_org_first_owner` (Step 21) | off: no table |
 | `organization.CreatorRole(r)` | The role the creator gets, and the one the owner protections guard | `owner` |
