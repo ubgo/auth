@@ -1,0 +1,8 @@
+func SlugRule(fn func(slug string) bool) Option {
+	return func(p *Plugin) {
+		if p.optErrs.RefuseNil("organization.SlugRule", fn) {
+			return
+		}
+		p.slugRule = fn
+	}
+}

@@ -1,0 +1,18 @@
+func TestOAuthProvider_ConcurrentRefreshWithoutWindowRevokesFamily(t *testing.T) {
+	eachRaceEngine(t, func(t *testing.T, e *env) {
+		o, reg, _, first, second := raceRefresh(t, e)
+		if first.err != nil {
+			t.Fatalf("first refresh: %v", first.err)
+		}
+		if !errors.Is(second.err, oauthprovider.ErrInvalidGrant) {
+			t.Fatalf("second refresh with no reuse window = %v, want invalid_grant", second.err)
+		}
+		if _, err := o.op.VerifyAccessToken(context.Background(), first.res.AccessToken); !errors.Is(err, oauthprovider.ErrInvalidToken) {
+			t.Errorf("the first refresh's access token after the reuse = %v, want invalid_token", err)
+		}
+		next := oauthprovider.TokenRequest{GrantType: oauthprovider.GrantRefreshToken, RefreshToken: first.res.RefreshToken, ClientID: reg.ClientID, ClientSecret: reg.Secret, ClientAuthMethod: oauthprovider.AuthMethodBasic}
+		if _, err := o.op.Token(anon(o.a), next); !errors.Is(err, oauthprovider.ErrInvalidGrant) {
+			t.Errorf("the first refresh's refresh token after the reuse = %v, want invalid_grant", err)
+		}
+	})
+}

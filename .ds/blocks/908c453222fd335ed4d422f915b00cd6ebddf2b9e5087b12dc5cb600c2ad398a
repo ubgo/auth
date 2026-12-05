@@ -1,0 +1,16 @@
+func sendOldLink(w http.ResponseWriter, r *http.Request, orgs *organization.Plugin, slug, rest string) (bool, error) {
+	orgID, ok, err := orgs.FormerSlugOwner(r.Context(), slug)
+	if err != nil || !ok {
+		return false, err
+	}
+	o, err := orgs.GetFor(r.Context(), orgID)
+	if err != nil {
+		return false, err
+	}
+	target := "/" + o.Slug + rest
+	if r.URL.RawQuery != "" {
+		target += "?" + r.URL.RawQuery
+	}
+	http.Redirect(w, r, target, http.StatusPermanentRedirect)
+	return true, nil
+}

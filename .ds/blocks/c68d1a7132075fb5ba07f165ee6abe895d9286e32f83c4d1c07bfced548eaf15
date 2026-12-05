@@ -1,0 +1,11 @@
+func TestOAuthProvider_ConcurrentRefreshReplaysFirstAnswer(t *testing.T) {
+	eachRaceEngine(t, func(t *testing.T, e *env) {
+		_, _, _, first, second := raceRefresh(t, e, oauthprovider.RefreshReuseInterval(refreshReuseWindow), oauthprovider.RefreshReplay(p1Sealer(t)))
+		if first.err != nil || second.err != nil {
+			t.Fatalf("first refresh = %v, second = %v; want both answered", first.err, second.err)
+		}
+		if second.res.AccessToken != first.res.AccessToken || second.res.RefreshToken != first.res.RefreshToken {
+			t.Fatal("the second refresh got a pair of its own, want the first refresh's response replayed")
+		}
+	})
+}

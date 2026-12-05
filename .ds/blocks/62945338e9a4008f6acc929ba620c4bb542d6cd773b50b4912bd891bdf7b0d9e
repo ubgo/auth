@@ -1,0 +1,27 @@
+func (p *Plugin) idToken(ctx context.Context, is issuance, accessToken string) (string, error) {
+	u, err := p.core.User(ctx, is.userID)
+	if err != nil {
+		return "", err
+	}
+	claims, err := p.claimsFor(ctx, u, is.scopes, nil)
+	if err != nil {
+		return "", err
+	}
+	delete(claims, claimSubject)
+	claims[claimAZP] = is.client.c.ClientID
+	if is.authTime != nil {
+		claims[claimAuthTime] = is.authTime.Unix()
+	}
+	if is.nonce != "" {
+		claims[claimNonce] = is.nonce
+	}
+	if h, ok := p.atHash(accessToken); ok {
+		claims[claimAtHash] = h
+	}
+	p.extensionIDClaims(ctx, claims, ClaimsInfo{User: u, ClientID: is.client.c.ClientID, Scopes: is.scopes}, is.idClaims)
+	tok, err := p.signer.Sign(ctx, jwt.SignRequest{Subject: p.subjectFor(is.client, u.ID), Audience: []string{is.client.c.ClientID}, TTL: p.idTokenTTL, Claims: claims, SessionID: is.sessionID})
+	if err != nil {
+		return "", err
+	}
+	return tok.Token, nil
+}

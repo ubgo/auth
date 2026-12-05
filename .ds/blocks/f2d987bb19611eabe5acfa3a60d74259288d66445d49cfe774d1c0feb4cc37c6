@@ -1,0 +1,20 @@
+func (a *app) refusals(ctx context.Context) ([]refusal, error) {
+	var out []refusal
+	for _, op := range refusedOps {
+		pg, err := a.audit.Events(ctx, audit.Query{Op: op})
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range pg.Events {
+			if e.OK || e.ClientID == "" {
+				continue
+			}
+			out = append(out, refusal{
+				At: e.At, Person: a.addressOf(ctx, cmp.Or(e.SubjectID, e.ActorID)),
+				ClientID: e.ClientID, Resources: e.Resources, Code: e.Code,
+			})
+		}
+	}
+	slices.SortStableFunc(out, func(x, y refusal) int { return y.At.Compare(x.At) })
+	return out, nil
+}

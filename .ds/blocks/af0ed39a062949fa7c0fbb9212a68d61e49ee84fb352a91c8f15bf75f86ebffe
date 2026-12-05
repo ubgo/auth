@@ -1,0 +1,6 @@
+func (p *Plugin) RedirectURI(provider string) string {
+	if p.core == nil || p.callback == nil {
+		return ""
+	}
+	return p.callback(provider)
+}

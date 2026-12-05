@@ -1,0 +1,7 @@
+type PostgresAdvisoryLock struct {
+	Key int64
+	// Wait is how long Lock waits for another holder: zero waits until ctx
+	// ends, a positive duration gives up after it with ErrLocked, and
+	// LockNoWait tries once.
+	Wait time.Duration
+}

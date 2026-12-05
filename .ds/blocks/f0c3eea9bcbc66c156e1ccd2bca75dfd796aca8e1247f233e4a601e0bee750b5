@@ -1,0 +1,13 @@
+func accessLog(ctx context.Context, au *audit.Plugin, after cursor) ([]audit.Event, cursor, error) {
+	pg, err := au.Events(ctx, audit.Query{
+		Types:    accessLogTypes,
+		Before:   after.At,
+		BeforeID: after.ID,
+		Limit:    pageSize,
+	})
+	if err != nil || len(pg.Events) == 0 {
+		return nil, cursor{}, err
+	}
+	last := pg.Events[len(pg.Events)-1]
+	return pg.Events, cursor{At: last.At, ID: last.ID}, nil
+}

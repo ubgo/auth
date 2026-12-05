@@ -1,0 +1,10 @@
+func newHandler(c *oidcclient.Client) http.Handler {
+	app := http.NewServeMux()
+	app.HandleFunc("GET "+pathHome+"{$}", home)
+	app.HandleFunc("GET "+pathMe, me)
+
+	root := http.NewServeMux()
+	root.Handle(oidcclient.DefaultRoutePrefix+"/", c.Handler())
+	root.Handle(pathHome, c.Require(app))
+	return root
+}

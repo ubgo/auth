@@ -1,0 +1,6 @@
+func (s *signInSettings) Provider(_ context.Context, name string) (oauth.Provider, bool, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	p, ok := s.byID[name]
+	return p, ok, nil
+}

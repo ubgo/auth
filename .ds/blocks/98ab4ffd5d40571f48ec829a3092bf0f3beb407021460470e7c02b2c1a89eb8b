@@ -1,0 +1,1 @@
+const DefaultMaxRequestBytes = 64 << 10

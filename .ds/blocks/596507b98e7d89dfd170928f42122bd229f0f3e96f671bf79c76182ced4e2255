@@ -1,0 +1,30 @@
+type LockConfig struct {
+	// Kind is the lock of the engine to use; zero is LockTransaction.
+	Kind LockKind
+	// Locker, when set, is used instead of a built-in lock, and Kind, Name
+	// and Wait are not read: an app's own lock, such as a lease in a
+	// coordination service. A plain Locker is held for the whole run on a
+	// connection of its own; one that also implements TxLocker is taken
+	// inside the transaction that does the work, as LockTransaction is. It
+	// reports a lock it could not get in time with an error wrapping
+	// ErrLocked.
+	Locker Locker
+	// Name names the lock; empty is the library's own name,
+	// "ubgo_auth_migrate" for Migrate and "ubgo_auth_sweep" for SweepIfDue.
+	// On Postgres it becomes the advisory key through AdvisoryKey, on MySQL
+	// it is GET_LOCK's name. Two apps with their own tables in one database
+	// (WithTablePrefix) can give each its own name so they do not wait for
+	// each other.
+	Name string
+	// Wait is how long to wait for another process's lock: zero keeps the
+	// default (Postgres waits until ctx ends; MySQL 60 seconds), a positive
+	// duration gives up after it, and LockNoWait tries once. A lock not got
+	// in time is an error wrapping ErrLocked, or a skipped sweep under
+	// LockTimeoutSkip.
+	Wait time.Duration
+	// OnTimeout is what a lock not got in time does: LockTimeoutFail, the
+	// default, or LockTimeoutSkip, for the sweep only. A sweep that never
+	// waits for another process is LockConfig{Wait: LockNoWait,
+	// OnTimeout: LockTimeoutSkip}.
+	OnTimeout LockTimeout
+}

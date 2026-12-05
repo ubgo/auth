@@ -1,0 +1,7 @@
+func newProvider(jw *jwt.Plugin, store oauthprovider.Store) *oauthprovider.Plugin {
+	return oauthprovider.New(jw,
+		oauthprovider.Issuer("https://app.example.com"),
+		oauthprovider.LoginPage("/login"),
+		oauthprovider.WithStore(store),
+	)
+}

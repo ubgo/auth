@@ -1,0 +1,20 @@
+func (r Allow) Admits(provider string, prof Profile) bool {
+	if slices.Contains(r.Exempt, provider) {
+		return true
+	}
+	r = r.normalized()
+	if r.Anyone {
+		return true
+	}
+	addr := strings.ToLower(strings.TrimSpace(prof.Email))
+	at := strings.LastIndexByte(addr, '@')
+	if !prof.EmailVerified || at <= 0 || at == len(addr)-1 {
+		return false
+	}
+	if provider == googleName {
+		if hd := r.HostedDomain(); hd != "" && !strings.EqualFold(allowClaim(prof.Claims, googleHostedDomainClaim), hd) {
+			return false
+		}
+	}
+	return slices.Contains(r.Emails, addr) || slices.Contains(r.Domains, addr[at+1:])
+}

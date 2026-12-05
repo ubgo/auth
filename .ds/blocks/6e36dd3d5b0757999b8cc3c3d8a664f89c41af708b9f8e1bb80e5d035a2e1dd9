@@ -1,0 +1,23 @@
+func configFromEnv(getenv func(string) string) config {
+	cfg := config{
+		Development: getenv(envEnv) == envDevelopment,
+		Allow: oauth.Allow{
+			Domains: strings.Split(getenv(envAllowedDomains), listSeparator),
+			Emails:  strings.Split(getenv(envAllowedEmails), listSeparator),
+			Anyone:  getenv(envAllowAnyone) == "true",
+			Contact: getenv(envContact),
+		},
+		CallbackOrigin: getenv(envCallbackOrigin),
+		BackendURL:     getenv(envBackendURL),
+	}
+	if id := getenv(envGoogleID); id != "" {
+		cfg.Providers = append(cfg.Providers, oauth.Settings{Kind: oauth.KindGoogle, ClientID: id, ClientSecret: getenv(envGoogleSecret)})
+	}
+	if id := getenv(envOIDCID); id != "" {
+		cfg.Providers = append(cfg.Providers, oauth.Settings{
+			Kind: oauth.KindOIDC, Title: getenv(envOIDCName),
+			Issuer: getenv(envOIDCIssuer), ClientID: id, ClientSecret: getenv(envOIDCSecret),
+		})
+	}
+	return cfg
+}

@@ -1,0 +1,11 @@
+func TestBotKeys_ScopeOnly(t *testing.T) {
+	ak, provision := newTestAuth(t)
+	_, _, secret := provision("bot")
+	v, err := ak.Verify(context.Background(), secret, "reports:delete")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Valid {
+		t.Fatal("a key verified for a scope it does not carry")
+	}
+}

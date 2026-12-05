@@ -1,0 +1,14 @@
+func nameDeletedAccount(core func() *auth.Auth) auth.DataHooks {
+	return auth.DataHooks{User: auth.TableHooks[auth.User]{
+		BeforeDelete: func(ctx context.Context, _ sqlb.DBTX, u *auth.User) error {
+			ids, err := core().VerifiedIdentities(ctx, u.ID, email.KindEmail)
+			if err != nil {
+				return err
+			}
+			if len(ids) > 0 {
+				auth.Annotate(ctx, auth.AnnotationIdentifier, ids[0].Value)
+			}
+			return nil
+		},
+	}}
+}

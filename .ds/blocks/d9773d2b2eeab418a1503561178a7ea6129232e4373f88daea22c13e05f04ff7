@@ -1,0 +1,20 @@
+func TestNoLimit_Neither(t *testing.T) {
+	f := newFixture(t, algEdDSA, WithLifetimes(Lifetimes{Idle: NoLimit, Absolute: NoLimit}))
+	b := f.signIn("alice", "/")
+	f.clock.advance(300 * 24 * time.Hour)
+	if r := apiGet(b, "/"); r.code != http.StatusOK {
+		t.Fatalf("after 300 untouched days %d", r.code)
+	}
+	s := f.sessionOf(b)
+	if want := f.clock.now().Add(MaxCookieLifetime); !s.ExpiresAt.Equal(want) {
+		t.Fatalf("ExpiresAt %v, want %v", s.ExpiresAt, want)
+	}
+	if c := b.cookies[DefaultCookieName]; c.MaxAge != int(MaxCookieLifetime/time.Second) {
+		t.Fatalf("cookie Max-Age %d, want %d", c.MaxAge, int(MaxCookieLifetime/time.Second))
+	}
+	f.op.deny("alice")
+	f.clock.advance(DefaultRecheckInterval)
+	if r := apiGet(b, "/"); r.code != http.StatusUnauthorized {
+		t.Fatalf("after removal %d", r.code)
+	}
+}

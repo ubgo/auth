@@ -1,0 +1,44 @@
+func PrimaryOf(ctx context.Context, a *auth.Auth, userIDs ...string) (map[string]string, error) {
+	out := map[string]string{}
+	if len(userIDs) == 0 {
+		return out, nil
+	}
+	type pick struct {
+		rank    int
+		created time.Time
+		id      string
+	}
+	best := map[string]pick{}
+	var (
+		userID, value, id string
+		primary           bool
+		verified          *time.Time
+		created           time.Time
+	)
+	q := a.Select().Columns(sqlb.Bind(auth.IdentityUserID, &userID), sqlb.Bind(auth.IdentityValue, &value),
+		sqlb.Bind(auth.IdentityIsPrimary, &primary), sqlb.Bind(auth.IdentityVerifiedAt, &verified),
+		sqlb.Bind(auth.IdentityCreatedAt, &created), sqlb.Bind(auth.IdentityID, &id)).
+		From(auth.TableIdentity).Where(sqlb.Eq(auth.IdentityKind, KindEmail), sqlb.In(auth.IdentityUserID, userIDs...))
+	err := a.Each(ctx, q, func() error {
+		rank := rankUnverified
+		switch {
+		case primary:
+			rank = rankPrimary
+		case verified != nil:
+			rank = rankVerified
+		}
+		cur, ok := best[userID]
+		// The id breaks a tie of two addresses created in the same instant,
+		// so the answer does not depend on the order the engine returns rows.
+		earlier := created.Before(cur.created) || (created.Equal(cur.created) && id < cur.id)
+		if !ok || rank > cur.rank || (rank == cur.rank && earlier) {
+			best[userID] = pick{rank: rank, created: created, id: id}
+			out[userID] = value
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}

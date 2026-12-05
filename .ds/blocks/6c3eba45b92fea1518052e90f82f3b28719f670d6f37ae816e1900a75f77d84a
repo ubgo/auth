@@ -1,0 +1,40 @@
+func TestOAuthProvider_AccessRuleTokenCheck(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		l := newLists()
+		var refuseAll bool
+		rule := l.rule()
+		x := newAccessEnv(t, e, oauthprovider.AccessRule(func(ctx context.Context, req oauthprovider.AccessRequest) error {
+			if refuseAll && req.Stage == oauthprovider.AccessStageTokenCheck {
+				return errors.New("removed")
+			}
+			return rule(ctx, req)
+		}))
+		reg := x.register(t)
+		rs := x.client(t, oauthprovider.ClientSpec{IntrospectAny: true})
+		introspect := func(token string) bool {
+			return must[oauthprovider.Introspection](t)(x.op.Introspect(anon(x.a), oauthprovider.IntrospectRequest{Token: token, ClientID: rs.ClientID, ClientSecret: rs.Secret, ClientAuthMethod: oauthprovider.AuthMethodBasic})).Active
+		}
+		jwtTok := must[oauthprovider.TokenResponse](t)(x.exchange(reg, x.codeFor(t, x.token, reg, acmeDocs), ""))
+		opaque := must[oauthprovider.TokenResponse](t)(x.exchange(reg, x.codeFor(t, x.token, reg), ""))
+		if !introspect(jwtTok.AccessToken) || !introspect(jwtTok.RefreshToken) || !introspect(opaque.AccessToken) {
+			t.Fatal("tokens inactive while allowed")
+		}
+		if req, ok := l.last(oauthprovider.AccessStageTokenCheck); !ok || req.User.User.ID != x.user.ID {
+			t.Fatalf("token check decision = %+v", req)
+		}
+		l.set(acmeDocs, bobAddress)
+		if introspect(jwtTok.AccessToken) || introspect(jwtTok.RefreshToken) {
+			t.Fatal("a removed person's docs token is still active")
+		}
+		if _, err := x.op.VerifyAccessToken(context.Background(), jwtTok.AccessToken); !errors.Is(err, oauthprovider.ErrInvalidToken) {
+			t.Fatalf("VerifyAccessToken after removal: %v", err)
+		}
+		refuseAll = true
+		if introspect(opaque.AccessToken) {
+			t.Fatal("an opaque token the rule refuses is still active")
+		}
+		if _, err := x.op.VerifyAccessToken(context.Background(), opaque.AccessToken); !errors.Is(err, oauthprovider.ErrInvalidToken) {
+			t.Fatalf("VerifyAccessToken of a refused opaque token: %v", err)
+		}
+	})
+}

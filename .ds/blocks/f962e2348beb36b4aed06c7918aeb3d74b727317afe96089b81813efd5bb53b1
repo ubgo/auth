@@ -1,0 +1,8 @@
+func WithStore(s Store) Option {
+	return func(p *Plugin) {
+		if p.optErrs.RefuseNil("oauthprovider.WithStore", s) {
+			return
+		}
+		p.store, p.customStore = s, true
+	}
+}

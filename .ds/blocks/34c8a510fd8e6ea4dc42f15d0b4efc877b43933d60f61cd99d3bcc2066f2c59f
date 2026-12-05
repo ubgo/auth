@@ -1,0 +1,34 @@
+func New(a *auth.Auth, op *oauthprovider.Plugin, opts ...Option) (*Pages, error) {
+	if a == nil {
+		return nil, ErrNilAuth
+	}
+	if op == nil {
+		return nil, ErrNilProvider
+	}
+	if reg, err := auth.PluginOf[*oauthprovider.Plugin](a); err != nil || reg != op {
+		return nil, ErrProviderNotRegistered
+	}
+	p := &Pages{a: a, op: op, cfg: config{
+		brand: DefaultBrand, loginPath: DefaultLoginPath, noAccessPath: DefaultNoAccessPath,
+		consentPath: DefaultConsentPath, authPrefix: DefaultAuthPrefix,
+	}}
+	for _, o := range opts {
+		o(&p.cfg)
+	}
+	if err := p.cfg.optErrs.OptionErr(); err != nil {
+		return nil, err
+	}
+	if err := p.cfg.checkPaths(); err != nil {
+		return nil, err
+	}
+	fsys := p.cfg.templates
+	if fsys == nil {
+		fsys = DefaultTemplates()
+	}
+	var err error
+	if p.pages, p.style, err = parsePages(fsys); err != nil {
+		return nil, err
+	}
+	p.buttons = buttonsOf(a, p.cfg.authPrefix)
+	return p, nil
+}

@@ -1,0 +1,18 @@
+func (a *app) deny(ctx context.Context, address, resource string) (int64, error) {
+	var revoked int64
+	err := a.auth.Tx(ctx, func(ctx context.Context, tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, deleteAccess, resource, address); err != nil {
+			return err
+		}
+		idn, err := a.auth.FindIdentity(ctx, email.KindEmail, address, true)
+		if errors.Is(err, auth.ErrIdentityNotFound) {
+			return nil // nobody has verified this address, so no token exists
+		}
+		if err != nil {
+			return err
+		}
+		revoked, err = a.provider.RevokeUserForResource(ctx, oauthprovider.RevokeResourceRequest{UserID: idn.UserID, Resource: resource})
+		return err
+	})
+	return revoked, err
+}
