@@ -388,6 +388,39 @@ The routes act on the signed-in user's own keys and refuse a request signed with
 
 Check: `TestAPIKeyFor`.
 
+### Delete the keys bound to a record
+
+An app often binds a key to one of its own records through the key's metadata: the workspace, project or organization the key works in, written as `{"org":"org_…"}` by `CreateFor`. When that record is deleted, every key bound to it must stop working, including the keys of people who are no longer members, and the keys must go in the same transaction as the record, so a delete that fails halfway leaves both. [`(*Plugin).DeleteKeysByMetadata(ctx, match)`](ds:block?id=plugin-deletekeysbymetadata-r7mq2xwd) deletes every key whose metadata matches and drops each one's cache entry, so a key stops on its next request, as with `Revoke`; it returns how many went.
+
+The matching rules: a key matches when, for every name in `match`, its metadata object has a top-level member of exactly that name whose value is a JSON string equal to the given value, byte for byte after JSON decoding (no trimming, no case folding). The key's other members are ignored. A member that is missing, nested deeper, or not a string (a number, `true`, `null`, an object) never matches, and keys without metadata never do. Keys of every owner and configuration are considered, user-owned and organization-owned alike. An empty `match` is refused with `apikey.ErrEmptyMetadataMatch` rather than read as "every key". The column is plain text on every engine, so the read is narrowed in SQL by each member name as the library writes it and the decision is made in Go, the same on SQLite, Postgres and MySQL.
+
+The read, the cache drops and the delete run in one transaction. With a `ctx` that carries one (an `auth.Tx` callback, or a hook the library runs inside its operation's transaction) the call joins it, otherwise it opens its own. `plugin/organization`'s hooks all run in the operation's transaction and pass it in their `ctx`, so for keys bound to an organization delete them from `AfterDeleteOrg` with that `ctx`:
+
+<!-- ds:block id=orgboundkeys-newauth-5tq8wm3k -->
+**newAuth** · [`examples/org-bound-keys/main.go:49-60`](../../examples/org-bound-keys/main.go#L49-L60)
+
+```go
+func newAuth(db *sql.DB) (*auth.Auth, *apikey.Plugin, *organization.Plugin, error) {
+	ak := apikey.New(apikey.Scopes(scopeReportsRead))
+	org := organization.New(organization.WithHooks(organization.Hooks{
+		AfterDeleteOrg: func(ctx context.Context, o organization.Org) error {
+			_, err := ak.DeleteKeysByMetadata(ctx, map[string]string{orgMember: o.ID})
+			return err
+		},
+	}))
+	a, err := auth.New(auth.WithDB(db, sqlb.SQLiteDialect{}), auth.WithBaseURL(baseURL),
+		auth.WithPlugins(email.New(email.Login(), email.NoMail()), password.New(password.WithoutRecovery()), ak, org))
+	return a, ak, org, err
+}
+```
+<!-- /ds:block hash=66ff5d -->
+
+A cache entry that cannot be dropped fails the call and deletes nothing, because the key would keep working from the cache; from the hook, that fails the organization's delete too. For an organization-owned key (Step 10), `DeleteOrganizationKeys` is the narrower call. For a record of the app's own, call `DeleteKeysByMetadata` inside the `a.Tx` that deletes the record, with that callback's `ctx`.
+
+[examples/org-bound-keys](../../examples/org-bound-keys/) runs it: members' keys bound to acme, one member leaving, the organization deleted with its keys, and a rolled-back delete that keeps them.
+
+Check: `TestAPIKey_DeleteKeysByMetadata`, `TestAPIKey_DeleteKeysByMetadataInOrgDeleteHook`.
+
 ## Step 6 — Rename, pause, re-expire, and label a key
 
 A key that is wrong in one detail no longer has to be revoked and made again. `POST /auth/apikey/update` renames it, gives it a new expiry (under the same `WithExpiry` rules as create), pauses and resumes it, and replaces its metadata. A paused key is refused exactly like an unknown one, so a script whose key was paused sees `401 auth.signed_out`, nothing more (unless the app opted into `apikey.DistinctErrors`, Step 9). Like create, update needs a fresh sign-in: resuming a key or extending its expiry hands out access that outlives the session.

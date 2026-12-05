@@ -235,6 +235,7 @@ Credentials for scripts and for other services.
 | Protect routes by key and scope (`RequireScope`) | `plugin/apikey`, `authhttp` | [apikey › Step 2](../plugins/apikey.md#step-2--protect-your-api-routes) | [api-keys-and-jwt](../../examples/api-keys-and-jwt/) |
 | List and revoke keys | `plugin/apikey` | [apikey › Step 5](../plugins/apikey.md#step-5--list-and-revoke) | [api-key-lifecycle](../../examples/api-key-lifecycle/) |
 | Another user's keys, from Go (`ListFor`, `GetFor`, `UpdateFor`, `RevokeFor`) | `plugin/apikey` | [apikey › Another user's keys, from Go](../plugins/apikey.md#another-users-keys-from-go) | [bot-keys](../../examples/bot-keys/) |
+| Delete the keys bound to a record through their metadata (`DeleteKeysByMetadata`) | `plugin/apikey` | [apikey › Delete the keys bound to a record](../plugins/apikey.md#delete-the-keys-bound-to-a-record) | [org-bound-keys](../../examples/org-bound-keys/) |
 | Rename, pause, re-expire and label a key | `plugin/apikey` | [apikey › Step 6](../plugins/apikey.md#step-6--rename-pause-re-expire-and-label-a-key) | [api-key-lifecycle](../../examples/api-key-lifecycle/) |
 | Rate limits and quotas per key | `plugin/apikey` | [apikey › Step 7](../plugins/apikey.md#step-7--throttle-keys-and-give-them-a-quota) | [api-key-lifecycle](../../examples/api-key-lifecycle/) |
 | Verify a key received elsewhere | `plugin/apikey` | [apikey › Step 8](../plugins/apikey.md#step-8--verify-a-key-the-app-received-elsewhere) | [api-key-lifecycle](../../examples/api-key-lifecycle/) |

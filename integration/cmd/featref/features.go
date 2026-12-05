@@ -230,6 +230,7 @@ var areas = []area{
 			{Feature: "Protect routes by key and scope (`RequireScope`)", Package: "plugin/apikey, authhttp", Guide: "plugins/apikey.md|Step 2", Example: "api-keys-and-jwt", Uses: `RequireScope`},
 			{Feature: "List and revoke keys", Package: "plugin/apikey", Guide: "plugins/apikey.md|Step 5", Example: "api-key-lifecycle", Uses: `/auth/apikey/revoke`},
 			{Feature: "Another user's keys, from Go (`ListFor`, `GetFor`, `UpdateFor`, `RevokeFor`)", Package: "plugin/apikey", Guide: "plugins/apikey.md|Another user's keys, from Go", Example: "bot-keys", Uses: `ListFor\(|RevokeFor\(`},
+			{Feature: "Delete the keys bound to a record through their metadata (`DeleteKeysByMetadata`)", Package: "plugin/apikey", Guide: "plugins/apikey.md|Delete the keys bound to a record", Example: "org-bound-keys", Uses: `DeleteKeysByMetadata\(`},
 			{Feature: "Rename, pause, re-expire and label a key", Package: "plugin/apikey", Guide: "plugins/apikey.md|Step 6", Example: "api-key-lifecycle", Uses: `updateBody|Paused|/auth/apikey/update`},
 			{Feature: "Rate limits and quotas per key", Package: "plugin/apikey", Guide: "plugins/apikey.md|Step 7", Example: "api-key-lifecycle", Uses: `CreateFor`},
 			{Feature: "Verify a key received elsewhere", Package: "plugin/apikey", Guide: "plugins/apikey.md|Step 8", Example: "api-key-lifecycle", Uses: `\.Verify\(`},
