@@ -144,6 +144,63 @@ func TestP3Org_ResendAndRefuseRepeat(t *testing.T) {
 	})
 }
 
+// TestP3Org_ResendRenewsExpired: an invitation that expired unaccepted
+// (and was not swept yet) is renewed by Resend like a live one: the same id
+// and role, a fresh expiry, one more mail, and no second invitation beside
+// it. Renewed, it is live again, so InvitationLimit counts it: at the cap it
+// is organization.invitation_limit, as a new invitation would be.
+func TestP3Org_ResendRenewsExpired(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		const ttl = time.Hour
+		w := r30Setup(t, e, organization.RefuseRepeatInvites(), organization.WithInviteTTL(ttl), organization.InvitationLimit(2))
+		const dave, erin, frank = "dave@example.com", "erin@example.com", "frank@example.com"
+		invite := func(addr string, role organization.Role, resend bool) error {
+			return w.org.Invite(w.ownerCtx(), organization.InviteRequest{OrgID: w.o.ID, Email: addr, Role: role, Resend: resend})
+		}
+		pending := func(addr string) []organization.Invitation {
+			t.Helper()
+			var out []organization.Invitation
+			for _, inv := range must[[]organization.Invitation](t)(w.org.ListInvitations(w.ownerCtx(), w.o.ID)) {
+				if inv.Email == addr && inv.Status == organization.StatusPending {
+					out = append(out, inv)
+				}
+			}
+			return out
+		}
+		if err := invite(dave, organization.RoleAdmin, false); err != nil {
+			t.Fatal(err)
+		}
+		first := pending(dave)
+		mails := len(e.mail.To(w.a, dave))
+		e.clock.Advance(ttl + time.Minute)
+		if err := invite(dave, organization.RoleMember, true); err != nil {
+			t.Fatal(err)
+		}
+		renewed := pending(dave)
+		if len(renewed) != 1 || renewed[0].ID != first[0].ID || renewed[0].Role != organization.RoleAdmin ||
+			!renewed[0].ExpiresAt.Equal(e.clock.Now().Add(ttl)) {
+			t.Fatalf("after renewing = %+v, first = %+v", renewed, first)
+		}
+		if got := len(e.mail.To(w.a, dave)); got != mails+1 {
+			t.Fatalf("mails after renewing = %d, want %d", got, mails+1)
+		}
+
+		// The cap: dave (renewed) and erin are live; frank's expired
+		// invitation cannot come back while two are.
+		if err := invite(frank, organization.RoleMember, false); err != nil {
+			t.Fatal(err)
+		}
+		e.clock.Advance(ttl + time.Minute) // dave and frank expired
+		if err := invite(dave, organization.RoleMember, true); err != nil {
+			t.Fatal(err)
+		}
+		if err := invite(erin, organization.RoleMember, false); err != nil {
+			t.Fatal(err)
+		}
+		p3OrgWant(t, "renew at the cap", invite(frank, organization.RoleMember, true), organization.ErrInvitationLimit)
+	})
+}
+
 // TestP3Org_ReplaceWinsOverRefuse: ReplacePendingInvites asks for the
 // opposite of RefuseRepeatInvites, and wins.
 func TestP3Org_ReplaceWinsOverRefuse(t *testing.T) {
