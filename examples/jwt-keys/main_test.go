@@ -67,6 +67,36 @@ func TestRotation_TheReportServiceFollowsANewKey(t *testing.T) {
 	}
 }
 
+// TestRotation_TheNextKeyIsPublishedAhead: two minutes before midnight the
+// key set lists the next period's key after the current one (and before
+// the RSA key); the first token after midnight carries exactly that key id,
+// so a consumer holding the key set fetched before midnight already knows
+// it. Mid-day the next key is not listed.
+func TestRotation_TheNextKeyIsPublishedAhead(t *testing.T) {
+	clock := &fakeClock{now: beforeMidnight()}
+	app := newTestApp(t, testSeed(), testRSAKey(t), clock)
+	b := newBrowser(t, newHandler(app.a))
+	post[password.SignInResult](t, b, "/auth/password/sign-up", fields{"identifier": testEmail, "password": testPassword}, http.StatusOK)
+
+	keys := get[jwt.JWKS](t, b, jwksPath, http.StatusOK).Keys
+	if len(keys) != 3 || keys[0].Alg != "EdDSA" || keys[1].Alg != "EdDSA" {
+		t.Fatalf("key set before midnight: %+v", keys)
+	}
+	before := post[jwt.TokenResult](t, b, "/auth/jwt/token", none{}, http.StatusOK)
+	if kidOf(t, before.Token) != keys[0].KeyID {
+		t.Fatal("a token before midnight is not signed with the current key")
+	}
+	clock.Advance(4 * time.Minute)
+	after := post[jwt.TokenResult](t, b, "/auth/jwt/token", none{}, http.StatusOK)
+	if kidOf(t, after.Token) != keys[1].KeyID {
+		t.Fatal("the first token after midnight is not signed with the key published ahead")
+	}
+	clock.Advance(12 * time.Hour)
+	if n := len(get[jwt.JWKS](t, b, jwksPath, http.StatusOK).Keys); n != 2 {
+		t.Fatalf("mid-day key set has %d keys, want the current and the RSA key", n)
+	}
+}
+
 // TestRotation_EveryInstanceDerivesTheSameKey: two instances built from one
 // seed, on two databases, publish the same signing key, so a token from one
 // verifies at a service that fetched the other's key set.

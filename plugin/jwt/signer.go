@@ -96,6 +96,10 @@ var (
 	// token could then outlive its key's publication and fail to verify
 	// while still valid.
 	ErrRotationGrace = errors.New("jwt: Rotating grace period is at least the token TTL")
+	// ErrRotationAhead is a PublishAhead that is negative or not shorter
+	// than the interval: the next key would be published for a whole
+	// period or more before it signs, or before the current one.
+	ErrRotationAhead = errors.New("jwt: Rotating PublishAhead is between zero and the interval")
 )
 
 // Rotating is a Signer that changes Ed25519 (EdDSA) keys automatically. RS256
@@ -109,14 +113,43 @@ var (
 // of the periods that ended within grace, so a token signed just before a
 // rotation verifies until it expires; grace must be at least the TTL.
 //
+// With PublishAhead the key set also lists the next period's key for its
+// last stretch before that period starts, after the current key, so a
+// verifier that caches the key set already holds a key before any token
+// carries its kid.
+//
 // The seed is the one secret: whoever holds it can derive every key, past
 // and future, which is also true of a stored private key. Rotating buys
 // a bounded lifetime per key and an automatic schedule, not protection
 // against a leaked seed; rotate the seed itself for that.
 //
 //ds:def id=rotating-q3nx8wtd owner=@khanakia stability=stable
-func Rotating(seed []byte, interval, grace time.Duration) Signer {
-	return &rotatingSigner{seed: seed, interval: interval, grace: grace, now: time.Now}
+func Rotating(seed []byte, interval, grace time.Duration, opts ...RotatingOption) Signer {
+	r := &rotatingSigner{seed: seed, interval: interval, grace: grace, now: time.Now}
+	for _, o := range opts {
+		if o != nil {
+			o(r)
+		}
+	}
+	return r
+}
+
+// RotatingOption configures Rotating.
+type RotatingOption func(*rotatingSigner)
+
+// PublishAhead publishes the next period's key d before that period starts
+// signing: from then on the key set lists the current key first (it still
+// signs every token), then the next one, then the keys still within grace.
+// A verifier that caches the key set for at most d (or fetches it at least
+// that often) has the new key before the first token signed with it
+// arrives, so it never needs a fetch on an unknown kid at a rotation; one
+// that refetches on an unknown kid works with or without it. 0, the
+// default, publishes no key ahead. auth.New refuses a d below zero or not
+// shorter than the interval (ErrRotationAhead).
+//
+//ds:def id=publishahead-w6tq3nzk owner=@khanakia stability=stable
+func PublishAhead(d time.Duration) RotatingOption {
+	return func(r *rotatingSigner) { r.ahead = d }
 }
 
 // rotatingSigner derives per-period keys; now is the clock, replaced by the
@@ -125,7 +158,10 @@ type rotatingSigner struct {
 	seed     []byte
 	interval time.Duration
 	grace    time.Duration
-	now      func() time.Time
+	// ahead is PublishAhead's d: how long before its period the next key
+	// is published; 0 publishes none ahead.
+	ahead time.Duration
+	now   func() time.Time
 }
 
 // validate is the configuration check auth.New runs through Validate.
@@ -137,6 +173,8 @@ func (r *rotatingSigner) validate(ttl time.Duration) error {
 		return ErrRotationInterval
 	case r.grace < ttl:
 		return ErrRotationGrace
+	case r.ahead < 0 || r.ahead >= r.interval:
+		return ErrRotationAhead
 	}
 	return nil
 }
@@ -169,8 +207,9 @@ func (r *rotatingSigner) Sign(_ context.Context, pub crypto.PublicKey, in []byte
 	return nil, fmt.Errorf("%w: %q", ErrSignerKey, KeyID(pub))
 }
 
-// PublicKeys lists the current period's key, then each earlier period whose
-// end is within grace of now.
+// PublicKeys lists the current period's key, then the next period's when it
+// starts within PublishAhead of now, then each earlier period whose end is
+// within grace of now.
 func (r *rotatingSigner) PublicKeys() []crypto.PublicKey {
 	keys := r.privateKeys()
 	out := make([]crypto.PublicKey, 0, len(keys))
@@ -180,12 +219,20 @@ func (r *rotatingSigner) PublicKeys() []crypto.PublicKey {
 	return out
 }
 
-// privateKeys derives the current period's key and the keys of the periods
-// that ended within grace, current first.
+// privateKeys derives the current period's key, the next period's when it
+// is published ahead, and the keys of the periods that ended within grace,
+// current first. The next key is listed but never first, so it signs
+// nothing before its period.
 func (r *rotatingSigner) privateKeys() []ed25519.PrivateKey {
 	t := r.now()
 	cur := r.period(t)
 	out := []ed25519.PrivateKey{r.keyFor(cur)}
+	if r.ahead > 0 {
+		next := time.Unix((cur+1)*int64(r.interval/time.Second), 0)
+		if next.Sub(t) <= r.ahead {
+			out = append(out, r.keyFor(cur+1))
+		}
+	}
 	for n := cur - 1; n >= 0; n-- {
 		end := time.Unix((n+1)*int64(r.interval/time.Second), 0)
 		if t.Sub(end) > r.grace {
