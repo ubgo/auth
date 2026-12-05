@@ -117,18 +117,36 @@ func (r *recordingLock) Lock(context.Context, *sql.Conn) error {
 }
 func (r *recordingLock) Unlock(context.Context, *sql.Conn) error { r.add("unlock"); return nil }
 
-// recordingTxLock is the same, taken inside each transaction.
-type recordingTxLock struct{ recordingLock }
+// recordingTxLock is the same, tried inside each transaction. heldFor is how
+// many tries find it held before it is free; busy is held for ever, and then
+// it tries once (TxWait is LockNoWait).
+type recordingTxLock struct {
+	recordingLock
+	heldFor int
+}
 
-func (r *recordingTxLock) LockTx(ctx context.Context, tx sqlb.DBTX) error {
+func (r *recordingTxLock) TryLockTx(ctx context.Context, tx sqlb.DBTX) (bool, error) {
 	if _, err := tx.ExecContext(ctx, "SELECT acme_lock()"); err != nil {
-		return err
+		return false, err
 	}
 	r.add("locktx")
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	if r.busy {
-		return errors.Join(ErrLocked, errors.New("acme lease held elsewhere"))
+		return false, nil
 	}
-	return nil
+	if r.heldFor > 0 {
+		r.heldFor--
+		return false, nil
+	}
+	return true, nil
+}
+
+func (r *recordingTxLock) TxWait() time.Duration {
+	if r.busy {
+		return LockNoWait
+	}
+	return 0
 }
 
 // TestMigrate_CustomLockers pins LockConfig.Locker: a plain Locker wraps the
@@ -161,8 +179,30 @@ func TestMigrate_CustomLockers(t *testing.T) {
 		}
 	}
 
+	// Held for two tries: each try is a transaction of its own, the lock
+	// its first statement, and the run goes on once it is free.
 	s = &script{}
-	busy := &recordingTxLock{recordingLock{busy: true}}
+	held := &recordingTxLock{heldFor: 2}
+	a = newScriptAuth(t, s, sqlb.PostgresDialect{}, WithMigrationLock(LockConfig{Locker: held}))
+	done, err = a.Migrate(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.Count(held.seen(), "locktx"), len(done)+1+2; got != want {
+		t.Fatalf("a TxLocker held for two tries saw %q, want %d tries", held.seen(), want)
+	}
+	log = s.statements()
+	if begins := strings.Count(strings.Join(log, "\n"), scriptBegin+"\n"); begins != len(done)+1+2 {
+		t.Fatalf("%d transactions, want one per try (%d): %v", begins, len(done)+1+2, log)
+	}
+	for i, q := range log {
+		if q == scriptBegin && (i+1 >= len(log) || log[i+1] != "SELECT acme_lock()") {
+			t.Fatalf("statement %d: every try must be a transaction of its own, the lock first: %v", i, log)
+		}
+	}
+
+	s = &script{}
+	busy := &recordingTxLock{recordingLock: recordingLock{busy: true}}
 	a = newScriptAuth(t, s, sqlb.PostgresDialect{}, WithMigrationLock(LockConfig{Locker: busy}))
 	if _, err := a.Migrate(context.Background()); !errors.Is(err, ErrLocked) {
 		t.Fatalf("a busy lock: %v, want ErrLocked", err)
@@ -177,7 +217,7 @@ func TestMigrate_CustomLockers(t *testing.T) {
 // LockTimeoutSkip an outcome with Skipped set and no error, for a plain
 // Locker and a TxLocker alike, without reading or sweeping anything.
 func TestSweepIfDue_LockTimeout(t *testing.T) {
-	for _, l := range []Locker{&recordingLock{busy: true}, &recordingTxLock{recordingLock{busy: true}}} {
+	for _, l := range []Locker{&recordingLock{busy: true}, &recordingTxLock{recordingLock: recordingLock{busy: true}}} {
 		s := &script{}
 		a := newScriptAuth(t, s, sqlb.PostgresDialect{}, WithSweepSchedule(), WithSweepLock(LockConfig{Locker: l}))
 		if _, err := a.SweepIfDue(context.Background(), time.Hour, time.Hour); !errors.Is(err, ErrLocked) {

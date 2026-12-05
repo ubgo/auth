@@ -190,12 +190,16 @@ const mysqlLockTimeoutSeconds = 60
 //
 // Two processes migrating at once are serialized by the migration lock
 // (WithMigrationLock). The default on Postgres is pg_advisory_xact_lock,
-// taken as the first statement of every transaction Migrate opens: one that
+// tried as the first statement of every transaction Migrate opens: one that
 // creates and reads the ledger, then one per pending migration, which reads
 // the ledger again and skips the migration if the other process applied it
 // meanwhile. The server ends the lock with each transaction, so it works
 // behind a connection pooler in transaction mode as well as directly, and a
-// process killed mid-migration takes its lock with it. MySQL holds its named
+// process killed mid-migration takes its lock with it. A process that finds
+// the key held waits between single tries (pg_try_advisory_xact_lock in a
+// transaction rolled back at once), with nothing open between them, so a
+// CREATE INDEX CONCURRENTLY another process runs under the same key never
+// waits for it and cannot deadlock with it. MySQL holds its named
 // lock on the pinned connection for the whole run, as does LockSession on
 // Postgres; SQLite takes none. A lock not got in time is an error wrapping
 // ErrLocked, before anything is applied.
@@ -334,15 +338,12 @@ func (a *Auth) migrateTx(ctx context.Context, conn *sql.Conn, tl TxLocker, ms []
 	return done, nil
 }
 
-// lockedTx opens a transaction on conn, takes tl's lock in it, runs fn and
+// lockedTx opens a transaction on conn that holds tl's lock (beginLocked:
+// waiting between single tries, never inside a transaction), runs fn and
 // commits; any failure rolls back, which ends the lock.
 func lockedTx(ctx context.Context, conn *sql.Conn, tl TxLocker, fn func(tx *sql.Tx) error) error {
-	tx, err := conn.BeginTx(ctx, nil)
+	tx, err := beginLocked(ctx, conn, tl)
 	if err != nil {
-		return err
-	}
-	if err := tl.LockTx(ctx, tx); err != nil {
-		_ = tx.Rollback()
 		return fmt.Errorf("auth: take migration lock: %w", err)
 	}
 	if err := fn(tx); err != nil {
