@@ -4,6 +4,10 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+### Added
+
+- plugin/jwt: `jwt.PublishAhead(d)`, an option of `jwt.Rotating` (which now takes `...RotatingOption` after the grace; existing calls are unchanged). The key set then also lists the next period's key during the last `d` of the current period, after the current key, which still signs every token until its period ends; `0`, the default, publishes nothing ahead, and `auth.New` refuses a `d` below zero or not shorter than the interval (`jwt.ErrRotationAhead`). Use case: acme's API signs tokens with a key that rotates every week and a partner service at example.com caches acme's key set for a day; until now the first tokens after each rotation carried a kid the partner had never seen, so every rotation cost it a fetch at the worst moment (and a partner that does not refetch on an unknown kid refused them until its next refresh). With `jwt.PublishAhead(24*time.Hour)` the partner's daily copy already holds the new key. Guide: [jwt › Step 6](docs/plugins/jwt.md#step-6--rotate-the-key); [examples/jwt-keys](examples/jwt-keys) publishes the next day's key an hour before midnight (`TestRotation_TheNextKeyIsPublishedAhead`).
+
 ### Fixed
 
 The core (`github.com/ubgo/auth`), for its next patch tag (v0.1.14); every other module is unchanged.
