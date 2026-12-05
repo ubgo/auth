@@ -695,7 +695,10 @@ type Plugin struct {
 	preciseRefusals     bool
 	usersNeedMembership bool
 	firstOwners         bool
-	hooks               Hooks
+	// confirmDeleteName makes delete require the organization's name typed
+	// exactly (ConfirmDeleteWithName). See orgcrud.go.
+	confirmDeleteName bool
+	hooks             Hooks
 	// hooksSet is true once WithHooks ran; hooksFrom is WithHooksFrom's
 	// builder, run in Init. Validate refuses both, since one would silently
 	// replace the other.
@@ -1387,6 +1390,11 @@ type OrgRequest struct {
 	FilterField    MemberField    `json:"filterField,omitempty"`
 	FilterOperator FilterOperator `json:"filterOperator,omitempty"`
 	FilterValue    string         `json:"filterValue,omitempty"`
+	// ConfirmName is the organization's name as the person typed it to
+	// confirm a delete. Read by delete only, and only under
+	// ConfirmDeleteWithName, which requires it to equal the stored name
+	// exactly.
+	ConfirmName string `json:"confirmName,omitempty"`
 }
 
 // SlugRequest is the input of check-slug.

@@ -586,6 +586,7 @@ var edgeRegistry = map[string]any{
 	"organization.FirstOwners":                       organization.FirstOwners,
 	"organization.MemberActions":                     organization.MemberActions,
 	"organization.PreciseRefusals":                   organization.PreciseRefusals,
+	"organization.ConfirmDeleteWithName":             organization.ConfirmDeleteWithName,
 	"organization.UsersNeedMembership":               organization.UsersNeedMembership,
 	"orgjwt.ClaimName":                               orgjwt.ClaimName,
 	"orgjwt.Permissions":                             orgjwt.Permissions,

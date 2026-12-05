@@ -212,6 +212,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `oauth.profile_refused` | 403 | This account cannot sign in here. | oauth |
 | `oauth.profile_unsupported` | 404 | This provider does not offer a profile to read. | oauth |
 | `oauth.provider_failed` | 502 | The provider could not be reached. Try again. | oauth |
+| `oauth.provider_not_set_up` | 404 | This way of signing in is not set up. | oauth |
 | `oauth.reauth_not_linked` | 403 | Continue with the provider account that is linked to this account. | oauth |
 | `oauth.refresh_failed` | 502 | The provider did not renew access. Link the account again. | oauth |
 | `oauth.sign_up_disabled` | 403 | Sign-up with this provider is not open. Sign in to an existing account first. | oauth |
@@ -264,6 +265,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `organization.bad_query` | 400 | This sort or filter is not supported. | organization |
 | `organization.bad_role` | 400 | This role does not exist. | organization |
 | `organization.bad_slug` | 400 | Use lowercase letters, digits and dashes. | organization |
+| `organization.confirm_name` | 400 | Type the organization's name exactly to delete it. | organization |
 | `organization.create_forbidden` | 403 | You cannot create an organization. | organization |
 | `organization.domain_check_failed` | 503 | The domain could not be checked. Try again later. | organization |
 | `organization.domain_not_found` | 404 | Not found. | organization |
