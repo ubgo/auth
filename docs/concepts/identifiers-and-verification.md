@@ -75,7 +75,7 @@ type NewIdentity struct {
 <!-- /ds:block hash=a704bf -->
 
 <!-- ds:block id=core-createidentity-8pm7m3dt lines=1-6 -->
-**Auth.CreateIdentity** · [`store.go:218-266`](../../store.go#L218-L266)
+**Auth.CreateIdentity** · [`store.go:218-223`](../../store.go#L218-L223)
 
 ```go
 func (a *Auth) CreateIdentity(ctx context.Context, in NewIdentity) (Identity, error) {
@@ -211,7 +211,7 @@ func (a *Auth) IssueCode(ctx context.Context, purpose Purpose, subject string, t
 <!-- /ds:block hash=720ac1 -->
 
 <!-- ds:block id=core-checkcode-qm6w8n6c lines=1-12 -->
-**Auth.CheckCode** · [`code.go:275-289`](../../code.go#L275-L289)
+**Auth.CheckCode** · [`code.go:275-286`](../../code.go#L275-L286)
 
 ```go
 func (a *Auth) CheckCode(ctx context.Context, purpose Purpose, subject, code string, maxAttempts int) error {

@@ -90,7 +90,7 @@ flowchart LR
 The generator walks the same operation list that `authhttp.Handler` serves and that the OpenAPI document describes, so the client cannot name a route the server does not have:
 
 <!-- ds:block id=authhttp-typescriptclient-4vn8kq2r lines=1-1 -->
-**TypeScriptClient** · [`authhttp/typescript.go:150-167`](../../authhttp/typescript.go#L150-L167)
+**TypeScriptClient** · [`authhttp/typescript.go:150`](../../authhttp/typescript.go#L150-L150)
 
 ```go
 func TypeScriptClient(a *auth.Auth) (map[string][]byte, error) {

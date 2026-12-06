@@ -1,0 +1,81 @@
+func TestOAuthClientCLI_RotateSecretAndAppType(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		o := newOPEnv(t, e)
+		ctx := context.Background()
+		cli := func(args ...string) (int, string, string) {
+			var out, errb bytes.Buffer
+			code := authcli.MainWithStdin(ctx, o.a, append([]string{oauthprovider.CmdOAuthClient}, args...), strings.NewReader(""), &out, &errb)
+			return code, out.String(), errb.String()
+		}
+		reg := o.client(t, oauthprovider.ClientSpec{ClientMetadata: oauthprovider.ClientMetadata{Name: "Wiki"}})
+
+		code, out, errOut := cli(oauthprovider.SubClientRotateSecret, "Wiki", "--json")
+		var rot oauthprovider.Registration
+		if code != authcli.ExitOK || json.Unmarshal([]byte(out), &rot) != nil || rot.Secret == "" || rot.Secret == reg.Secret || rot.ClientID != reg.ClientID {
+			t.Fatalf("rotate --json: %d %q %q", code, out, errOut)
+		}
+		code, out, _ = cli(oauthprovider.SubClientRotateSecret, reg.ClientID)
+		if code != authcli.ExitOK || strings.Count(out, oauthprovider.PrefixClientSecret) != 1 || !strings.Contains(out, "shown once") || strings.Contains(out, rot.Secret) {
+			t.Fatalf("rotate: %d %q", code, out)
+		}
+
+		dir := t.TempDir()
+		path := filepath.Join(dir, "wiki.secret")
+		code, out, errOut = cli(oauthprovider.SubClientRotateSecret, "Wiki", "--secret-file", path)
+		if code != authcli.ExitOK || strings.Contains(out, oauthprovider.PrefixClientSecret) || !strings.Contains(errOut, path) {
+			t.Fatalf("rotate --secret-file: %d %q %q", code, out, errOut)
+		}
+		data := must[[]byte](t)(os.ReadFile(path))
+		if fi := must[os.FileInfo](t)(os.Stat(path)); !strings.HasPrefix(string(data), oauthprovider.PrefixClientSecret) || fi.Mode().Perm() != 0o600 {
+			t.Fatalf("secret file = %q mode %v", data, fi.Mode())
+		}
+		secret := strings.TrimSpace(string(data))
+		cc := oauthprovider.TokenRequest{GrantType: "refresh_token", RefreshToken: "ubor_x", ClientID: reg.ClientID, ClientSecret: secret, ClientAuthMethod: oauthprovider.AuthMethodBasic}
+		if _, err := o.op.Token(anon(o.a), cc); !errors.Is(err, oauthprovider.ErrInvalidGrant) {
+			t.Fatalf("the secret in the file does not authenticate: %v", err)
+		}
+		// An existing file is never overwritten, and nothing is rotated.
+		if code, _, _ := cli(oauthprovider.SubClientRotateSecret, "Wiki", "--secret-file", path); code != authcli.ExitFailed {
+			t.Fatalf("existing file: %d", code)
+		}
+		if _, err := o.op.Token(anon(o.a), cc); !errors.Is(err, oauthprovider.ErrInvalidGrant) {
+			t.Fatalf("a refused rotation changed the secret: %v", err)
+		}
+		// A public client: refused, and the new file is removed again.
+		pub := o.client(t, oauthprovider.ClientSpec{ClientMetadata: oauthprovider.ClientMetadata{Name: "Spa", AuthMethod: oauthprovider.AuthMethodNone}})
+		other := filepath.Join(dir, "spa.secret")
+		if code, _, errOut := cli(oauthprovider.SubClientRotateSecret, pub.ClientID, "--secret-file", other); code != authcli.ExitFailed || !strings.Contains(errOut, "rotate-secret") {
+			t.Fatalf("public client: %d %q", code, errOut)
+		}
+		if _, err := os.Stat(other); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("a refused rotation left its file: %v", err)
+		}
+		if code, _, _ := cli(oauthprovider.SubClientRotateSecret); code != authcli.ExitUsage {
+			t.Fatalf("no client: %d", code)
+		}
+		if code, _, errOut := cli(oauthprovider.SubClientRotateSecret, "nope"); code != authcli.ExitFailed || !strings.Contains(errOut, "oauthprovider.not_found") {
+			t.Fatalf("unknown client: %d %q", code, errOut)
+		}
+
+		// --application-type on update and create.
+		local := "http://localhost:3000/callback"
+		if code, _, errOut := cli("update", "Wiki", "--redirect-uri", opRedirect, "--redirect-uri", local); code != authcli.ExitFailed || !strings.Contains(errOut, "invalid_redirect_uri") {
+			t.Fatalf("http redirect on a web client: %d %q", code, errOut)
+		}
+		code, out, errOut = cli("update", "Wiki", "--redirect-uri", opRedirect, "--redirect-uri", local, "--application-type", "native")
+		if code != authcli.ExitOK || !strings.Contains(out, "native") {
+			t.Fatalf("update --application-type native: %d %q %q", code, out, errOut)
+		}
+		if c := must[oauthprovider.Client](t)(o.op.Client(ctx, reg.ClientID)); c.ApplicationType != oauthprovider.ApplicationTypeNative || len(c.RedirectURIs) != 2 {
+			t.Fatalf("after update = %+v", c)
+		}
+		code, out, errOut = cli("create", "--name", "Dev", "--redirect-uri", local, "--application-type", "native", "--json")
+		var dev oauthprovider.Registration
+		if code != authcli.ExitOK || json.Unmarshal([]byte(out), &dev) != nil || dev.ApplicationType != oauthprovider.ApplicationTypeNative {
+			t.Fatalf("create --application-type native: %d %q %q", code, out, errOut)
+		}
+		if code, out, _ := cli("show", "Spa"); code != authcli.ExitOK || !strings.Contains(out, "application_type") || !strings.Contains(out, "web") {
+			t.Fatalf("show lacks the application type: %d %q", code, out)
+		}
+	})
+}

@@ -1,0 +1,14 @@
+func (p *Plugin) SetAccountEmail(ctx context.Context, accountID, addr string) error {
+	if strings.TrimSpace(addr) == "" {
+		return ErrNotLinked
+	}
+	n, err := p.core.Exec(ctx, sqlb.NewUpdate(p.core.Dialect()).Table(TableAccount).
+		Set(sqlb.Set(AccountEmail, strings.TrimSpace(addr))).Where(sqlb.Eq(AccountID, accountID)))
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotLinked
+	}
+	return nil
+}

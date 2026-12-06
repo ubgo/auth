@@ -15,7 +15,7 @@ You will have the library's routes served by the standard mux, chi or gorilla/mu
 The handler routes on the decoded path (`r.URL.Path`), while `http.ServeMux`, chi's and most reverse proxies' rules match the escaped one. So a path that hides a slash in an escape, `/auth/admin%2Fusers`, would pass a rule of yours that closes `/auth/admin/` and still reach `/auth/admin/users` inside the library. Both handlers therefore answer 404 `auth.unknown_operation` to any path whose escaped form holds `%2F` or `%5C` (any case), before plugin middleware, the session lookup or the operation; no library route needs one. [`AllowEncodedSlash()`](ds:block?id=authhttp-allowencodedslash-9qv4mk7d) turns that off (logged as a warning at every start); [`HasEncodedSlash(r)`](ds:block?id=authhttp-hasencodedslash-4xw8nq2r) is the same test for a handler of your own that routes on the decoded path.
 
 <!-- ds:block id=authhttp-handler-3xrumz2e lines=1-10 -->
-**Handler** · [`authhttp/authhttp.go:859-913`](../../authhttp/authhttp.go#L859-L913)
+**Handler** · [`authhttp/authhttp.go:859-868`](../../authhttp/authhttp.go#L859-L868)
 
 ```go
 func Handler(a *auth.Auth, opts ...Option) http.Handler {
@@ -89,7 +89,7 @@ HTTP/1.1 404 Not Found
 `Middleware` attaches the request to the core and resolves the session once, lazily and at most once per request, for your own handlers and for a GraphQL handler. A lookup that fails for a reason other than "signed out" (a database that is down) answers 500 rather than running the handler as if nobody were signed in; a coded refusal from a token plugin (a disabled, expired or rate-limited API key) answers its own code and status instead. Effects recorded by operations called inside the handler, such as the cookie of a sign-in you ran from your own form, become headers before the handler's first byte.
 
 <!-- ds:block id=authhttp-middleware-j6kn46zp lines=1-12 -->
-**Middleware** · [`authhttp/authhttp.go:1772-1797`](../../authhttp/authhttp.go#L1772-L1797)
+**Middleware** · [`authhttp/authhttp.go:1772-1783`](../../authhttp/authhttp.go#L1772-L1783)
 
 ```go
 func Middleware(a *auth.Auth, opts ...Option) func(http.Handler) http.Handler {

@@ -1,0 +1,31 @@
+func TestOAuthProvider_PatchApplicationType(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		o := newOPEnv(t, e)
+		ctx := context.Background()
+		reg := o.client(t, oauthprovider.ClientSpec{SkipConsent: true, ClientMetadata: oauthprovider.ClientMetadata{Name: "Widgets", ClientURI: "https://client.example"}})
+		local := "http://localhost:8080/callback"
+		both := []string{opRedirect, local}
+		native, web, odd := oauthprovider.ApplicationTypeNative, oauthprovider.ApplicationTypeWeb, "desktop"
+
+		if _, err := o.op.PatchClient(ctx, reg.ClientID, oauthprovider.ClientPatch{RedirectURIs: &both}); !errors.Is(err, oauthprovider.ErrInvalidRedirectURI) {
+			t.Fatalf("http redirect on a web client: %v", err)
+		}
+		c := must[oauthprovider.Client](t)(o.op.PatchClient(ctx, reg.ClientID, oauthprovider.ClientPatch{RedirectURIs: &both, ApplicationType: &native}))
+		if c.ApplicationType != native || strings.Join(c.RedirectURIs, " ") != strings.Join(both, " ") || c.Name != "Widgets" || c.ClientURI != "https://client.example" || !c.SkipConsent {
+			t.Fatalf("became native = %+v", c)
+		}
+		if _, err := o.op.PatchClient(ctx, reg.ClientID, oauthprovider.ClientPatch{ApplicationType: &web}); !errors.Is(err, oauthprovider.ErrInvalidRedirectURI) {
+			t.Fatalf("web while an http redirect is kept: %v", err)
+		}
+		if _, err := o.op.PatchClient(ctx, reg.ClientID, oauthprovider.ClientPatch{ApplicationType: &odd}); !errors.Is(err, oauthprovider.ErrInvalidClientMetadata) {
+			t.Fatalf("unknown type: %v", err)
+		}
+		only := []string{opRedirect}
+		c = must[oauthprovider.Client](t)(o.op.PatchClient(ctx, reg.ClientID, oauthprovider.ClientPatch{RedirectURIs: &only, ApplicationType: &web}))
+		if c.ApplicationType != web || len(c.RedirectURIs) != 1 {
+			t.Fatalf("back to web = %+v", c)
+		}
+		// A web client authorizes at its https redirect as before.
+		o.code(t, authzReq(reg.ClientID))
+	})
+}

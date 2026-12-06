@@ -1,0 +1,1 @@
+func AccessTokenEmail() Option { return func(p *Plugin) { p.accessEmail = true } }

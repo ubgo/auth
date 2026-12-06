@@ -122,7 +122,7 @@ curl -s -X POST localhost:8081/auth/password/sign-in -H "$O" -H 'X-Forwarded-For
 ```
 
 <!-- ds:block id=georules-example-test-country-8kq3wn5v lines=1-14 -->
-**TestGeoRules_DeniedCountryIsRefusedBeforeThePassword** · [`examples/geo-rules/main_test.go:91-111`](../../examples/geo-rules/main_test.go#L91-L111)
+**TestGeoRules_DeniedCountryIsRefusedBeforeThePassword** · [`examples/geo-rules/main_test.go:91-104`](../../examples/geo-rules/main_test.go#L91-L104)
 
 ```go
 func TestGeoRules_DeniedCountryIsRefusedBeforeThePassword(t *testing.T) {
@@ -186,7 +186,7 @@ New York is refused; Berlin is the same place and signs in:
 ```
 
 <!-- ds:block id=georules-example-test-travel-4wn8qk2x lines=1-14 -->
-**TestGeoRules_ImpossibleTravelIsRefusedAndLeavesNoSession** · [`examples/geo-rules/main_test.go:118-146`](../../examples/geo-rules/main_test.go#L118-L146)
+**TestGeoRules_ImpossibleTravelIsRefusedAndLeavesNoSession** · [`examples/geo-rules/main_test.go:118-131`](../../examples/geo-rules/main_test.go#L118-L131)
 
 ```go
 func TestGeoRules_ImpossibleTravelIsRefusedAndLeavesNoSession(t *testing.T) {

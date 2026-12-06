@@ -67,7 +67,7 @@ curl -s -b cookies.txt -X POST localhost:8081/auth/passkey/register-begin -H 'Or
 In the browser, the page hands those options to the device and posts the answer back. With the WebAuthn JSON helpers of current browsers it is three lines per ceremony (older browsers need a base64url shim for the binary fields):
 
 <!-- ds:block id=pagehtml-uw4mt4hz lines=18-22 -->
-**pageHTML** · [`examples/passkeys/main.go:131-159`](../../examples/passkeys/main.go#L131-L159)
+**pageHTML** · [`examples/passkeys/main.go:148-152`](../../examples/passkeys/main.go#L148-L152)
 
 ```go
 document.getElementById("add").onclick = run(async () => {
@@ -131,7 +131,7 @@ curl -s -X POST localhost:8081/auth/passkey/login-begin -H 'Origin: http://local
 ```
 
 <!-- ds:block id=pagehtml-uw4mt4hz lines=23-27 -->
-**pageHTML** · [`examples/passkeys/main.go:131-159`](../../examples/passkeys/main.go#L131-L159)
+**pageHTML** · [`examples/passkeys/main.go:153-157`](../../examples/passkeys/main.go#L153-L157)
 
 ```go
 document.getElementById("signin").onclick = run(async () => {

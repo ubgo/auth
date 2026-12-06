@@ -1,0 +1,1 @@
+func AllowSignerRoutes() Option { return func(p *Plugin) { p.allowSignerRoutes = true } }

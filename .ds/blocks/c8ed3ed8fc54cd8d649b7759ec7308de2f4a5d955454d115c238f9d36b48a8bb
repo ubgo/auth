@@ -1,0 +1,25 @@
+func IsSameSitePath(s string) bool {
+	if !plainReturnTarget(s) || !sameSitePathShape(s) {
+		return false
+	}
+	cur := s
+	for range returnPathDecodeRounds {
+		dec, err := url.PathUnescape(cur)
+		if err != nil || dec == cur {
+			// Nothing left to decode, or an escape no decoder accepts
+			// ("50%off"): a browser keeps it as written.
+			break
+		}
+		if !utf8.ValidString(dec) || !sameSitePathShape(dec) {
+			return false
+		}
+		for _, r := range dec {
+			if unsafeReturnRune(r, true) {
+				return false
+			}
+		}
+		cur = dec
+	}
+	u, err := url.Parse(s)
+	return err == nil && u.Scheme == "" && u.Host == "" && u.User == nil && u.Opaque == "" && strings.HasPrefix(u.Path, "/")
+}

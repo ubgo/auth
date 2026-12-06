@@ -1,0 +1,11 @@
+func rotateSecret(ctx context.Context, op *oauthprovider.Plugin, name string) (string, error) {
+	c, err := clientByName(ctx, op, name)
+	if err != nil {
+		return "", err
+	}
+	reg, err := op.RotateClientSecret(ctx, c.ClientID)
+	if err != nil {
+		return "", err
+	}
+	return reg.Secret, nil
+}

@@ -179,7 +179,7 @@ ERROR auth: security event id=sev_16a81b52886592aea8f91dc0 kind=credential.stuff
 The test pins the one-event-per-window rule:
 
 <!-- ds:block id=securityevents-example-test-rate-3nw7kq5x lines=1-12 -->
-**TestSecurityEvents_OneRateEventPerWindow** · [`examples/security-events/main_test.go:116-143`](../../examples/security-events/main_test.go#L116-L143)
+**TestSecurityEvents_OneRateEventPerWindow** · [`examples/security-events/main_test.go:116-127`](../../examples/security-events/main_test.go#L116-L127)
 
 ```go
 func TestSecurityEvents_OneRateEventPerWindow(t *testing.T) {

@@ -1,0 +1,8 @@
+func RegistrationPolicy(fn RegistrationPolicyFunc) Option {
+	return func(p *Plugin) {
+		if p.optErrs.RefuseNil("oauthprovider.RegistrationPolicy", fn) {
+			return
+		}
+		p.registrationPolicy = fn
+	}
+}

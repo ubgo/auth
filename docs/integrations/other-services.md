@@ -94,7 +94,7 @@ func newReportService(v jwt.Verifier) http.Handler {
 <!-- /ds:block hash=19c0ee -->
 
 <!-- ds:block id=verifier-verify-rj97wyhj lines=1-12 -->
-**Verifier.Verify** · [`plugin/jwt/verify.go:158-249`](../../plugin/jwt/verify.go#L158-L249)
+**Verifier.Verify** · [`plugin/jwt/verify.go:158-169`](../../plugin/jwt/verify.go#L158-L169)
 
 ```go
 func (v Verifier) Verify(token string) (Verified, error) {

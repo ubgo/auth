@@ -1,0 +1,28 @@
+type AddressChangeEvent struct {
+	// Provider and Subject name the provider account; AccountID is its row.
+	Provider  string
+	Subject   string
+	AccountID string
+	// UserID is the user the account is linked to.
+	UserID string
+	// Previous is the address recorded for the account: the one it was
+	// linked with, or the last change that was let through.
+	Previous string
+	// Current is the address the provider sent now, and CurrentVerified
+	// whether the provider said it verified it.
+	Current         string
+	CurrentVerified bool
+	// Refused is true when RefuseAddressChange turned the sign-in away
+	// (ErrAddressChanged).
+	Refused bool
+	// Recorded is true when the change was let through and the call
+	// succeeded, so the account now records Current. A change let through
+	// in a call that failed for another reason (a ValidateProfile hook's
+	// no, a database error) is reported with both false: the record was
+	// rolled back with the call.
+	Recorded bool
+	// Reauthentication is true when the account came back to confirm a
+	// signed-in user (EndpointReauthenticate, EndpointReauthenticateIDToken)
+	// rather than to sign in.
+	Reauthentication bool
+}

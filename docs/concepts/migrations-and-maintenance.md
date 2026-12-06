@@ -309,7 +309,7 @@ type Orphan struct {
 Under `auth.WithTablePrefix` the library's tables carry the prefix, so a removed plugin's table is reported when it carries the prefix too (`billing_auth_account`); a table that plugin had been given with `auth.RenameTable` cannot be told from the app's own and is not reported.
 
 <!-- ds:block id=core-orphans-fmffsrbr lines=1-8 -->
-**Auth.Orphans** · [`orphans.go:50-114`](../../orphans.go#L50-L114)
+**Auth.Orphans** · [`orphans.go:50-57`](../../orphans.go#L50-L57)
 
 ```go
 func (a *Auth) Orphans(ctx context.Context) ([]Orphan, error) {
@@ -332,7 +332,7 @@ Expired sessions, spent or expired tokens older than the retention, expired code
 The result keys name each table by its label (`core.auth_session`) whatever its real name under `auth.WithTablePrefix` or `auth.RenameTable`, so an app that reads them sees the same keys in every deployment.
 
 <!-- ds:block id=core-sweep-mvcuuk6r lines=1-8 -->
-**Auth.Sweep** · [`sweep.go:48-126`](../../sweep.go#L48-L126)
+**Auth.Sweep** · [`sweep.go:48-55`](../../sweep.go#L48-L55)
 
 ```go
 func (a *Auth) Sweep(ctx context.Context, retention time.Duration) (SweepResult, error) {

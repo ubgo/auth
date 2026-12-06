@@ -13,7 +13,7 @@ You will have a feature defined once — a typed function with an input and an o
 An operation has an id (`<plugin>.<name>`, exported as a constant so another plugin's hook can name it), a kind, a requirement and a path relative to the plugin. The core serves the path at `/<plugin><Path>`; GraphQL exposes a `Query` as a query and a `Mutation` as a mutation.
 
 <!-- ds:block id=core-opinfo-6xnm8pzr lines=1-7 -->
-**OpInfo** · [`operation.go:58-114`](../../operation.go#L58-L114)
+**OpInfo** · [`operation.go:58-64`](../../operation.go#L58-L64)
 
 ```go
 type OpInfo struct {

@@ -1,0 +1,1 @@
+var ErrNotInHostedDomain = auth.NewError("oauth.hosted_domain", http.StatusForbidden, "This account is not part of the organization this app signs in. Use your organization account.")

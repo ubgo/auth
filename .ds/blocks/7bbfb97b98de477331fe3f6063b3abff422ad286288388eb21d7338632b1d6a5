@@ -1,0 +1,3 @@
+func OwnerClients() Option {
+	return func(p *Plugin) { p.ownerClients = true }
+}
