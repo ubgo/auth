@@ -12,20 +12,29 @@ import (
 // client, so changing one list (the post-logout URIs) meant copying every
 // other field by hand, and a field added to the client later would be reset
 // by every such copy. The authentication method is not here: it never
-// changes after registration (rotate the secret, or register a new client).
-// A pointer to an empty slice or string clears that field.
+// changes after registration (rotate the secret with RotateClientSecret, or
+// register a new client). A pointer to an empty slice or string clears that
+// field.
 type ClientPatch struct {
 	Name                   *string
 	RedirectURIs           *[]string
 	PostLogoutRedirectURIs *[]string
 	GrantTypes             *[]string
 	Scope                  *string
-	ClientURI              *string
-	LogoURI                *string
-	TosURI                 *string
-	PolicyURI              *string
-	Contacts               *[]string
-	SkipConsent            *bool
+	// ApplicationType changes the client between ApplicationTypeWeb and
+	// ApplicationTypeNative ("" is web). The redirect and post-logout URIs
+	// the client ends up with (patched in the same call, or kept) are
+	// checked against the new type exactly as at registration: a web client
+	// gains an http://localhost redirect URI only by becoming native in the
+	// same patch, and a native client with one cannot become web until the
+	// patch also removes it (ErrInvalidRedirectURI).
+	ApplicationType *string
+	ClientURI       *string
+	LogoURI         *string
+	TosURI          *string
+	PolicyURI       *string
+	Contacts        *[]string
+	SkipConsent     *bool
 	// OptionalPKCE lets a confidential client omit PKCE; a public client
 	// always needs it, whatever this says.
 	OptionalPKCE            *bool
@@ -136,6 +145,7 @@ func applyClientPatch(spec *ClientSpec, patch ClientPatch) {
 	setList(&spec.PostLogoutRedirectURIs, patch.PostLogoutRedirectURIs)
 	setList(&spec.GrantTypes, patch.GrantTypes)
 	set(&spec.Scope, patch.Scope)
+	set(&spec.ApplicationType, patch.ApplicationType)
 	set(&spec.ClientURI, patch.ClientURI)
 	set(&spec.LogoURI, patch.LogoURI)
 	set(&spec.TosURI, patch.TosURI)

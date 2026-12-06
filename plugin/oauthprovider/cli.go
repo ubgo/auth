@@ -16,7 +16,7 @@ import (
 )
 
 // The operator's command line for clients: `auth oauth-client
-// create|list|show|update|delete|revoke-user`, added to authcli through
+// create|list|show|update|rotate-secret|delete|revoke-user`, added to authcli through
 // authcli.CommandProvider, so an app that registers this plugin and wires
 // authcli has it with no code. It manages every stored client, whoever owns
 // it, so it belongs to the operator's shell, never to a route.
@@ -30,6 +30,9 @@ const (
 	SubClientShow   = "show"
 	SubClientUpdate = "update"
 	SubClientDelete = "delete"
+	// SubClientRotateSecret gives a confidential client a new secret
+	// (RotateClientSecret); the old one stops at once.
+	SubClientRotateSecret = "rotate-secret"
 )
 
 // Flags of the oauth-client subcommands.
@@ -46,6 +49,7 @@ const (
 	flagSecretFile    = "secret-file"
 	flagJSON          = "json"
 	flagDryRun        = "dry-run"
+	flagAppType       = "application-type"
 )
 
 // secretFileMode is the mode of a --secret-file: the owner alone reads it.
@@ -54,15 +58,21 @@ const secretFileMode = 0o600
 // clientUsage is the usage text of the oauth-client command.
 const clientUsage = `auth oauth-client create --name N --redirect-uri URL [--redirect-uri URL ...]
                           [--post-logout-uri URL ...] [--scope "openid email"] [--grant G ...]
-                          [--public] [--skip-consent] [--end-session] [--secret-file PATH] [--json]
+                          [--public] [--skip-consent] [--end-session] [--application-type web|native]
+                          [--secret-file PATH] [--json]
                           register a client; the secret is printed once, or written to PATH (mode 0600)
-                          instead; a name another client has is refused, so a name always picks one client
+                          instead; a name another client has is refused, so a name always picks one client;
+                          an http://localhost redirect URI needs --application-type native
 auth oauth-client list [--json]             every stored client, oldest first
 auth oauth-client show <id|name> [--json]   one client
 auth oauth-client update <id|name> [--name N] [--redirect-uri URL ...] [--post-logout-uri URL ...]
-                          [--scope S] [--skip-consent=BOOL] [--end-session=BOOL] [--disabled=BOOL] [--json]
+                          [--scope S] [--skip-consent=BOOL] [--end-session=BOOL] [--disabled=BOOL]
+                          [--application-type web|native] [--json]
                           change only the flags given; a list flag given as "" clears the list;
                           the authentication method never changes
+auth oauth-client rotate-secret <id|name> [--secret-file PATH] [--json]
+                          a new secret for a confidential client, printed once or written to PATH
+                          (mode 0600) instead; the old secret stops at once
 auth oauth-client delete <id|name> [--dry-run]   delete a client with its codes, tokens and consents
 ` + revokeUserUsage
 
@@ -118,6 +128,8 @@ func (p *Plugin) runClientCommand(ctx context.Context, _ *auth.Auth, args []stri
 		}
 	case SubClientShow, SubClientUpdate, SubClientDelete:
 		return p.cliOne(ctx, sub, fs, rest, asJSON, std)
+	case SubClientRotateSecret:
+		return p.cliRotateSecret(ctx, fs, rest, asJSON, std)
 	case SubClientRevokeUser:
 		return p.cliRevokeUser(ctx, fs, rest, asJSON, std)
 	default:
@@ -157,6 +169,7 @@ func (p *Plugin) cliCreate(ctx context.Context, fs *flag.FlagSet, args []string,
 	public := fs.Bool(flagPublic, false, "a public client (no secret, PKCE required)")
 	skip := fs.Bool(flagSkipConsent, false, "a first-party client: never ask the user")
 	endSession := fs.Bool(flagEndSession, false, "let the client sign its users out (needs auth.WithSecret)")
+	appType := fs.String(flagAppType, "", "web (the default) or native (allows http://localhost redirect URIs)")
 	secretFile := fs.String(flagSecretFile, "", "write the secret to this new file instead of printing it")
 	if code, stop := authcli.ParseFlags(fs, args); stop {
 		return code
@@ -174,18 +187,13 @@ func (p *Plugin) cliCreate(ctx context.Context, fs *flag.FlagSet, args []string,
 	} else if !errors.Is(err, ErrClientNotFound) {
 		return cliResult(std.Stderr, SubClientCreate, err)
 	}
-	var out *os.File
-	if *secretFile != "" {
-		// Created before the client exists, so a path that cannot be written
-		// fails before a secret nobody can read is minted.
-		f, err := os.OpenFile(*secretFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, secretFileMode)
-		if err != nil {
-			return cliResult(std.Stderr, SubClientCreate, err)
-		}
-		out = f
+	out, err := openSecretFile(*secretFile)
+	if err != nil {
+		return cliResult(std.Stderr, SubClientCreate, err)
 	}
 	spec := ClientSpec{
-		ClientMetadata:   ClientMetadata{Name: strings.TrimSpace(*name), RedirectURIs: redirects.vals, PostLogoutRedirectURIs: postLogout.vals, GrantTypes: grants.vals, Scope: *scope},
+		ClientMetadata: ClientMetadata{Name: strings.TrimSpace(*name), RedirectURIs: redirects.vals, PostLogoutRedirectURIs: postLogout.vals,
+			GrantTypes: grants.vals, Scope: *scope, ApplicationType: *appType},
 		SkipConsent:      *skip,
 		EnableEndSession: *endSession,
 	}
@@ -200,25 +208,77 @@ func (p *Plugin) cliCreate(ctx context.Context, fs *flag.FlagSet, args []string,
 		}
 		return cliResult(std.Stderr, SubClientCreate, err)
 	}
+	return cliPrintSecret(SubClientCreate, "created", reg, out, *secretFile, *asJSON, std)
+}
+
+// openSecretFile creates the --secret-file (never overwriting one, mode
+// 0600) before the secret exists, so a path that cannot be written fails
+// before a secret nobody can read is minted. No path is (nil, nil).
+func openSecretFile(path string) (*os.File, error) {
+	if path == "" {
+		return nil, nil
+	}
+	return os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, secretFileMode)
+}
+
+// cliPrintSecret writes a new secret to out (and then never to stdout), or
+// prints it once with the client, for create and rotate-secret. did is the
+// past tense the failure line uses ("created", "rotated").
+func cliPrintSecret(sub, did string, reg Registration, out *os.File, path string, asJSON bool, std authcli.IO) int {
 	if out != nil {
 		_, werr := io.WriteString(out, reg.Secret+"\n")
 		if cerr := out.Close(); werr == nil {
 			werr = cerr
 		}
 		if werr != nil {
-			return cliResult(std.Stderr, SubClientCreate, fmt.Errorf("client %s created, but its secret was not written: %w (rotate it)", reg.ClientID, werr))
+			return cliResult(std.Stderr, sub, fmt.Errorf("client %s %s, but its secret was not written: %w (rotate it)", reg.ClientID, did, werr))
 		}
 		reg.Secret = ""
-		fmt.Fprintf(std.Stderr, "secret written to %s\n", *secretFile)
+		fmt.Fprintf(std.Stderr, "secret written to %s\n", path)
 	}
-	if *asJSON {
-		return cliResult(std.Stderr, SubClientCreate, printJSON(std.Stdout, reg))
+	if asJSON {
+		return cliResult(std.Stderr, sub, printJSON(std.Stdout, reg))
 	}
-	err = printClient(std.Stdout, reg.Client)
+	err := printClient(std.Stdout, reg.Client)
 	if err == nil && reg.Secret != "" {
 		_, err = fmt.Fprintf(std.Stdout, "secret\t%s\n(shown once: store it now)\n", reg.Secret)
 	}
-	return cliResult(std.Stderr, SubClientCreate, err)
+	return cliResult(std.Stderr, sub, err)
+}
+
+// cliRotateSecret gives one client a new secret through RotateClientSecret.
+// The secret goes to stdout once, or to --secret-file as for create.
+func (p *Plugin) cliRotateSecret(ctx context.Context, fs *flag.FlagSet, args []string, asJSON *bool, std authcli.IO) int {
+	secretFile := fs.String(flagSecretFile, "", "write the new secret to this new file instead of printing it")
+	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+		fmt.Fprint(std.Stderr, clientUsage)
+		return authcli.ExitUsage
+	}
+	ref := args[0]
+	if code, stop := authcli.ParseFlags(fs, args[1:]); stop {
+		return code
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprint(std.Stderr, clientUsage)
+		return authcli.ExitUsage
+	}
+	c, err := p.findClient(ctx, ref)
+	if err != nil {
+		return cliResult(std.Stderr, SubClientRotateSecret, err)
+	}
+	out, err := openSecretFile(*secretFile)
+	if err != nil {
+		return cliResult(std.Stderr, SubClientRotateSecret, err)
+	}
+	reg, err := p.RotateClientSecret(ctx, c.ClientID)
+	if err != nil {
+		if out != nil {
+			out.Close()
+			os.Remove(*secretFile)
+		}
+		return cliResult(std.Stderr, SubClientRotateSecret, err)
+	}
+	return cliPrintSecret(SubClientRotateSecret, "rotated", reg, out, *secretFile, *asJSON, std)
 }
 
 // cliOne runs show, update and delete, which name one client.
@@ -231,6 +291,7 @@ func (p *Plugin) cliOne(ctx context.Context, sub string, fs *flag.FlagSet, args 
 	skip := fs.Bool(flagSkipConsent, false, "first-party: never ask the user")
 	endSession := fs.Bool(flagEndSession, false, "may sign its users out")
 	disabled := fs.Bool(flagDisabled, false, "disable or re-enable the client")
+	appType := fs.String(flagAppType, "", "web or native (native allows http://localhost redirect URIs)")
 	dry := fs.Bool(flagDryRun, false, "show what delete would remove and change nothing")
 	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
 		fmt.Fprint(std.Stderr, clientUsage)
@@ -283,6 +344,9 @@ func (p *Plugin) cliOne(ctx context.Context, sub string, fs *flag.FlagSet, args 
 		}
 		if given[flagEndSession] {
 			patch.EnableEndSession = endSession
+		}
+		if given[flagAppType] {
+			patch.ApplicationType = appType
 		}
 		if patch != (ClientPatch{}) {
 			if c, err = p.PatchClient(ctx, c.ClientID, patch); err != nil {
@@ -356,6 +420,7 @@ func printClient(w io.Writer, c Client) error {
 		{"client_id", c.ClientID},
 		{"name", c.Name},
 		{"auth_method", c.AuthMethod},
+		{"application_type", appTypeOf(c)},
 		{"redirect_uris", strings.Join(c.RedirectURIs, " ")},
 		{"post_logout_redirect_uris", strings.Join(c.PostLogoutRedirectURIs, " ")},
 		{"grant_types", strings.Join(c.GrantTypes, " ")},
@@ -382,4 +447,13 @@ func clientStatus(c Client) string {
 		return statusDisabled
 	}
 	return statusActive
+}
+
+// appTypeOf is the client's application type as the provider reads it: ""
+// is web.
+func appTypeOf(c Client) string {
+	if c.ApplicationType == "" {
+		return ApplicationTypeWeb
+	}
+	return c.ApplicationType
 }
