@@ -987,7 +987,10 @@ func exchangeFailure(err error) error {
 // passing as a member. An empty domain is plain Google. A provider built
 // here can come from a WithProviderSource source, so an app whose domain is
 // a run-time setting rebuilds it when the setting changes; FromSettings
-// builds it from Settings.HostedDomain.
+// builds it from Settings.HostedDomain. The preset accepts no ID tokens; an
+// app that adds native ID-token sign-in to it sets IDToken to
+// GoogleIDTokensFor(domain, audiences...), whose hd check holds that path to
+// the same domain.
 //
 //ds:def id=oauth-googleworkspace-8vn2kq4x owner=@khanakia stability=stable
 func GoogleWorkspace(clientID, clientSecret, domain string) *OAuth2 {
