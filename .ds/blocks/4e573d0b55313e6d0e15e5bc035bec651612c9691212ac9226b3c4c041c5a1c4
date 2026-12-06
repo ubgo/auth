@@ -1,0 +1,8 @@
+func RefuseAddressChange(providers ...string) Option {
+	return func(p *Plugin) {
+		if len(providers) == 0 {
+			p.refuseChange = true
+		}
+		p.refuseChangeFor = append(p.refuseChangeFor, providers...)
+	}
+}

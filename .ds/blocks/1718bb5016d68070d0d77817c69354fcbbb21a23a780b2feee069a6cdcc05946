@@ -1,0 +1,10 @@
+func (p *Plugin) RotateClientSecret(ctx context.Context, clientID string) (Registration, error) {
+	if err := p.refuseTrusted(clientID); err != nil {
+		return Registration{}, err
+	}
+	r, err := p.loadClient(ctx, clientID)
+	if err != nil {
+		return Registration{}, err
+	}
+	return p.rotateSecretOf(ctx, r)
+}

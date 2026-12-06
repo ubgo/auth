@@ -129,7 +129,7 @@ func newHandler(a *auth.Auth) http.Handler {
 <!-- /ds:block hash=9e6587 -->
 
 <!-- ds:block id=authhttp-handler-3xrumz2e lines=1-18 -->
-**Handler** · [`authhttp/authhttp.go:859-913`](../../authhttp/authhttp.go#L859-L913)
+**Handler** · [`authhttp/authhttp.go:859-876`](../../authhttp/authhttp.go#L859-L876)
 
 ```go
 func Handler(a *auth.Auth, opts ...Option) http.Handler {

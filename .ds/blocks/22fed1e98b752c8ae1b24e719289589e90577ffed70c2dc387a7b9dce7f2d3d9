@@ -1,0 +1,10 @@
+func GoogleWorkspace(clientID, clientSecret, domain string) *OAuth2 {
+	g := Google(clientID, clientSecret)
+	domain = strings.ToLower(strings.TrimSpace(domain))
+	if domain == "" {
+		return g
+	}
+	g.FetchProfile = GoogleProfileFor(GoogleUserInfoURL, domain)
+	g.AuthParams = url.Values{googleHostedDomainClaim: {domain}}
+	return g
+}

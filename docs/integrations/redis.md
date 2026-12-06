@@ -128,7 +128,7 @@ func NewSessionStore(client redis.Cmdable, opts ...Option) *SessionStore {
 <!-- /ds:block hash=fff1ae -->
 
 <!-- ds:block id=sessionoptions-982a5xp5 lines=14-22 -->
-**sessionOptions** · [`examples/session-strategies/main.go:306-350`](../../examples/session-strategies/main.go#L306-L350)
+**sessionOptions** · [`examples/session-strategies/main.go:319-327`](../../examples/session-strategies/main.go#L319-L327)
 
 ```go
 	switch cfg.Store {

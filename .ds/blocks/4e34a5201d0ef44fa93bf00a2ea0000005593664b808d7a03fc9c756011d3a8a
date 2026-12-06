@@ -1,0 +1,9 @@
+const (
+	// ApplicationTypeWeb is a server-side or browser app: https redirect
+	// URIs on non-loopback hosts only.
+	ApplicationTypeWeb = "web"
+	// ApplicationTypeNative is an app on the user's device (or a developer's
+	// machine): also http on exactly localhost, 127.0.0.1 or [::1], and
+	// reverse-domain private-use schemes.
+	ApplicationTypeNative = "native"
+)

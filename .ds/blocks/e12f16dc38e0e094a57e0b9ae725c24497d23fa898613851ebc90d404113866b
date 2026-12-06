@@ -1,0 +1,8 @@
+func OnAddressChange(fn AddressChangeHook) Option {
+	return func(p *Plugin) {
+		if p.optErrs.RefuseNil("oauth.OnAddressChange", fn) {
+			return
+		}
+		p.onChange = append(p.onChange, fn)
+	}
+}

@@ -1,0 +1,1 @@
+func (a *Auth) Conn(ctx context.Context) (sqlb.DBTX, error) { return a.conn(ctx) }

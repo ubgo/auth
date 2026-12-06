@@ -1,0 +1,1 @@
+var ErrSignerServesTokens = errors.New("oauthprovider: the jwt plugin that signs ID tokens also serves its token routes to every signed-in user; build it with jwt.SignOnly(), or pass oauthprovider.AllowSignerRoutes() to keep them")

@@ -1,0 +1,16 @@
+func HasEncodedSlash(r *http.Request) bool {
+	if r.URL == nil {
+		return false
+	}
+	p := r.URL.EscapedPath()
+	for i := 0; i+2 < len(p); i++ {
+		if p[i] != '%' {
+			continue
+		}
+		if p[i+1] == '2' && (p[i+2] == 'f' || p[i+2] == 'F') ||
+			p[i+1] == '5' && (p[i+2] == 'c' || p[i+2] == 'C') {
+			return true
+		}
+	}
+	return false
+}
