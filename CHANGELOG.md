@@ -4,6 +4,12 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+### Fixed (core, not yet tagged)
+
+Use case. acme's app mounts the library under `/auth/` on the standard `http.ServeMux` and closes the admin area with a pattern in front of it, `mux.Handle("/auth/admin/", forbidden)`. A request for `/auth/admin%2Fusers` is not under that pattern, because ServeMux (like chi and most reverse proxies) matches the escaped path, so it went to the library's handler, which routes on the decoded `r.URL.Path`, found `/auth/admin/users` and ran the admin operation. Every app with a path rule in front of the library had to write its own guard against this; now the library refuses such a path itself.
+
+- authhttp: `Handler` and `OperationHandler` answer 404 `auth.unknown_operation` to any request whose escaped path holds `%2F` or `%5C` in any letter case (or a raw backslash), before plugin middleware, the session lookup or the operation run; the answer is the usual not-found body and never repeats the path. No library route needs an encoded slash. `authhttp.AllowEncodedSlash()` turns the refusal off, for a proxy that leaves such escapes in paths the app must serve; it is logged at every start as `authhttp.WarnEncodedSlashAllowed`. `authhttp.HasEncodedSlash(r)` is the same test for a handler of the app's own that routes on the decoded path. An app whose clients sent an escaped slash in a library route (none of the library's clients do) must send the plain path or set the option. Guide: [net/http › Step 1](docs/integrations/net-http.md#step-1--mount-the-handler), the escape-hatch table in [security](docs/concepts/security.md#escape-hatches-and-what-each-one-opens). Tests: `TestHandler_EncodedSlashCannotPassTheAppsMuxGuard` (a real listener and a ServeMux guard in front), `TestHandler_AllowEncodedSlash`, `TestOperationHandler_RefusesEncodedSlash`, `TestHasEncodedSlash`. **[security]**
+
 ### Added (contrib/smtpmail, not yet tagged)
 
 A new module, `github.com/ubgo/auth/contrib/smtpmail` (first tag v0.1.0); every other module is unchanged. Use case: acme's app turns on email sign-up and organization invitations, which need mail, and its operator wants to send through whatever provider they pick by its SMTP endpoint, not an API client per vendor. Every app wrote the same `net/smtp` code itself, and the easy version (plain `smtp.SendMail`) quietly sent in plain text to a server without STARTTLS, password included, and let a subject with a line break add headers.

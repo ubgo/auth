@@ -12,8 +12,10 @@ You will have the library's routes served by the standard mux, chi or gorilla/mu
 
 `authhttp.Handler` serves every registered operation at the prefix plus the operation's route: a Query as GET with its input in the query string, a Mutation as POST with a JSON body. It owns its own route table, so an unknown path answers 404 `auth.unknown_operation` and a known path with the wrong method 405 `auth.method_not_allowed` with an `Allow` header, as JSON like every other error. `Prefix` must match the pattern you register. With `Health()` the table also holds `GET <prefix>/ok`, a database-free liveness answer. A plugin whose routes a standard's wire format fixes serves them with its own handler on the same path through `authhttp.OperationServer` (deviceauth answers `/device/code` and `/device/token` in RFC 8628's form-body and `{"error":…}` shape), and `OperationHandler` does the same for a router that registers each route itself.
 
+The handler routes on the decoded path (`r.URL.Path`), while `http.ServeMux`, chi's and most reverse proxies' rules match the escaped one. So a path that hides a slash in an escape, `/auth/admin%2Fusers`, would pass a rule of yours that closes `/auth/admin/` and still reach `/auth/admin/users` inside the library. Both handlers therefore answer 404 `auth.unknown_operation` to any path whose escaped form holds `%2F` or `%5C` (any case), before plugin middleware, the session lookup or the operation; no library route needs one. [`AllowEncodedSlash()`](ds:block?id=authhttp-allowencodedslash-9qv4mk7d) turns that off (logged as a warning at every start); [`HasEncodedSlash(r)`](ds:block?id=authhttp-hasencodedslash-4xw8nq2r) is the same test for a handler of your own that routes on the decoded path.
+
 <!-- ds:block id=authhttp-handler-3xrumz2e lines=1-10 -->
-**Handler** · [`authhttp/authhttp.go:789-843`](../../authhttp/authhttp.go#L789-L843)
+**Handler** · [`authhttp/authhttp.go:859-913`](../../authhttp/authhttp.go#L859-L913)
 
 ```go
 func Handler(a *auth.Auth, opts ...Option) http.Handler {
@@ -27,7 +29,7 @@ func Handler(a *auth.Auth, opts ...Option) http.Handler {
 		}
 		h := pluginHandler(a, op, opts)
 ```
-<!-- /ds:block hash=f022d0 -->
+<!-- /ds:block hash=d22400 -->
 
 On the standard mux, the quick start registers it under `/auth/` and puts `/me` behind `Middleware` and `RequireUser`:
 
@@ -87,7 +89,7 @@ HTTP/1.1 404 Not Found
 `Middleware` attaches the request to the core and resolves the session once, lazily and at most once per request, for your own handlers and for a GraphQL handler. A lookup that fails for a reason other than "signed out" (a database that is down) answers 500 rather than running the handler as if nobody were signed in; a coded refusal from a token plugin (a disabled, expired or rate-limited API key) answers its own code and status instead. Effects recorded by operations called inside the handler, such as the cookie of a sign-in you ran from your own form, become headers before the handler's first byte.
 
 <!-- ds:block id=authhttp-middleware-j6kn46zp lines=1-12 -->
-**Middleware** · [`authhttp/authhttp.go:1700-1725`](../../authhttp/authhttp.go#L1700-L1725)
+**Middleware** · [`authhttp/authhttp.go:1772-1797`](../../authhttp/authhttp.go#L1772-L1797)
 
 ```go
 func Middleware(a *auth.Auth, opts ...Option) func(http.Handler) http.Handler {
@@ -141,7 +143,7 @@ curl -s -b cookies.txt localhost:8081/me
 `RequireUser` is opt-in per route, which fits an API with a few protected routes. An app where almost every page needs a user turns it around with `RequireUserExcept`: every path needs a signed-in user except the ones listed, so a page added next month is protected until someone opens it by name. An entry ending in `/` opens a subtree (`"/auth/"` for the library's own routes), any other entry exactly that path.
 
 <!-- ds:block id=authhttp-requireuserexcept-7fjw2qsd -->
-**RequireUserExcept** · [`authhttp/authhttp.go:1868-1877`](../../authhttp/authhttp.go#L1868-L1877)
+**RequireUserExcept** · [`authhttp/authhttp.go:1940-1949`](../../authhttp/authhttp.go#L1940-L1949)
 
 ```go
 func RequireUserExcept(next http.Handler, allow ...string) http.Handler {
@@ -160,7 +162,7 @@ func RequireUserExcept(next http.Handler, allow ...string) http.Handler {
 For a redirect to the sign-in page before a page renders, where a database call per request is not wanted, `HasCredential(r)` reports whether the request carries a session cookie or a bearer token at all. Presence is not validity: a forged or expired cookie passes, so the check only decides where to send the visitor, never what they may do.
 
 <!-- ds:block id=authhttp-hascredential-m8rt4kzb -->
-**HasCredential** · [`authhttp/authhttp.go:1222-1224`](../../authhttp/authhttp.go#L1222-L1224)
+**HasCredential** · [`authhttp/authhttp.go:1294-1296`](../../authhttp/authhttp.go#L1294-L1296)
 
 ```go
 func HasCredential(r *http.Request, opts ...Option) bool {
@@ -176,7 +178,7 @@ Check: `TestHTTP_HealthAndDenyByDefault` (integration) serves `/login` to a visi
 `RequireScope(scope)` is for routes that programs call with an API key (the [apikey plugin](../plugins/apikey.md)). It answers 401 `auth.signed_out` when there is no principal at all (no credential, or a key that is revoked, expired or unknown), so a script knows to get a new key, and 403 `auth.missing_scope` when a principal lacks the scope, a browser session included, because a scope-guarded route is a route for keys. No `RequireUser` is needed in front of it.
 
 <!-- ds:block id=requirescope-4aee4fww -->
-**RequireScope** · [`authhttp/authhttp.go:1944-1954`](../../authhttp/authhttp.go#L1944-L1954)
+**RequireScope** · [`authhttp/authhttp.go:2016-2026`](../../authhttp/authhttp.go#L2016-L2026)
 
 ```go
 func RequireScope(scope string) func(http.Handler) http.Handler {
@@ -216,7 +218,7 @@ Every cookie is `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/`.
 `CookieDomain("example.com")` shares the session with every subdomain, for `app.example.com` and `admin.example.com` on one sign-in. The cookies are then named [`__Secure-auth_session`](ds:block?id=domaincookiename-y5xjae8s) and [`__Secure-auth_flow`](ds:block?id=domainflowcookiename-pgbydmxs) (and `__Secure-auth_session_cache`), because `__Host-` forbids a `Domain` attribute. Every subdomain can then read and set the session, including one that serves user content or runs someone else's code, so use it only when every subdomain is yours. Pass the same option to `Handler`, `Middleware` and every adapter, or they disagree about which cookie is the session; in host-only mode a `__Secure-` cookie is ignored, and under `CookieDomain` a `__Host-` one is, so a sibling subdomain cannot plant a session.
 
 <!-- ds:block id=authhttp-cookiedomain-emmfkgm8 -->
-**CookieDomain** · [`authhttp/authhttp.go:304`](../../authhttp/authhttp.go#L304-L304)
+**CookieDomain** · [`authhttp/authhttp.go:307`](../../authhttp/authhttp.go#L307-L307)
 
 ```go
 func CookieDomain(domain string) Option { return func(c *config) { c.cookieDomain = domain } }
@@ -491,6 +493,7 @@ Check: behind the gate `curl -s localhost:8081/a-route-added-tomorrow` answers `
 | `TrustedProxies(nets...)`, `ClientIPHeaders(names...)`, [`ClientIPFunc(fn)`](ds:block?id=authhttp-clientipfunc-8vq3mx2k) | Believe the proxy's forwarded client address, or decide it yourself; Step 8. |
 | `EncodeErrors(enc)` | Your own error body; Step 7. |
 | `AcceptForms()`, `SkipTrailingSlash()`, `LocaleCookie(name)`, `LocaleFunc(fn)` | Form bodies, lenient paths, a locale cookie, the app's own locale rule; Step 9. |
+| [`AllowEncodedSlash()`](ds:block?id=authhttp-allowencodedslash-9qv4mk7d) | Escape hatch: route a path with `%2F` or `%5C` on its decoded form instead of answering 404; Step 1 says what it opens. |
 | `OpenAPI(info)`, [`Reference(opts)`](ds:block?id=authhttp-reference-2kx7mv9q) | `OpenAPI` adds `GET <prefix>/openapi.json`, the OpenAPI 3.1 document of the routes this handler serves; `Reference` adds `GET <prefix>` + [`ReferencePath`](ds:block?id=authhttp-referencepath-3nk8wq5m) (`/reference`), a page that renders that document with Scalar, loaded from a pinned CDN URL ([`DefaultReferenceScript`](ds:block?id=authhttp-defaultreferencescript-9vt2px6r)) or from [`ReferenceOptions`](ds:block?id=authhttp-referenceoptions-5wq8mn2k)`.ScriptURL` when the app serves the viewer itself, with `Nonce` for a CSP that allows scripts by nonce and `Theme` for one of the viewer's themes. Both opt-in; `Reference` needs `OpenAPI` and `Handler` panics at start-up without it. A development convenience: mount it behind your own guard, or not in production. |
 | [`Health()`](ds:block?id=authhttp-health-x3vd7npa) | Adds `GET <prefix>` + [`HealthPath`](ds:block?id=authhttp-healthpath-9kq2mwer) (`/ok`) answering `{"ok":true}` for a liveness probe or a post-deploy smoke test. Opt-in, so an existing route table is unchanged; it reads no database, so green means mounted and running, not ready. |
 | `authhttp.WriteError(w, err)` | Answer an error from your own handler in the library's JSON, with `Retry-After` for a rate limit. `authhttp.WriteErrorFor(w, r, err)` does the same in the request's locale and in the `EncodeErrors` shape the `Middleware` in front was given. |
@@ -513,6 +516,7 @@ A request body is capped at [1 MiB](ds:block?id=maxbodybytes-u79t9fxq) (`maxBody
 | Every session shows the load balancer's address, and one office hits the sign-in rate limit for everyone | The proxy is not named, so its forwarded headers are ignored. | `TrustedProxies` with the proxy's network (Step 8); `ClientIPHeaders` when it writes another header. |
 | `panic: authhttp: TrustedProxies: "10.0.0.0/33" is not a CIDR or an IP address` at start-up | A value in `TrustedProxies` does not parse. The process refuses to start rather than trust the wrong network. | Fix the value. |
 | The right IP in your handlers but the proxy's in sessions, or errors in two shapes | The options were passed to `Middleware` but not to `Handler`, or the other way round; each reads the request itself. | Build the options once, as `transportOptions` does, and pass the same list to `Handler`, `Middleware` and every adapter. |
+| `auth.unknown_operation` (404) on a path with `%2F` or `%5C` in it | The handler refuses an encoded slash or backslash, so no rule in front of it can be walked around (Step 1). | Send the plain path; a client that escapes `/` in a route is wrong. Only if a proxy you trust leaves such escapes in paths you must serve, set `AllowEncodedSlash()` and make every guard in front match the decoded path. |
 | `auth.bad_request` (400) on a form post | A form-encoded body without `AcceptForms`. | Add `AcceptForms()`, or send JSON. |
 | Messages stay in English although `auth_locale` is set | No catalogue, or `LocaleCookie` was not passed. The locale picks among translations; it does not supply them. | `auth.WithMessages(i18n.Messages())` and `LocaleCookie("")`. |
 | `authhttp.Gate: a public entry has no reason: "GET /x"` at start-up | A `Public` entry without a `Reason`. | Write why a signed-out caller must reach it, or remove the entry. |

@@ -256,6 +256,7 @@ var edgeRegistry = map[string]any{
 	"authhttp.APIKeyFrom":                            authhttp.APIKeyFrom,
 	"authhttp.APIKeyHeader":                          authhttp.APIKeyHeader,
 	"authhttp.AcceptForms":                           authhttp.AcceptForms,
+	"authhttp.AllowEncodedSlash":                     authhttp.AllowEncodedSlash,
 	"authhttp.ClientIPFunc":                          authhttp.ClientIPFunc,
 	"authhttp.ClientIPHeaders":                       authhttp.ClientIPHeaders,
 	"authhttp.CookieDomain":                          authhttp.CookieDomain,

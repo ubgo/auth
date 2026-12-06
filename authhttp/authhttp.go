@@ -194,6 +194,9 @@ type config struct {
 	forms bool
 	// lenientPaths is set by SkipTrailingSlash: "/x/" routes as "/x".
 	lenientPaths bool
+	// encodedSlash is set by AllowEncodedSlash; false (the default)
+	// answers 404 to a path that hides a slash or backslash in an escape.
+	encodedSlash bool
 	// openapi is set by OpenAPI; Handler then serves OpenAPIPath.
 	openapi *OpenAPIInfo
 	// localeCookie is set by LocaleCookie; "" reads Accept-Language only.
@@ -627,6 +630,70 @@ func AcceptForms() Option { return func(c *config) { c.forms = true } }
 //ds:def id=authhttp-skiptrailingslash-p5wd8kzh owner=@khanakia stability=stable
 func SkipTrailingSlash() Option { return func(c *config) { c.lenientPaths = true } }
 
+// AllowEncodedSlash lets Handler and OperationHandler route a path whose
+// escaped form holds %2F or %5C (an encoded "/" or "\"). Off by default, and
+// it should stay off: those handlers route on the decoded r.URL.Path, while
+// net/http's ServeMux and most reverse proxies match the escaped path, so an
+// app that closes "/auth/admin/" with a mux pattern or a proxy rule would
+// otherwise see "/auth/admin%2Fusers" walk past its rule and reach the admin
+// operations. No library route needs an encoded slash: every route is a
+// fixed path. Set it only when a proxy in front rewrites paths in a way that
+// leaves such escapes in requests the app must serve, and only with every
+// guard in front of the library matching on the decoded path too. Handler
+// and OperationHandler log WarnEncodedSlashAllowed at start-up while it is
+// set.
+//
+//ds:def id=authhttp-allowencodedslash-9qv4mk7d owner=@khanakia stability=stable
+func AllowEncodedSlash() Option { return func(c *config) { c.encodedSlash = true } }
+
+// WarnEncodedSlashAllowed is logged by Handler and OperationHandler when
+// AllowEncodedSlash is set, so a deployment cannot forget the guard is off.
+//
+//ds:def id=authhttp-warnencodedslashallowed-6tk2wp8n owner=@khanakia stability=stable
+const WarnEncodedSlashAllowed = "authhttp: AllowEncodedSlash is on: a path with %2F or %5C is routed on its decoded form, so a mux or proxy rule that matches the escaped path no longer guards the library's routes"
+
+// HasEncodedSlash reports whether r's escaped path hides a slash or a
+// backslash: %2F or %5C in any letter case, or a raw backslash (which the
+// escaped form carries as %5C). It is the test Handler applies before
+// routing, exported for a handler of the app's own, or a plugin's, that
+// routes on the decoded path behind a guard that matches the escaped one.
+//
+//ds:def id=authhttp-hasencodedslash-4xw8nq2r owner=@khanakia stability=stable
+func HasEncodedSlash(r *http.Request) bool {
+	if r.URL == nil {
+		return false
+	}
+	p := r.URL.EscapedPath()
+	for i := 0; i+2 < len(p); i++ {
+		if p[i] != '%' {
+			continue
+		}
+		if p[i+1] == '2' && (p[i+2] == 'f' || p[i+2] == 'F') ||
+			p[i+1] == '5' && (p[i+2] == 'c' || p[i+2] == 'C') {
+			return true
+		}
+	}
+	return false
+}
+
+// refuseEncodedSlash wraps h so a request HasEncodedSlash flags is answered
+// 404 auth.unknown_operation before anything else sees it: no plugin
+// middleware, no session lookup, no operation. The answer is the same as for
+// any unknown path and never repeats the path.
+func refuseEncodedSlash(cfg config, h http.Handler) http.Handler {
+	if cfg.encodedSlash {
+		cfg.logger.Warn(WarnEncodedSlashAllowed)
+		return h
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if HasEncodedSlash(r) {
+			cfg.writeError(w, r, auth.ErrUnknownOperation, auth.ErrorOf(auth.ErrUnknownOperation))
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
+}
+
 // LocaleCookie reads the request's locale from the named cookie
 // (DefaultLocaleCookieName when name is "") before Accept-Language, so a
 // language the user chose in the app wins over the browser's list. The value
@@ -785,6 +852,9 @@ func newConfig(opts []Option) config {
 // path and the wrong method. ServeMux cannot give both once a catch-all
 // pattern exists.
 //
+// A path whose escaped form hides a slash or backslash (%2F, %5C) is a 404
+// before any routing, unless AllowEncodedSlash is set: see that option.
+//
 //ds:def id=authhttp-handler-3xrumz2e owner=@khanakia stability=stable
 func Handler(a *auth.Auth, opts ...Option) http.Handler {
 	cfg := newConfig(opts)
@@ -817,7 +887,7 @@ func Handler(a *auth.Auth, opts ...Option) http.Handler {
 	if cfg.errorPage != nil {
 		routes[cfg.prefix+ErrorPagePath] = map[string]http.Handler{http.MethodGet: serveErrorPage(a, cfg)}
 	}
-	return withPluginMiddleware(a, cfg, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return refuseEncodedSlash(cfg, withPluginMiddleware(a, cfg, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
 		if cfg.lenientPaths && len(path) > 1 && strings.HasSuffix(path, "/") {
 			path = strings.TrimSuffix(path, "/")
@@ -839,7 +909,7 @@ func Handler(a *auth.Auth, opts ...Option) http.Handler {
 			return
 		}
 		h.ServeHTTP(w, r)
-	}))
+	})))
 }
 
 // MethodOf is the HTTP method an operation of kind is served with. Exported
@@ -857,12 +927,14 @@ var ErrMethodNotAllowed = auth.NewError("auth.method_not_allowed", http.StatusMe
 // OperationHandler serves one operation, for a router that registers each
 // route itself, as the gin and echo adapters do. It answers the same way as
 // Handler: same decoding, same effects, same error JSON, and the plugin's own
-// handler for an operation an OperationServer serves.
+// handler for an operation an OperationServer serves, and the same 404 to a
+// path that hides an encoded slash (AllowEncodedSlash turns that off).
 func OperationHandler(a *auth.Auth, op auth.Operation, opts ...Option) http.Handler {
+	cfg := newConfig(opts)
 	if h := pluginHandler(a, op, opts); h != nil {
-		return h
+		return refuseEncodedSlash(cfg, h)
 	}
-	return serveOp(a, op, newConfig(opts))
+	return refuseEncodedSlash(cfg, serveOp(a, op, cfg))
 }
 
 func serveOp(a *auth.Auth, op auth.Operation, cfg config) http.Handler {

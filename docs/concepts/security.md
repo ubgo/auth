@@ -137,22 +137,23 @@ Check: a `POST` with the session cookie and `Origin: https://evil.example` answe
 
 ### Escape hatches, and what each one opens
 
-The library has three switches that turn a check off, each an opt-in, off by default, logged as a warning by `auth.New` (or the plugin's `Init`) at every start while it is on, so a deployment cannot forget it set one:
+The library has four switches that turn a check off, each an opt-in, off by default, logged as a warning by `auth.New` (or the plugin's `Init`, or authhttp's `Handler`) at every start while it is on, so a deployment cannot forget it set one:
 
 | Switch | What it turns off | What it opens |
 | --- | --- | --- |
 | [`auth.WithoutCSRFCheck()`](ds:block?id=opt-withoutcsrfcheck-6tw2mz9k) | The origin check on cookie-authenticated mutations, and `WithFetchMetadata`'s cross-site refusal | Cross-site request forgery: another site posts to the auth routes with the user's cookie (sign-out, revoking sessions, unlinking a provider, creating an API key) |
 | [`auth.WithoutOriginCheck()`](ds:block?id=opt-withoutorigincheck-2nf7xq4d) | Return-URL validation: `TrustsReturnURL` accepts any non-empty target with no control character, whitespace, backslash or slash look-alike | An open redirect, and token-bearing links to any host: a reset `redirectTo` or magic-link callback on the attacker's site receives the victim's live token, which is account takeover on one click |
+| [`authhttp.AllowEncodedSlash()`](ds:block?id=authhttp-allowencodedslash-9qv4mk7d) | The 404 `Handler` and `OperationHandler` answer to a path holding `%2F` or `%5C` | A walk around the app's own path rules: `/auth/admin%2Fusers` is not under a `ServeMux` or proxy rule for `/auth/admin/`, but the library routes it as `/auth/admin/users` |
 | [`oauth.SkipStateCookieCheck()`](ds:block?id=oauth-skipstatecookiecheck-3wn8kq5d) | The match between the callback's state and the flow cookie (the state is still single use and checked against its stored row) | Login CSRF: the attacker starts a flow, signs in at the provider as themself and sends the victim the callback URL; the victim is signed in to the attacker's account |
 
-None has a production use that a safer switch does not cover: `WithTrustedOrigins` (patterns, custom schemes), `WithTrustedOriginFunc`, `WithLoopbackReturn`, bearer mode, and authhttp's `CookieDomain` or the desktop hand-off for a callback the flow cookie cannot reach. Search the start-up log for `WithoutCSRFCheck is on`, `WithoutOriginCheck is on` and `SkipStateCookieCheck is on` before a release, and for `AllowIDTokenReplay is set`, the library's own switch that lets a captured native ID token be used again until it expires.
+None has a production use that a safer switch does not cover: `WithTrustedOrigins` (patterns, custom schemes), `WithTrustedOriginFunc`, `WithLoopbackReturn`, bearer mode, and authhttp's `CookieDomain` or the desktop hand-off for a callback the flow cookie cannot reach. Search the start-up log for `WithoutCSRFCheck is on`, `WithoutOriginCheck is on`, `AllowEncodedSlash is on` and `SkipStateCookieCheck is on` before a release, and for `AllowIDTokenReplay is set`, the library's own switch that lets a captured native ID token be used again until it expires.
 
 ## Step 2 — The cookie
 
 `__Host-auth_session`, `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`. `__Host-` makes the browser refuse the cookie from any other host, port or scheme and forbids a `Domain`; `HttpOnly` keeps it from scripts; `Secure` keeps it off plain HTTP; `Lax` keeps it off cross-site `POST`s while letting a link to your site work. The value is a random token, never anything a client could decode; the database holds its hash, so a backup contains no live session.
 
 <!-- ds:block id=authhttp-cookie-hnq6pz4u -->
-**config.cookie** · [`authhttp/authhttp.go:1448-1475`](../../authhttp/authhttp.go#L1448-L1475)
+**config.cookie** · [`authhttp/authhttp.go:1520-1547`](../../authhttp/authhttp.go#L1520-L1547)
 
 ```go
 func (cfg config) cookie(name, value string, expiresAt time.Time) *http.Cookie {
