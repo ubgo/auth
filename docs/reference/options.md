@@ -177,6 +177,7 @@ Each is off by default; `auth.New` logs a warning while the first four are on.
 | A code works once, and its reuse revokes what it issued | RFC 6749 section 4.1.2; a second use means a stolen code |
 | A refresh token always rotates, and reuse outside `RefreshReuseInterval` revokes the family | OAuth 2.1 section 4.3.1; the interval is the supported relaxation |
 | No "never expires" for codes, access tokens, ID tokens or refresh tokens | Each needs an `exp`; `MaxAuthAge` 0 and a long `RefreshTokenTTL` cover long-lived access. A refresh token that never expired would keep every rotated row forever, since reuse detection needs them |
+| Rotating a client secret (`RotateClientSecret`, `RotateSecret`, `auth oauth-client rotate-secret`) ends the old secret at once, with no grace period | A client stores one secret hash; an operator rotates because the old secret may be known to someone else, and a window where both work would keep it working for them. Deploy the new secret before the app's next refresh |
 | A redirect URI matches exactly (any port on a loopback IP) | RFC 9700 section 4.1.3; `ValidateRedirectURI` is the escape hatch |
 | `client_credentials` never carries `openid`, `profile`, `email` or `offline_access` | There is no user behind the token |
 | `iss`, `sub`, `aud`, `exp`, `iat`, `nonce`, `auth_time`, `azp`, `at_hash` and the other protected claims are the provider's | They make an ID token valid for this issuer and request |

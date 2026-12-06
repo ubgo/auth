@@ -131,7 +131,7 @@ client_secret=ubos_MmWfxip…
 
 A first-party client of yours gets `SkipConsent: true`, so your users are never asked. A browser or mobile app cannot keep a secret: register it with `AuthMethod: oauthprovider.AuthMethodNone`, and it gets no secret and must use PKCE.
 
-By a signed-in user, for clients they own, through `POST /auth/oauthprovider/create-client`, which needs a fresh sign-in. The owner lists, updates, rotates and deletes their own clients only (`/auth/oauthprovider/clients`, `update-client`, `rotate-secret`, `delete-client`).
+By a signed-in user, for clients they own, through `POST /auth/oauthprovider/create-client`, which needs a fresh sign-in. The owner lists, updates, rotates and deletes their own clients only (`/auth/oauthprovider/clients`, `update-client`, `rotate-secret`, `delete-client`). The operator manages every client from Go or the command line instead: `PatchClient`, `RotateClientSecret`, `DeleteClient` and `auth oauth-client` ([SSO login server › Step 5](../integrations/sso-server.md#step-5--change-an-app-later)).
 
 By the client itself, with dynamic client registration (RFC 7591) at `/oauth2/register`. It is closed until you pass `AllowDynamicRegistration`; a caller without a session needs `AllowUnauthenticatedRegistration` too, and `MCP()` turns on both. The example's MCP client registers as a public native client:
 
@@ -879,7 +879,7 @@ Every method with its route and types: [TypeScript client reference › oauthpro
 | `auth.New`: a signer is required (`ErrNoJWT`) | No signer was passed to `New`, or the signer is a plugin (`jw`) that is missing from `WithPlugins` or listed after the provider | Pass a signer; list `jw` before `op` |
 | `auth.New`: Issuer is required (`ErrNoIssuer`) | Not an absolute https URL (http only on a loopback host), or it has a query or fragment | Use the app's public origin |
 | `auth.New`: no identifier can recover an account | The password plugin with `email.New(email.Login())` alone | Add `email.Recover()`, or pass `password.WithoutRecovery()` |
-| Registration answers `invalid_redirect_uri` for `http://127.0.0.1:…/callback` | A loopback http URI is allowed only for `"application_type": "native"`; the default is `web` | Register the client as native, or use https |
+| Registration answers `invalid_redirect_uri` for `http://127.0.0.1:…/callback` | A loopback http URI is allowed only for `"application_type": "native"`; the default is `web` | Register the client as native, or use https; for a client that exists, patch `ApplicationType` to native together with the redirect URIs (`auth oauth-client update … --application-type native`) |
 | Registration answers 403 `registration_closed` | Registration is closed, or open only to signed-in users and the caller has no session | `AllowDynamicRegistration`, or `MCP()` for anonymous clients |
 | The callback gets `error=invalid_target` | The client asked for a `resource` it is not linked to, or one never declared with `ProtectedResource` | `RegistrationDefaultResources`, or link the client; declare the resource |
 | Authorize answers `invalid_client` or `client_disabled` instead of redirecting (an HTML page for a browser) | The client is unknown or an admin disabled it | Check the `client_id`; enable the client |

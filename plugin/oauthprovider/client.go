@@ -517,10 +517,25 @@ func validRedirectURI(raw string) bool {
 	return strings.Contains(u.Scheme, ".") && !strings.EqualFold(u.Scheme, "javascript") && !strings.EqualFold(u.Scheme, "data")
 }
 
-// Application types (OpenID Connect Dynamic Client Registration).
+// Application types (OpenID Connect Dynamic Client Registration), the
+// values of ClientMetadata.ApplicationType and ClientPatch.ApplicationType.
+// "" is read as ApplicationTypeWeb.
+//
+//ds:def id=oauthprovider-applicationtypes-r7wq2kdm owner=@khanakia stability=stable
 const (
-	appTypeWeb    = "web"
-	appTypeNative = "native"
+	// ApplicationTypeWeb is a server-side or browser app: https redirect
+	// URIs on non-loopback hosts only.
+	ApplicationTypeWeb = "web"
+	// ApplicationTypeNative is an app on the user's device (or a developer's
+	// machine): also http on exactly localhost, 127.0.0.1 or [::1], and
+	// reverse-domain private-use schemes.
+	ApplicationTypeNative = "native"
+)
+
+// The short names the provider's own code uses.
+const (
+	appTypeWeb    = ApplicationTypeWeb
+	appTypeNative = ApplicationTypeNative
 )
 
 // nativeLoopbackHosts are the only hosts a native client may use over
@@ -942,7 +957,47 @@ func (p *Plugin) doRotateSecret(ctx context.Context, c *auth.Call, in ClientIDRe
 	if err := p.allowed(ctx, ActionRotate, c, &cl); err != nil {
 		return Registration{}, err
 	}
-	if r.c.AuthMethod == AuthMethodNone || p.isExtensionMethod(r.c.AuthMethod) {
+	return p.rotateSecretOf(ctx, r)
+}
+
+// RotateClientSecret replaces any stored confidential client's secret from
+// Go, whoever owns it, and returns the new secret once in
+// Registration.Secret: the operator's counterpart of RotateSecret, for an
+// admin page or a command line that manages every client (as UpdateClient,
+// PatchClient and DeleteClient do), so it needs no session, no ownership
+// and no RFC 7592 registration access token. The app decides who may call
+// it and records it in its own audit trail.
+//
+// What stays true: the old secret stops at once, with no grace period (the
+// client stores one secret hash, and an operator rotates because the old
+// secret may be known to someone else); tokens already issued to the client
+// keep working until they expire or are revoked, and its refresh tokens
+// refresh with the new secret, but a refresh sent with the old secret is a
+// refused grant request, which revokes that refresh token's family (so
+// deploy the new secret before the app's next refresh); the secret's expiry
+// (SecretExpiresAt) is kept, so a secret that has expired needs a new
+// expiry from PatchClient too. A client with no secret (public,
+// private_key_jwt or an extension method) is ErrInvalidClientMetadata, a trusted (code-defined) client ErrForbidden,
+// an unknown one ErrClientNotFound.
+//
+//ds:def id=oauthprovider-rotateclientsecret-m4tq8vze owner=@khanakia stability=stable
+func (p *Plugin) RotateClientSecret(ctx context.Context, clientID string) (Registration, error) {
+	if err := p.refuseTrusted(clientID); err != nil {
+		return Registration{}, err
+	}
+	r, err := p.loadClient(ctx, clientID)
+	if err != nil {
+		return Registration{}, err
+	}
+	return p.rotateSecretOf(ctx, r)
+}
+
+// rotateSecretOf stores a new secret for the client r and returns it once.
+// Only a client that authenticates with a secret has one to replace: a
+// secret minted for a private_key_jwt client would be stored and never
+// accepted, as insertClient never gives it one.
+func (p *Plugin) rotateSecretOf(ctx context.Context, r clientRow) (Registration, error) {
+	if r.c.AuthMethod == AuthMethodNone || r.c.AuthMethod == AuthMethodPrivateKeyJWT || p.isExtensionMethod(r.c.AuthMethod) {
 		return Registration{}, ErrInvalidClientMetadata
 	}
 	secret, err := p.newClientSecret()
@@ -960,7 +1015,7 @@ func (p *Plugin) doRotateSecret(ctx context.Context, c *auth.Call, in ClientIDRe
 	}); err != nil {
 		return Registration{}, err
 	}
-	cl = r.client()
+	cl := r.client()
 	cl.UpdatedAt = now
 	return Registration{Client: cl, Secret: secret, ClientIDIssuedAt: cl.CreatedAt.Unix()}, nil
 }
