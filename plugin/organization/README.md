@@ -45,7 +45,7 @@ mux.Handle("GET /orgs/{org}/billing", mw(orgs.RequireRole(orgInPath, organizatio
 | The `email` plugin is missing, and invitations are addressed by email (the default) | `"organization" requires "email"` (from `Requires`) |
 | A plugin named `email` registers no email identifier kind | `invitations are addressed by email; add the email plugin` |
 | `InviteBy` names a kind no plugin registers | `organization: invitations are addressed by "phone", which no plugin registers` |
-| `InviteBy` names a kind whose plugin cannot deliver (username) | `organization: invitations are addressed by "username", whose plugin cannot deliver messages: …` (`errors.Is(err, auth.ErrNoDeliverer)`) |
+| `InviteBy` names a kind whose plugin cannot deliver (username), without `InviteInApp` | `organization: invitations are addressed by "username", whose plugin cannot deliver messages: …` (`errors.Is(err, auth.ErrNoDeliverer)`) |
 | `InviteBy()` with no kind | `organization: InviteBy needs at least one identifier kind; use WithoutInvitations to turn invitations off` |
 | Neither `auth.WithBaseURL` nor `organization.InviteLink` is set, with invitations on | `organization: invitation links need auth.WithBaseURL or organization.InviteLink` |
 

@@ -658,6 +658,9 @@ type Plugin struct {
 	// operations off (WithoutInvitations).
 	inviteKinds   []auth.IdentifierKindName
 	noInvitations bool
+	// inviteInApp stores invitations without sending them, and allows a
+	// kind whose plugin cannot deliver (InviteInApp).
+	inviteInApp bool
 	// joinOnSignIn accepts a user's pending invitations when a session is
 	// created for them (JoinOnSignIn); recorder is the registered audit
 	// log's write side, found at Init, nil when none is registered.
@@ -873,6 +876,23 @@ func InviteMessage(fn func(m InviteMail) (subject, text string)) Option {
 func InviteBy(kinds ...auth.IdentifierKindName) Option {
 	return func(p *Plugin) { p.inviteKinds = kinds }
 }
+
+// InviteInApp makes invitations in-app only: an invite stores the pending
+// invitation and sends nothing, for any kind (no link, no message;
+// InviteLink and InviteMessage are not used), and a kind whose plugin cannot
+// deliver messages (username) may be one of InviteBy's kinds. It is for an
+// app with no mail or SMS service (the email plugin under email.NoMail(),
+// where every mailed invitation would only fail in the background) that
+// still adds members only with their consent. The invitee finds the
+// invitation in the app: signed in with that address VERIFIED, they list
+// their invitations (invites, PendingInvitesQuery's rule) and accept or
+// reject them, exactly as with a mailed one; JoinOnSignIn works as before.
+// A resend renews the expiry and sends nothing. Off by default: without it
+// every invitation is sent, and auth.New refuses a kind that cannot deliver
+// (auth.ErrNoDeliverer).
+//
+//ds:def id=org-inviteinapp-6qw2nd8k owner=@khanakia stability=stable
+func InviteInApp() Option { return func(p *Plugin) { p.inviteInApp = true } }
 
 // WithoutInvitations turns the invitation operations off (invite, invites,
 // accept, invitation, reject-invitation, cancel-invitation,
@@ -1173,8 +1193,9 @@ func (p *Plugin) Validate(c *auth.Config) error {
 }
 
 // validateInvitations checks what the invitation operations need: at least
-// one kind, each registered by a plugin that delivers, a link, and a
-// positive rate rule.
+// one kind, each registered by a plugin that delivers (or, under
+// InviteInApp, registered at all), a link unless invitations are in-app
+// only, and a positive rate rule.
 func (p *Plugin) validateInvitations(c *auth.Config) error {
 	if len(p.inviteKinds) == 0 {
 		return errors.New("organization: InviteBy needs at least one identifier kind; use WithoutInvitations to turn invitations off")
@@ -1183,6 +1204,8 @@ func (p *Plugin) validateInvitations(c *auth.Config) error {
 		switch {
 		case c.CanDeliver(k):
 			continue
+		case p.inviteInApp && c.HasIdentifier(k):
+			continue
 		case c.HasIdentifier(k):
 			return fmt.Errorf("organization.InviteBy: invitations are addressed by %q, whose plugin cannot deliver messages: %w", k, auth.ErrNoDeliverer)
 		case k == email.KindEmail:
@@ -1190,7 +1213,7 @@ func (p *Plugin) validateInvitations(c *auth.Config) error {
 		}
 		return fmt.Errorf("organization.InviteBy: invitations are addressed by %q, which no plugin registers", k)
 	}
-	if p.links == nil && c.BaseURL == "" {
+	if !p.inviteInApp && p.links == nil && c.BaseURL == "" {
 		return errors.New("organization: invitation links need auth.WithBaseURL or organization.InviteLink")
 	}
 	if p.inviteLimit < 1 || p.inviteWindow <= 0 {
@@ -2273,8 +2296,12 @@ func (p *Plugin) addressOf(mail string, kind auth.IdentifierKindName, raw string
 
 // sendInvite delivers row's invitation to its address through the core's
 // Deliver for the address's kind, with InvitationData as the message's typed
-// payload.
+// payload. Under InviteInApp nothing is sent: the invitee finds the
+// invitation in the app.
 func (p *Plugin) sendInvite(ctx context.Context, c *auth.Call, row Invitation, org Org) error {
+	if p.inviteInApp {
+		return nil
+	}
 	inv := Invite{ID: row.ID, OrgID: row.OrgID, OrgName: org.Name, Email: row.Email, Kind: row.Kind, Identifier: row.Identifier, Role: row.Role, ExpiresAt: row.ExpiresAt}
 	link := p.links()
 	subject, text := inviteSubject, inviteTextHead+link
