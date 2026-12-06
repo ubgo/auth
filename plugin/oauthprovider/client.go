@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"crypto/x509"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -646,7 +647,10 @@ func (p *Plugin) insertClient(ctx context.Context, spec ClientSpec) (Registratio
 	if err != nil {
 		return Registration{}, err
 	}
-	err = p.store.InsertClient(ctx, ClientRecord{
+	if err := p.checkRequestedResources(m.Resources); err != nil {
+		return Registration{}, err
+	}
+	rec := ClientRecord{
 		ID: id, SecretHash: hash, SecretEncrypted: sealed, Name: m.Name,
 		RedirectURIs: strings.Join(m.RedirectURIs, redirectSeparator), Scopes: m.Scope,
 		GrantTypes: strings.Join(m.GrantTypes, listSeparator), AuthMethod: m.AuthMethod,
@@ -664,11 +668,31 @@ func (p *Plugin) insertClient(ctx context.Context, spec ClientSpec) (Registratio
 		Metadata: meta, SecretExpiresAt: spec.SecretExpiresAt,
 		SoftwareID: optional(m.SoftwareID), SoftwareVersion: optional(m.SoftwareVersion),
 		SoftwareStatement: optional(m.SoftwareStatement),
+	}
+	// The client and its resource links are one write: a failed link must
+	// not leave a client that no resource accepts. The SQL store writes
+	// through the transaction; a store of the app's own (WithStore) writes
+	// elsewhere, so its client is deleted again when the links fail.
+	// A client with no link to make is one write and needs no transaction
+	// (nor a database, for a store of the app's own).
+	if len(p.defaultResources) == 0 && len(m.Resources) == 0 {
+		if err := p.store.InsertClient(ctx, rec); err != nil {
+			return Registration{}, err
+		}
+		return reg, nil
+	}
+	err = p.core.Tx(ctx, func(ctx context.Context, _ *sql.Tx) error {
+		if err := p.store.InsertClient(ctx, rec); err != nil {
+			return err
+		}
+		return p.linkDefaults(ctx, id, m.Resources)
 	})
 	if err != nil {
-		return Registration{}, err
-	}
-	if err := p.linkDefaults(ctx, id, m.Resources); err != nil {
+		if _, own := p.store.(sqlStore); !own {
+			if _, derr := p.store.DeleteClient(context.WithoutCancel(ctx), id); derr != nil {
+				p.core.Logger().Error("oauthprovider: remove a client whose resource links failed", "client_id", id, "error", derr)
+			}
+		}
 		return Registration{}, err
 	}
 	return reg, nil
