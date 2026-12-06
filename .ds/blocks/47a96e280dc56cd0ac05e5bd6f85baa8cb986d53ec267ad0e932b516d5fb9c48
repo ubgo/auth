@@ -1,0 +1,26 @@
+func (a *Auth) TrustsReturnURL(target string) bool {
+	if !plainReturnTarget(target) {
+		return false
+	}
+	if a.noOriginCheck {
+		// WithoutOriginCheck: any destination. The character floor above
+		// still holds: it guards the Location header against injection and
+		// URL confusion, which is not a destination policy. See its comment
+		// for the risk.
+		return true
+	}
+	if strings.HasPrefix(target, "/") {
+		return IsSameSitePath(target)
+	}
+	u, err := url.Parse(target)
+	if err != nil || u.Scheme == "" {
+		return false
+	}
+	if _, ok := a.trustedSchemes[strings.ToLower(u.Scheme)]; ok {
+		return true
+	}
+	if a.loopbackReturn && isLoopbackReturn(u) {
+		return true
+	}
+	return u.Host != "" && a.TrustsOrigin(u.Scheme+"://"+u.Host)
+}

@@ -432,8 +432,26 @@ export function lastLoginMethod(options: LastLoginMethodOptions = {}): Plugin<"l
 // ---------------------------------------------------------------------------
 // Small checks a browser app otherwise copies from the server's rules.
 
-/** Any control character (line breaks and tabs included) or a backslash, which browsers read as a slash in a URL. */
-const UNSAFE_RETURN_PATH_CHARS = /[\u0000-\u001f\u007f\\]/;
+/**
+ * Characters a return path never holds, raw or decoded: a control character
+ * (C0, DEL, C1: tabs and line breaks included, which browsers delete from a
+ * URL), whitespace, an invisible format character, the replacement
+ * character, a backslash (browsers read it as a slash) or a slash look-alike.
+ * The server's rule, auth.IsSameSitePath.
+ */
+const UNSAFE_RETURN_PATH_CHARS = /[\p{Cc}\p{Cf}\p{Cs}\p{Z}\\\ufffd\u2044\u2215\u2216\u2571\u2572\u29f5\u29f8\u29f9\u0337\u0338\ufe68\uff0f\uff3c]/u;
+
+/** The same, with the ASCII space allowed: a decoded `%20` is how a query writes a space. */
+const UNSAFE_DECODED_RETURN_PATH_CHARS = /[\p{Cc}\p{Cf}\p{Cs}\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\\\ufffd\u2044\u2215\u2216\u2571\u2572\u29f5\u29f8\u29f9\u0337\u0338\ufe68\uff0f\uff3c]/u;
+
+/** The longest return path, in bytes, the server accepts (auth.MaxReturnURLLength). */
+const MAX_RETURN_PATH_LENGTH = 4096;
+
+/** How many times a return path is percent-decoded and checked again: once for a router, once for a second hop. */
+const RETURN_PATH_DECODE_ROUNDS = 2;
+
+/** A percent sign that does not start a two-digit escape, which no decoder accepts. */
+const LOOSE_PERCENT = /%(?![0-9a-fA-F]{2})/;
 
 /** An origin no page has, to resolve a path against and see whether it leaves. */
 const RETURN_PATH_PROBE_ORIGIN = "https://return.invalid";
@@ -441,14 +459,68 @@ const RETURN_PATH_PROBE_ORIGIN = "https://return.invalid";
 /** Where `safeReturnPath` sends a refused value unless told otherwise: the site root. */
 export const DEFAULT_RETURN_PATH = "/";
 
+/** Starts with exactly one slash: not `//` or `/\`, which a browser reads as another host. */
+function singleLeadingSlash(s: string): boolean {
+  return s.startsWith("/") && s[1] !== "/" && s[1] !== "\\";
+}
+
+/** Resolves `.` and `..` segments as a browser does; `/..//x` is `//x`. */
+function removeDotSegments(path: string): string {
+  const segs = path.split("/").slice(1);
+  const out: string[] = [];
+  segs.forEach((seg, i) => {
+    const last = i === segs.length - 1;
+    if (seg === "." || seg === "..") {
+      if (seg === "..") out.pop();
+      if (last) out.push("");
+    } else {
+      out.push(seg);
+    }
+  });
+  return `/${out.join("/")}`;
+}
+
+/** One slash at the start, before and after the path's dot segments are resolved. */
+function sameSitePathShape(s: string): boolean {
+  if (!singleLeadingSlash(s)) return false;
+  const end = s.search(/[?#]/);
+  return singleLeadingSlash(removeDotSegments(end < 0 ? s : s.slice(0, end)));
+}
+
+/**
+ * Whether `raw` is a path on this site and nothing else, to a browser, a
+ * router or a server that decodes it: the server's auth.IsSameSitePath, rule
+ * for rule (both run the library's testdata/return-paths.json).
+ */
+function isSameSitePath(raw: string): boolean {
+  if (raw === "" || new TextEncoder().encode(raw).length > MAX_RETURN_PATH_LENGTH) return false;
+  if (UNSAFE_RETURN_PATH_CHARS.test(raw) || !sameSitePathShape(raw)) return false;
+  let cur = raw;
+  for (let round = 0; round < RETURN_PATH_DECODE_ROUNDS; round++) {
+    if (LOOSE_PERCENT.test(cur)) break; // "50%off": a browser keeps it as written
+    let dec: string;
+    try {
+      dec = decodeURIComponent(cur);
+    } catch {
+      return false; // escapes that are not UTF-8 ("%C0%AF")
+    }
+    if (dec === cur) break;
+    if (UNSAFE_DECODED_RETURN_PATH_CHARS.test(dec) || !sameSitePathShape(dec)) return false;
+    cur = dec;
+  }
+  return true;
+}
+
 /**
  * The path to follow after sign-in, from a value the page did not write
  * itself (a `?redirect=` or `?returnTo=` in the address bar): `raw` when it
  * is a path on the app's own origin, normalized (`/a/../b` is `/b`), with its
  * query and fragment; `fallback` for anything else: another host, `//host`,
- * a backslash or a control character anywhere (browsers read `/\host` and
- * `/<tab>/host` as another site), a scheme such as `javascript:`, an empty
- * string or a value that is not a string.
+ * a backslash, a control character, whitespace or a slash look-alike
+ * anywhere (browsers read `/\host` and `/<tab>/host` as another site), the
+ * same after percent-decoding once and twice (`/%2F%2Fhost`), a dot segment
+ * that leaves a `//` (`/..//host`), a scheme such as `javascript:`, a value
+ * over 4096 bytes, an empty string or a value that is not a string.
  *
  * It is the first of two layers: the server checks the same value again
  * (`oauth.bad_return_to` and the other return-URL refusals), so this one
@@ -457,7 +529,7 @@ export const DEFAULT_RETURN_PATH = "/";
  * redirect.
  */
 export function safeReturnPath(raw: unknown, fallback: string = DEFAULT_RETURN_PATH): string {
-  if (typeof raw !== "string" || !raw.startsWith("/") || raw.startsWith("//") || UNSAFE_RETURN_PATH_CHARS.test(raw)) return fallback;
+  if (typeof raw !== "string" || !isSameSitePath(raw)) return fallback;
   let resolved: URL;
   try {
     resolved = new URL(raw, RETURN_PATH_PROBE_ORIGIN);
@@ -465,7 +537,8 @@ export function safeReturnPath(raw: unknown, fallback: string = DEFAULT_RETURN_P
     return fallback;
   }
   if (resolved.origin !== RETURN_PATH_PROBE_ORIGIN) return fallback;
-  return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+  const out = `${resolved.pathname}${resolved.search}${resolved.hash}`;
+  return isSameSitePath(out) ? out : fallback;
 }
 
 /**

@@ -177,6 +177,7 @@ var areas = []area{
 			{Feature: "Device codes that issue OAuth tokens", Package: "plugin/deviceauth/oauthdevice", Guide: "plugins/deviceauth.md|Step 5", Example: "device-oauth-tokens", Uses: `oauthdevice\.New`},
 			{Feature: "Hand a web session to a native app", Package: "plugin/handoff", Guide: "plugins/handoff.md|Step 2", Example: "handoff", Uses: `handoff\.New`},
 			{Feature: "Desktop and CLI sign-in through the system browser (loopback, scheme)", Package: "auth, plugin/handoff", Guide: "integrations/desktop-apps.md|Step 1", Example: "desktop-sign-in", Uses: `WithLoopbackReturn`},
+			{Feature: "Follow only a path of your own site in your own redirects, the rule every return URL goes through (`auth.IsSameSitePath`, `auth.MaxReturnURLLength`)", Package: "auth", Guide: "concepts/security.md|Return URLs and the trusted set", Example: "plugin-sweeper", Uses: `auth\.IsSameSitePath`},
 			{Feature: "Remember how the user last signed in", Package: "plugin/lastlogin", Guide: "plugins/lastlogin.md|Step 2", Example: "last-login", Uses: `lastlogin\.New`},
 			{Feature: "Invite-only sign-up", Package: "plugin/invite", Guide: "plugins/invite.md|Step 1", Example: "invite-only", Uses: `invite\.New`},
 			{Feature: "Referral codes", Package: "plugin/referral", Guide: "plugins/referral.md|Step 2", Example: "referral", Uses: `referral\.New`},

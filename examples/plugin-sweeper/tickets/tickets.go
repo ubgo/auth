@@ -19,7 +19,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/ubgo/auth"
@@ -228,7 +227,7 @@ func (p *Plugin) Mint(ctx context.Context, target string) (MintResult, error) {
 //
 //ds:def id=tickets-domint-6pz3nw8r
 func (p *Plugin) doMint(ctx context.Context, c *auth.Call, in MintRequest) (MintResult, error) {
-	if !strings.HasPrefix(in.Target, "/") || strings.HasPrefix(in.Target, "//") || strings.Contains(in.Target, `\`) {
+	if !auth.IsSameSitePath(in.Target) {
 		return MintResult{}, ErrTargetInvalid // only this site's paths: no open redirect
 	}
 	id, err := p.a.NewID(IDPrefix)

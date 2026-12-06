@@ -37,6 +37,21 @@ No module changes and no tag: guides, examples and the feature index for additio
 - plugin/organization `MemberEmails` (v0.1.6) and `UserOrgsFor` (v0.1.7): compiled code in the [organization guide](docs/plugins/organization.md), two feature index rows, and [examples/org-admin-screen](examples/org-admin-screen), a Members page with addresses and an operator's page of users with their organizations.
 - README, [examples/README.md](examples/README.md) and llms.txt name the options and the four new examples.
 
+## v0.1.16 and oidcclient v0.1.4, 2026-12-06
+
+The core (`github.com/ubgo/auth`) is tagged v0.1.16 and `oidcclient` v0.1.4; every other module is unchanged and keeps working with them. The generated TypeScript client in `clients/ts` changes too (the npm package is not released with this entry).
+
+Use case. acme's sign-in page takes `?next=` so a member who opened a deep link lands back on it after signing in with Google. Its return path went through `TrustsReturnURL`, which refused `//host`, a backslash and a line break, but not every character a browser drops or rewrites before it reads a URL, so a crafted sign-in link could still send a member to another site after a real sign-in. Return targets are now restricted to same-origin paths by one rule that every flow, gate and client uses.
+
+### Fixed
+
+- core: **`auth.IsSameSitePath(s)`** and **`auth.MaxReturnURLLength`** (4096). The rule `TrustsReturnURL` applies to a path, exported for an app's own redirects: exactly one leading `/`, before and after dot segments are resolved; no control character (C0, DEL, C1), whitespace, invisible format character, backslash or slash look-alike; the same after percent-decoding once and twice (a decoded space aside); valid UTF-8 within the length limit; no scheme, host or user. A query and a fragment are kept. **[security]**
+- core: `TrustsReturnURL` sends every path through `IsSameSitePath`, and every absolute or custom-scheme target must meet the same character floor and length limit before its origin or scheme is looked at; `WithoutOriginCheck` keeps that floor (it used to refuse only a line break and a backslash). Every OAuth `returnTo`, `errorTo` and `newUserTo`, every password-reset `redirectTo`, magic-link and email callback, SSO and SAML landing page and provider page goes through it. A refused target is the flow's existing error (`oauth.bad_return_to` and the other return-URL refusals), whose message never repeats the target. **[security]**
+- authgate: `returnTo`, `SignInPage` and `Prefix` use `auth.IsSameSitePath`. **[security]**
+- oidcclient (v0.1.4): the same rule for `return_to` and the post-logout path (the module depends on no other, so it keeps a copy of the rule); a refused value still lands on `/`. `/%2F%2Fhost`, which it used to pass through unchanged, now lands on `/`. **[security]**
+- clients/ts: `safeReturnPath` applies the same rule, and re-checks its normalized result, so a dot segment can no longer leave `//` at the start of the path it returns. **[security]**
+- Tests: `testdata/return-paths.json` holds the shared cases (every control character, percent-encodings once and twice, dot segments, slash look-alikes, mixed-case schemes, and the paths that must keep working); `TestIsSameSitePath_Vectors`, `TestIsSameSitePath_EveryControlCharacter`, `TestIsSameSitePath_LengthAndEncoding`, `TestTrustsReturnURL_PathVectors`, `TestTrustsReturnURL_NoOriginCheckKeepsCharacterFloor` and `TestReturnPathVectors_OneCopy` (core), `TestIsSameSitePath` and `TestReturnTo_OpenRedirect` (oidcclient), the vectors in `clients/ts/test/runtime.ts`, and `TestOAuth_ReturnToStaysOnThisSite` (examples/oauth, through the HTTP start route). Docs: [Security › Return URLs and the trusted set](docs/concepts/security.md#return-urls-and-the-trusted-set), [Limits and options › Core: return URLs](docs/reference/options.md#core-return-urls), the client guide and a feature index row.
+
 ## v0.1.15, 2026-12-05
 
 The core (`github.com/ubgo/auth`) is tagged v0.1.15, with plugin/jwt `PublishAhead`, plugin/oauth `MountPrefix` and plugin/apikey `DeleteKeysByMetadata` below; every other module is unchanged and keeps working with it.
