@@ -884,6 +884,8 @@ func newVerifier(jw *jwt.Plugin) jwt.Verifier {
 
 `SignOnly` cannot be combined with `IssueOnSession` (Step 12), which hands a token out on every session read: `auth.New` fails with `jwt.ErrSignOnlyIssue`. Without the option nothing changes.
 
+The jwt plugin that signs an OAuth provider's ID tokens must be `SignOnly`: `plugin/oauthprovider` refuses at `auth.New` (`oauthprovider.ErrSignerServesTokens`) a jwt signer that still serves its token or template route, because those tokens would carry the provider's issuer and key. Its opt-out is `oauthprovider.AllowSignerRoutes()`; see [the provider guide, Step 1](oauthprovider.md#step-1--wire-the-provider).
+
 Check: in [examples/jwt-sign-only](../../examples/jwt-sign-only), `TestSignOnly_NoRouteMintsAToken` gets 404 from the token, template and key-set routes as a signed-in user; `TestSignOnly_TheAppsOwnRuleDecides` gives Alice a token the export service accepts and refuses Bob before anything is signed; `TestSignOnly_RefusesIssueOnSession` pins the start-up error. `TestSignOnly_ServesNoRouteAndStillSigns` in the plugin pins the same.
 
 ## Options you may want

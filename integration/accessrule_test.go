@@ -48,7 +48,7 @@ type accessEnv struct {
 func newAccessEnv(t *testing.T, e *env, opts ...oauthprovider.Option) accessEnv {
 	t.Helper()
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
-	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL))
+	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly())
 	base := []oauthprovider.Option{
 		oauthprovider.Issuer(testBaseURL), oauthprovider.LoginPage("/login"), oauthprovider.ConsentPage("/consent"),
 		oauthprovider.Scopes("openid", "offline_access", acmeScope),

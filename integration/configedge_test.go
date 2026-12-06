@@ -455,7 +455,7 @@ var edgeSCIMAuth = scim.VerifyBearerToken(func(context.Context, scim.BearerReque
 
 // edgeProvider is the OAuth provider with the jwt plugin it signs with.
 func edgeProvider(ee *edgeEnv, opts ...oauthprovider.Option) []auth.Plugin {
-	jw := jwt.New(jwt.WithSigningKey(ee.sig), jwt.Issuer(edgeBaseURL))
+	jw := jwt.New(jwt.WithSigningKey(ee.sig), jwt.Issuer(edgeBaseURL), jwt.SignOnly())
 	base := []oauthprovider.Option{oauthprovider.Issuer(edgeBaseURL), oauthprovider.LoginPage("/login"), oauthprovider.ConsentPage("/consent")}
 	return edgeBase(ee, jw, oauthprovider.New(jw, append(base, opts...)...))
 }
@@ -515,7 +515,7 @@ func (ee *edgeEnv) run(name, result string, opt reflect.Value) (verdict string) 
 		}
 		return ""
 	case "social.Option":
-		jw := jwt.New(jwt.WithSigningKey(ee.sig), jwt.Issuer(edgeBaseURL))
+		jw := jwt.New(jwt.WithSigningKey(ee.sig), jwt.Issuer(edgeBaseURL), jwt.SignOnly())
 		op := oauthprovider.New(jw, oauthprovider.Issuer(edgeBaseURL), oauthprovider.LoginPage(social.DefaultLoginPath))
 		a, err := ee.newAuth([]auth.Plugin{oauth.New(oauth.WithProviders(oauth.Google("client-id", "client-secret"))), jw, op}, nil)
 		if err != nil {

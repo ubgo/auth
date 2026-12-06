@@ -50,7 +50,7 @@ type opEnv struct {
 func newOPEnv(t *testing.T, e *env, opts ...oauthprovider.Option) opEnv {
 	t.Helper()
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
-	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL))
+	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly())
 	op := oauthprovider.New(jw, append([]oauthprovider.Option{oauthprovider.Issuer(testBaseURL), oauthprovider.LoginPage("/login"), oauthprovider.ConsentPage("/consent")}, opts...)...)
 	em, pw := e.emailPlugin(), e.passwordPlugin()
 	// A secret signs plugin cookies (the logout confirmation).
