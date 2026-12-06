@@ -626,8 +626,6 @@ func (p *Plugin) resourcePolicyOne(ctx context.Context, identifier, clientID str
 	return scopes, r, nil
 }
 
-// linkDefaults links a new client to the registration default resources
-// and the allowed ones it asked for (invalid_target outside them).
 // checkRequestedResources refuses a registration's resource that is
 // neither a default nor an allowed one, before anything is written.
 func (p *Plugin) checkRequestedResources(requested []string) error {
@@ -639,6 +637,8 @@ func (p *Plugin) checkRequestedResources(requested []string) error {
 	return nil
 }
 
+// linkDefaults links a new client to the registration default resources
+// and the allowed ones it asked for (invalid_target outside them).
 func (p *Plugin) linkDefaults(ctx context.Context, clientID string, requested []string) error {
 	if err := p.checkRequestedResources(requested); err != nil {
 		return err
