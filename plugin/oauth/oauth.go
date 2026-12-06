@@ -839,11 +839,20 @@ type ProfileEvent struct {
 // ErrProfileRefused. For allow-listing a Workspace domain, refusing a
 // provider email, or requiring a claim.
 //
+// The transaction is open on every flow, the GET callback included (the
+// plugin opens its own), so read and write the database through
+// auth.Conn(ctx), or the library's Go API with this ctx, never through a
+// *sql.DB of the app's own: that takes a second pool connection while this
+// one is held, and enough concurrent requests doing it exhaust the pool and
+// deadlock it (docs/concepts/transactions.md, "Hooks run inside the
+// transaction").
+//
 //ds:def id=profilehook-y8rm2vkn owner=@khanakia stability=stable
 type ProfileHook func(ctx context.Context, c *auth.Call, ev ProfileEvent) error
 
 // ValidateProfile adds a ProfileHook; several run in order and the first
-// error wins.
+// error wins. The hook runs inside the flow's transaction: it reads through
+// auth.Conn(ctx), never the app's own *sql.DB (see ProfileHook).
 //
 //ds:def id=validateprofile-d6tq9pwm owner=@khanakia stability=stable
 func ValidateProfile(fn ProfileHook) Option {
@@ -871,10 +880,19 @@ type ResolvedEvent struct {
 // claims into the app's own user columns (auth.SetUserColumn) or its own
 // tables, which no DataHooks hook can do because none sees the profile.
 //
+// Like ProfileHook it runs inside the flow's transaction, so read and write
+// the database through auth.Conn(ctx), or the library's Go API with this
+// ctx, never through a *sql.DB of the app's own: that takes a second pool
+// connection while this one is held, and enough concurrent requests doing it
+// exhaust the pool and deadlock it (docs/concepts/transactions.md, "Hooks
+// run inside the transaction").
+//
 //ds:def id=resolvedhook-c2nv8mkt owner=@khanakia stability=stable
 type ResolvedHook func(ctx context.Context, c *auth.Call, ev ResolvedEvent) error
 
-// OnResolved adds a ResolvedHook; several run in order.
+// OnResolved adds a ResolvedHook; several run in order. The hook runs inside
+// the flow's transaction: it reads through auth.Conn(ctx), never the app's
+// own *sql.DB (see ResolvedHook).
 //
 //ds:def id=onresolved-p7kz4wrq owner=@khanakia stability=stable
 func OnResolved(fn ResolvedHook) Option {

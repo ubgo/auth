@@ -101,7 +101,7 @@ ws_caqrskty6q4wjjioioogfzjp|Acme|usr_ke4yfxv4xvpuqzzjdy5zcfmo
 An operation records effects (issue a session, clear it, redirect) rather than writing headers. The transport applies them after the call, but only once the data they describe is committed: a call inside your `a.Tx` hands its effects to the request when your transaction commits, and never when it rolls back. Without this, a rolled-back sign-up would still set a cookie naming a session that does not exist, replacing the browser's valid one. Messages behave the same way through `a.AfterCommit`.
 
 <!-- ds:block id=core-aftercommit-s8ap3vuj -->
-**Auth.AfterCommit** · [`tx.go:103-112`](../../tx.go#L103-L112)
+**Auth.AfterCommit** · [`tx.go:112-121`](../../tx.go#L112-L121)
 
 ```go
 func (a *Auth) AfterCommit(ctx context.Context, fn func(context.Context)) {
@@ -158,7 +158,7 @@ Check: the 409 for the duplicate workspace carries no `Set-Cookie`, and the sign
 Some writes must land even when the call fails: counting a wrong guess, where the failure is the thing to count. `a.AfterTx` runs a function when the transaction ends either way, with a context that has no transaction, so the function writes on the database handle. The core's one-time codes count attempts this way, and `examples/plugin-hooks` counts sign-in attempts with it.
 
 <!-- ds:block id=core-aftertx-4qx8tmhm -->
-**Auth.AfterTx** · [`tx.go:121-130`](../../tx.go#L121-L130)
+**Auth.AfterTx** · [`tx.go:130-139`](../../tx.go#L130-L139)
 
 ```go
 func (a *Auth) AfterTx(ctx context.Context, fn func(context.Context)) {
@@ -184,6 +184,33 @@ Non-SQL session stores (memory, Redis) join no transaction: a sign-up that rolls
 
 Check: with the default store, `select count(*) from auth_session` after the failed sign-up above is 0.
 
+## Step 6 — Hooks run inside the transaction
+
+A transaction holds one connection from the pool for as long as it is open. Every function of yours that the library calls while it is open gets a `ctx` that carries it, and must use that connection: read and write through [`a.Conn(ctx)`](ds:block?id=core-conn-5kq2wn8x), which returns the open transaction (a `sqlb.DBTX`: `QueryContext` and `ExecContext`, which `*sql.DB` and `*sql.Tx` both have) or the pool when there is none; or build the statement with sqlb and run it with [`a.One`](ds:block?id=core-one-gc295a2p), [`a.Each`](ds:block?id=core-each-h7cmxjbg) or [`a.Exec`](ds:block?id=core-exec-yaek8r9j), which pick the same connection; or call the library's Go API with that `ctx`. A store of the app's that serves both hooks and other code takes the `*auth.Auth` and calls `Conn(ctx)` per query rather than holding an `*sql.DB`. Never reach for an `*sql.DB` of your own there, not even for a read.
+
+Why: such a read asks the pool for a second connection while the first is held. With a pool of N connections, N requests that arrive together each hold one and wait for another, none is ever returned, and every request hangs until its context ends (never, behind a server with no write timeout). A token endpoint called by many apps at once, or a sign-in page after a deploy, is exactly that load. On SQLite the second connection also waits on the writer's lock. And the read sees only committed data, not the rows the same call has just written.
+
+Which functions this covers. A `Mutation` (every `POST`) runs whole inside one transaction, so does everything it calls once the input is decoded: `OperationHook.Before` and `After`, data hooks (which also receive the handle), and every hook a plugin calls on its way. Some flows open their own transaction even when they are served as `GET`. The ones an app most often fills in:
+
+| Hook | Runs inside the transaction |
+| --- | --- |
+| [`auth.OperationHook`](ds:block?id=core-operationhook-e9d2av55) `Before`, `After` | for a `Mutation`; `Finally` runs after it ended |
+| `oauth.ValidateProfile`, `oauth.OnResolved` | on every OAuth flow, the `GET` callback included (the plugin opens one) |
+| `oauthprovider.ClientAccess`, `oauthprovider.AccessRule` | at the token endpoint (every grant, refresh included), continue, consent and introspection |
+| `oauthprovider.ClientPrivileges` | for create, update, rotate and delete |
+| `sso.WithProvisionUser`, `sso.WithResolveUser` | on every SSO sign-in (the plugin opens one) |
+
+The rule is the same for any other function of yours a plugin calls: if it can run during a `Mutation` or inside a flow the plugin wraps in `a.Tx`, it gets the transaction in `ctx`. A function that has no `ctx` from the library (a background job, your own handler outside an operation) uses the pool as usual.
+
+Two more points for code inside a hook:
+
+- A cache that stores what a hook read must not store a read made on an open transaction as if it were committed: the transaction may still roll back. Read through `a.Conn(ctx)`, and cache only reads made with no transaction open.
+- A write that must stay even when the call fails (an audit row for a refusal) goes in `a.AfterTx` (Step 4) or an `OperationHook.Finally`, which run after the transaction ended.
+
+The library has no switch that catches a hook using the wrong handle: the hook's own database calls go straight to `database/sql`, which the core never sees, and Go gives no way to tie a pool acquire to the transaction open on the same request. The check that does catch it is a test: give the app a pool of N connections (`db.SetMaxOpenConns(N)`), send N concurrent requests that run your hooks (token refreshes on a cold cache, say), and fail when they do not all finish within a timeout.
+
+Check: `TestHookConn_PoolOfNDoesNotDeadlock` (integration, every engine) runs three concurrent mutations on a pool of three connections, each reading in its body once all three hold their transaction: through `a.Conn(ctx)` all three answer; through the app's own `*sql.DB` all three hang until their deadline. Your app's version of it runs its real hooks (token refreshes on a cold cache, say) the same way.
+
 ## What can go wrong
 
 - `auth: no database configured; pass auth.WithDB` — `a.Tx` without `WithDB`.
@@ -191,6 +218,7 @@ Check: with the default store, `select count(*) from auth_session` after the fai
 - `database is locked` on SQLite — two writers at once without `_pragma=busy_timeout`; see [Databases](databases.md).
 - A row of yours that is missing after a successful sign-up — it was written with `a.DB()` or a different connection instead of the callback's `tx`, or in a goroutine after the callback returned.
 - A verify mail for a user that does not exist — the mail was sent by your code inside the callback. Use `a.AfterCommit`.
+- Requests that hang under load, then all fail together, with the database pool at its limit — a hook reads through an `*sql.DB` of its own while the library's transaction holds a connection (Step 6). Read through `a.Conn(ctx)`.
 
 ## Next
 

@@ -55,7 +55,13 @@ type ProvisionEvent struct {
 	Created bool
 }
 
-// ProvisionFunc is the WithProvisionUser hook.
+// ProvisionFunc is the WithProvisionUser hook. It runs inside the sign-in's
+// transaction (the plugin opens one on every flow), so read and write the
+// database through auth.Conn(ctx), or the library's Go API with this ctx,
+// never through a *sql.DB of the app's own: that takes a second pool
+// connection while this one is held, and enough concurrent requests doing it
+// exhaust the pool and deadlock it (docs/concepts/transactions.md, "Hooks
+// run inside the transaction").
 type ProvisionFunc func(ctx context.Context, c *auth.Call, ev ProvisionEvent) error
 
 // ResolveAction is a WithResolveUser decision.
@@ -92,9 +98,14 @@ type Decision struct {
 	UpdateProfile bool
 }
 
-// ResolveUserFunc is the WithResolveUser hook. To refuse the sign-in,
-// return an error: an *auth.Error is answered as it is, anything else as
-// ErrUserRejected with the reason logged.
+// ResolveUserFunc is the WithResolveUser hook. To refuse the sign-in, return
+// an error: an *auth.Error is answered as it is, anything else as
+// ErrUserRejected with the reason logged. It runs inside the sign-in's
+// transaction, so read and write the database through auth.Conn(ctx), or the
+// library's Go API with this ctx, never through a *sql.DB of the app's own:
+// that takes a second pool connection while this one is held, and enough
+// concurrent requests doing it exhaust the pool and deadlock it
+// (docs/concepts/transactions.md, "Hooks run inside the transaction").
 type ResolveUserFunc func(ctx context.Context, c *auth.Call, in ResolveInput) (Decision, error)
 
 // Organizations is the organization system the plugin consults. The

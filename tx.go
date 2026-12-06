@@ -94,6 +94,15 @@ func (a *Auth) conn(ctx context.Context) (sqlb.DBTX, error) {
 // transaction when there is one, the database otherwise. A plugin that used
 // DB() directly inside a transaction would write outside it and escape the
 // rollback.
+//
+// It is also what an app's hook must read through: a hook the library calls
+// inside a transaction (an OperationHook of a Mutation, oauth.ValidateProfile,
+// oauthprovider.ClientAccess, ...) that used an *sql.DB of the app's own would
+// take a second pool connection while the transaction holds one, and enough
+// concurrent requests doing so deadlock the pool (docs/concepts/transactions.md,
+// Step 6).
+//
+//ds:def id=core-conn-5kq2wn8x owner=@khanakia stability=stable
 func (a *Auth) Conn(ctx context.Context) (sqlb.DBTX, error) { return a.conn(ctx) }
 
 // AfterCommit runs fn once the transaction in ctx commits, or at once when ctx
