@@ -138,6 +138,8 @@ http://localhost:8081/invitations
 
 Carol signs up with her email, adds the number (`POST /auth/phone/add`), verifies it with the texted code (`POST /auth/phone/verify`), and only then does `GET /auth/organization/invites` list the invitation, with `"kind":"phone","identifier":"+15550100177"`. Check: `TestOrgTeams_TeamsRolesAndInvites` in `examples/org-teams`.
 
+An app with no mail or SMS service (the email plugin under `email.NoMail()`, Google sign-in only) still adds members with their consent through [`organization.InviteInApp()`](ds:block?id=org-inviteinapp-6qw2nd8k): an invite stores the pending invitation and sends nothing, for any kind, so no `BaseURL`, `InviteLink` or deliverer is needed, and a kind whose plugin cannot deliver (username) may be addressed. The invitee sees it in your app: signed in with that address verified, `GET /auth/organization/invites` lists it and `POST /auth/organization/accept` (or `reject-invitation`) answers it, as in Step 4; a resend only renews the expiry. Tell the inviter so ("they will see it when they sign in"), since no message goes out. Without the option every invitation is sent, which under `email.NoMail()` only fails in the background (`auth: delivery failed` in the log). Checks: `TestOrg_InviteInApp`, `TestOrg_InviteInAppWithAMailer` (integration), `TestValidate_InviteInAppAllowsAnyRegisteredKind`.
+
 An app that adds members only from the server (`org.AddMember`) passes `organization.WithoutInvitations()`: the invitation routes are not mounted, and no identifier plugin, `BaseURL` or `InviteLink` is needed.
 
 ## Step 4 — Accept, with a verified address only
@@ -178,7 +180,7 @@ curl -s -b bob.txt localhost:8081/auth/organization/list
 Accepting as someone who is already a member changes nothing: an invitation never promotes or demotes. Invitations expire after [a week](ds:block?id=defaultinvitettl-q2vrh7rg) (`organization.WithInviteTTL` changes it); `auth sweep` deletes expired unaccepted ones through the plugin's `Sweep`, together with the active-organization selections of expired sessions, and accepted ones stay as a record of who invited whom.
 
 <!-- ds:block id=plugin-sweep-3qf5nypp -->
-**Plugin.Sweep** · [`plugin/organization/organization.go:2815-2824`](../../plugin/organization/organization.go#L2815-L2824)
+**Plugin.Sweep** · [`plugin/organization/organization.go:2842-2851`](../../plugin/organization/organization.go#L2842-L2851)
 
 ```go
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
@@ -275,7 +277,7 @@ From Go: `org.SetRole(ctx, organization.SetRoleRequest{…})`, `org.RemoveMember
 `RequireRole` is middleware for the app's routes. It takes a function that finds the organization in the request (a path value, a header, a subdomain) and the least role allowed, and it must sit inside `authhttp.Middleware`. A stranger gets 404, a lower role 403:
 
 <!-- ds:block id=plugin-requirerole-nk7tdwhr -->
-**Plugin.RequireRole** · [`plugin/organization/organization.go:2833-2848`](../../plugin/organization/organization.go#L2833-L2848)
+**Plugin.RequireRole** · [`plugin/organization/organization.go:2860-2875`](../../plugin/organization/organization.go#L2860-L2875)
 
 ```go
 func (p *Plugin) RequireRole(orgID func(r *http.Request) string, role Role) func(http.Handler) http.Handler {
@@ -349,7 +351,7 @@ Everything of yours that belongs to a workspace references `auth_org.id`, the wa
 To bring one organization's membership into a composite user query, join with `UserJoin` and bind with `UserBindings`. The join is LEFT, so a non-member still comes back, with an empty role and a nil `JoinedAt`:
 
 <!-- ds:block id=userjoin-m9umxmfp -->
-**UserJoin** · [`plugin/organization/organization.go:2784-2793`](../../plugin/organization/organization.go#L2784-L2793)
+**UserJoin** · [`plugin/organization/organization.go:2811-2820`](../../plugin/organization/organization.go#L2811-L2820)
 
 ```go
 func UserJoin(orgID string) sqlb.Join {
@@ -366,7 +368,7 @@ func UserJoin(orgID string) sqlb.Join {
 <!-- /ds:block hash=5f6400 -->
 
 <!-- ds:block id=usermembership-2dd9ujgq -->
-**UserMembership** · [`plugin/organization/organization.go:2750-2764`](../../plugin/organization/organization.go#L2750-L2764)
+**UserMembership** · [`plugin/organization/organization.go:2777-2791`](../../plugin/organization/organization.go#L2777-L2791)
 
 ```go
 type UserMembership struct {
@@ -388,7 +390,7 @@ type UserMembership struct {
 <!-- /ds:block hash=7185a9 -->
 
 <!-- ds:block id=userbindings-dcvjmyv7 -->
-**UserBindings** · [`plugin/organization/organization.go:2803-2808`](../../plugin/organization/organization.go#L2803-L2808)
+**UserBindings** · [`plugin/organization/organization.go:2830-2835`](../../plugin/organization/organization.go#L2830-L2835)
 
 ```go
 func UserBindings(dst *UserMembership) []sqlb.Binding {
@@ -1051,6 +1053,7 @@ Check: `TestOrg_ReservedSlugs`, `TestOrg_ReservedSlugsEnsureOwners`, `TestOrg_Sl
 | `organization.WithInviteTTL(d)` | How long an invitation stays acceptable | a week (`organization.DefaultInviteTTL`) |
 | `organization.InviteLink(func() string)` | The page the mail links to; called per mail | `BaseURL` + `/invitations` |
 | `organization.InviteBy(kinds...)` | The identifier kinds an invitation may be addressed to, such as `phone.KindPhone`; the first is used when a request names no kind | email |
+| `organization.InviteInApp()` | Invitations are stored and never sent; the invitee finds them in the app (with no mail or SMS service, or to address a kind that cannot deliver) | off: every invitation is sent |
 | `organization.WithoutInvitations()` | No invitation routes; members are added from Go only (`AddMember`). Requires no identifier plugin | invitations on |
 | `organization.JoinOnSignIn()` | A sign-in accepts every pending invitation addressed to a verified address of the user, as `accept` would (Step 17); the invitation link can then point at any sign-in page | off: an invitation waits for `accept` |
 | `organization.InviteMessage(func(organization.InviteMail) (subject, text string))` | Word the mail yourself from the invitation, the organization, the inviter and the link ("Alice invited you to Acme") | the plugin's wording |
@@ -1344,7 +1347,7 @@ export function slugProblem(slug: string): string | null {
 
 - `auth: plugin dependency not registered: "organization" requires "email"` — the email plugin is missing from `auth.WithPlugins`. Add it, or invite by another kind (`organization.InviteBy`) or not at all (`organization.WithoutInvitations`).
 - `auth: plugin "organization": organization: invitations are addressed by "phone", which no plugin registers` — `InviteBy` names a kind whose identifier plugin is not in `auth.WithPlugins`.
-- `auth: plugin "organization": organization: invitations are addressed by "username", whose plugin cannot deliver messages: auth: the identifier kind's plugin cannot deliver messages` — `InviteBy` names a kind nobody can send an invitation to; address invitations by email or phone instead.
+- `auth: plugin "organization": organization: invitations are addressed by "username", whose plugin cannot deliver messages: auth: the identifier kind's plugin cannot deliver messages` — `InviteBy` names a kind nobody can send an invitation to; address invitations by email or phone instead, or make them in-app only (`organization.InviteInApp()`).
 - `auth: plugin "organization": organization: invitation links need auth.WithBaseURL or organization.InviteLink` — no page for the mail to link to.
 - `400 organization.bad_slug` ("Use lowercase letters, digits and dashes.") — the slug does not match the pattern above.
 - `409 organization.slug_taken` ("This address is already in use.") — another organization has the slug.

@@ -248,6 +248,7 @@ var areas = []area{
 			{Feature: "Create an organization", Package: "plugin/organization", Guide: "plugins/organization.md|Step 2", Example: "organizations", Uses: `organization\.New`},
 			{Feature: "Invite by email, accept with a verified address only", Package: "plugin/organization", Guide: "plugins/organization.md|Step 3", Example: "organizations", Uses: `/auth/organization/invite`},
 			{Feature: "Invite by phone or another identifier kind (`InviteBy`)", Package: "plugin/organization", Guide: "plugins/organization.md|Inviting by phone", Example: "org-teams", Uses: `organization\.InviteBy`},
+			{Feature: "Invitations with no mail service: stored, never sent, accepted in the app (`InviteInApp`)", Package: "plugin/organization", Guide: "plugins/organization.md|Inviting by phone"},
 			{Feature: "Organization roles", Package: "plugin/organization", Guide: "plugins/organization.md|Step 5", Example: "organizations", Uses: `organization\.RoleMember|organization\.RoleAdmin`},
 			{Feature: "Require a role on your own routes", Package: "plugin/organization", Guide: "plugins/organization.md|Step 6", Example: "organizations", Uses: `\.RequireRole\(`},
 			{Feature: "Your own workspace data beside the organization", Package: "plugin/organization", Guide: "plugins/organization.md|Step 7", Example: "org-workspace", Uses: `AfterCreateOrg`},

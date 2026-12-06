@@ -24,3 +24,17 @@ func TestValidate_InviteKindMustDeliver(t *testing.T) {
 		t.Fatalf("invite by phone beside username: %v", err)
 	}
 }
+
+// TestValidate_InviteInAppAllowsAnyRegisteredKind: under InviteInApp a kind
+// whose plugin cannot deliver (username) is accepted, and no base URL or
+// InviteLink is needed, since nothing is sent; a kind no plugin registers
+// is still refused.
+func TestValidate_InviteInAppAllowsAnyRegisteredKind(t *testing.T) {
+	ph := func() auth.Plugin { return phone.New(phone.WithSMS(nopSMS{})) }
+	if _, err := auth.New(auth.WithPlugins(signInStub{}, ph(), username.New(), New(InviteBy(username.KindUsername), InviteInApp()))); err != nil {
+		t.Fatalf("in-app invitations by username: %v", err)
+	}
+	if _, err := auth.New(auth.WithPlugins(signInStub{}, ph(), New(InviteBy(username.KindUsername), InviteInApp()))); err == nil || errors.Is(err, auth.ErrNoDeliverer) {
+		t.Fatalf("a kind no plugin registers: %v, want the not-registered refusal", err)
+	}
+}
