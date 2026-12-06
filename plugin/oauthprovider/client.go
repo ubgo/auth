@@ -789,6 +789,9 @@ func (p *Plugin) doRegister(ctx context.Context, c *auth.Call, in ClientMetadata
 		if !ok {
 			return Registration{}, ErrInvalidToken
 		}
+		if err := p.applyRegistrationPolicy(ctx, c, &in); err != nil {
+			return Registration{}, err
+		}
 		spec, err := p.registrationSpec(in)
 		if err != nil {
 			return Registration{}, err
@@ -799,20 +802,37 @@ func (p *Plugin) doRegister(ctx context.Context, c *auth.Call, in ClientMetadata
 		}
 		return p.insertClient(ctx, spec)
 	}
-	if !p.allowDCR {
+	if !p.allowDCR || (c.User == nil && !p.anonDCR) {
 		return Registration{}, ErrRegistrationClosed
+	}
+	if err := p.applyRegistrationPolicy(ctx, c, &in); err != nil {
+		return Registration{}, err
 	}
 	spec, err := p.registrationSpec(in)
 	if err != nil {
 		return Registration{}, err
 	}
 	if c.User == nil {
-		if !p.anonDCR {
-			return Registration{}, ErrRegistrationClosed
-		}
 		return p.insertClient(ctx, spec)
 	}
 	return p.createOwned(ctx, c, spec)
+}
+
+// applyRegistrationPolicy runs RegistrationPolicy on a registration that
+// was let in; a policy cannot grant the client_credentials ceiling, which
+// only createOwned turns into a privilege.
+func (p *Plugin) applyRegistrationPolicy(ctx context.Context, c *auth.Call, in *ClientMetadata) error {
+	if p.registrationPolicy == nil {
+		return nil
+	}
+	ceiling := slices.Clone(in.CredentialsScopes)
+	if err := p.registrationPolicy(ctx, c, in); err != nil {
+		return err
+	}
+	if !slices.Equal(ceiling, in.CredentialsScopes) {
+		return ErrInvalidClientMetadata
+	}
+	return nil
 }
 
 // registrationSpec applies the server-owned registration policy (required

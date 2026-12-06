@@ -124,6 +124,8 @@ Options go to `oauthprovider.New`; the CIMD options go to `ClientIDMetadataDocum
 | `AccessRule(fn)` | off | Who may get a token for which resources and scopes through which client, asked with the whole request before every code and every token (refresh included) and at every token check |
 | `TokenResponseFields(fn)` | none | Extra members in the token response; an error fails the issuance |
 | `Claims(fn)`, `AccessTokenClaims(fn)` | none | The app's claims in ID tokens, userinfo and JWT access tokens |
+| `AccessTokenEmail()` | off | The user's primary address as `email` and `email_verified: true` in JWT access tokens and introspection, only while it is verified |
+| `RegistrationPolicy(fn)` | none | Check or rewrite each dynamic registration that was let in, before the provider's own rules |
 | [`ScopeClaims(map)`](ds:block?id=oauthprovider-scopeclaims-ukr5yn84) | OpenID Connect Core 5.4 | Which scope releases which built-in claim; nil is the default, an empty map releases none by scope |
 | `ValidateRedirectURI(fn)`, `ValidatePostLogoutRedirectURI(fn)` | exact match | Widen or narrow the redirect match at authorize and end-session; an accepted URI must still be absolute with no fragment or credentials |
 | [`OnTokenEvent(fn)`](ds:block?id=oauthprovider-ontokenevent-kzgnhsu3) | none | Every issuance after its commit and every revocation with its reason; never sees a token |

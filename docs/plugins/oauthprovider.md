@@ -714,6 +714,12 @@ func (a *app) deny(ctx context.Context, address, resource string) (int64, error)
 
 Check: `TestAccessRule_EachPersonReachesOnlyTheirServers` (Alice's docs token is refused at billing, and asking for billing, or for both, ends on the no-access page; Bob's one token reaches both), `TestAccessRule_DenyOneServerLeavesTheOther` and `TestAccessRule_RefusalsNameTheClientTheResourceAndThePerson` in the example.
 
+### Check what registers itself, and tell the server who it is
+
+Two options for the same setup. [`RegistrationPolicy(fn)`](ds:block?id=oauthprovider-registrationpolicy-6vk3qw9n) sees every dynamic registration that was let in (anonymous ones with no `c.User`), before the provider's own registration rules, and may refuse it with an `*auth.Error` (`ErrInvalidClientMetadata`, `ErrInvalidRedirectURI`) or rewrite `*ClientMetadata`: refuse a name that imitates one of your own apps, allow only the connector hosts you know, force a public client with PKCE, drop a home page you do not want shown. What it leaves is checked as every registration is, it cannot give the client a `client_credentials` ceiling, and it does not run for your own `CreateClient` or for client ID metadata documents (those have `CIMDPolicy`).
+
+[`AccessTokenEmail()`](ds:block?id=oauthprovider-accesstokenemail-2hx7nm4c) puts the user's primary address into JWT access tokens and introspection answers as `email` with `email_verified: true`, only while that address is verified, so an MCP server that decides by address reads it from the token it already verifies and never trusts an address someone typed at sign-up. Off by default: every resource the token is sent to reads it.
+
 ## Try it
 
 Run the example and the transcript above is what you get, one step at a time:
