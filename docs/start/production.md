@@ -332,7 +332,7 @@ A message lost to a provider outage or a deploy that killed the process is only 
 `auth.WithLogger(*slog.Logger)` sets where the core logs: a failed delivery (`auth: delivery failed`, with the kind and the purpose), a failed outbox write, and the start-up and first-request warnings. The `auth operation failed` line for an internal error, with the operation id and the error, is written by the transport, so give `authhttp.Logger(l)` the same logger (the gin, echo and fiber adapters take the same `authhttp` options); both default to `slog.Default()`. Internal errors never reach a response (`500 auth.internal` carries no detail), and secrets are redacted in every format: a token, a password or a code prints as `[redacted]` even in a logged request struct.
 
 <!-- ds:block id=opt-withlogger-pbykcub2 -->
-**WithLogger** · [`auth.go:588-595`](../../auth.go#L588-L595)
+**WithLogger** · [`auth.go:590-597`](../../auth.go#L590-L597)
 
 ```go
 func WithLogger(l *slog.Logger) Option {

@@ -183,17 +183,34 @@ func WithRateExempt(fn RateExemptFunc) Option {
 //ds:def id=core-ipv6prefixbits-5hz8nqkv owner=@khanakia stability=stable
 const IPv6PrefixBits = 128
 
+// DefaultIPv6Prefix is the block ByIP rules count an IPv6 address by when
+// WithIPv6Prefix is not given: a /64, the allocation a home line or a phone
+// receives, so one subscriber is one counter. A whole-address default let
+// one client spread its calls over the 2^64 addresses it owns and never
+// reach a ByIP limit. WithIPv6Prefix(IPv6PrefixBits) counts each address
+// again.
+//
+//ds:def id=core-defaultipv6prefix-7mw3kq9t owner=@khanakia stability=stable
+const DefaultIPv6Prefix = 64
+
 // WithIPv6Prefix makes ByIP rules count an IPv6 address by its first bits,
-// typically 64, so one subscriber's allocation is one counter. IPv4 addresses
-// are unaffected. The default counts whole addresses; New refuses a value
-// outside 1..IPv6PrefixBits.
+// so one subscriber's allocation is one counter. IPv4 addresses are
+// unaffected. Without the option a /64 is one counter (DefaultIPv6Prefix);
+// WithIPv6Prefix(IPv6PrefixBits) (or 0, its meaning before the default
+// changed) counts each whole address, for an app whose clients share a /64
+// as separate people (a carrier-grade translator, a hosting network) and
+// that accepts what a /64 rotation then escapes. A shorter prefix, such as
+// 56 or 48, counts a whole site as one client. New refuses a value outside
+// 0..IPv6PrefixBits.
 //
 // Addresses are canonicalized before counting in every case ("::1" and
 // "0:0:0:0:0:0:0:1" are one counter), and a value that is not an address is
 // counted as given.
 //
 //ds:def id=opt-withipv6prefix-8cfh3b2a owner=@khanakia stability=stable
-func WithIPv6Prefix(bits int) Option { return func(s *settings) { s.ipv6Prefix = bits } }
+func WithIPv6Prefix(bits int) Option {
+	return func(s *settings) { s.ipv6Prefix, s.ipv6PrefixSet = bits, true }
+}
 
 type limiter struct {
 	a     *Auth
@@ -201,7 +218,8 @@ type limiter struct {
 	rules map[EndpointID][]RateRule
 	// global is the WithRateLimit rule, applied to every operation, or nil.
 	global *RateRule
-	// ipv6Prefix groups IPv6 addresses; 0 means the whole address.
+	// ipv6Prefix groups IPv6 addresses; 0 and IPv6PrefixBits mean the
+	// whole address.
 	ipv6Prefix int
 	// exempt is the WithRateExempt function, or nil.
 	exempt RateExemptFunc
@@ -249,7 +267,7 @@ func (a *Auth) checkRule(owner string, r RateRule) error {
 func newLimiter(a *Auth, store RateStore, appRules []RateRule, global *RateRule, ipv6Prefix int, challenger RateChallenger) (*limiter, error) {
 	l := &limiter{a: a, store: store, rules: map[EndpointID][]RateRule{}, ipv6Prefix: ipv6Prefix}
 	if ipv6Prefix < 0 || ipv6Prefix > IPv6PrefixBits {
-		return nil, fmt.Errorf("%w: auth.WithIPv6Prefix: IPv6 prefix %d is not in 1..%d", ErrBadOperation, ipv6Prefix, IPv6PrefixBits)
+		return nil, fmt.Errorf("%w: auth.WithIPv6Prefix: IPv6 prefix %d is not in 0..%d", ErrBadOperation, ipv6Prefix, IPv6PrefixBits)
 	}
 	n := 0
 	for _, p := range a.plugins {
@@ -363,8 +381,8 @@ func (l *limiter) checkFunc(ctx context.Context, c *Call) error {
 	return nil
 }
 
-// ipKey canonicalizes an address and, for IPv6 under WithIPv6Prefix, reduces
-// it to its prefix. A value that does not parse is returned as it came.
+// ipKey canonicalizes an address and reduces an IPv6 one to its prefix
+// (DefaultIPv6Prefix unless WithIPv6Prefix says otherwise). A value that does not parse is returned as it came.
 func (l *limiter) ipKey(value string) string {
 	addr, err := netip.ParseAddr(value)
 	if err != nil {

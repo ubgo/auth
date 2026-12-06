@@ -95,7 +95,7 @@ Check: five wrong passwords for one account answer `auth.rate_limited` on the si
 A refused call is `auth.rate_limited` (429). The error carries the rule's window, an upper bound on the wait because a fixed window may reopen sooner; `auth.RetryAfter` reads it, and `authhttp` sets `Retry-After` in whole seconds on the response. A plugin with a limit of its own (an API key's quota) answers the same error with `auth.RateLimitedFor(retry)`, so clients meet one code.
 
 <!-- ds:block id=core-retryafter-c4y8e9t7 -->
-**RetryAfter** · [`ratelimit.go:456-462`](../../ratelimit.go#L456-L462)
+**RetryAfter** · [`ratelimit.go:474-480`](../../ratelimit.go#L474-L480)
 
 ```go
 func RetryAfter(err error) (time.Duration, bool) {
@@ -135,7 +135,7 @@ type RateStore interface {
 <!-- /ds:block hash=c0e5e5 -->
 
 <!-- ds:block id=core-newmemoryratestore-zegx546n -->
-**NewMemoryRateStore** · [`ratelimit.go:488-490`](../../ratelimit.go#L488-L490)
+**NewMemoryRateStore** · [`ratelimit.go:506-508`](../../ratelimit.go#L506-L508)
 
 ```go
 func NewMemoryRateStore(now func() time.Time) RateStore {
@@ -250,15 +250,17 @@ func WithRateExempt(fn RateExemptFunc) Option {
 ```
 <!-- /ds:block hash=d95004 -->
 
-Addresses are canonicalized before counting (`::1` and `0:0:0:0:0:0:0:1` are one counter, an IPv4-mapped address is its IPv4 address), and `auth.WithIPv6Prefix(64)` counts an IPv6 allocation as one client, so an attacker rotating through the 2^64 addresses of a /64 hits one counter.
+Addresses are canonicalized before counting (`::1` and `0:0:0:0:0:0:0:1` are one counter, an IPv4-mapped address is its IPv4 address), and an IPv6 address is counted by its /64 ([`DefaultIPv6Prefix`](ds:block?id=core-defaultipv6prefix-7mw3kq9t)), the allocation one home line or phone receives, so an attacker rotating through the 2^64 addresses it owns hits one counter. `auth.WithIPv6Prefix(bits)` changes the block: a shorter prefix such as 56 or 48 counts a whole site as one client, and `auth.WithIPv6Prefix(128)` (or 0) counts every address on its own, which was the default before the change and is only right when separate people share a /64 (a carrier-grade translator, a hosting network) and a rotating client may escape the limit.
 
 <!-- ds:block id=opt-withipv6prefix-8cfh3b2a -->
-**WithIPv6Prefix** · [`ratelimit.go:196`](../../ratelimit.go#L196-L196)
+**WithIPv6Prefix** · [`ratelimit.go:211-213`](../../ratelimit.go#L211-L213)
 
 ```go
-func WithIPv6Prefix(bits int) Option { return func(s *settings) { s.ipv6Prefix = bits } }
+func WithIPv6Prefix(bits int) Option {
+	return func(s *settings) { s.ipv6Prefix, s.ipv6PrefixSet = bits, true }
+}
 ```
-<!-- /ds:block hash=1981b7 -->
+<!-- /ds:block hash=f56026 -->
 
 Check: `auth.New` refuses a rule for an unknown operation (`auth: hook names an operation that is not registered: plugin "x" limits "y.op"`, or `WithRateRules limits "y.op"`) and a rule with no limit, no window or an unknown key (`auth: operation description is not valid: rate rule for "y.op" is not valid`). With `WithRateLimit(2, time.Minute)`, the third `GET /auth/session` from one address in a minute answers `429` with `Retry-After: 60`.
 
@@ -339,7 +341,8 @@ func TestRateActions_ChallengeAsksForACaptchaOnlyOverTheLimit(t *testing.T) {
 - `auth: no database configured; pass auth.WithDB: WithDBRateStore needs WithDB` — the database store has nowhere to count.
 - A `ByIP` rule that never fires from Go — Go calls have no address; only HTTP requests are counted by address.
 - Every client limited at once — the app sits behind a proxy and the library sees the proxy's address. `authhttp` reads `RemoteAddr`; terminate the proxy so that the real address reaches it, or put the limit at the proxy.
-- One client escapes a `ByIP` rule by changing IPv6 addresses — it owns a /64; pass `auth.WithIPv6Prefix(64)`.
+- One client escapes a `ByIP` rule by changing IPv6 addresses — it owns more than a /64 (a site's /56 or /48); pass `auth.WithIPv6Prefix(56)` or `48`. A /64 is one client by default.
+- Separate people behind one IPv6 /64 hit each other's `ByIP` limit — the /64 default counts them as one client; pass `auth.WithIPv6Prefix(128)` to count each address, knowing a client that rotates through its /64 then escapes the limit.
 - `428 auth.challenge_required` — a `RateChallenge` rule is over its limit and the call carried no proof; send the captcha token (or the proof of work) and call again. `auth.New` fails with a challenge rule and no challenger: register `plugin/captcha` or `plugin/pow`, or pass `auth.WithRateChallenger`.
 - `auth: operation description is not valid: two rate challengers: plugin "captcha" and plugin "pow"; keep one` — both challengers are registered; a client could not tell which proof to send.
 - A `RateLog` rule that never refuses — by design; change the action to `auth.RateBlock` when the log shows the limit is right.
