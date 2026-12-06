@@ -244,7 +244,9 @@ func plugins() ([]auth.Plugin, error) {
 		audit.New(),
 		apikey.New(apikey.Scopes(apiScope)),
 		jw,
-		oauthprovider.New(jw, oauthprovider.Issuer(baseURL), oauthprovider.LoginPage("/login"), oauthprovider.ConsentPage("/consent")),
+		// AllowSignerRoutes: the reference lists the jwt plugin's own
+		// routes too, so the signer keeps them.
+		oauthprovider.New(jw, oauthprovider.Issuer(baseURL), oauthprovider.LoginPage("/login"), oauthprovider.ConsentPage("/consent"), oauthprovider.AllowSignerRoutes()),
 		terms.New(terms.Current(termsVersion)),
 		anonymous.New(),
 		handoff.New(),

@@ -823,7 +823,7 @@ func TestOAuthProvider_ClientManagementRefusals(t *testing.T) {
 func newOPEnvWith(t *testing.T, e *env, authOpts []auth.Option, opts ...oauthprovider.Option) opEnv {
 	t.Helper()
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
-	return newOPEnvJWT(t, e, jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL)), authOpts, opts...)
+	return newOPEnvJWT(t, e, jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly()), authOpts, opts...)
 }
 
 // newOPEnvJWT is newOPEnvWith with the caller's jwt plugin.
@@ -1411,7 +1411,7 @@ func TestOAuthProvider_SignerOutage(t *testing.T) {
 		_, key, _ := ed25519.GenerateKey(rand.Reader)
 		down := &atomic.Bool{}
 		down.Store(true)
-		jw := jwt.New(jwt.WithSigner(flakySigner{key: key, down: down}), jwt.Issuer(testBaseURL))
+		jw := jwt.New(jwt.WithSigner(flakySigner{key: key, down: down}), jwt.Issuer(testBaseURL), jwt.SignOnly())
 		op := oauthprovider.New(jw, oauthprovider.Issuer(testBaseURL), oauthprovider.LoginPage("/login"))
 		if _, err := auth.New(e.withDB(), auth.WithBaseURL(testBaseURL), auth.WithPlugins(e.emailPlugin(), e.passwordPlugin(), jw, op)); !errors.Is(err, errSignerDown) {
 			t.Fatalf("start with the signer down: %v", err)
@@ -1429,7 +1429,7 @@ func TestOAuthProvider_SignerOutage(t *testing.T) {
 		t.Cleanup(rp.Close)
 		logs := &syncBuffer{}
 		keyless := &atomic.Bool{}
-		jw := jwt.New(jwt.WithSigner(flakySigner{key: key, down: down, keyless: keyless}), jwt.Issuer(testBaseURL))
+		jw := jwt.New(jwt.WithSigner(flakySigner{key: key, down: down, keyless: keyless}), jwt.Issuer(testBaseURL), jwt.SignOnly())
 		o := newOPEnvJWT(t, e, jw, []auth.Option{auth.WithLogger(slog.New(slog.NewTextHandler(logs, nil)))},
 			oauthprovider.Scopes("openid", "profile", "email", "offline_access", "api:read"), oauthprovider.ProtectedResource(api, "api:read"), oauthprovider.EnforcePerClientResources(false),
 			oauthprovider.BackchannelHTTPClient(rp.Client()))
@@ -1703,7 +1703,7 @@ func TestOAuthProvider_AtHashES256(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL))
+		jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly())
 		o := newOPEnvJWT(t, e, jw, []auth.Option{auth.WithSecret([]byte(strings.Repeat("s", auth.MinSecretSize)))})
 		reg := o.client(t, oauthprovider.ClientSpec{SkipConsent: true})
 		tok := must[oauthprovider.TokenResponse](t)(o.op.Token(anon(o.a), exchange(reg, o.code(t, authzReq(reg.ClientID)), opVerifier)))
@@ -1726,7 +1726,7 @@ func TestOAuthProvider_TrustedClientRemoved(t *testing.T) {
 		tok := must[oauthprovider.TokenResponse](t)(o.op.Token(anon(o.a), oauthprovider.TokenRequest{GrantType: "authorization_code", Code: o.code(t, authzReq(id)), RedirectURI: opRedirect, CodeVerifier: opVerifier, ClientID: id, ClientAuthMethod: oauthprovider.AuthMethodNone}))
 		// The next deploy, on the same database, without the client.
 		_, key, _ := ed25519.GenerateKey(rand.Reader)
-		jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL))
+		jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly())
 		op := oauthprovider.New(jw, oauthprovider.Issuer(testBaseURL), oauthprovider.LoginPage("/login"))
 		a := e.newAuth(t, nil, e.emailPlugin(), e.passwordPlugin(), jw, op)
 		if _, err := op.VerifyAccessToken(context.Background(), tok.AccessToken); !errors.Is(err, oauthprovider.ErrInvalidToken) {

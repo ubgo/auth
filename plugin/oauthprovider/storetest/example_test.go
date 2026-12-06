@@ -37,7 +37,7 @@ func newProvider(jw *jwt.Plugin, store oauthprovider.Store) *oauthprovider.Plugi
 // The wiring compiles and starts with no option error.
 func ExampleNewMemoryStore() {
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
-	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer("https://app.example.com"))
+	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer("https://app.example.com"), jwt.SignOnly())
 	op := newProvider(jw, storetest.NewMemoryStore())
 	fmt.Println(op.OptionErr() == nil)
 	// Output: true

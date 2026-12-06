@@ -233,7 +233,7 @@ func newProvider(jw *jwt.Plugin, cimd ...oauthprovider.CIMDOption) *oauthprovide
 //
 //ds:def id=newauth-oauthprovider-example
 func newAuth(db *sql.DB, m email.Mailer, key ed25519.PrivateKey, secret []byte, cimd ...oauthprovider.CIMDOption) (*auth.Auth, *oauthprovider.Plugin, error) {
-	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(baseURL))
+	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(baseURL), jwt.SignOnly())
 	op := newProvider(jw, cimd...)
 	a, err := auth.New(
 		auth.WithDB(db, sqlb.SQLiteDialect{}),

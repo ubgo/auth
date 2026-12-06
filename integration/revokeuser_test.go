@@ -124,7 +124,7 @@ func newRevokeWorld(t *testing.T, e *env) *revokeWorld {
 	rp := newLogoutReceiver(t)
 	// newOPEnv, keeping the email plugin, which signUpOther verifies with.
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
-	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL))
+	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly())
 	op := oauthprovider.New(jw, oauthprovider.Issuer(testBaseURL), oauthprovider.LoginPage("/login"), oauthprovider.ConsentPage("/consent"), oauthprovider.BackchannelHTTPClient(rp.srv.Client()))
 	em, pw := e.emailPlugin(), e.passwordPlugin()
 	a := e.newAuth(t, nil, em, pw, jw, op)

@@ -91,7 +91,7 @@ func TestOAuthProvider_FailedExchangeRevokesARacingRedemption(t *testing.T) {
 			return nil
 		}}
 		_, key, _ := ed25519.GenerateKey(rand.Reader)
-		jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL))
+		jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly())
 		op = oauthprovider.New(jw, oauthprovider.Issuer(testBaseURL), oauthprovider.LoginPage("/login"), oauthprovider.ConsentPage("/consent"))
 		em, pw := e.emailPlugin(), e.passwordPlugin()
 		a := e.newAuth(t, []auth.Option{auth.WithSecret([]byte(strings.Repeat("s", auth.MinSecretSize))), auth.WithOperationHooks(hook)}, em, pw, jw, op)

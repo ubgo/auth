@@ -151,7 +151,7 @@ func newWorld(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
-	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(loginURL))
+	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(loginURL), jwt.SignOnly())
 	w.op = oauthprovider.New(jw,
 		oauthprovider.Issuer(loginURL),
 		oauthprovider.LoginPage(social.DefaultLoginPath),

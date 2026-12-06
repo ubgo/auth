@@ -38,7 +38,7 @@ func (s stubProvider) Exchange(context.Context, *http.Client, string, string, st
 func TestOAuthOnly_ProviderWithoutEmailPlugin(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		_, key, _ := ed25519.GenerateKey(rand.Reader)
-		jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL))
+		jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly())
 		lists := map[string]oauthprovider.AllowList{"wiki": {Domains: []string{"corp.example"}}}
 		op := oauthprovider.New(jw, oauthprovider.Issuer(testBaseURL), oauthprovider.LoginPage("/login"),
 			oauthprovider.ClientAccess(oauthprovider.AllowListAccess(func(_ context.Context, c oauthprovider.Client) (oauthprovider.AllowList, bool) {
