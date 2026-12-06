@@ -575,6 +575,7 @@ var edgeRegistry = map[string]any{
 	"organization.InviteLimit":                       organization.InviteLimit,
 	"organization.InviteLink":                        organization.InviteLink,
 	"organization.InviteMessage":                     organization.InviteMessage,
+	"organization.InviteInApp":                       organization.InviteInApp,
 	"organization.JoinOnSignIn":                      organization.JoinOnSignIn,
 	"organization.MaxMembers":                        organization.MaxMembers,
 	"organization.MaxOwned":                          organization.MaxOwned,
