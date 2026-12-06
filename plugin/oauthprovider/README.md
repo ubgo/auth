@@ -107,6 +107,8 @@ Every option with its default and what 0 means, where 0 is refused, and what is 
 | `NoAccessPage(url)` | none | Where a user `ClientAccess` refuses is sent, with the signed query; without it the refusal is a 403 (`oauthprovider.no_access`) |
 | `ValidateRedirectURI(fn)` | exact match | Replaces the redirect decision (gets the URI, the registered ones and the exact-match result); relaxes RFC 9700, so accept only hosts you control |
 | `AccessTokenClaims(fn)` | none | Extra claims in JWT access tokens; provider claims cannot be replaced |
+| `AccessTokenEmail()` | off | The user's primary address as `email` with `email_verified: true` in JWT access tokens and introspection, only while that address is verified; for a resource server that decides by address |
+| `RegistrationPolicy(fn)` | none | Runs on each dynamic registration that was let in (`c.User` nil when anonymous), before the provider's own registration rules: refuse with an `*auth.Error` or rewrite the `*ClientMetadata`; the result is still checked, cannot carry a `client_credentials` ceiling, and the hook does not run for `CreateClient` or CIMD clients |
 | `AdvertisedScopes(...)`, `AdvertisedClaims(...)` | every scope, the built-in claims | What discovery lists |
 | `GenerateClientID(fn)`, `GenerateClientSecret(fn)` | random | At least 22 characters; a client id may never be an https URL |
 | `PairwiseSecret(s)` | none | Pairwise subjects for clients registered with `subject_type: pairwise` (at least 32 characters) |
