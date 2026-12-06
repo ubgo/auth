@@ -29,6 +29,15 @@ type AccessUser struct {
 // code is issued and at every token grant for a user (the code exchange, a
 // refresh, an extension grant), so revoking access stops the next refresh
 // too, not only the next sign-in. A refusal issues no code and no token.
+//
+// At the token endpoint, and at continue and consent, it runs inside the
+// request's transaction (every Mutation does), so read and write the
+// database through auth.Conn(ctx), or the library's Go API with this ctx,
+// never through a *sql.DB of the app's own: that takes a second pool
+// connection while this one is held, and enough concurrent requests doing it
+// exhaust the pool and deadlock it (docs/concepts/transactions.md, "Hooks
+// run inside the transaction"). A rule that caches what it reads must not
+// cache a read made on the transaction as if it were committed.
 type ClientAccessFunc func(ctx context.Context, client Client, user AccessUser) error
 
 // ErrNoAccess is a signed-in user that ClientAccess refuses for the client.
@@ -37,8 +46,9 @@ type ClientAccessFunc func(ctx context.Context, client Client, user AccessUser) 
 // names neither the rule nor the user, so it tells nobody who is allowed.
 var ErrNoAccess = auth.NewError("oauthprovider.no_access", http.StatusForbidden, "This account has no access to this app.")
 
-// ClientAccess installs the per-client access rule; see ClientAccessFunc.
-// A nil fn is a configuration error reported by auth.New.
+// ClientAccess installs the per-client access rule; see ClientAccessFunc,
+// including why it reads through auth.Conn(ctx) and never the app's own
+// *sql.DB. A nil fn is a configuration error reported by auth.New.
 func ClientAccess(fn ClientAccessFunc) Option {
 	return func(p *Plugin) {
 		if p.optErrs.RefuseNil("oauthprovider.ClientAccess", fn) {
