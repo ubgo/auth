@@ -21,6 +21,9 @@ import {
   type PopupMessageEvent,
   type PopupWindow,
 } from "../src/index.ts";
+// The library's shared return-path vectors: auth.IsSameSitePath and
+// oidcclient run the same file, so the three checks cannot drift.
+import returnPathVectors from "../../../testdata/return-paths.json" with { type: "json" };
 
 // Node's process, declared here so the package needs no @types/node.
 declare const process: { exitCode?: number };
@@ -486,24 +489,13 @@ for (const [input, want] of [
 ] as const) {
   expect(`safeReturnPath keeps the same-site path ${input}`, safeReturnPath(input) === want, safeReturnPath(input));
 }
-for (const input of [
-  undefined,
-  null,
-  42,
-  "",
-  "dashboard",
-  "//evil.example/x",
-  "/\\evil.example",
-  "\\\\evil.example",
-  "/a\\b",
-  "https://evil.example/",
-  "javascript:alert(1)",
-  "/\t/evil.example",
-  "/\n/evil.example",
-  "/x\u007f",
-]) {
+for (const input of returnPathVectors.accept) {
+  expect(`safeReturnPath keeps the vector ${JSON.stringify(input)}`, safeReturnPath(input, "/fallback") !== "/fallback", safeReturnPath(input, "/fallback"));
+}
+for (const input of [undefined, null, 42, "/\ud800", "/" + "a".repeat(4096), ...returnPathVectors.refuse]) {
   expect(`safeReturnPath falls back for ${JSON.stringify(input)}`, safeReturnPath(input) === DEFAULT_RETURN_PATH && safeReturnPath(input, "/home") === "/home", safeReturnPath(input));
 }
+expect("safeReturnPath keeps a 4096-byte path", safeReturnPath("/" + "a".repeat(4095)) !== DEFAULT_RETURN_PATH, "fell back");
 // ORGANIZATION_SLUG_PATTERN: the organization plugin's slug rule.
 for (const [slug, ok] of [
   ["acme", true],

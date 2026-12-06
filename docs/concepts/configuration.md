@@ -114,7 +114,7 @@ Check: `auth.New` returns no error, and `a.Config().BaseURL` is what you passed.
 | `auth.WithoutServerCallRateLimits()` | Direct Go calls (`TransportGo`) skip `ByIdentifier` rules too, so no Go call is counted at all. Calls through `authhttp` and every adapter are still counted. `auth.New` logs [a warning](ds:block?id=core-warnservercalllimitsoff-4nd8qw2k) at every start while it is on, because an app route that forwards a password to a Go call is then an unlimited guess channel. | Go calls are counted per account | every Go call site is a trusted job (an import, a seed, a back-office tool) |
 | [`auth.WithFetchMetadata()`](security.md#refuse-cross-site-sign-ins-withfetchmetadata) | A mutation whose request says `Sec-Fetch-Site: cross-site` and whose `Origin` is not trusted is refused with `auth.origin_not_trusted` even without a cookie, so a form on another site cannot sign a victim into an attacker's account (login CSRF). Browsers send the header and no script can change it; a client that sends none is unaffected. The transport fills `Client.FetchSite`. | the header is not read | your front end is a browser and every cross-site caller you allow is a trusted origin |
 | `auth.WithoutCSRFCheck()` | Turns the origin check off: a cookie-authenticated mutation from any origin is accepted, and `WithFetchMetadata`'s cross-site refusal with it. It opens cross-site request forgery: any page the user visits can post to the auth routes with their cookie (sign them out, revoke sessions, unlink a provider, create an API key). `auth.New` logs [a warning](ds:block?id=core-warncsrfcheckoff-8vq3nk2w) at every start while it is on. The plugins' and `authui`'s own sign-in origin checks stay. | the check is on | never in production unless the app runs its own CSRF defence in front (a proxy that checks `Origin`, a synchronizer token); prefer `WithTrustedOrigins`, `WithTrustedOriginFunc` or bearer mode |
-| `auth.WithoutOriginCheck()` | Turns return-URL validation off: `TrustsReturnURL` accepts any non-empty target without a line break or backslash (a Location-header guard, not a destination rule), so every `returnTo`, `errorTo`, `callbackURL` and `redirectTo` is taken as given. It opens an open redirect and, worse, token-bearing links to any host: a password-reset `redirectTo` or a magic-link callback on the attacker's site gets the victim's live token, which is account takeover on one click. `auth.New` logs [a warning](ds:block?id=core-warnorigincheckoff-3kd8wq5n) at every start while it is on. The CSRF origin check is untouched. | the check is on | never in production; every legitimate target is reachable with `WithTrustedOrigins` (including `myapp://` and `https://*.example.com`), `WithTrustedOriginFunc` or `WithLoopbackReturn` |
+| `auth.WithoutOriginCheck()` | Turns return-URL validation off: `TrustsReturnURL` accepts any non-empty target of at most [`auth.MaxReturnURLLength`](ds:block?id=core-maxreturnurllength-4hx8wd2p) bytes with no control character, whitespace, invisible format character, backslash or slash look-alike (a Location-header guard, not a destination rule), so every `returnTo`, `errorTo`, `callbackURL` and `redirectTo` is taken as given. It opens an open redirect and, worse, token-bearing links to any host: a password-reset `redirectTo` or a magic-link callback on the attacker's site gets the victim's live token, which is account takeover on one click. `auth.New` logs [a warning](ds:block?id=core-warnorigincheckoff-3kd8wq5n) at every start while it is on. The CSRF origin check is untouched. | the check is on | never in production; every legitimate target is reachable with `WithTrustedOrigins` (including `myapp://` and `https://*.example.com`), `WithTrustedOriginFunc` or `WithLoopbackReturn` |
 | `auth.WithUserColumns(cols...)` | Columns of your own on `auth_user`, declared like a plugin's (`auth.ColumnExtension`; `Table` may be left empty), migrated under the owner [`app`](ds:block?id=core-appname-3kq8vz2m), loaded with `LoadUser`, and written only through `auth.SetUserColumn(ctx, a, auth.AppName, …)`. The same checks as a plugin's apply, and a column a plugin also adds fails `auth.New`. | none | a plan, a locale or a flag belongs on the user row and no plugin owns it |
 | `auth.WithSignUpFields(cols...)` | Lets a sign-up body's `fields` object (`auth.Fields`) set the listed `WithUserColumns` columns of the new account: password sign-up, phone and email code sign-in. Each value must have its column's type (a JSON string for text, an integer for int, `true`/`false`, an RFC 3339 string for a timestamp, `null` for a nullable column), else `auth.field_invalid` before anything is written. A core or plugin column, or one the app did not declare, fails `auth.New`, so a role or a ban can never be set by a stranger. | none | a sign-up form collects a plan, a referral source or a locale |
 | [`auth.WithProfileFields(cols...)`](sessions.md#let-users-edit-their-own-fields-withprofilefields) | Lets `POST /auth/profile` (`a.UpdateProfile`) set the listed app columns of the signed-in user's own row through `fields`: same checks as the sign-up fields (a `WithUserColumns` column, the right type, else `auth.field_invalid` and nothing written). | name and image only | a bio, a time zone, a display preference the user edits themselves |
@@ -122,7 +122,7 @@ Check: `auth.New` returns no error, and `a.Config().BaseURL` is what you passed.
 | `auth.WithErrorURL(url)` | The page a failed browser flow (an OAuth callback, a magic link) lands on when the flow names none of its own, with the code in the query (`?error=oauth.denied`). It must pass `TrustsReturnURL` (a same-site path or a URL on a trusted origin) or `auth.New` fails. `authhttp.ErrorPage` serves a page for it at `<prefix>/error`. See [Errors, step 4](errors.md#step-4--land-a-browser-on-an-error-page). | such failures answer JSON | your sign-in starts in a browser and a failure should land on a page |
 
 <!-- ds:block id=opt-withloopbackreturn-6tn4wq8k -->
-**WithLoopbackReturn** · [`returnurl.go:37`](../../returnurl.go#L37-L37)
+**WithLoopbackReturn** · [`returnurl.go:39`](../../returnurl.go#L39-L39)
 
 ```go
 func WithLoopbackReturn() Option { return func(s *settings) { s.loopbackReturn = true } }
@@ -191,22 +191,22 @@ func DeriveSecretKeys(label string, secrets ...[]byte) ([][]byte, error) {
 <!-- /ds:block hash=853c16 -->
 
 <!-- ds:block id=core-trustsreturnurl-9tk2mq4w -->
-**Auth.TrustsReturnURL** · [`returnurl.go:83-108`](../../returnurl.go#L83-L108)
+**Auth.TrustsReturnURL** · [`returnurl.go:90-115`](../../returnurl.go#L90-L115)
 
 ```go
 func (a *Auth) TrustsReturnURL(target string) bool {
-	if a.noOriginCheck {
-		// WithoutOriginCheck: any destination. A line break or a backslash is
-		// still refused: that guards the Location header against injection
-		// and URL confusion, which is not a destination policy. See its
-		// comment for the risk.
-		return target != "" && !strings.ContainsAny(target, "\\\n\r")
-	}
-	if target == "" || strings.ContainsAny(target, "\\\n\r") {
+	if !plainReturnTarget(target) {
 		return false
 	}
+	if a.noOriginCheck {
+		// WithoutOriginCheck: any destination. The character floor above
+		// still holds: it guards the Location header against injection and
+		// URL confusion, which is not a destination policy. See its comment
+		// for the risk.
+		return true
+	}
 	if strings.HasPrefix(target, "/") {
-		return !strings.HasPrefix(target, "//")
+		return IsSameSitePath(target)
 	}
 	u, err := url.Parse(target)
 	if err != nil || u.Scheme == "" {
@@ -221,7 +221,7 @@ func (a *Auth) TrustsReturnURL(target string) bool {
 	return u.Host != "" && a.TrustsOrigin(u.Scheme+"://"+u.Host)
 }
 ```
-<!-- /ds:block hash=14f065 -->
+<!-- /ds:block hash=47a96e -->
 
 <!-- ds:block id=opt-withallowedhosts-7xk2mq9w -->
 **WithAllowedHosts** · [`hosts.go:30-32`](../../hosts.go#L30-L32)

@@ -97,26 +97,3 @@ func ReturnToAllowed(paths ...string) ReturnPolicy {
 
 // siteRoot is where a refused or empty return lands.
 const siteRoot = "/"
-
-// isSameSitePath is the return-URL floor: a path on this origin, never a
-// scheme, a host ("//evil"), a backslash (which browsers read as a slash:
-// "/\evil"), or any control character. Browsers strip tabs and line breaks
-// from a URL before parsing it, so "/\t/evil" would become "//evil", and a
-// line break in a Location header is header injection.
-func isSameSitePath(s string) bool {
-	if !strings.HasPrefix(s, "/") || strings.HasPrefix(s, "//") {
-		return false
-	}
-	for _, r := range s {
-		if r == '\\' || r < asciiSpace || r == asciiDelete {
-			return false
-		}
-	}
-	return true
-}
-
-// Control-character bounds for isSameSitePath.
-const (
-	asciiSpace  = 0x20
-	asciiDelete = 0x7f
-)

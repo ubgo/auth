@@ -180,6 +180,7 @@ Every way in is a plugin; wire the ones you want.
 | Device codes that issue OAuth tokens | `plugin/deviceauth/oauthdevice` | [deviceauth › Step 5](../plugins/deviceauth.md#step-5--issue-oauth-tokens-instead-of-a-session) | [device-oauth-tokens](../../examples/device-oauth-tokens/) |
 | Hand a web session to a native app | `plugin/handoff` | [handoff › Step 2](../plugins/handoff.md#step-2--mint-a-token-from-the-signed-in-session) | [handoff](../../examples/handoff/) |
 | Desktop and CLI sign-in through the system browser (loopback, scheme) | `auth`, `plugin/handoff` | [desktop-apps › Step 1](../integrations/desktop-apps.md#step-1--trust-the-apps-return-addresses-and-close-the-mint) | [desktop-sign-in](../../examples/desktop-sign-in/) |
+| Follow only a path of your own site in your own redirects, the rule every return URL goes through (`auth.IsSameSitePath`, `auth.MaxReturnURLLength`) | `auth` | [security › Return URLs and the trusted set](../concepts/security.md#return-urls-and-the-trusted-set) | [plugin-sweeper](../../examples/plugin-sweeper/) |
 | Remember how the user last signed in | `plugin/lastlogin` | [lastlogin › Step 2](../plugins/lastlogin.md#step-2--sign-in-two-ways-and-read-the-record) | [last-login](../../examples/last-login/) |
 | Invite-only sign-up | `plugin/invite` | [invite › Step 1](../plugins/invite.md#step-1--wire-the-plugin) | [invite-only](../../examples/invite-only/) |
 | Referral codes | `plugin/referral` | [referral › Step 2](../plugins/referral.md#step-2--sign-up-with-a-code) | [referral](../../examples/referral/) |

@@ -671,7 +671,8 @@ func TestGate_RequireUser(t *testing.T) {
 func TestGate_ReturnTo(t *testing.T) {
 	f := newFakeIssuer(t)
 	g := newGate(t, f, newClock())
-	for _, bad := range []string{"https://evil.com/", "//evil.com", "/\\evil.com", "evil", "/" + strings.Repeat("a", authgate.MaxReturnToLength)} {
+	for _, bad := range []string{"https://evil.com/", "//evil.com", "/\\evil.com", "evil", "/" + strings.Repeat("a", authgate.MaxReturnToLength),
+		"/\t/evil.com", "/\r\n/evil.com", "/%2F%2Fevil.com", "/%5Cevil.com", "/..//evil.com", "/\uff0fevil.com", "/\u200b/evil.com"} {
 		res := newBrowser(g.Handler()).get(t, "/auth/"+oidcName+"/start?returnTo="+url.QueryEscape(bad))
 		expectError(t, res, authgate.ErrBadReturnTo)
 	}

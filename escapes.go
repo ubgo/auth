@@ -44,7 +44,8 @@ const (
 func WithoutCSRFCheck() Option { return func(s *settings) { s.noCSRFCheck = true } }
 
 // WithoutOriginCheck turns off return-URL validation: TrustsReturnURL then
-// accepts any target that is not empty and holds no line break or backslash,
+// accepts any target that is not empty, is at most MaxReturnURLLength bytes
+// and holds no control character, whitespace, backslash or slash look-alike,
 // so every returnTo, errorTo, callbackURL and redirectTo is taken as given.
 // Off by default; New logs WarnOriginCheckOff at every start while it is on.
 // It does not touch the CSRF origin check (TrustsOrigin), which

@@ -3,9 +3,11 @@ package oidcclient
 import (
 	"crypto/rsa"
 	"crypto/x509"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -283,7 +285,10 @@ func TestReturnTo_OpenRedirect(t *testing.T) {
 		"":                           "/",
 		"/auth/logout":               "/",
 		"/auth/login?return_to=/x":   "/",
-		"/%2F%2Fevil.example":        "/%2F%2Fevil.example",
+		"/%2F%2Fevil.example":        "/",
+		"/..//evil.example":          "/",
+		"/\uff0fevil.example":        "/",
+		"/%252F%252Fevil.example":    "/",
 		"/\u0000evil":                "/",
 		"/ok/\u007f":                 "/",
 		"https://app.example/inside": "/",
@@ -339,16 +344,37 @@ func TestReturnPolicy_Seam(t *testing.T) {
 	}
 }
 
-// TestIsSameSitePath is the floor function's own table.
+// TestIsSameSitePath is the floor function's own table: the shared
+// testdata/return-paths.json (a copy of the core module's, which
+// auth.IsSameSitePath and the TypeScript client's safeReturnPath run too),
+// plus a few cases JSON cannot hold.
 func TestIsSameSitePath(t *testing.T) {
-	for s, want := range map[string]bool{
-		"/": true, "/a/b?c=d": true, "/%2f%2fx": true, "/café": true,
-		"": false, "a": false, "//x": false, "/\\x": false, "/\tx": false, "/\nx": false, "/\rx": false, "/\x00": false, "/\x7f": false,
-		"https://x": false, "\\/x": false,
-	} {
-		if got := isSameSitePath(s); got != want {
-			t.Errorf("isSameSitePath(%q) = %v, want %v", s, got, want)
+	raw, err := os.ReadFile("testdata/return-paths.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct {
+		Accept []string `json:"accept"`
+		Refuse []string `json:"refuse"`
+	}
+	if err := json.Unmarshal(raw, &v); err != nil {
+		t.Fatal(err)
+	}
+	if len(v.Accept) == 0 || len(v.Refuse) == 0 {
+		t.Fatal("return-path vectors are empty")
+	}
+	for _, s := range v.Accept {
+		if !isSameSitePath(s) {
+			t.Errorf("isSameSitePath(%q) = false, want true", s)
 		}
+	}
+	for _, s := range append(v.Refuse, "/\xff", "/%C0%AF", "/"+strings.Repeat("a", maxReturnPathLength)) {
+		if isSameSitePath(s) {
+			t.Errorf("isSameSitePath(%q) = true, want false", s)
+		}
+	}
+	if !isSameSitePath("/" + strings.Repeat("a", maxReturnPathLength-1)) {
+		t.Error("a path of exactly maxReturnPathLength bytes must pass")
 	}
 }
 

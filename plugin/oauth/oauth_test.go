@@ -25,7 +25,8 @@ func TestSafeReturnTo(t *testing.T) {
 			t.Errorf("returnTo(%q) = %q, %v", in, got, err)
 		}
 	}
-	for _, bad := range []string{"https://evil.example", "//evil.example", "/\\evil.example", "evil", "other://x"} {
+	for _, bad := range []string{"https://evil.example", "//evil.example", "/\\evil.example", "evil", "other://x",
+		"/\t/evil.example", "/\n/evil.example", "/%2F%2Fevil.example", "/%09/evil.example", "/..//evil.example", "/\uff0fevil.example", "JaVaScRiPt:alert(1)"} {
 		if _, err := p.returnTo(bad); !errors.Is(err, ErrBadReturnTo) {
 			t.Errorf("returnTo(%q) accepted", bad)
 		}

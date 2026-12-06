@@ -436,7 +436,7 @@ type Sweeper interface {
 The devices table has nothing that expires. The tickets plugin in [`examples/plugin-sweeper`](../../examples/plugin-sweeper/README.md) does: each row is a link that opens for [five minutes](ds:block?id=tickets-defaultttl-7kq2wm4n), and its `Sweep` is one `DELETE` on an indexed column, safe to run from several instances at once.
 
 <!-- ds:block id=tickets-sweep-9mw4xq2k -->
-**Plugin.Sweep** · [`examples/plugin-sweeper/tickets/tickets.go:214-216`](../../examples/plugin-sweeper/tickets/tickets.go#L214-L216)
+**Plugin.Sweep** · [`examples/plugin-sweeper/tickets/tickets.go:213-215`](../../examples/plugin-sweeper/tickets/tickets.go#L213-L215)
 
 ```go
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {

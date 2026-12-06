@@ -100,6 +100,40 @@ func TestOAuth_NoProvidersNoStart(t *testing.T) {
 	}
 }
 
+// TestOAuth_ReturnToStaysOnThisSite: a crafted return address never leaves
+// the site. Each spelling a browser or a router reads as another host (a
+// tab or line break it deletes, a backslash, an encoded slash, a dot segment,
+// a slash look-alike) is refused at start with oauth.bad_return_to, before
+// the browser is sent to the provider, and the answer never repeats it.
+func TestOAuth_ReturnToStaysOnThisSite(t *testing.T) {
+	idp := newFakeIssuer(t)
+	idp.profile = userInfo{Sub: "idp-2", Email: "alice@example.com", EmailVerified: true, Name: "Alice"}
+	a, _ := newTestAuth(t, idp)
+	b := newBrowser(t, newHandler(a, providersFromEnv(idp.env)))
+	for _, bad := range []string{
+		"/\t/evil.example", "/\n/evil.example", "/\r\n/evil.example", "/\x00/evil.example", "/\u0085/evil.example",
+		"//evil.example", "/\\evil.example", "/%2F%2Fevil.example", "/%5Cevil.example", "/%09/evil.example",
+		"/%252F%252Fevil.example", "/..//evil.example", "/\uff0fevil.example", "/\u200b/evil.example",
+		"https://evil.example/", "javascript:alert(1)", "JaVaScRiPt:alert(1)", "data:text/html,x",
+	} {
+		res, err := b.client.Get(b.srv.URL + "/auth/oauth/" + oidcProviderName + "/start?returnTo=" + url.QueryEscape(bad))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var body bytes.Buffer
+		_, _ = body.ReadFrom(res.Body)
+		_ = res.Body.Close()
+		if res.StatusCode != http.StatusBadRequest || !strings.Contains(body.String(), oauth.ErrBadReturnTo.Code) {
+			t.Errorf("start with returnTo %q: status %d, body %s; want 400 %s", bad, res.StatusCode, body.String(), oauth.ErrBadReturnTo.Code)
+		}
+		if strings.Contains(body.String(), "evil.example") {
+			t.Errorf("start with returnTo %q: the answer repeats the address: %s", bad, body.String())
+		}
+	}
+	// A real page with its query and fragment still works after a sign-in.
+	b.signInWithProvider(t, "/me?tab=profile#top")
+}
+
 // signInWithProvider runs start, consent and callback, and checks the
 // callback lands on returnTo with a session cookie.
 func (b *browser) signInWithProvider(t *testing.T, returnTo string) {
