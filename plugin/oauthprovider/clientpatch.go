@@ -29,12 +29,17 @@ type ClientPatch struct {
 	// same patch, and a native client with one cannot become web until the
 	// patch also removes it (ErrInvalidRedirectURI).
 	ApplicationType *string
-	ClientURI       *string
-	LogoURI         *string
-	TosURI          *string
-	PolicyURI       *string
-	Contacts        *[]string
-	SkipConsent     *bool
+	// BackchannelLogoutURI sets where the provider posts a logout token
+	// when one of the client's sessions ends (OpenID Connect Back-Channel
+	// Logout), checked as at registration; a pointer to "" removes it, and
+	// the client is then signed out only at its next check.
+	BackchannelLogoutURI *string
+	ClientURI            *string
+	LogoURI              *string
+	TosURI               *string
+	PolicyURI            *string
+	Contacts             *[]string
+	SkipConsent          *bool
 	// OptionalPKCE lets a confidential client omit PKCE; a public client
 	// always needs it, whatever this says.
 	OptionalPKCE            *bool
@@ -146,6 +151,7 @@ func applyClientPatch(spec *ClientSpec, patch ClientPatch) {
 	setList(&spec.GrantTypes, patch.GrantTypes)
 	set(&spec.Scope, patch.Scope)
 	set(&spec.ApplicationType, patch.ApplicationType)
+	set(&spec.BackchannelLogoutURI, patch.BackchannelLogoutURI)
 	set(&spec.ClientURI, patch.ClientURI)
 	set(&spec.LogoURI, patch.LogoURI)
 	set(&spec.TosURI, patch.TosURI)

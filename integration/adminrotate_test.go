@@ -125,6 +125,39 @@ func TestOAuthProvider_PatchApplicationType(t *testing.T) {
 	})
 }
 
+// PatchClient's BackchannelLogoutURI sets, replaces and removes the
+// back-channel logout URL alone, checked as at registration, and keeps
+// every other field.
+//
+//ds:def id=testoauthprovider-patchbackchannel-w6pz3knd owner=@khanakia stability=stable
+func TestOAuthProvider_PatchBackchannelLogoutURI(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		o := newOPEnv(t, e)
+		ctx := context.Background()
+		reg := o.client(t, oauthprovider.ClientSpec{SkipConsent: true, EnableEndSession: true,
+			ClientMetadata: oauthprovider.ClientMetadata{Name: "Widgets", PostLogoutRedirectURIs: []string{"https://client.example/out"}}})
+		before := must[oauthprovider.Client](t)(o.op.Client(ctx, reg.ClientID))
+		uri := "https://client.example/backchannel"
+		after := must[oauthprovider.Client](t)(o.op.PatchClient(ctx, reg.ClientID, oauthprovider.ClientPatch{BackchannelLogoutURI: &uri}))
+		if after.BackchannelLogoutURI != uri {
+			t.Fatalf("back-channel URI = %q", after.BackchannelLogoutURI)
+		}
+		after.BackchannelLogoutURI, after.UpdatedAt = before.BackchannelLogoutURI, before.UpdatedAt
+		if a, b := must[[]byte](t)(json.Marshal(after)), must[[]byte](t)(json.Marshal(before)); string(a) != string(b) {
+			t.Fatalf("other fields changed:\n%s\n%s", a, b)
+		}
+		for _, bad := range []string{"http://client.example/bc", "https://client.example/bc#frag", "not a url"} {
+			if _, err := o.op.PatchClient(ctx, reg.ClientID, oauthprovider.ClientPatch{BackchannelLogoutURI: &bad}); err == nil {
+				t.Fatalf("stored back-channel URI %q", bad)
+			}
+		}
+		none := ""
+		if c := must[oauthprovider.Client](t)(o.op.PatchClient(ctx, reg.ClientID, oauthprovider.ClientPatch{BackchannelLogoutURI: &none})); c.BackchannelLogoutURI != "" || !c.EndSession {
+			t.Fatalf("cleared = %+v", c)
+		}
+	})
+}
+
 // `auth oauth-client rotate-secret` prints the new secret once or writes it
 // to a new 0600 file, refuses a public client and an existing file (and
 // leaves no file behind on a refusal); `create` and `update` take
