@@ -1104,6 +1104,12 @@
     "plugin": "oauth"
   },
   {
+    "code": "oauth.address_changed",
+    "status": 403,
+    "message": "The address on this provider account has changed since it was linked. Ask an administrator to confirm the change.",
+    "plugin": "oauth"
+  },
+  {
     "code": "oauth.bad_param",
     "status": 400,
     "message": "A requested sign-in parameter is not available for this provider.",
