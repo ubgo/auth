@@ -279,7 +279,7 @@ The session cookie is `__Host-auth_session`: `Secure`, `HttpOnly`, `SameSite=Lax
 To share the session across subdomains (`app.example.com` and `admin.example.com`), pass `authhttp.CookieDomain("example.com")` to `Handler`, `Middleware` and every adapter alike; the cookies then use the `__Secure-` prefix. Every subdomain can then read the session, including one that serves user content, so use it only when every subdomain is yours.
 
 <!-- ds:block id=authhttp-cookiedomain-emmfkgm8 -->
-**CookieDomain** · [`authhttp/authhttp.go:304`](../../authhttp/authhttp.go#L304-L304)
+**CookieDomain** · [`authhttp/authhttp.go:307`](../../authhttp/authhttp.go#L307-L307)
 
 ```go
 func CookieDomain(domain string) Option { return func(c *config) { c.cookieDomain = domain } }
