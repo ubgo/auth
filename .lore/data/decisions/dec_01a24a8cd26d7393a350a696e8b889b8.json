@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-06T08:51:12.752Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "oauth-address-drift",
+      "commit": "bee7e07d00e5c0ef4f6807ec0517e1c4bcee7bb5",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "RefuseAddressChange is opt-in and the default keeps signing a linked subject in whatever address it brings. Why: refusing by default would lock out every person whose provider address changes in ordinary use (a renamed workspace account, a changed primary address at a code host), and the library has no operator flow of its own to let them back in; an app that grants rights by address turns the refusal on and handles it with SetAccountEmail. OnAddressChange runs in an operation hook's Finally, after the call's transaction, because a hook inside the transaction cannot leave an audit row behind a refusal (the rollback takes it). NoImplicitLinking refusals now pass the ValidateProfile hooks as ActionLinkRefused; the flow stays refused whatever the hook answers, so no hook can turn the refusal into a link. Decided 2026-12-06 in phase 2c of the downstream login service work.",
+  "created_at": "2026-12-06T08:51:12.752000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a24a8cd26d7393a350a696e8b889b8",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "plugin/oauth: address changes on a returning subject are refused only on request",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-06T08:51:12.752000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

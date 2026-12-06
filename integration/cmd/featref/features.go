@@ -153,6 +153,7 @@ var areas = []area{
 			{Feature: "A passkey that did not verify the user counts as one factor", Package: "plugin/passkey, plugin/twofactor", Guide: "plugins/passkey.md|A passkey that did not verify the user", Example: "passkey-first", Uses: `RequirementPreferred`},
 			{Feature: "Social sign-in: 60+ providers and any OpenID Connect issuer", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 2", Example: "oauth", Uses: `oauth\.OIDC|oauth\.GitHub`},
 			{Feature: "Who the callback signs in, and implicit linking rules", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 5", Example: "oauth-rules", Uses: `NoImplicitLinking|TrustedProviders`},
+			{Feature: "A reused or renamed provider address: link refusal seen by the hooks (`ActionLinkRefused`), returning-account address changes refused or reported (`RefuseAddressChange`, `OnAddressChange`, `SetAccountEmail`)", Package: "plugin/oauth", Guide: "plugins/oauth.md|When a provider address is reused or renamed"},
 			{Feature: "Link and unlink providers from settings", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 6", Example: "oauth-link-and-tokens", Uses: `unlink`},
 			{Feature: "Keep and refresh the provider's tokens (`StoreTokens`)", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 7", Example: "oauth-link-and-tokens", Uses: `StoreTokens`},
 			{Feature: "Native-app sign-in with an ID token (Google, Apple)", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 8", Example: "oauth-native", Uses: `IDToken|id-token`},

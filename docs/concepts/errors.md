@@ -510,6 +510,7 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `oauth.provider_not_set_up` | 404 | This way of signing in is not set up. |
 | `oauth.account_exists` | 409 | An account with this email already exists. Sign in, then link this provider in settings. |
 | `oauth.linked_elsewhere` | 409 | This provider account is linked to another user. |
+| `oauth.address_changed` | 403 | The address on this provider account has changed since it was linked. Ask an administrator to confirm the change. |
 | `oauth.not_linked` | 404 | Not found. |
 | `oauth.reauth_not_linked` | 403 | Continue with the provider account that is linked to this account. |
 | `oauth.bad_return_to` | 400 | The return address must be a path on this site. |

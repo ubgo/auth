@@ -176,7 +176,7 @@ var homePage = template.Must(template.New("home").Parse(`<!doctype html>
 The input the start route reads from the query string:
 
 <!-- ds:block id=startrequest-q2z8uxqk -->
-**StartRequest** · [`plugin/oauth/oauth.go:1379-1414`](../../plugin/oauth/oauth.go#L1379-L1414)
+**StartRequest** · [`plugin/oauth/oauth.go:1411-1446`](../../plugin/oauth/oauth.go#L1411-L1446)
 
 ```go
 type StartRequest struct {
@@ -304,13 +304,13 @@ The callback decides whose account this is, in this order. It never guesses from
 1. The provider account (`provider`, `subject`) is already linked: that user signs in. The stored tokens are replaced.
 2. The flow was a link flow (`link=true`): the provider account is linked to the user who started it, who must still be the signed-in user at the callback.
 3. The provider says the address is verified, and the address is a verified identity of an existing user: the account is linked to that user and they sign in. Both sides verified, never one.
-4. The address matches an identity but either side is unverified: `409 oauth.account_exists`. The person signs in the usual way and links from settings.
+4. The address matches an identity but either side is unverified (or `NoImplicitLinking` is set, or the provider started the sign-in): `409 oauth.account_exists`. The person signs in the usual way and links from settings. The `ValidateProfile` hooks see the refusal first as [`ActionLinkRefused`](ds:block?id=oauth-actionlinkrefused-4mx9qw2k), with the address's owner as `UserID`, so the app can alert on it or answer with its own error (an `*auth.Error` a hook returns replaces the code); the flow is refused whatever they answer.
 5. Otherwise a new user is created, with the provider's name and picture, and the address as an identity when the app has the `email` plugin (verified when the provider says so).
 
 The result of a callback, which the Go API returns and the HTTP transport turns into a redirect:
 
 <!-- ds:block id=callbackresult-2a98g7rq -->
-**CallbackResult** · [`plugin/oauth/oauth.go:1458-1486`](../../plugin/oauth/oauth.go#L1458-L1486)
+**CallbackResult** · [`plugin/oauth/oauth.go:1490-1518`](../../plugin/oauth/oauth.go#L1490-L1518)
 
 ```go
 type CallbackResult struct {
@@ -370,6 +370,15 @@ func linkingRules(mode linkingMode) ([]oauth.Option, error) {
 
 Try it: `go run ./oauth-rules`, sign Alice up with a password and verify her address, then sign in through the development issuer as `alice-unflagged` (`409 oauth.account_exists`) and as `alice` (`302 /me`, her password account's user id). The [example's README](../../examples/oauth-rules/README.md#linking-by-email) has the transcript.
 
+### When a provider address is reused or renamed
+
+The provider's subject is the account; the address is only what the provider says about it today. Two things follow for an app that grants rights by address (an allow-list, an admin list).
+
+- **A reused address.** A workspace gives a departed person's address to someone new. The newcomer's account is a new subject with a verified address that is an existing user's, so case 3 links it to the old user, rights included. `NoImplicitLinking()` refuses that link (case 4), and the hooks see [`ActionLinkRefused`](ds:block?id=oauth-actionlinkrefused-4mx9qw2k) so the app can tell the person and alert. An address that no user holds yet, an invited one for instance, still signs up.
+- **A renamed address.** The same subject comes back with another address (a rename, or the subject moved with an address). Case 1 signs it in whatever address it brings. [`RefuseAddressChange(providers...)`](ds:block?id=oauth-refuseaddresschange-6qp3wm8k) refuses it with [`403 oauth.address_changed`](ds:block?id=oauth-erraddresschanged-5kq8wn3t) (its own code, so the error page can explain it), before any hook or write. [`OnAddressChange(fn)`](ds:block?id=oauth-onaddresschange-2vk8nq4w) hears of every change, refused or let through, as an [`AddressChangeEvent`](ds:block?id=oauth-addresschangeevent-8tw2nk5q) with the provider, subject, user, the recorded and the new address; it runs after the call's transaction ended, so the audit row it writes survives the refusal. Alone it lets the change through and records the new address. An operator who confirms a refused change calls [`SetAccountEmail(ctx, accountID, addr)`](ds:block?id=oauth-setaccountemail-9wq4mk7n) (and updates the user's own addresses), after which the account signs in again. `ProfileEvent.LinkedEmail` gives a `ValidateProfile` hook the recorded address too, for a rule of its own.
+
+A change of letter case or spaces is no change, an address the provider withholds is no change, and a link flow by the signed-in owner confirms the new address. Re-authentication is held to the same rule. Tests: `TestOAuthAddressChange_Refused`, `TestOAuthAddressChange_ReportOnly`, `TestOAuthAddressChange_LinkFlowConfirms`, `TestOAuthAddressChange_Reauthentication`, `TestOAuthNoImplicitLinking_RefusalReachesTheHook` (integration).
+
 Check: in `examples/oauth`, `TestOAuth_VerifiedAddressLinksToTheExistingAccount` walks cases 3 and 4; in `examples/oauth-rules`, `TestRules_DefaultLinksOnlyWhenBothSidesAreVerified`, `TestRules_StrictNeverLinksByEmail` and `TestRules_TrustedProviderLinksAnUnflaggedAddress` walk the three linking rules.
 
 ## Step 6 — Link and unlink from settings
@@ -417,7 +426,7 @@ curl -s -b cookies.txt localhost:8081/tokens
 From Go, for the signed-in user of the request in `ctx`:
 
 <!-- ds:block id=plugin-unlink-x4mcynf2 -->
-**Plugin.Unlink** · [`plugin/oauth/oauth.go:2582-2585`](../../plugin/oauth/oauth.go#L2582-L2585)
+**Plugin.Unlink** · [`plugin/oauth/oauth.go:2637-2640`](../../plugin/oauth/oauth.go#L2637-L2640)
 
 ```go
 func (p *Plugin) Unlink(ctx context.Context, provider string) error {
@@ -430,7 +439,7 @@ func (p *Plugin) Unlink(ctx context.Context, provider string) error {
 And for any user, for an admin page:
 
 <!-- ds:block id=plugin-accounts-2c9y8gse -->
-**Plugin.Accounts** · [`plugin/oauth/oauth.go:2463-2474`](../../plugin/oauth/oauth.go#L2463-L2474)
+**Plugin.Accounts** · [`plugin/oauth/oauth.go:2518-2529`](../../plugin/oauth/oauth.go#L2518-L2529)
 
 ```go
 func (p *Plugin) Accounts(ctx context.Context, userID string) ([]Account, error) {
@@ -569,7 +578,7 @@ Check: `TestOAuthReauthIDToken_OnlyALinkedAccountOfThisUser`, `TestOAuthReauthID
 Without `oauth.StoreTokens` the plugin throws the provider's tokens away after reading the profile. With it, each account's access and refresh token are kept sealed (AES-256-GCM, bound to the account row) and read back with `Tokens`; the sealing key is the one you pass, or with `oauth.StoreTokens()` and no key the one derived from `auth.WithSecret`, so a rotated secret (`auth.WithSecret(new, old)`) still opens the tokens sealed under the old one:
 
 <!-- ds:block id=storetokens-3srdantg -->
-**StoreTokens** · [`plugin/oauth/oauth.go:598-605`](../../plugin/oauth/oauth.go#L598-L605)
+**StoreTokens** · [`plugin/oauth/oauth.go:605-612`](../../plugin/oauth/oauth.go#L605-L612)
 
 ```go
 func StoreTokens(key ...[]byte) Option {
@@ -586,7 +595,7 @@ func StoreTokens(key ...[]byte) Option {
 When the key must stay in a key service (Vault transit, AWS KMS), seal through an [`auth.Sealer`](ds:block?id=core-sealer-4kw9vn2t) instead: [`oauth.StoreTokensWith(s)`](ds:block?id=storetokenswith-8vk2nq5d) for this plugin, or `auth.WithSealer(s)` for every plugin that keeps secrets. The order is a `StoreTokens` key, then `StoreTokensWith`, then `auth.WithSealer`, then the key derived from `auth.WithSecret`. Each token is sealed with the account id as additional data; a seal error fails the sign-in that would have stored it, and an open error comes back from `Tokens` rather than an empty token. See [Security](../concepts/security.md#keys-in-a-kms-the-sealer).
 
 <!-- ds:block id=plugin-tokens-ue968772 -->
-**Plugin.Tokens** · [`plugin/oauth/oauth.go:2298-2311`](../../plugin/oauth/oauth.go#L2298-L2311)
+**Plugin.Tokens** · [`plugin/oauth/oauth.go:2353-2366`](../../plugin/oauth/oauth.go#L2353-L2366)
 
 ```go
 func (p *Plugin) Tokens(ctx context.Context, userID, provider string) (TokenSet, error) {
@@ -939,7 +948,7 @@ Check: `TestTokensOAuth_ServerContextCrossesTheRedirect`, `TestTokensOAuth_Serve
 Two decisions are the app's, not the plugin's: whether a provider account may sign in at all (an allow-list of Workspace domains, a refusal of addresses from a provider you do not trust), and what to copy from the provider into your own user columns (a login handle, a locale, an employee id). Both see the provider's answer, which no `DataHooks` hook does. `oauth.ValidateProfile` runs once the plugin knows what it is about to do and before it writes anything:
 
 <!-- ds:block id=profilehook-y8rm2vkn -->
-**ProfileHook** · [`plugin/oauth/oauth.go:819`](../../plugin/oauth/oauth.go#L819-L819)
+**ProfileHook** · [`plugin/oauth/oauth.go:843`](../../plugin/oauth/oauth.go#L843-L843)
 
 ```go
 type ProfileHook func(ctx context.Context, c *auth.Call, ev ProfileEvent) error
@@ -947,7 +956,7 @@ type ProfileHook func(ctx context.Context, c *auth.Call, ev ProfileEvent) error
 <!-- /ds:block hash=e7051a -->
 
 <!-- ds:block id=profileevent-n3kw7xqt -->
-**ProfileEvent** · [`plugin/oauth/oauth.go:786-810`](../../plugin/oauth/oauth.go#L786-L810)
+**ProfileEvent** · [`plugin/oauth/oauth.go:803-834`](../../plugin/oauth/oauth.go#L803-L834)
 
 ```go
 type ProfileEvent struct {
@@ -955,8 +964,15 @@ type ProfileEvent struct {
 	Profile  Profile
 	Action   ProfileAction
 	// UserID is the user the flow resolves to; "" for ActionSignUp, where
-	// the user does not exist yet.
+	// the user does not exist yet. For ActionLinkRefused it is the user who
+	// holds the address, whom the flow will not reach.
 	UserID string
+	// LinkedEmail is the address recorded for an already linked provider
+	// account before this flow (the one it was linked with, or the last
+	// change OnAddressChange let through), so a ValidateProfile hook can
+	// hold a returning account to its address; "" when the account is new
+	// or recorded none, and in a ResolvedEvent.
+	LinkedEmail string
 	// Data is what the start request carried (StartRequest.Data); "" for an
 	// id-token sign-in.
 	Data string
@@ -976,14 +992,14 @@ type ProfileEvent struct {
 	Reauthentication bool
 }
 ```
-<!-- /ds:block hash=21a14e -->
+<!-- /ds:block hash=bb39ea -->
 
 `Profile.Claims` is the raw userinfo or ID-token payload, so a hook can read `hd`, `login` or any provider-specific field. Return an `*auth.Error` to answer the user with your own code and message, or any other error to answer `403 oauth.profile_refused` and log the reason. Nothing is created when the hook refuses, not even for a brand-new user.
 
 `oauth.OnResolved` runs after the flow resolved its user, inside the same transaction and before the session is issued, with the user id, `Created` and `Linked`:
 
 <!-- ds:block id=resolvedhook-c2nv8mkt -->
-**ResolvedHook** · [`plugin/oauth/oauth.go:851`](../../plugin/oauth/oauth.go#L851-L851)
+**ResolvedHook** · [`plugin/oauth/oauth.go:875`](../../plugin/oauth/oauth.go#L875-L875)
 
 ```go
 type ResolvedHook func(ctx context.Context, c *auth.Call, ev ResolvedEvent) error
@@ -1258,7 +1274,7 @@ A company identity provider (Okta, Entra ID, Google Workspace) has a dashboard o
 `oauth.RestartProviderInitiated("okta")` is the one to reach for first: the tile's code is dropped unread and the callback answers an ordinary start in its place, a fresh state bound to this browser plus PKCE. The browser goes back to the provider, which signs a person who is signed in there straight through (a provider that shows a consent or account-picker page shows it again), and the callback that follows is checked like any other, landing on `/`. Because the forged code is never exchanged, nobody can sign someone else's browser in this way; it works for every provider, at the price of one more round trip.
 
 <!-- ds:block id=restartproviderinitiated-q3wn8xkt -->
-**RestartProviderInitiated** · [`plugin/oauth/oauth.go:1000-1002`](../../plugin/oauth/oauth.go#L1000-L1002)
+**RestartProviderInitiated** · [`plugin/oauth/oauth.go:1031-1033`](../../plugin/oauth/oauth.go#L1031-L1033)
 
 ```go
 func RestartProviderInitiated(provider string, more ...string) Option {
@@ -1277,7 +1293,7 @@ On that path the code is exchanged without PKCE, and the sign-in is accepted onl
 - the browser lands on `/`.
 
 <!-- ds:block id=allowproviderinitiated-t8kw3nqm -->
-**AllowProviderInitiated** · [`plugin/oauth/oauth.go:982-984`](../../plugin/oauth/oauth.go#L982-L984)
+**AllowProviderInitiated** · [`plugin/oauth/oauth.go:1013-1015`](../../plugin/oauth/oauth.go#L1013-L1015)
 
 ```go
 func AllowProviderInitiated(provider string, more ...string) Option {
@@ -1777,7 +1793,8 @@ Check: `APP_ENV=dev go run ./dash-mount`, open `http://localhost:8081/-/auth/oau
 | `oauth.LinkUnverifiedLocalEmail()` | An escape hatch warned about at start: a verified provider address links to a local account whose address was never verified. Risk: account pre-hijacking (someone registers the victim's address first with a password of their own). |
 | `oauth.StateInCookie()` | Keep the flow in a sealed flow cookie instead of a verification row; needs `auth.WithSecret`. |
 | `oauth.UpdateProfileOnSignIn()` | A new name or avatar at the provider should show up here on the next sign-in, not only at creation |
-| `oauth.NoImplicitLinking()` | Every link must be deliberate: a verified-email match is `409 oauth.account_exists` until the person links from settings |
+| `oauth.NoImplicitLinking()` | Every link must be deliberate: a verified-email match is `409 oauth.account_exists` until the person links from settings; the hooks see `ActionLinkRefused` |
+| [`oauth.RefuseAddressChange(providers...)`](ds:block?id=oauth-refuseaddresschange-6qp3wm8k), [`oauth.OnAddressChange(fn)`](ds:block?id=oauth-onaddresschange-2vk8nq4w) | A returning provider account with another address than the recorded one is `403 oauth.address_changed`; the hook hears of every change after the transaction; Step 5 |
 | `oauth.TrustedProviders("github")` | A provider you know verifies addresses but does not flag them, so its address may link to a verified identity; never for one that does not verify |
 | `oauth.RequireSameEmailOnLink()` | Settings may only attach a provider account whose address is already on the user (`409 oauth.email_mismatch` otherwise) |
 | A `Provider` of your own | A provider the library does not ship: fill an `*oauth.OAuth2` with its URLs and a `FetchProfile`, or implement the interface |
@@ -1833,7 +1850,7 @@ type Provider interface {
 The option signatures:
 
 <!-- ds:block id=withstatettl-chn8ez43 -->
-**WithStateTTL** · [`plugin/oauth/oauth.go:587`](../../plugin/oauth/oauth.go#L587-L587)
+**WithStateTTL** · [`plugin/oauth/oauth.go:594`](../../plugin/oauth/oauth.go#L594-L594)
 
 ```go
 func WithStateTTL(d time.Duration) Option { return func(p *Plugin) { p.stateTTL = d } }
@@ -1841,7 +1858,7 @@ func WithStateTTL(d time.Duration) Option { return func(p *Plugin) { p.stateTTL 
 <!-- /ds:block hash=9289db -->
 
 <!-- ds:block id=callbackurl-drghsqqe -->
-**CallbackURL** · [`plugin/oauth/oauth.go:672-679`](../../plugin/oauth/oauth.go#L672-L679)
+**CallbackURL** · [`plugin/oauth/oauth.go:679-686`](../../plugin/oauth/oauth.go#L679-L686)
 
 ```go
 func CallbackURL(fn func(provider string) string) Option {
@@ -1856,7 +1873,7 @@ func CallbackURL(fn func(provider string) string) Option {
 <!-- /ds:block hash=880a6e -->
 
 <!-- ds:block id=withhttpclient-yfjw32mp -->
-**WithHTTPClient** · [`plugin/oauth/oauth.go:513`](../../plugin/oauth/oauth.go#L513-L513)
+**WithHTTPClient** · [`plugin/oauth/oauth.go:520`](../../plugin/oauth/oauth.go#L520-L520)
 
 ```go
 func WithHTTPClient(hc *http.Client) Option { return func(p *Plugin) { p.hc = refuseRedirects(hc) } }

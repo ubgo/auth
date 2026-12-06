@@ -327,7 +327,10 @@ func (p *Plugin) reauthProfile(ctx context.Context, c *auth.Call, provider strin
 			// Linked, to someone else: proves nothing about this user.
 			return ErrReauthNotLinked
 		}
-		ev := ProfileEvent{Provider: provider, Profile: prof, Action: ActionSignIn, UserID: acc.UserID, Data: data, ServerContext: server, Reauthentication: true}
+		if err := p.checkAddress(ctx, c, provider, acc, prof, false, true); err != nil {
+			return err
+		}
+		ev := ProfileEvent{Provider: provider, Profile: prof, Action: ActionSignIn, UserID: acc.UserID, LinkedEmail: acc.Email, Data: data, ServerContext: server, Reauthentication: true}
 		if err := p.validateProfile(ctx, c, ev); err != nil {
 			return err
 		}

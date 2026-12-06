@@ -19,6 +19,7 @@ func TestOptions_RefuseNil(t *testing.T) {
 	for name, opt := range map[string]oauth.Option{
 		"oauth.CallbackURL":        oauth.CallbackURL(nil),
 		"oauth.OnResolved":         oauth.OnResolved(nil),
+		"oauth.OnAddressChange":    oauth.OnAddressChange(nil),
 		"oauth.PostLogoutURL":      oauth.PostLogoutURL(nil),
 		"oauth.StoreTokensWith":    oauth.StoreTokensWith(nil),
 		"oauth.ValidateProfile":    oauth.ValidateProfile(nil),
