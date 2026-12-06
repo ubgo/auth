@@ -1,0 +1,14 @@
+func (p *Plugin) authenticateClient(ctx context.Context, cred ClientCredentials, audience string) (clientRow, error) {
+	key, counted := clientAuthFailureAddr(ctx)
+	counted = counted && !p.noRatePeek
+	if counted {
+		if err := p.checkClientAuthFailures(ctx, key); err != nil {
+			return clientRow{}, err
+		}
+	}
+	r, err := p.checkClientCredentials(ctx, cred, audience)
+	if counted && errors.Is(err, ErrInvalidClient) {
+		p.countClientAuthFailure(ctx, key)
+	}
+	return r, err
+}

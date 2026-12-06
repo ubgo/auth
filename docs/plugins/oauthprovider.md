@@ -752,7 +752,8 @@ ok  	github.com/ubgo/auth/examples/oauth-provider	1.035s
 | Users must sign in again at least every so often, however active | `MaxAuthAge(d)` | A hard stop behind the sliding refresh token: no refresh token outlives the user's sign-in (`auth_time`) by more than `d`, and a refresh at or after it is `invalid_grant` and revokes the family, tokens issued before the option was set included. Default 0, off: a refresh token keeps sliding for as long as the client uses it |
 | Endpoints somewhere other than `/oauth2` | `BasePath("/oidc")` | Every protocol path and discovery value |
 | Extra claims in ID tokens and userinfo | `Claims(fn)` | Adds what `fn` returns for the user and scopes |
-| Different rate limits | `RateLimit(endpoint, limit, window)`, `NoDefaultRateLimits()` | Per-IP limits on token, authorize, introspect, revoke, register, userinfo, end-session |
+| Your app's server refreshes tokens for many users from one address | `RateLimit(oauthprovider.EndpointToken, n, time.Minute)` | The token endpoint allows 300 a minute per address by default; set about one request per active user per refresh interval ([rate limits](#rate-limits-and-a-server-that-refreshes-for-many-users)) |
+| Different rate limits | `RateLimit(endpoint, limit, window)`, `NoDefaultRateLimits()`, `ClientAuthFailureLimit(n, window)` | Per-IP limits on token, authorize, introspect, revoke, register, userinfo, end-session; failed client authentications per address |
 | Signing keys in a KMS or HSM | your own `oauthprovider.Signer` passed to `New` | Signs ID tokens and JWT access tokens and publishes the keys |
 
 ## Every lifetime, limit and hook
@@ -780,9 +781,20 @@ Every timing and limit the provider applies is an option, with today's value as 
 | `ClientJWKSFetchLimits(t, n)` | [5s](ds:block?id=oauthprovider-defaultclientjwksfetchtimeout-qrmbwraj), [64 KiB](ds:block?id=oauthprovider-defaultclientjwksmaxbytes-d2q4yrh4) | refused | The default `jwks_uri` fetch |
 | `CIMDFetchLimits(t, n)`, `CIMDRevalidate(d)` | [5s](ds:block?id=oauthprovider-defaultcimdfetchtimeout-nbbp2ekj), [5 KB](ds:block?id=oauthprovider-defaultcimdmaxdocumentbytes-yhuej2dr), [1h](ds:block?id=oauthprovider-defaultcimdrevalidate-h3w8kq5n) | refused | A client metadata document's fetch, size and freshness |
 | `MaxRequestBytes(n)` | [64 KiB](ds:block?id=oauthprovider-defaultmaxrequestbytes-zew63u39) | refused | A protocol request's body |
-| `RateLimit(endpoint, n, window)` | [per endpoint](ds:block?id=oauthprovider-defaultratelimits-q7v3mx2k) | removes that limit | Calls per client IP |
+| `RateLimit(endpoint, n, window)` | [per endpoint](ds:block?id=oauthprovider-defaultratelimits-q7v3mx2k) | removes that limit | Calls per client IP; see [rate limits](#rate-limits-and-a-server-that-refreshes-for-many-users) |
+| `ClientAuthFailureLimit(n, window)` | [20 a minute](ds:block?id=oauthprovider-defaultclientauthfailures-r6m2kx9p) per address | refused | Failed client authentications per address before every client authentication from it is refused for the window |
 
 A "refused" 0 fails `auth.New` with `ErrBadTTL` or `ErrBadLimit`, naming the option, so an unset setting read as 0 never starts a provider with no limit.
+
+### Rate limits, and a server that refreshes for many users
+
+Every protocol endpoint has a per-address limit ([the defaults](ds:block?id=oauthprovider-defaultratelimits-q7v3mx2k)). The token endpoint's is 300 a minute, because its busiest caller is usually not a browser but your app's own server: an app that redeems each active user's refresh token about once a minute, all from one address, makes one token request per user per minute. With a lower limit (the provider shipped with 20 before) its 21st user is refused with `auth.rate_limited`, and every user after that is signed out of the app at the next refresh. Behind a proxy or load balancer the limit is per proxy unless the core is told the real client address (`auth.WithTrustedProxies`), which makes it far tighter.
+
+Guessing a client secret is held separately: [`ClientAuthFailureLimit`](ds:block?id=oauthprovider-defaultclientauthfailures-r6m2kx9p) counts only failed client authentications ([20 a minute](ds:block?id=oauthprovider-defaultclientauthfailures-r6m2kx9p) per address, an IPv6 address by its /64), and once an address uses them up, every request from it that authenticates a client (token, introspect, revoke) is refused for the rest of the window, the right secret included, so a lucky guess past the limit learns nothing. A server with the right secret never counts toward it. It needs a rate store that can read a count (`auth.RatePeeker`; every store the library ships is one): with one that cannot, the guard is off, the token endpoint keeps 20 a minute, and a warning says so at start.
+
+Size the token limit to your own traffic: about one request per active user per refresh interval from each app server, plus headroom. 2,000 active users refreshing once a minute from one server is `oauthprovider.RateLimit(oauthprovider.EndpointToken, 3000, time.Minute)` in `oauthprovider.New`.
+
+`RateLimit(endpoint, n, window)` replaces one endpoint's default (`n` 0 removes it), `NoDefaultRateLimits()` drops every default so only your own `auth.WithRateRules` apply, and the rules count in the core's rate store, so several instances share one count only with a shared store (`auth.WithDBRateStore`, `auth.WithRateStore`).
 
 The hooks, for an app that decides or watches:
 
