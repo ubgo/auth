@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-06T09:12:41.720Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "oauthprovider-token-rate",
+      "commit": "bee7e07d00e5c0ef4f6807ec0517e1c4bcee7bb5",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "Decided 2026-12-06. Token endpoint default per-address rate raised from 20 to 300 a minute: an app server redeeming each active user's refresh token about once a minute from one address was refused at its 21st user. Brute-force protection moved to a new ClientAuthFailureLimit (default 20 failed client authentications per minute per address, IPv6 per /64), checked with RatePeek before the credentials so the right secret past the limit gets the same refusal. Rejected: keying the token rule by client_id plus address (client_id is unauthenticated at rate-check time, so an attacker spreads guesses across ids and loses the per-address bound); only documenting RateLimit (the default would still break the common server-refresh case). A store that is not an auth.RatePeeker keeps the old 20 a minute with a start-up warning, so no app loses protection. Cannot be switched off with 0 (auth.New refuses).",
+  "created_at": "2026-12-06T09:12:41.720000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a24aa07d837087a7437e23a4bd3526",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "oauthprovider token endpoint default 300/min per address, failures guarded separately",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-06T09:12:41.720000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

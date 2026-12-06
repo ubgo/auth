@@ -247,6 +247,13 @@ type Plugin struct {
 	// limits and noDefaultLimits shape RateLimits.
 	limits          map[auth.EndpointID]rateSpec
 	noDefaultLimits bool
+	// authFailLimit and authFailWindow are ClientAuthFailureLimit;
+	// noRatePeek is set by Init when the rate store cannot read a count,
+	// which leaves that guard off and the token endpoint at its former
+	// per-address limit.
+	authFailLimit  int
+	authFailWindow time.Duration
+	noRatePeek     bool
 	// refreshReuse is RefreshReuseInterval.
 	refreshReuse time.Duration
 	// assertionMaxLifetime bounds a private_key_jwt assertion's exp.
@@ -580,6 +587,7 @@ func New(signer Signer, opts ...Option) *Plugin {
 		logoutConfirmTTL: DefaultEndSessionConfirmTTL, logoutTokenTTL: DefaultBackchannelLogoutTokenTTL, backchannelTimeout: DefaultBackchannelTimeout,
 		clockSkew: DefaultClockSkew, dpopSkew: DefaultDPoPClockSkew, maxRequestBytes: DefaultMaxRequestBytes,
 		jwksTTL: DefaultClientJWKSCacheTTL, jwksTimeout: DefaultClientJWKSFetchTimeout, jwksMaxBytes: DefaultClientJWKSMaxBytes,
+		authFailLimit: DefaultClientAuthFailures, authFailWindow: DefaultClientAuthFailureWindow,
 	}
 	for _, o := range opts {
 		o(p)
@@ -696,6 +704,9 @@ func (p *Plugin) Validate(c *auth.Config) error {
 	if p.pairwise != "" && len(p.pairwise) < minPairwiseSecret {
 		return ErrBadPairwiseSecret
 	}
+	if err := p.validateClientAuthFailures(); err != nil {
+		return err
+	}
 	if err := p.validateOptions(); err != nil {
 		return err
 	}
@@ -799,6 +810,10 @@ func validIssuer(raw string) bool {
 // checks that the jwt plugin signs with the provider's issuer.
 func (p *Plugin) Init(a *auth.Auth) error {
 	p.core = a
+	if !a.CanPeekRates() {
+		p.noRatePeek = true
+		a.Logger().Warn("oauthprovider: the rate store cannot read a count (not an auth.RatePeeker), so failed client authentications are not counted and the token endpoint keeps 20 requests a minute per address")
+	}
 	if p.store == nil {
 		p.store = sqlStore{p: p}
 	}

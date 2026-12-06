@@ -468,6 +468,7 @@ var edgeRegistry = map[string]any{
 	"oauthprovider.BackchannelLogoutTokenTTL":        oauthprovider.BackchannelLogoutTokenTTL,
 	"oauthprovider.BackchannelTimeout":               oauthprovider.BackchannelTimeout,
 	"oauthprovider.BasePath":                         oauthprovider.BasePath,
+	"oauthprovider.ClientAuthFailureLimit":           oauthprovider.ClientAuthFailureLimit,
 	"oauthprovider.CIMDAllow":                        oauthprovider.CIMDAllow,
 	"oauthprovider.CIMDFetch":                        oauthprovider.CIMDFetch,
 	"oauthprovider.CIMDFetchLimits":                  oauthprovider.CIMDFetchLimits,

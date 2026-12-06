@@ -113,7 +113,8 @@ Options go to `oauthprovider.New`; the CIMD options go to `ClientIDMetadataDocum
 | `CIMDPolicy(CIMDFetchPolicy{...})` | 1 second between retries of a failed URL, 16 fetches in flight (4 per origin), 120 a minute (30 per origin) | a zero field is that field's default | The fetch governor for URLs callers choose |
 | `CIMDOriginBoundFields(...)` | post-logout URIs and client URI | none bound (the `jwks_uri` always is) | Which document URLs must be on the client id's origin |
 | `CacheResources(ttl)`, `CacheResourcesIn(kv, ttl)` | off: every issuance reads the resource row | ttl 0 is 1 minute; at most 15 minutes | How long resource policies are kept in memory or in a shared store |
-| `RateLimit(endpoint, n, window)`, `NoDefaultRateLimits()` | [per endpoint](ds:block?id=oauthprovider-defaultratelimits-q7v3mx2k) | `n` 0 removes that endpoint's limit | Calls per client IP |
+| `RateLimit(endpoint, n, window)`, `NoDefaultRateLimits()` | [per endpoint](ds:block?id=oauthprovider-defaultratelimits-q7v3mx2k): token 300 a minute, sized for an app server that refreshes many users' tokens from one address | `n` 0 removes that endpoint's limit | Calls per client IP; see [rate limits](../plugins/oauthprovider.md#rate-limits-and-a-server-that-refreshes-for-many-users) |
+| `ClientAuthFailureLimit(n, window)` | [20 a minute](ds:block?id=oauthprovider-defaultclientauthfailures-r6m2kx9p) per address | refused | Failed client authentications per address (IPv6 per /64); past it every client authentication from that address is refused for the window |
 
 ### Hooks and seams
 

@@ -1112,10 +1112,29 @@ const dummySecret = PrefixClientSecret + "dummy"
 // authenticateClient checks a client's credentials: the client exists and
 // is enabled, it used its registered method, and a confidential client's
 // secret matches in constant time. Every failure is ErrInvalidClient, so the
-// answer does not say which part was wrong.
+// answer does not say which part was wrong. A request from an address that
+// used up ClientAuthFailureLimit is refused with auth.ErrRateLimited before
+// anything is checked, and each failure from an address counts toward it.
 //
 //ds:def id=oauthprovider-authenticateclient-jjwxsb9j owner=@khanakia stability=stable
 func (p *Plugin) authenticateClient(ctx context.Context, cred ClientCredentials, audience string) (clientRow, error) {
+	key, counted := clientAuthFailureAddr(ctx)
+	counted = counted && !p.noRatePeek
+	if counted {
+		if err := p.checkClientAuthFailures(ctx, key); err != nil {
+			return clientRow{}, err
+		}
+	}
+	r, err := p.checkClientCredentials(ctx, cred, audience)
+	if counted && errors.Is(err, ErrInvalidClient) {
+		p.countClientAuthFailure(ctx, key)
+	}
+	return r, err
+}
+
+// checkClientCredentials is authenticateClient's check, without the
+// failure guard around it.
+func (p *Plugin) checkClientCredentials(ctx context.Context, cred ClientCredentials, audience string) (clientRow, error) {
 	r, err := p.resolveClient(ctx, cred.ID)
 	if err != nil && !errors.Is(err, ErrClientNotFound) {
 		return r, err

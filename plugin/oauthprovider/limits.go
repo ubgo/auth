@@ -10,19 +10,30 @@ import (
 const rateWindow = time.Minute
 
 // DefaultRateLimits are the per-endpoint limits, per client IP
-// per minute: token 20, authorize 30, introspect 100, revoke 30, register
+// per minute: token 300, authorize 30, introspect 100, revoke 30, register
 // 5, userinfo 60. RateLimit replaces one; NoDefaultRateLimits drops them all
 // so only the app's own rules apply.
 //
+// The token endpoint's 300 is sized for an app's server that redeems many
+// users' refresh tokens from one address (20 active users refreshing once a
+// minute used up the former 20). Guessing a client secret there is held by
+// ClientAuthFailureLimit instead, which counts failures only.
+//
 //ds:def id=oauthprovider-defaultratelimits-q7v3mx2k owner=@khanakia stability=stable
 var DefaultRateLimits = map[auth.EndpointID]int{
-	EndpointToken:      20,
+	EndpointToken:      300,
 	EndpointAuthorize:  30,
 	EndpointIntrospect: 100,
 	EndpointRevoke:     30,
 	EndpointRegister:   5,
 	EndpointUserInfo:   60,
 }
+
+// tokenRateWithoutFailureGuard is the token endpoint's default per-address
+// limit when the rate store is not an auth.RatePeeker (so
+// ClientAuthFailureLimit cannot run): the former default, which kept
+// guessing slow by itself.
+const tokenRateWithoutFailureGuard = 20
 
 // RateLimit sets the per-IP limit of one endpoint to limit calls per
 // window, replacing its default. limit 0 removes the endpoint's default.
@@ -52,6 +63,14 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 	if !p.noDefaultLimits {
 		for id, n := range DefaultRateLimits {
 			specs[id] = rateSpec{limit: n, window: rateWindow}
+		}
+	}
+	if p.noRatePeek {
+		// Without a store that can read a count, ClientAuthFailureLimit
+		// cannot guard client authentication, so the token endpoint keeps
+		// the per-address limit that guarded it before.
+		if _, ok := specs[EndpointToken]; ok {
+			specs[EndpointToken] = rateSpec{limit: tokenRateWithoutFailureGuard, window: rateWindow}
 		}
 	}
 	for id, s := range p.limits {
