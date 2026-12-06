@@ -40,7 +40,7 @@ type fixture struct {
 func newFixture(t *testing.T, authOpts []auth.Option, oauthOpts ...oauth.Option) fixture {
 	t.Helper()
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
-	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBase))
+	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBase), jwt.SignOnly())
 	op := oauthprovider.New(jw, oauthprovider.Issuer(testBase), oauthprovider.LoginPage(DefaultLoginPath), oauthprovider.ConsentPage(DefaultConsentPath))
 	plugins := []auth.Plugin{
 		email.New(email.Login(), email.SignInWithCode(), email.WithMailer(email.MailerFunc(func(context.Context, email.Mail) error { return nil }))),

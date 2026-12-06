@@ -26,7 +26,7 @@ func TestOAuthProvider_ResponseFieldsIATSoftwareSigning(t *testing.T) {
 		ctx := context.Background()
 		_, key, _ := ed25519.GenerateKey(rand.Reader)
 		ec, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-		jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.AlgorithmKeys(ec))
+		jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.AlgorithmKeys(ec), jwt.SignOnly())
 		const api = "https://api.example.com/es"
 		op := oauthprovider.New(jw, oauthprovider.Issuer(testBaseURL), oauthprovider.LoginPage("/login"),
 			oauthprovider.Scopes("openid", "api:read"),

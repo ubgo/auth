@@ -1273,7 +1273,7 @@ func TestOAuthDevice_TokensForARegisteredClient(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		ctx := context.Background()
 		_, key, _ := ed25519.GenerateKey(rand.Reader)
-		jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL))
+		jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly())
 		dev := oauthdevice.New(testBaseURL + "/auth/device/code")
 		dp := deviceauth.New(deviceauth.WithGrant(dev))
 		op := oauthprovider.New(jw, oauthprovider.Issuer(testBaseURL), oauthprovider.LoginPage("/login"), oauthprovider.ConsentPage("/consent"),

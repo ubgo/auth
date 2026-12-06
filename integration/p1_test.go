@@ -395,7 +395,7 @@ func TestP1_DPoPAlgorithms(t *testing.T) {
 		}
 		for name, opt := range map[string]oauthprovider.Option{"empty": oauthprovider.DPoPSigningAlgorithms(), "HMAC": oauthprovider.DPoPSigningAlgorithms("HS256")} {
 			_, key, _ := ed25519.GenerateKey(rand.Reader)
-			jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL))
+			jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly())
 			op := oauthprovider.New(jw, oauthprovider.Issuer(testBaseURL), oauthprovider.LoginPage("/login"), opt)
 			if _, err := auth.New(e.withDB(), auth.WithBaseURL(testBaseURL), auth.WithPlugins(e.emailPlugin(), e.passwordPlugin(), jw, op)); !errors.Is(err, oauthprovider.ErrBadDPoPAlgorithms) {
 				t.Fatalf("%s list: %v", name, err)
@@ -437,7 +437,7 @@ func TestP1_AtHashFollowsTheAlgorithm(t *testing.T) {
 	} {
 		eachEngine(t, func(t *testing.T, e *env) {
 			key := must[crypto.Signer](t)(jwt.GenerateKey(alg))
-			jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL))
+			jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly())
 			o := newOPEnvJWT(t, e, jw, []auth.Option{auth.WithSecret([]byte(strings.Repeat("s", auth.MinSecretSize)))})
 			reg := o.client(t, oauthprovider.ClientSpec{SkipConsent: true})
 			tok := must[oauthprovider.TokenResponse](t)(o.op.Token(anon(o.a), exchange(reg, o.code(t, authzReq(reg.ClientID)), opVerifier)))
@@ -646,7 +646,7 @@ func TestP1_RegistrationPolicy(t *testing.T) {
 			"secret end in the past": oauthprovider.RegistrationSecretExpiresAt(time.Now().Add(-time.Hour)),
 		} {
 			_, key, _ := ed25519.GenerateKey(rand.Reader)
-			jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL))
+			jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly())
 			op := oauthprovider.New(jw, oauthprovider.Issuer(testBaseURL), oauthprovider.LoginPage("/login"), opt)
 			if _, err := auth.New(e.withDB(), auth.WithBaseURL(testBaseURL), auth.WithPlugins(e.emailPlugin(), e.passwordPlugin(), jw, op)); err == nil {
 				t.Fatalf("%s accepted", name)
@@ -748,7 +748,7 @@ func TestP1_StorageGeneratorsAndIssueTokens(t *testing.T) {
 			}(),
 		} {
 			_, key, _ := ed25519.GenerateKey(rand.Reader)
-			jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL))
+			jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly())
 			op := oauthprovider.New(jw, oauthprovider.Issuer(testBaseURL), oauthprovider.LoginPage("/login"), oauthprovider.HashStoredSecrets(h))
 			if _, err := auth.New(e.withDB(), auth.WithBaseURL(testBaseURL), auth.WithPlugins(e.emailPlugin(), e.passwordPlugin(), jw, op)); !errors.Is(err, oauthprovider.ErrBadSecretHasher) {
 				t.Fatalf("%s hasher: %v", name, err)
@@ -944,7 +944,7 @@ func TestP1_CIMDPolicies(t *testing.T) {
 	})
 	eachEngine(t, func(t *testing.T, e *env) {
 		_, key, _ := ed25519.GenerateKey(rand.Reader)
-		jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL))
+		jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly())
 		op := oauthprovider.New(jw, oauthprovider.Issuer(testBaseURL), oauthprovider.LoginPage("/login"), oauthprovider.ClientIDMetadataDocuments(oauthprovider.CIMDOriginBoundFields("jwks")))
 		if _, err := auth.New(e.withDB(), auth.WithBaseURL(testBaseURL), auth.WithPlugins(e.emailPlugin(), e.passwordPlugin(), jw, op)); !errors.Is(err, oauthprovider.ErrBadCIMDField) {
 			t.Fatalf("unknown field: %v", err)
@@ -1256,7 +1256,7 @@ func TestP1R2_EncryptionAndReplay(t *testing.T) {
 			"replay no window": {oauthprovider.RefreshReplay(good)},
 		} {
 			_, key, _ := ed25519.GenerateKey(rand.Reader)
-			jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL))
+			jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly())
 			op := oauthprovider.New(jw, append([]oauthprovider.Option{oauthprovider.Issuer(testBaseURL), oauthprovider.LoginPage("/login")}, opts...)...)
 			if _, err := auth.New(e.withDB(), auth.WithBaseURL(testBaseURL), auth.WithPlugins(e.emailPlugin(), e.passwordPlugin(), jw, op)); !errors.Is(err, oauthprovider.ErrBadEncryption) {
 				t.Fatalf("%s: %v", name, err)
@@ -1326,7 +1326,7 @@ func TestP1R2_ResourcesKeysConsentLinks(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		_, main, _ := ed25519.GenerateKey(rand.Reader)
 		_, second, _ := ed25519.GenerateKey(rand.Reader)
-		jw := jwt.New(jwt.WithSigningKey(main), jwt.Issuer(testBaseURL), jwt.AlgorithmKeys(second))
+		jw := jwt.New(jwt.WithSigningKey(main), jwt.Issuer(testBaseURL), jwt.AlgorithmKeys(second), jwt.SignOnly())
 		o := newOPEnvJWT(t, e, jw, []auth.Option{auth.WithSecret([]byte(strings.Repeat("s", auth.MinSecretSize)))},
 			oauthprovider.Scopes("openid", "offline_access", "api:read"), oauthprovider.ProtectedResource(a), oauthprovider.ProtectedResource(b), oauthprovider.ProtectedResource(c),
 			oauthprovider.RegistrationDefaultResources(a, b, c))
@@ -1550,7 +1550,7 @@ func TestP1R2_EdgePaths(t *testing.T) {
 		const a, b = "https://a.example.com", "https://b.example.com"
 		_, mainKey, _ := ed25519.GenerateKey(rand.Reader)
 		_, second, _ := ed25519.GenerateKey(rand.Reader)
-		jw := jwt.New(jwt.WithSigningKey(mainKey), jwt.Issuer(testBaseURL), jwt.AlgorithmKeys(second))
+		jw := jwt.New(jwt.WithSigningKey(mainKey), jwt.Issuer(testBaseURL), jwt.AlgorithmKeys(second), jwt.SignOnly())
 		o := newOPEnvJWT(t, e, jw, []auth.Option{auth.WithSecret([]byte(strings.Repeat("s", auth.MinSecretSize)))}, oauthprovider.Scopes("openid", "api:read"), oauthprovider.ProtectedResource(a), oauthprovider.ProtectedResource(b), oauthprovider.RegistrationDefaultResources(a, b))
 		ctx := context.Background()
 		short, long := int64(600), int64(900)

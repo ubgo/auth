@@ -338,8 +338,11 @@ type Plugin struct {
 	privileges ClientPrivilegesFunc
 	// ownerClients is OwnerClients: the owner client operations are closed
 	// without it or privileges.
-	ownerClients    bool
-	clientReference func(ctx context.Context, c *auth.Call) string
+	ownerClients bool
+	// allowSignerRoutes is AllowSignerRoutes: a jwt signer may keep its
+	// token routes.
+	allowSignerRoutes bool
+	clientReference   func(ctx context.Context, c *auth.Call) string
 	// consentTTL is ConsentTTL: 0 is a consent that never expires.
 	consentTTL time.Duration
 	// The end-session options of logout.go: the confirmation's lifetime,
@@ -863,6 +866,9 @@ func (p *Plugin) checkSignerIssuer(a *auth.Auth) error {
 		if signerIndex < 0 || signerIndex > selfIndex {
 			return ErrNoJWT
 		}
+	}
+	if err := p.checkSignerRoutes(); err != nil {
+		return err
 	}
 	tok, err := p.signer.Sign(context.Background(), jwt.SignRequest{Subject: "probe", Audience: []string{}})
 	if err != nil {

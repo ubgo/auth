@@ -48,7 +48,7 @@ var ddlDialects = map[string]sqlb.Dialect{
 func ddlApp(t *testing.T, d sqlb.Dialect, opts ...auth.Option) *auth.Auth {
 	t.Helper()
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
-	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL))
+	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly())
 	plugins := []auth.Plugin{
 		email.New(email.Login(), email.Recover(), email.WithMailer(&mailbox{})), password.New(password.History(3)),
 		organization.New(organization.Teams(organization.TeamsConfig{}), organization.DynamicRoles(organization.DynamicRolesConfig{})),

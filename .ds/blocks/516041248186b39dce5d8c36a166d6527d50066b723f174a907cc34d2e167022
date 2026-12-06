@@ -1,0 +1,16 @@
+func newAuth(db *sql.DB, secret []byte, key ed25519.PrivateKey, upstream oauth.Provider) (*auth.Auth, *oauthprovider.Plugin, error) {
+	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(baseURL), jwt.SignOnly())
+	op := oauthprovider.New(jw,
+		oauthprovider.Issuer(baseURL),
+		oauthprovider.LoginPage(social.DefaultLoginPath),
+		oauthprovider.ConsentPage(social.DefaultConsentPath),
+		oauthprovider.NoAccessPage(social.DefaultNoAccessPath),
+		oauthprovider.ClientAccess(oauthprovider.AllowListAccess(func(_ context.Context, c oauthprovider.Client) (oauthprovider.AllowList, bool) {
+			l, ok := allowLists[c.Name]
+			return l, ok
+		})),
+	)
+	a, err := auth.New(auth.WithDB(db, sqlb.SQLiteDialect{}), auth.WithBaseURL(baseURL), auth.WithSecret(secret),
+		auth.WithPlugins(email.New(email.NoMail()), oauth.New(oauth.WithProviders(upstream), oauth.RequireVerifiedEmail()), jw, op))
+	return a, op, err
+}

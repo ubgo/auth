@@ -197,7 +197,7 @@ func TestOAuthProvider_PatchClient(t *testing.T) {
 func TestOAuthProvider_NoAccessPageUntrusted(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		_, key, _ := ed25519.GenerateKey(rand.Reader)
-		jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL))
+		jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly())
 		op := oauthprovider.New(jw, oauthprovider.Issuer(testBaseURL), oauthprovider.LoginPage("/login"), oauthprovider.NoAccessPage("https://evil.example/no"))
 		if _, err := auth.New(e.withDB(), auth.WithBaseURL(testBaseURL), auth.WithPlugins(e.emailPlugin(), e.passwordPlugin(), jw, op)); err == nil || !strings.Contains(err.Error(), "NoAccessPage") {
 			t.Fatalf("untrusted no-access page: %v", err)

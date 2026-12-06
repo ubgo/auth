@@ -44,7 +44,7 @@ The scopes are the OpenID ones ([`DefaultScopes`](ds:block?id=oauthprovider-defa
 
 ```go
 func newAuth(db *sql.DB, m email.Mailer, key ed25519.PrivateKey, secret []byte, cimd ...oauthprovider.CIMDOption) (*auth.Auth, *oauthprovider.Plugin, error) {
-	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(baseURL))
+	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(baseURL), jwt.SignOnly())
 	op := newProvider(jw, cimd...)
 	a, err := auth.New(
 		auth.WithDB(db, sqlb.SQLiteDialect{}),
@@ -55,9 +55,11 @@ func newAuth(db *sql.DB, m email.Mailer, key ed25519.PrivateKey, secret []byte, 
 	return a, op, err
 }
 ```
-<!-- /ds:block hash=ad824b -->
+<!-- /ds:block hash=9acfbc -->
 
 A signer is anything with `Sign(ctx, jwt.SignRequest)` and `PublicKeys() jwt.JWKS`: the jwt plugin, or your own type around a KMS or an HSM. One that is not a plugin needs no registration, and the jwt plugin's own token route is then not mounted at all.
+
+> **Build the jwt plugin that signs ID tokens with `jwt.SignOnly()`**, as the example does. Without it the jwt plugin also serves `POST /auth/jwt/token` (and its template route) to every signed-in user, signed with the ID-token key, with your issuer and no audience you chose; a relying party that checks only the signature and issuer would take such a token for one the provider issued. `auth.New` refuses that combination with [`ErrSignerServesTokens`](ds:block?id=errsignerservestokens-9836k8kj). The provider publishes the keys at its own `/oauth2/jwks`, so `SignOnly` loses nothing. If you really want first-party JWTs from the jwt plugin's routes as well, use a second, separate key for them; [`AllowSignerRoutes()`](ds:block?id=allowsignerroutes-j684c89m) keeps the routes on the shared key and is only for an app whose every relying party checks the audience.
 
 Mount the provider's handler for discovery and the protocol endpoints, beside the library's routes and your two pages:
 

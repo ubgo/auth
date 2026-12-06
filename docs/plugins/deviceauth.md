@@ -240,7 +240,7 @@ Wire it into both plugins: deviceauth gets it with `WithGrant`, the provider get
 func newAuth(db *sql.DB, m email.Mailer, key ed25519.PrivateKey) (app, error) {
 	dev := oauthdevice.New(baseURL + codePath)
 	dp := deviceauth.New(deviceauth.WithGrant(dev))
-	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(baseURL))
+	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(baseURL), jwt.SignOnly())
 	op := oauthprovider.New(jw,
 		oauthprovider.Issuer(baseURL),
 		oauthprovider.LoginPage(loginPath),
@@ -255,7 +255,7 @@ func newAuth(db *sql.DB, m email.Mailer, key ed25519.PrivateKey) (app, error) {
 	return app{a: a, op: op}, err
 }
 ```
-<!-- /ds:block hash=115794 -->
+<!-- /ds:block hash=79c623 -->
 
 Register the CLI as a public client whose grant types name the device grant, and `refresh_token` if it should get refresh tokens:
 

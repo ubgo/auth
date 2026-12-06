@@ -119,7 +119,7 @@ func TestOAuthProvider_ClientAuthFailureLimitOptions(t *testing.T) {
 
 		for _, bad := range []oauthprovider.Option{oauthprovider.ClientAuthFailureLimit(0, time.Minute), oauthprovider.ClientAuthFailureLimit(5, 0)} {
 			_, key, _ := ed25519.GenerateKey(rand.Reader)
-			jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL))
+			jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly())
 			op := oauthprovider.New(jw, oauthprovider.Issuer(testBaseURL), oauthprovider.LoginPage("/login"), bad)
 			if _, err := auth.New(e.withDB(), auth.WithBaseURL(testBaseURL), auth.WithPlugins(e.emailPlugin(), e.passwordPlugin(), jw, op)); err == nil || !strings.Contains(err.Error(), "ClientAuthFailureLimit") {
 				t.Fatalf("a limit that switches the guard off: %v", err)
@@ -129,7 +129,7 @@ func TestOAuthProvider_ClientAuthFailureLimitOptions(t *testing.T) {
 		logs := &syncBuffer{}
 		store := hitCounter{auth.NewMemoryRateStore(e.clock.Now)}
 		_, key, _ := ed25519.GenerateKey(rand.Reader)
-		jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL))
+		jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly())
 		op2 := oauthprovider.New(jw, oauthprovider.Issuer(testBaseURL), oauthprovider.LoginPage("/login"), oauthprovider.Scopes("openid", "api:read"))
 		a2 := e.newAuth(t, []auth.Option{auth.WithRateStore(store), auth.WithLogger(slog.New(slog.NewTextHandler(logs, nil)))}, e.emailPlugin(), e.passwordPlugin(), jw, op2)
 		reg2 := must[oauthprovider.Registration](t)(op2.CreateClient(context.Background(), oauthprovider.ClientSpec{ClientCredentialsScopes: []string{"api:read"}, ClientMetadata: oauthprovider.ClientMetadata{Name: "M2M", RedirectURIs: []string{opRedirect}, GrantTypes: []string{"client_credentials"}}}))

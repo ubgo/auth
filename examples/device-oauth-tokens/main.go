@@ -151,7 +151,7 @@ type app struct {
 func newAuth(db *sql.DB, m email.Mailer, key ed25519.PrivateKey) (app, error) {
 	dev := oauthdevice.New(baseURL + codePath)
 	dp := deviceauth.New(deviceauth.WithGrant(dev))
-	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(baseURL))
+	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(baseURL), jwt.SignOnly())
 	op := oauthprovider.New(jw,
 		oauthprovider.Issuer(baseURL),
 		oauthprovider.LoginPage(loginPath),

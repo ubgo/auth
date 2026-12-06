@@ -459,6 +459,7 @@ var edgeRegistry = map[string]any{
 	"oauthprovider.AccessTokenTTL":                   oauthprovider.AccessTokenTTL,
 	"oauthprovider.AdvertisedClaims":                 oauthprovider.AdvertisedClaims,
 	"oauthprovider.AdvertisedScopes":                 oauthprovider.AdvertisedScopes,
+	"oauthprovider.AllowSignerRoutes":                oauthprovider.AllowSignerRoutes,
 	"oauthprovider.AllowDynamicRegistration":         oauthprovider.AllowDynamicRegistration,
 	"oauthprovider.AllowPublicClientPrelogin":        oauthprovider.AllowPublicClientPrelogin,
 	"oauthprovider.AllowUnauthenticatedRegistration": oauthprovider.AllowUnauthenticatedRegistration,

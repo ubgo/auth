@@ -192,7 +192,10 @@ func (w *wireWorld) plugins(e *authtest.Env) []auth.Plugin {
 		audit.New(),
 		apikey.New(apikey.Scopes("read")),
 		jw,
-		oauthprovider.New(jw, oauthprovider.Issuer(authtest.BaseURL), oauthprovider.LoginPage("/login"), oauthprovider.ConsentPage("/consent"), oauthprovider.OwnerClients()),
+		// AllowSignerRoutes: the contract pins the jwt plugin's own routes
+		// too, so its token and template routes stay served beside the
+		// provider.
+		oauthprovider.New(jw, oauthprovider.Issuer(authtest.BaseURL), oauthprovider.LoginPage("/login"), oauthprovider.ConsentPage("/consent"), oauthprovider.OwnerClients(), oauthprovider.AllowSignerRoutes()),
 		terms.New(terms.Current("2026-01")),
 		anonymous.New(),
 		handoff.New(),

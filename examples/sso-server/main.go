@@ -66,7 +66,7 @@ var allowLists = map[string]oauthprovider.AllowList{
 //
 //ds:def id=ssoserver-newauth-6zux32wb owner=@khanakia stability=stable
 func newAuth(db *sql.DB, secret []byte, key ed25519.PrivateKey, upstream oauth.Provider) (*auth.Auth, *oauthprovider.Plugin, error) {
-	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(baseURL))
+	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(baseURL), jwt.SignOnly())
 	op := oauthprovider.New(jw,
 		oauthprovider.Issuer(baseURL),
 		oauthprovider.LoginPage(social.DefaultLoginPath),

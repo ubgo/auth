@@ -28,7 +28,7 @@ func signIn() auth.Plugin {
 
 func newSigner(iss string) *jwt.Plugin {
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
-	return jwt.New(jwt.WithSigningKey(key), jwt.Issuer(iss))
+	return jwt.New(jwt.WithSigningKey(key), jwt.Issuer(iss), jwt.SignOnly())
 }
 
 func build(t *testing.T, plugins func(j *jwt.Plugin) []auth.Plugin) error {
