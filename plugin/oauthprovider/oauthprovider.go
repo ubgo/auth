@@ -838,6 +838,9 @@ func (p *Plugin) Init(a *auth.Auth) error {
 	if p.consentPage != "" && !a.TrustsReturnURL(p.consentPage) {
 		return fmt.Errorf("oauthprovider: ConsentPage %q is neither a same-site path nor on a trusted origin", p.consentPage)
 	}
+	if p.consentPage != "" && !p.hasSecret {
+		a.Logger().Warn("oauthprovider: ConsentPage without auth.WithSecret: the consent page's query is not signed or bound to the session that saw it, so any query a signed-in user posts is accepted; pass auth.WithSecret")
+	}
 	if p.noAccessPage != "" && !a.TrustsReturnURL(p.noAccessPage) {
 		return fmt.Errorf("oauthprovider: NoAccessPage %q is neither a same-site path nor on a trusted origin", p.noAccessPage)
 	}

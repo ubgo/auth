@@ -518,11 +518,16 @@ func (p *Plugin) authorizeFlow(ctx context.Context, c *auth.Call, in AuthorizeRe
 			if none || p.consentPage == "" {
 				return AuthorizeResult{}, p.fail(z, ErrConsentRequired)
 			}
-			var marker url.Values
+			marker := url.Values{}
+			if keys := p.queryKeys(); len(keys) > 0 {
+				// The consent page's query is bound to this session, so
+				// another session cannot approve it.
+				marker.Set(paramConsent, consentMarker(keys[0], c.Session.ID))
+			}
 			if done.postLogin {
 				// The consent page carries the passed post-login gate,
 				// bound to this session, inside the signed query.
-				marker = url.Values{paramPostLogin: {postLoginMarker(p.queryKeys()[0], c.Session.ID)}}
+				marker.Set(paramPostLogin, postLoginMarker(p.queryKeys()[0], c.Session.ID))
 			}
 			return AuthorizeResult{RedirectTo: p.pageURL(p.consentPage, in, true, marker)}, nil
 		}
@@ -579,6 +584,11 @@ func (p *Plugin) doConsent(ctx context.Context, c *auth.Call, in ConsentRequest)
 	q, err := url.ParseQuery(in.Query)
 	if err != nil {
 		return AuthorizeResult{}, ErrInvalidRequest
+	}
+	// The answer must come from the session the page was shown to: a
+	// signed query carries that session's marker (consentMarker).
+	if len(p.queryKeys()) > 0 && !p.sessionMarkerValid(q, paramConsent, c.Session.ID) {
+		return AuthorizeResult{}, ErrInvalidSignature
 	}
 	req, err := decodeAuthorize(q)
 	if err != nil {

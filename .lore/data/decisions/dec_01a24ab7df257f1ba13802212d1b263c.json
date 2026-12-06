@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-06T09:38:14.061Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "oauthprovider-consent-bound-to-session",
+      "commit": "4b9e992db0f120a93895e079e74e73136ea098d5",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "Decided 2026-12-06 (L8). With auth.WithSecret the consent page's signed query carries ba_cs, an HMAC of the session id (same construction as the post-login marker, own label), and doConsent refuses any other session with invalid_signature before reading the request. Queries shown before the upgrade have no marker and are refused once. Without a secret nothing can be bound: kept working (non-breaking) with a start-up warning when ConsentPage is set, rather than requiring a secret.",
+  "created_at": "2026-12-06T09:38:14.061000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a24ab7df257f1ba13802212d1b263c",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "Consent answer bound to the session that saw the page",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-06T09:38:14.061000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

@@ -126,20 +126,41 @@ func (p *Plugin) initGates(a *auth.Auth) error {
 // postLoginMarker binds a passed post-login gate to the session: an HMAC of the
 // session id under the query key.
 func postLoginMarker(key []byte, sessionID string) string {
+	return sessionMarker(key, paramPostLogin, sessionID)
+}
+
+// consentMarker binds a consent page's signed query to the session it was
+// shown to: an HMAC of the session id, so a query captured from one browser
+// (a log, a Referer, a shared link) cannot be approved by another session,
+// which would issue a code for that other user.
+func consentMarker(key []byte, sessionID string) string {
+	return sessionMarker(key, paramConsent, sessionID)
+}
+
+// sessionMarker is an HMAC of a session id under one marker's name, so two
+// markers of one session never match each other.
+func sessionMarker(key []byte, name, sessionID string) string {
 	m := hmac.New(sha256.New, key)
-	m.Write([]byte(paramPostLogin + "\x00" + sessionID))
+	m.Write([]byte(name + "\x00" + sessionID))
 	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
 }
 
 // markerValid reports whether a signed query carries the post-login marker
 // of this session, under the current or a previous key.
 func (p *Plugin) markerValid(q url.Values, sessionID string) bool {
-	got := q.Get(paramPostLogin)
+	return p.sessionMarkerValid(q, paramPostLogin, sessionID)
+}
+
+// sessionMarkerValid reports whether a signed query carries the named
+// marker of this session, under the current or a previous key, compared in
+// constant time.
+func (p *Plugin) sessionMarkerValid(q url.Values, name, sessionID string) bool {
+	got := q.Get(name)
 	if got == "" {
 		return false
 	}
 	for _, k := range p.queryKeys() {
-		if subtle.ConstantTimeCompare([]byte(got), []byte(postLoginMarker(k, sessionID))) == 1 {
+		if subtle.ConstantTimeCompare([]byte(got), []byte(sessionMarker(k, name, sessionID))) == 1 {
 			return true
 		}
 	}

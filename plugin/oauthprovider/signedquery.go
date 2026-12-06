@@ -24,13 +24,16 @@ const (
 	paramIssuedAt  = "ba_iat"
 	paramSignedSet = "ba_param"
 	paramPostLogin = "ba_pl"
+	// paramConsent binds a consent page's query to the session it was
+	// shown to (consentMarker).
+	paramConsent = "ba_cs"
 	// keyLabelQuery derives the signing key from auth.WithSecret.
 	keyLabelQuery = "oauthprovider.query"
 )
 
 // signedControl are the signed query's own parameters, which are not part
 // of the authorization request.
-var signedControl = []string{paramSig, paramExp, paramIssuedAt, paramSignedSet, paramPostLogin}
+var signedControl = []string{paramSig, paramExp, paramIssuedAt, paramSignedSet, paramPostLogin, paramConsent}
 
 // ErrInvalidSignature is an oauth_query whose signature, set of signed
 // names or expiry does not verify.
@@ -99,8 +102,8 @@ func (p *Plugin) signQuery(v url.Values) url.Values {
 	}
 	now := p.core.Now()
 	for _, c := range signedControl {
-		if c != paramPostLogin {
-			// The post-login marker, when the caller set one, is signed.
+		if c != paramPostLogin && c != paramConsent {
+			// The session markers, when the caller set them, are signed.
 			v.Del(c)
 		}
 	}
