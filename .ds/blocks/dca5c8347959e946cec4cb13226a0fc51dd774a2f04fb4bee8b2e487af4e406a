@@ -1,0 +1,65 @@
+func TestOAuthProvider_RotateClientSecret(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		trusted := oauthprovider.TrustedClient{ClientID: "oac_trusted_cli", ClientSpec: oauthprovider.ClientSpec{SkipConsent: true,
+			ClientMetadata: oauthprovider.ClientMetadata{Name: "CLI", RedirectURIs: []string{opRedirect}, AuthMethod: oauthprovider.AuthMethodNone}}}
+		// OwnerClients: the test also makes owned clients and checks the
+		// owner's rotation, and those routes are closed without it.
+		o := newOPEnv(t, e, oauthprovider.TrustedClients(trusted), oauthprovider.OwnerClients(),
+			oauthprovider.Scopes("openid", "profile", "email", "offline_access", "api:read"))
+		ctx := context.Background() // no session: the operator's own code
+
+		exp := e.clock.Now().Add(240 * time.Hour).UTC().Truncate(time.Second)
+		reg := o.client(t, oauthprovider.ClientSpec{SkipConsent: true, SecretExpiresAt: &exp})
+		tok := must[oauthprovider.TokenResponse](t)(o.op.Token(anon(o.a), exchange(reg, o.code(t, authzReq(reg.ClientID)), opVerifier)))
+		if tok.RefreshToken == "" {
+			t.Fatal("no refresh token to carry over the rotation")
+		}
+
+		rot := must[oauthprovider.Registration](t)(o.op.RotateClientSecret(ctx, reg.ClientID))
+		if !strings.HasPrefix(rot.Secret, oauthprovider.PrefixClientSecret) || rot.Secret == reg.Secret || rot.ClientID != reg.ClientID {
+			t.Fatalf("rotation = %+v", rot)
+		}
+		refresh := func(secret string) error {
+			_, err := o.op.Token(anon(o.a), oauthprovider.TokenRequest{GrantType: "refresh_token", RefreshToken: tok.RefreshToken,
+				ClientID: reg.ClientID, ClientSecret: secret, ClientAuthMethod: oauthprovider.AuthMethodBasic})
+			return err
+		}
+		if err := refresh(rot.Secret); err != nil {
+			t.Fatalf("the refresh token issued before the rotation, with the new secret: %v", err)
+		}
+		if err := refresh(reg.Secret); !errors.Is(err, oauthprovider.ErrInvalidClient) {
+			t.Fatalf("old secret after rotation: %v", err)
+		}
+		after := must[oauthprovider.Client](t)(o.op.Client(ctx, reg.ClientID))
+		if after.SecretExpiresAt == nil || !after.SecretExpiresAt.Equal(exp) || after.Name != reg.Name || !after.SkipConsent {
+			t.Fatalf("after rotation = %+v", after)
+		}
+
+		// A client a user owns is rotated by the operator too, with no session.
+		owned := must[oauthprovider.Registration](t)(o.op.CreateOwnedClient(request(o.a, o.token), oauthprovider.ClientMetadata{Name: "Owned", RedirectURIs: []string{opRedirect}}))
+		if r := must[oauthprovider.Registration](t)(o.op.RotateClientSecret(ctx, owned.ClientID)); r.Secret == "" || r.OwnerID != o.user.ID {
+			t.Fatalf("owned rotation = %+v", r)
+		}
+
+		// No secret to replace: public, private_key_jwt.
+		public := o.client(t, oauthprovider.ClientSpec{ClientMetadata: oauthprovider.ClientMetadata{AuthMethod: oauthprovider.AuthMethodNone}})
+		keyed, _ := o.edClient(t)
+		for name, id := range map[string]string{"public": public.ClientID, "private_key_jwt": keyed.ClientID} {
+			if _, err := o.op.RotateClientSecret(ctx, id); !errors.Is(err, oauthprovider.ErrInvalidClientMetadata) {
+				t.Fatalf("%s client: %v", name, err)
+			}
+		}
+		// The owner's rotation refuses a private_key_jwt client the same way.
+		keyedOwned := must[oauthprovider.Registration](t)(o.op.CreateOwnedClient(request(o.a, o.token), oauthprovider.ClientMetadata{Name: "Keyed",
+			GrantTypes: []string{"client_credentials"}, AuthMethod: oauthprovider.AuthMethodPrivateKeyJWT, JWKS: must[oauthprovider.Client](t)(o.op.Client(ctx, keyed.ClientID)).JWKS}))
+		if _, err := o.op.RotateSecret(request(o.a, o.token), keyedOwned.ClientID); !errors.Is(err, oauthprovider.ErrInvalidClientMetadata) {
+			t.Fatalf("owner's rotation of a private_key_jwt client: %v", err)
+		}
+		if _, err := o.op.RotateClientSecret(ctx, trusted.ClientID); !errors.Is(err, oauthprovider.ErrForbidden) {
+			t.Fatalf("trusted client: %v", err)
+		}
+		if _, err := o.op.RotateClientSecret(ctx, "oac_missing"); !errors.Is(err, oauthprovider.ErrClientNotFound) {
+			t.Fatalf("unknown client: %v", err)
+		}
+	})
+}

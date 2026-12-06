@@ -130,7 +130,8 @@ Options go to `oauthprovider.New`; the CIMD options go to `ClientIDMetadataDocum
 | [`RenderPage(fn)`](ds:block?id=oauthprovider-renderpage-rmzvn2hv) | built-in English pages | The error, logout confirmation and logged-out pages |
 | `SelectAccount(g)`, `PostLogin(g)`, `SignupRedirect(fn)` | none | Gates between sign-in and consent |
 | `RequestURIResolver(fn)` | `request_uri` not supported | Pushed or stored authorization requests |
-| `ClientPrivileges(fn)`, `ClientReference(fn)` | the owning user | Who manages a client, and whether clients belong to an organization |
+| `OwnerClients()`, `ClientPrivileges(fn)` | closed: the owner routes answer `owner_clients_off` | Whether signed-in users may create and manage their own clients, and which action each may take |
+| `ClientReference(fn)` | the owning user | Whether clients belong to an organization instead of a user |
 | `ValidateInitialAccessToken(fn)` | a presented token is refused | Registration with an initial access token |
 | `IdentifierValidator(fn)` | RFC 8707 check | What counts as a resource identifier |
 | `CIMDFetch(f)`, `CIMDTransport(fn)`, `CIMDAllow(fn)`, `CIMDOnClientCreated(fn)`, `CIMDOnClientRefreshed(fn)`, `ClientJWKSFetch(f)` | public-address fetchers, every URL allowed | How client documents and key sets are fetched, and which are allowed |

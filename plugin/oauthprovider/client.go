@@ -716,6 +716,9 @@ func (p *Plugin) ownedClient(ctx context.Context, c *auth.Call, id string) (clie
 }
 
 func (p *Plugin) doCreateClient(ctx context.Context, c *auth.Call, in ClientMetadata) (Registration, error) {
+	if err := p.ownerOpen(); err != nil {
+		return Registration{}, err
+	}
 	return p.createOwned(ctx, c, ClientSpec{ClientMetadata: in})
 }
 
@@ -814,6 +817,9 @@ func (p *Plugin) registrationSpec(in ClientMetadata) (ClientSpec, error) {
 }
 
 func (p *Plugin) doListClients(ctx context.Context, c *auth.Call, _ struct{}) (ClientList, error) {
+	if err := p.ownerOpen(); err != nil {
+		return ClientList{}, err
+	}
 	if err := p.allowed(ctx, ActionList, c, nil); err != nil {
 		return ClientList{}, err
 	}
@@ -830,6 +836,9 @@ func (p *Plugin) doListClients(ctx context.Context, c *auth.Call, _ struct{}) (C
 }
 
 func (p *Plugin) doGetClient(ctx context.Context, c *auth.Call, in ClientIDRequest) (Client, error) {
+	if err := p.ownerOpen(); err != nil {
+		return Client{}, err
+	}
 	r, err := p.ownedClient(ctx, c, in.ClientID)
 	if err != nil {
 		return Client{}, err
@@ -842,6 +851,9 @@ func (p *Plugin) doGetClient(ctx context.Context, c *auth.Call, in ClientIDReque
 }
 
 func (p *Plugin) doUpdateClient(ctx context.Context, c *auth.Call, in UpdateClientRequest) (Client, error) {
+	if err := p.ownerOpen(); err != nil {
+		return Client{}, err
+	}
 	r, err := p.ownedClient(ctx, c, in.ClientID)
 	if err != nil {
 		return Client{}, err
@@ -949,6 +961,9 @@ func (p *Plugin) UpdateClient(ctx context.Context, clientID string, spec ClientS
 // doRotateSecret replaces a confidential client's secret at once; the old
 // one stops working immediately.
 func (p *Plugin) doRotateSecret(ctx context.Context, c *auth.Call, in ClientIDRequest) (Registration, error) {
+	if err := p.ownerOpen(); err != nil {
+		return Registration{}, err
+	}
 	r, err := p.ownedClient(ctx, c, in.ClientID)
 	if err != nil {
 		return Registration{}, err
@@ -1023,6 +1038,9 @@ func (p *Plugin) rotateSecretOf(ctx context.Context, r clientRow) (Registration,
 // doDeleteClient deletes an owned client with its codes, tokens and
 // consents.
 func (p *Plugin) doDeleteClient(ctx context.Context, c *auth.Call, in ClientIDRequest) (auth.Done, error) {
+	if err := p.ownerOpen(); err != nil {
+		return auth.Done{}, err
+	}
 	r, err := p.ownedClient(ctx, c, in.ClientID)
 	if err != nil {
 		return auth.Done{}, err

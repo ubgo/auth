@@ -130,7 +130,7 @@ func TestOAuthProviderFaults_Clients(t *testing.T) {
 		},
 	}
 	for name, setup := range cases {
-		t.Run(name, func(t *testing.T) { opSweep(t, nil, setup) })
+		t.Run(name, func(t *testing.T) { opSweep(t, []oauthprovider.Option{oauthprovider.OwnerClients()}, setup) })
 	}
 	t.Run("register", func(t *testing.T) {
 		opSweep(t, []oauthprovider.Option{oauthprovider.AllowDynamicRegistration()}, func(t *testing.T, o opEnv) func(context.Context) error {
@@ -342,7 +342,7 @@ func TestOAuthProviderFaults_Flows(t *testing.T) {
 				return err
 			}
 		}},
-		"create with default resources": {[]oauthprovider.Option{oauthprovider.Scopes("openid", "profile", "email", "offline_access", "api:read"), oauthprovider.ProtectedResource("https://api.example.com/v1", "api:read"), oauthprovider.RegistrationDefaultResources("https://api.example.com/v1")}, func(t *testing.T, o opEnv) func(context.Context) error {
+		"create with default resources": {[]oauthprovider.Option{oauthprovider.OwnerClients(), oauthprovider.Scopes("openid", "profile", "email", "offline_access", "api:read"), oauthprovider.ProtectedResource("https://api.example.com/v1", "api:read"), oauthprovider.RegistrationDefaultResources("https://api.example.com/v1")}, func(t *testing.T, o opEnv) func(context.Context) error {
 			return func(context.Context) error {
 				_, err := o.op.CreateOwnedClient(request(o.a, o.token), oauthprovider.ClientMetadata{Name: "x", RedirectURIs: []string{opRedirect}})
 				return err
@@ -1604,7 +1604,7 @@ func TestOAuthProvider_MiscEdges(t *testing.T) {
 		short := false
 		errFields := errors.New("fields hook down")
 		failFields := false
-		o := newOPEnv(t, e, oauthprovider.GenerateClientSecret(func() string {
+		o := newOPEnv(t, e, oauthprovider.OwnerClients(), oauthprovider.GenerateClientSecret(func() string {
 			if short {
 				return "x"
 			}

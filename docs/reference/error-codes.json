@@ -1434,6 +1434,12 @@
     "plugin": "oauthprovider"
   },
   {
+    "code": "oauthprovider.owner_clients_off",
+    "status": 404,
+    "message": "Not found.",
+    "plugin": "oauthprovider"
+  },
+  {
     "code": "oauthprovider.registration_closed",
     "status": 403,
     "message": "Dynamic client registration is not open.",

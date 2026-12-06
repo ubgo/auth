@@ -381,7 +381,7 @@ func TestOAuthProvider_RegistrationExtraMembers(t *testing.T) {
 func TestOAuthProvider_TrustedClients(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		const id, sec = "first-party", "s3cret-value"
-		o := newOPEnv(t, e, oauthprovider.TrustedClients(oauthprovider.TrustedClient{ClientID: id, Secret: sec,
+		o := newOPEnv(t, e, oauthprovider.OwnerClients(), oauthprovider.TrustedClients(oauthprovider.TrustedClient{ClientID: id, Secret: sec,
 			ClientSpec: oauthprovider.ClientSpec{SkipConsent: true, ClientMetadata: oauthprovider.ClientMetadata{Name: "App", RedirectURIs: []string{opRedirect}}}}))
 		ctx := context.Background()
 		reg := oauthprovider.Registration{Client: oauthprovider.Client{ClientID: id}, Secret: sec}

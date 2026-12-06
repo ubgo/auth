@@ -26,12 +26,36 @@ const (
 // ErrForbidden is an owner operation ClientPrivileges refused.
 var ErrForbidden = auth.NewError("oauthprovider.forbidden", http.StatusForbidden, "You may not do this with this client.")
 
+// ErrOwnerClientsOff answers the six owner client operations (create-client,
+// clients, client, update-client, rotate-secret, delete-client) while they are
+// closed: neither OwnerClients nor ClientPrivileges was given. It is a 404
+// with the same text as a switched-off operation, so a closed deployment
+// looks like one that never served them; its code tells a developer which
+// option opens them.
+//
+//ds:def id=errownerclientsoff-7mgfz63k owner=@khanakia stability=stable
+var ErrOwnerClientsOff = auth.NewError("oauthprovider.owner_clients_off", http.StatusNotFound, "Not found.")
+
+// OwnerClients opens the owner client operations to every signed-in user, for
+// the clients that user (or ClientReference's reference) owns: create (with a
+// fresh sign-in, within the per-owner cap), list, read, update, rotate the
+// secret and delete. Without it, and without ClientPrivileges, they answer
+// ErrOwnerClientsOff, because a client a person makes can carry any name and
+// link, and an app that lists or names its clients would show it as its own.
+// ClientPrivileges opens them too, with its function deciding each action.
+//
+//ds:def id=ownerclients-5xxegav7 owner=@khanakia stability=stable
+func OwnerClients() Option {
+	return func(p *Plugin) { p.ownerClients = true }
+}
+
 // ClientPrivilegesFunc decides whether the signed-in user may perform an
 // action on a client (nil for create and list); false is ErrForbidden.
 type ClientPrivilegesFunc func(ctx context.Context, action string, c *auth.Call, client *Client) bool
 
 // ClientPrivileges installs a ClientPrivilegesFunc over the owner
-// operations (create, get, list, update, rotate, delete).
+// operations (create, get, list, update, rotate, delete) and opens them,
+// as OwnerClients does, with fn deciding each action.
 func ClientPrivileges(fn ClientPrivilegesFunc) Option {
 	return func(p *Plugin) {
 		if p.optErrs.RefuseNil("oauthprovider.ClientPrivileges", fn) {
@@ -53,6 +77,15 @@ func ClientReference(fn func(ctx context.Context, c *auth.Call) string) Option {
 		}
 		p.clientReference = fn
 	}
+}
+
+// ownerOpen is the gate every owner client operation passes first: open
+// under OwnerClients or ClientPrivileges, ErrOwnerClientsOff otherwise.
+func (p *Plugin) ownerOpen() error {
+	if p.ownerClients || p.privileges != nil {
+		return nil
+	}
+	return ErrOwnerClientsOff
 }
 
 // allowed asks ClientPrivileges, allowing everything without one.

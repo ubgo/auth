@@ -675,6 +675,7 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `oauthprovider.temporarily_unavailable` | 429 | Client metadata cannot be fetched now. Try again shortly. |
 | `oauthprovider.invalid_signature` | 401 | The authorization request was altered or has expired. |
 | `oauthprovider.forbidden` | 403 | You may not do this with this client. |
+| `oauthprovider.owner_clients_off` | 404 | Not found. |
 | `oauthprovider.account_selection_required` | 403 | The user must choose an account. |
 | `oauthprovider.interaction_required` | 403 | The user must complete a step before this authorization. |
 | `oauthprovider.no_access` | 403 | This account has no access to this app. |
