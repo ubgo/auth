@@ -628,11 +628,20 @@ func (p *Plugin) resourcePolicyOne(ctx context.Context, identifier, clientID str
 
 // linkDefaults links a new client to the registration default resources
 // and the allowed ones it asked for (invalid_target outside them).
-func (p *Plugin) linkDefaults(ctx context.Context, clientID string, requested []string) error {
+// checkRequestedResources refuses a registration's resource that is
+// neither a default nor an allowed one, before anything is written.
+func (p *Plugin) checkRequestedResources(requested []string) error {
 	for _, id := range requested {
 		if !slices.Contains(p.defaultResources, id) && !slices.Contains(p.allowedResources, id) {
 			return ErrInvalidTarget
 		}
+	}
+	return nil
+}
+
+func (p *Plugin) linkDefaults(ctx context.Context, clientID string, requested []string) error {
+	if err := p.checkRequestedResources(requested); err != nil {
+		return err
 	}
 	for _, id := range dedupe(append(slices.Clone(p.defaultResources), requested...)) {
 		if _, err := p.LinkClient(ctx, id, clientID); err != nil {
