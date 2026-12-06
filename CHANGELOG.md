@@ -79,6 +79,15 @@ No module changes and no tag: guides, examples and the feature index for additio
 - plugin/organization `MemberEmails` (v0.1.6) and `UserOrgsFor` (v0.1.7): compiled code in the [organization guide](docs/plugins/organization.md), two feature index rows, and [examples/org-admin-screen](examples/org-admin-screen), a Members page with addresses and an operator's page of users with their organizations.
 - README, [examples/README.md](examples/README.md) and llms.txt name the options and the four new examples.
 
+## plugin/organization v0.1.13, 2026-12-06
+
+`plugin/organization` is tagged v0.1.13; the core and every other module are unchanged.
+
+Use case. acme runs its app with Google sign-in only and no mail service (the email plugin under `email.NoMail()`). Its workspace owners still need to bring colleagues in, and a colleague must agree before they become a member. With no way to send an invitation, acme added people with `AddByAddress`, which makes them members without asking them and tells the inviter whether the address already has an account; and an invitation by username, which no plugin can deliver, was refused at start. Now an invitation can live in the app alone.
+
+### Added
+
+- plugin/organization: **`organization.InviteInApp()`** (off by default). Invitations are stored and never sent, for any kind (no link, no message; `InviteLink` and `InviteMessage` are not used, and no `BaseURL` is needed), and a kind whose plugin cannot deliver (username) may be one of `InviteBy`'s kinds. The invitee, signed in with that address verified, lists the invitation (`invites`) and accepts or rejects it as with a mailed one; `PendingInvitesQuery`'s verified-identity rule is unchanged, so a user holding the address unverified neither sees nor accepts it. A resend renews the expiry and sends nothing. Without the option every invitation is sent, as before (under `email.NoMail()` that delivery only fails in the background). Guide: [organization › Inviting by phone, or not at all](docs/plugins/organization.md#inviting-by-phone-or-not-at-all); options table, plugin README, a feature index row. Tests: `TestOrg_InviteInApp`, `TestOrg_InviteInAppWithAMailer` (integration, every engine), `TestValidate_InviteInAppAllowsAnyRegisteredKind`. **[security]**: an app with no mail service no longer has to add members without their consent.
 ## v0.1.16 and oidcclient v0.1.4, 2026-12-06
 
 The core (`github.com/ubgo/auth`) is tagged v0.1.16 and `oidcclient` v0.1.4; every other module is unchanged and keeps working with them. The generated TypeScript client in `clients/ts` changes too (the npm package is not released with this entry).

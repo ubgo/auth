@@ -254,6 +254,7 @@ Organizations, admin tools, audit, and the authorization seam every one of them 
 | Create an organization | `plugin/organization` | [organization › Step 2](../plugins/organization.md#step-2--create-an-organization) | [organizations](../../examples/organizations/) |
 | Invite by email, accept with a verified address only | `plugin/organization` | [organization › Step 3](../plugins/organization.md#step-3--invite-by-email) | [organizations](../../examples/organizations/) |
 | Invite by phone or another identifier kind (`InviteBy`) | `plugin/organization` | [organization › Inviting by phone, or not at all](../plugins/organization.md#inviting-by-phone-or-not-at-all) | [org-teams](../../examples/org-teams/) |
+| Invitations with no mail service: stored, never sent, accepted in the app (`InviteInApp`) | `plugin/organization` | [organization › Inviting by phone, or not at all](../plugins/organization.md#inviting-by-phone-or-not-at-all) | — |
 | Organization roles | `plugin/organization` | [organization › Step 5](../plugins/organization.md#step-5--roles) | [organizations](../../examples/organizations/) |
 | Require a role on your own routes | `plugin/organization` | [organization › Step 6](../plugins/organization.md#step-6--require-a-role-on-your-own-routes) | [organizations](../../examples/organizations/) |
 | Your own workspace data beside the organization | `plugin/organization` | [organization › Step 7](../plugins/organization.md#step-7--your-own-workspace-data) | [org-workspace](../../examples/org-workspace/) |
