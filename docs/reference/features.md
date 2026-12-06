@@ -372,6 +372,7 @@ One pipeline behind every entry point.
 | Feature | Package | Guide | Example |
 |---|---|---|---|
 | net/http handler (and chi, as it is) | `authhttp` | [net-http › Step 1](../integrations/net-http.md#step-1--mount-the-handler) | [chi](../../examples/chi/) |
+| A path with an encoded slash or backslash (`%2F`, `%5C`) is a 404, so a mux or proxy rule in front cannot be walked around (`AllowEncodedSlash`, `HasEncodedSlash`) | `authhttp` | [net-http › Step 1](../integrations/net-http.md#step-1--mount-the-handler) | — |
 | Deny by default (`RequireUser`, `RequireUserExcept`) | `authhttp` | [net-http › Step 3](../integrations/net-http.md#step-3--protect-a-whole-tree-deny-by-default) | [quickstart](../../examples/quickstart/) |
 | One gate in front of every route, the library's included, with a public list that gives a reason per entry (`authhttp.Gate`) | `authhttp` | [net-http › Step 10](../integrations/net-http.md#step-10--put-one-gate-in-front-of-every-route) | [gated-app](../../examples/gated-app/) |
 | Guard routes by scope or your own rule (`RequireScope`, `RequireFunc`) | `authhttp` | [net-http › Step 4](../integrations/net-http.md#step-4--guard-routes-by-scope-or-by-your-own-rule) | [admin-plan](../../examples/admin-plan/) |

@@ -363,6 +363,7 @@ var areas = []area{
 		Intro: "One pipeline behind every entry point.",
 		Rows: []row{
 			{Feature: "net/http handler (and chi, as it is)", Package: "authhttp", Guide: "integrations/net-http.md|Step 1", Example: "chi", Uses: `authhttp\.Handler`},
+			{Feature: "A path with an encoded slash or backslash (`%2F`, `%5C`) is a 404, so a mux or proxy rule in front cannot be walked around (`AllowEncodedSlash`, `HasEncodedSlash`)", Package: "authhttp", Guide: "integrations/net-http.md|Step 1"},
 			{Feature: "Deny by default (`RequireUser`, `RequireUserExcept`)", Package: "authhttp", Guide: "integrations/net-http.md|Step 3", Example: "quickstart", Uses: `RequireUser`},
 			{Feature: "One gate in front of every route, the library's included, with a public list that gives a reason per entry (`authhttp.Gate`)", Package: "authhttp", Guide: "integrations/net-http.md|Step 10", Example: "gated-app", Uses: `authhttp\.Gate`},
 			{Feature: "Guard routes by scope or your own rule (`RequireScope`, `RequireFunc`)", Package: "authhttp", Guide: "integrations/net-http.md|Step 4", Example: "admin-plan", Uses: `RequireFunc`},

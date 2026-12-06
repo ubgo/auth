@@ -129,7 +129,7 @@ func newHandler(a *auth.Auth) http.Handler {
 <!-- /ds:block hash=9e6587 -->
 
 <!-- ds:block id=authhttp-handler-3xrumz2e lines=1-18 -->
-**Handler** · [`authhttp/authhttp.go:789-843`](../../authhttp/authhttp.go#L789-L843)
+**Handler** · [`authhttp/authhttp.go:859-913`](../../authhttp/authhttp.go#L859-L913)
 
 ```go
 func Handler(a *auth.Auth, opts ...Option) http.Handler {
@@ -151,10 +151,10 @@ func Handler(a *auth.Auth, opts ...Option) http.Handler {
 		routes[cfg.prefix+HealthPath] = map[string]http.Handler{http.MethodGet: http.HandlerFunc(serveHealth)}
 	}
 ```
-<!-- /ds:block hash=f022d0 -->
+<!-- /ds:block hash=d22400 -->
 
 <!-- ds:block id=authhttp-middleware-j6kn46zp -->
-**Middleware** · [`authhttp/authhttp.go:1700-1725`](../../authhttp/authhttp.go#L1700-L1725)
+**Middleware** · [`authhttp/authhttp.go:1772-1797`](../../authhttp/authhttp.go#L1772-L1797)
 
 ```go
 func Middleware(a *auth.Auth, opts ...Option) func(http.Handler) http.Handler {
@@ -187,7 +187,7 @@ func Middleware(a *auth.Auth, opts ...Option) func(http.Handler) http.Handler {
 <!-- /ds:block hash=4e9b1e -->
 
 <!-- ds:block id=authhttp-requireuser-7tfua9sp -->
-**RequireUser** · [`authhttp/authhttp.go:1844-1859`](../../authhttp/authhttp.go#L1844-L1859)
+**RequireUser** · [`authhttp/authhttp.go:1916-1931`](../../authhttp/authhttp.go#L1916-L1931)
 
 ```go
 func RequireUser(next http.Handler) http.Handler {
