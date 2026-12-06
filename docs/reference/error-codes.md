@@ -188,6 +188,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `metadata.invalid` | 400 | Metadata must be a JSON object. | metadata |
 | `metadata.too_large` | 413 | The metadata is too large. | metadata |
 | `oauth.account_exists` | 409 | An account with this email already exists. Sign in, then link this provider in settings. | oauth |
+| `oauth.address_changed` | 403 | The address on this provider account has changed since it was linked. Ask an administrator to confirm the change. | oauth |
 | `oauth.bad_param` | 400 | A requested sign-in parameter is not available for this provider. | oauth |
 | `oauth.bad_return_to` | 400 | The return address must be a path on this site or a trusted origin. | oauth |
 | `oauth.bad_scope` | 400 | A requested scope is not available for this provider. | oauth |

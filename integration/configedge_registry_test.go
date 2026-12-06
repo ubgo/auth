@@ -429,6 +429,8 @@ var edgeRegistry = map[string]any{
 	"oauth.ExposeAccessTokens":                       oauth.ExposeAccessTokens,
 	"oauth.LinkUnverifiedLocalEmail":                 oauth.LinkUnverifiedLocalEmail,
 	"oauth.NoImplicitLinking":                        oauth.NoImplicitLinking,
+	"oauth.OnAddressChange":                          oauth.OnAddressChange,
+	"oauth.RefuseAddressChange":                      oauth.RefuseAddressChange,
 	"oauth.NoSignUp":                                 oauth.NoSignUp,
 	"oauth.OnResolved":                               oauth.OnResolved,
 	"oauth.PostLogoutURL":                            oauth.PostLogoutURL,

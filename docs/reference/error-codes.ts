@@ -186,6 +186,7 @@ export const AUTH_ERROR_CODES = {
   "metadata.invalid": { status: 400, message: "Metadata must be a JSON object.", plugin: "metadata" },
   "metadata.too_large": { status: 413, message: "The metadata is too large.", plugin: "metadata" },
   "oauth.account_exists": { status: 409, message: "An account with this email already exists. Sign in, then link this provider in settings.", plugin: "oauth" },
+  "oauth.address_changed": { status: 403, message: "The address on this provider account has changed since it was linked. Ask an administrator to confirm the change.", plugin: "oauth" },
   "oauth.bad_param": { status: 400, message: "A requested sign-in parameter is not available for this provider.", plugin: "oauth" },
   "oauth.bad_return_to": { status: 400, message: "The return address must be a path on this site or a trusted origin.", plugin: "oauth" },
   "oauth.bad_scope": { status: 400, message: "A requested scope is not available for this provider.", plugin: "oauth" },

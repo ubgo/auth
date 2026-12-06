@@ -414,6 +414,13 @@ type Plugin struct {
 	explicitFor     []string
 	validate        []ProfileHook
 	resolved        []ResolvedHook
+	// refuseChange and refuseChangeFor are RefuseAddressChange (every
+	// provider, or the named ones); onChange are the OnAddressChange hooks
+	// and changes the events a call found until its Finally reports them.
+	refuseChange    bool
+	refuseChangeFor []string
+	onChange        []AddressChangeHook
+	changes         addressChanges
 	core            *auth.Auth
 	// skipBroken is SkipBrokenProviders; skipped holds the providers it
 	// left out, with the reason, filled by Validate and Init.
@@ -712,7 +719,7 @@ func ExplicitSignUp(providers ...string) Option {
 // ProfileAction is what a callback is about to do with a provider profile.
 type ProfileAction string
 
-// The three outcomes a profile can have.
+// The outcomes a profile can have.
 const (
 	// ActionSignIn: the provider account is linked; its user signs in.
 	ActionSignIn ProfileAction = "sign_in"
@@ -721,6 +728,16 @@ const (
 	// ActionLink: the provider account is linked to an existing user, by a
 	// signed-in link flow or by a verified-email match.
 	ActionLink ProfileAction = "link"
+	// ActionLinkRefused: the provider account is new and its address is an
+	// existing user's (UserID), but the plugin will not link the two:
+	// NoImplicitLinking is set, the sign-in was provider-initiated, or one
+	// side's address is not verified. The flow is refused whatever the hook
+	// answers: nil leaves the refusal as ErrAccountExists, an *auth.Error
+	// replaces it with the app's own code (its own page). The hook runs so
+	// the app can explain the refusal or alert on it, since a new subject
+	// with a known address is how a reused address shows up.
+	//ds:def id=oauth-actionlinkrefused-4mx9qw2k owner=@khanakia stability=stable
+	ActionLinkRefused ProfileAction = "link_refused"
 )
 
 // AnnotationAction is the Call annotation (auth.Call.Annotate) a callback,
@@ -777,7 +794,7 @@ func annotatedAction(action ProfileAction, linked bool) AccountAction {
 }
 
 // ProfileActionValues is every ProfileAction, for documentation and tests.
-var ProfileActionValues = []ProfileAction{ActionSignIn, ActionSignUp, ActionLink}
+var ProfileActionValues = []ProfileAction{ActionSignIn, ActionSignUp, ActionLink, ActionLinkRefused}
 
 // ProfileEvent is what a ValidateProfile hook sees: the provider, its
 // profile (Claims included), what is about to happen, and whom to.
@@ -788,8 +805,15 @@ type ProfileEvent struct {
 	Profile  Profile
 	Action   ProfileAction
 	// UserID is the user the flow resolves to; "" for ActionSignUp, where
-	// the user does not exist yet.
+	// the user does not exist yet. For ActionLinkRefused it is the user who
+	// holds the address, whom the flow will not reach.
 	UserID string
+	// LinkedEmail is the address recorded for an already linked provider
+	// account before this flow (the one it was linked with, or the last
+	// change OnAddressChange let through), so a ValidateProfile hook can
+	// hold a returning account to its address; "" when the account is new
+	// or recorded none, and in a ResolvedEvent.
+	LinkedEmail string
 	// Data is what the start request carried (StartRequest.Data); "" for an
 	// id-token sign-in.
 	Data string
@@ -866,7 +890,14 @@ func OnResolved(fn ResolvedHook) Option {
 // provider account whose address matches an existing user is refused with
 // ErrAccountExists even when both sides are verified, and the person links
 // from settings after signing in the usual way. For apps that want every
-// link to be a deliberate act.
+// link to be a deliberate act, and for one whose provider addresses can be
+// handed to someone new (a workspace that reuses a departed person's
+// address): the new holder's account is a new subject, which would
+// otherwise be linked to the old user and inherit their rights. The
+// ValidateProfile hooks see the refusal as ActionLinkRefused, with the
+// address's owner as UserID, so the app can audit it or answer with its own
+// error. A new subject whose address nobody holds yet (an invited address,
+// say) still signs up as usual.
 func NoImplicitLinking() Option { return func(p *Plugin) { p.noImplicitLink = true } }
 
 // TrustedProviders names providers whose addresses are taken as verified
@@ -1025,6 +1056,7 @@ var (
 	_ auth.RateLimiter       = (*Plugin)(nil)
 	_ auth.Validator         = (*Plugin)(nil)
 	_ auth.Initializer       = (*Plugin)(nil)
+	_ auth.OperationHooker   = (*Plugin)(nil)
 )
 
 // New builds the plugin and defines each provider's operations. Providers
@@ -2008,8 +2040,9 @@ func (p *Plugin) validateProfile(ctx context.Context, c *auth.Call, ev ProfileEv
 //  2. a link flow links the provider to the user who started it;
 //  3. a verified provider email that matches a verified identity links to that
 //     user — both sides verified, never one;
-//  4. a matching identity where either side is unverified, or on a
-//     provider-initiated sign-in, is refused with ErrAccountExists: linking
+//  4. a matching identity where either side is unverified, on a
+//     provider-initiated sign-in, or under NoImplicitLinking, is refused
+//     with ErrAccountExists (after the hooks saw ActionLinkRefused): linking
 //     it would hand the account to whoever controls the provider account;
 //  5. otherwise a new user is created.
 //
@@ -2022,8 +2055,11 @@ func (p *Plugin) resolve(ctx context.Context, c *auth.Call, provider string, pro
 			return CallbackResult{}, "", err
 		}
 	}
+	event := func(action ProfileAction, userID string) ProfileEvent {
+		return ProfileEvent{Provider: provider, Profile: prof, Action: action, UserID: userID, Data: meta.Data, ProviderInitiated: meta.initiated, ServerContext: meta.Server}
+	}
 	validate := func(action ProfileAction, userID string) error {
-		return p.validateProfile(ctx, c, ProfileEvent{Provider: provider, Profile: prof, Action: action, UserID: userID, Data: meta.Data, ProviderInitiated: meta.initiated, ServerContext: meta.Server})
+		return p.validateProfile(ctx, c, event(action, userID))
 	}
 	acc, err := p.accountBySubject(ctx, provider, prof.Subject)
 	switch {
@@ -2035,7 +2071,13 @@ func (p *Plugin) resolve(ctx context.Context, c *auth.Call, provider string, pro
 		if meta.LinkUser != "" {
 			action = ActionLink
 		}
-		if err := validate(action, acc.UserID); err != nil {
+		// A link flow is the signed-in owner confirming the address.
+		if err := p.checkAddress(ctx, c, provider, acc, prof, meta.LinkUser != "", false); err != nil {
+			return CallbackResult{}, "", err
+		}
+		ev := event(action, acc.UserID)
+		ev.LinkedEmail = acc.Email
+		if err := p.validateProfile(ctx, c, ev); err != nil {
 			return CallbackResult{}, "", err
 		}
 		if err := p.storeTokens(ctx, acc.ID, prof.Tokens); err != nil {
@@ -2075,7 +2117,7 @@ func (p *Plugin) resolve(ctx context.Context, c *auth.Call, provider string, pro
 			// ties the code to a person of this app, so it may only reach a
 			// user through a subject already linked.
 			if p.noImplicitLink || meta.initiated || !(prof.EmailVerified || slices.Contains(p.trusted, provider)) {
-				return CallbackResult{}, "", ErrAccountExists
+				return CallbackResult{}, "", p.refuseLink(ctx, c, event(ActionLinkRefused, owner.UserID))
 			}
 			if err := validate(ActionLink, owner.UserID); err != nil {
 				return CallbackResult{}, "", err
@@ -2117,6 +2159,19 @@ func (p *Plugin) resolve(ctx context.Context, c *auth.Call, provider string, pro
 		return CallbackResult{}, "", err
 	}
 	return CallbackResult{User: auth.ViewOf(u), Created: true}, ActionSignUp, nil
+}
+
+// refuseLink is the refusal of a verified-email match the plugin will not
+// make (resolve's step 4): the ValidateProfile hooks see ActionLinkRefused
+// with the address's owner, so the app can explain or alert, and the audit
+// log's subject names that user. The flow is refused whatever they answer:
+// ErrAccountExists, or the *auth.Error a hook returned in its place.
+func (p *Plugin) refuseLink(ctx context.Context, c *auth.Call, ev ProfileEvent) error {
+	c.Annotate(auth.AnnotationSubject, ev.UserID)
+	if err := p.validateProfile(ctx, c, ev); err != nil {
+		return err
+	}
+	return ErrAccountExists
 }
 
 // signInProfileRule is what a profile must carry to sign anyone in (a link
