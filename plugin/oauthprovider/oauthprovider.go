@@ -328,7 +328,10 @@ type Plugin struct {
 	responseFields func(ctx context.Context, info TokenFieldsInfo) (map[string]any, error)
 	initialToken   InitialAccessTokenFunc
 	// privileges and clientReference are the options of privileges.go.
-	privileges      ClientPrivilegesFunc
+	privileges ClientPrivilegesFunc
+	// ownerClients is OwnerClients: the owner client operations are closed
+	// without it or privileges.
+	ownerClients    bool
 	clientReference func(ctx context.Context, c *auth.Call) string
 	// consentTTL is ConsentTTL: 0 is a consent that never expires.
 	consentTTL time.Duration

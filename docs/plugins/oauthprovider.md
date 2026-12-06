@@ -131,7 +131,7 @@ client_secret=ubos_MmWfxip…
 
 A first-party client of yours gets `SkipConsent: true`, so your users are never asked. A browser or mobile app cannot keep a secret: register it with `AuthMethod: oauthprovider.AuthMethodNone`, and it gets no secret and must use PKCE.
 
-By a signed-in user, for clients they own, through `POST /auth/oauthprovider/create-client`, which needs a fresh sign-in. The owner lists, updates, rotates and deletes their own clients only (`/auth/oauthprovider/clients`, `update-client`, `rotate-secret`, `delete-client`). The operator manages every client from Go or the command line instead: `PatchClient`, `RotateClientSecret`, `DeleteClient` and `auth oauth-client` ([SSO login server › Step 5](../integrations/sso-server.md#step-5--change-an-app-later)).
+By a signed-in user, for clients they own, through `POST /auth/oauthprovider/create-client`, which needs a fresh sign-in. The owner lists, updates, rotates and deletes their own clients only (`/auth/oauthprovider/clients`, `update-client`, `rotate-secret`, `delete-client`). These six owner routes are **closed by default**: they answer 404 [`oauthprovider.owner_clients_off`](ds:block?id=errownerclientsoff-7mgfz63k) until you pass [`OwnerClients()`](ds:block?id=ownerclients-5xxegav7) (every signed-in user manages their own clients) or `ClientPrivileges(fn)` (your function decides each action). A client a person makes can carry any name and link, so an app that lists or names its clients would otherwise show a stranger's client as one of its own. The operator manages every client from Go or the command line instead: `PatchClient`, `RotateClientSecret`, `DeleteClient` and `auth oauth-client` ([SSO login server › Step 5](../integrations/sso-server.md#step-5--change-an-app-later)). Those operator methods are not affected by the closed owner routes.
 
 By the client itself, with dynamic client registration (RFC 7591) at `/oauth2/register`. It is closed until you pass `AllowDynamicRegistration`; a caller without a session needs `AllowUnauthenticatedRegistration` too, and `MCP()` turns on both. The example's MCP client registers as a public native client:
 
@@ -737,6 +737,7 @@ ok  	github.com/ubgo/auth/examples/oauth-provider	1.035s
 | Situation | Option | What it changes |
 |---|---|---|
 | Your own apps should never show a consent screen | `ClientSpec{SkipConsent: true}` | Authorize issues the code at once |
+| Signed-in users create and manage their own clients | `OwnerClients()`, or `ClientPrivileges(fn)` | Opens the six owner routes (`create-client`, `clients`, `client`, `update-client`, `rotate-secret`, `delete-client`); closed by default |
 | Third parties register themselves | `AllowDynamicRegistration()` | Opens `/oauth2/register` to signed-in users; the client gets an owner |
 | MCP clients, which register with no session | `MCP()`, or `AllowUnauthenticatedRegistration()` | Anonymous registration, plus a refresh reuse window for clients that refresh concurrently |
 | A relying party refreshes twice at once (several instances, serverless workers, several tabs) | `RefreshReuseInterval(10 * time.Second)` | A just-rotated refresh token works again inside the window instead of revoking the family; [the default, 0](ds:block?id=oauthprovider-refreshreuseinterval-y84nezrp), is strict rotation |

@@ -1203,7 +1203,7 @@ func TestP1R2_ProviderErrorCodes(t *testing.T) {
 func TestP1R2_EncryptionAndReplay(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		seal := p1Sealer(t)
-		o, logs := p1Logs(t, e, oauthprovider.EncryptClientSecrets(seal), oauthprovider.RefreshReuseInterval(30*time.Second), oauthprovider.RefreshReplay(seal))
+		o, logs := p1Logs(t, e, oauthprovider.OwnerClients(), oauthprovider.EncryptClientSecrets(seal), oauthprovider.RefreshReuseInterval(30*time.Second), oauthprovider.RefreshReplay(seal))
 		if !strings.Contains(logs.String(), "EncryptClientSecrets is on") || !strings.Contains(logs.String(), "RefreshReplay is on") {
 			t.Fatalf("warnings = %s", logs.String())
 		}
@@ -1308,7 +1308,7 @@ func TestP1R2_ClientCredentialsPrivilege(t *testing.T) {
 		}
 	})
 	eachEngine(t, func(t *testing.T, e *env) {
-		o := newOPEnv(t, e, oauthprovider.Scopes("openid", "api:read"))
+		o := newOPEnv(t, e, oauthprovider.OwnerClients(), oauthprovider.Scopes("openid", "api:read"))
 		meta := oauthprovider.ClientMetadata{Name: "M", GrantTypes: []string{"client_credentials"}, CredentialsScopes: []string{"api:read"}}
 		if _, err := o.op.CreateOwnedClient(request(o.a, o.token), meta); !errors.Is(err, oauthprovider.ErrForbidden) {
 			t.Fatalf("no ClientPrivileges: %v", err)
@@ -1484,7 +1484,7 @@ func TestP1R2_EdgePaths(t *testing.T) {
 			},
 			Decrypt: func(c string) (string, error) { return strings.TrimPrefix(c, "p:"), nil },
 		}
-		o := newOPEnv(t, e, oauthprovider.EncryptClientSecrets(flaky))
+		o := newOPEnv(t, e, oauthprovider.OwnerClients(), oauthprovider.EncryptClientSecrets(flaky))
 		reg := must[oauthprovider.Registration](t)(o.op.CreateOwnedClient(request(o.a, o.token), oauthprovider.ClientMetadata{Name: "O", RedirectURIs: []string{opRedirect}}))
 		if _, err := o.op.RotateSecret(request(o.a, o.token), reg.ClientID); err == nil || !strings.Contains(err.Error(), "kms down") {
 			t.Fatalf("rotation under a cipher outage: %v", err)
