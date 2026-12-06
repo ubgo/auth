@@ -17,6 +17,15 @@ import (
 // the call, and the call's effects are then dropped, so a hook can veto a
 // sign-in after the fact without a cookie leaking out.
 //
+// Before and After of a Mutation run inside the operation's transaction (ctx
+// carries it), as does every function of the app's the operation calls; so
+// read and write the database through auth.Conn(ctx), or the library's Go
+// API with this ctx, never through a *sql.DB of the app's own: that takes a
+// second pool connection while this one is held, and enough concurrent
+// requests doing it exhaust the pool and deadlock it
+// (docs/concepts/transactions.md, "Hooks run inside the transaction").
+// Finally runs after the transaction ended.
+//
 //ds:def id=core-operationhook-e9d2av55 owner=@khanakia stability=stable
 type OperationHook struct {
 	Match  []EndpointID

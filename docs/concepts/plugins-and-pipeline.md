@@ -63,7 +63,7 @@ Every entry point runs the same steps, in this order, and stops at the first fai
 3. The session, resolved once per request and shared by every operation in it.
 4. The requirement.
 5. The input decoded and the per-account rate limit counted, both before any transaction, so a failed call cannot roll its own count back.
-6. For a mutation, one transaction for everything below; data hooks and plugin writes join it.
+6. For a mutation, one transaction for everything below; data hooks and plugin writes join it, and every hook of yours that runs here reads through `a.Conn(ctx)`, never an `*sql.DB` of its own, or a busy server can deadlock its pool ([Transactions › Step 6](transactions.md#step-6--hooks-run-inside-the-transaction)).
 7. Hooks before, the operation, hooks after.
 8. Effects (set a cookie, clear it, redirect) and messages (a verify mail) reach the client only after the commit.
 

@@ -73,7 +73,7 @@ Check: the ids are exported constants of the plugin you hook, such as `password.
 An operation hook is a `Match` list and three optional functions. `Before` runs after the rate limit, the origin check, the session requirement and the decoding of the input, with the `Call`, whose `Input` is the decoded input as `any`: an error stops the call and becomes its error. `After` runs after the operation, with its result as `any`; an error fails the call, and the call's effects are then dropped, so a hook can veto a sign-in after the fact without a cookie leaking out. `Finally` runs once per call after its transaction ended, commit or rollback, with the error the caller gets (nil on success), on every outcome including a refusal before decoding (`c.Input` is nil then); it returns nothing and cannot change the answer, so it is for recording (an audit row for a failed sign-in), never for deciding. An empty `Match` means every operation. An app registers hooks of its own with `auth.WithOperationHooks` and data hooks with `auth.WithDataHooks`, without writing a plugin.
 
 <!-- ds:block id=core-operationhook-e9d2av55 -->
-**OperationHook** · [`pipeline.go:21-33`](../../pipeline.go#L21-L33)
+**OperationHook** · [`pipeline.go:30-42`](../../pipeline.go#L30-L42)
 
 ```go
 type OperationHook struct {
@@ -252,7 +252,7 @@ Check: a sign-up from a blocked domain answers `400` with `guard.domain_blocked`
 Some work must wait until the data it refers to is committed: a message about an account that does not yet exist is wrong, and so is a counter for a sign-in that was rolled back. `AfterCommit` runs its function after the outermost transaction in `ctx` commits, at once when there is none, and never after a rollback. Effects (cookies, redirects) already work this way, so a hook needs it only for side effects of its own.
 
 <!-- ds:block id=core-aftercommit-s8ap3vuj -->
-**Auth.AfterCommit** · [`tx.go:103-112`](../../tx.go#L103-L112)
+**Auth.AfterCommit** · [`tx.go:112-121`](../../tx.go#L112-L121)
 
 ```go
 func (a *Auth) AfterCommit(ctx context.Context, fn func(context.Context)) {
@@ -271,7 +271,7 @@ func (a *Auth) AfterCommit(ctx context.Context, fn func(context.Context)) {
 Other work must survive a failure: counting a wrong guess, where the failure is the thing to count, and the operation's own transaction is rolled back by that failure. `AfterTx` runs when the transaction ends either way. Its function gets a context with no transaction, so it writes on the database handle; the core's one-time codes count attempts this way.
 
 <!-- ds:block id=core-aftertx-4qx8tmhm -->
-**Auth.AfterTx** · [`tx.go:121-130`](../../tx.go#L121-L130)
+**Auth.AfterTx** · [`tx.go:130-139`](../../tx.go#L130-L139)
 
 ```go
 func (a *Auth) AfterTx(ctx context.Context, fn func(context.Context)) {

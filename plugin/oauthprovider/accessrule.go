@@ -101,6 +101,14 @@ func (r AccessRequest) HasResource(identifier string) bool {
 // answer ErrNoAccess (or the NoAccessPage), the token endpoint
 // invalid_grant (never invalid_target, which would tell a person which
 // resources exist), and a token check an inactive token.
+//
+// Where ClientAccess runs inside the request's transaction, so does this
+// rule (the token endpoint, continue, consent, introspection), so read and
+// write the database through auth.Conn(ctx), or the library's Go API with
+// this ctx, never through a *sql.DB of the app's own: that takes a second
+// pool connection while this one is held, and enough concurrent requests
+// doing it exhaust the pool and deadlock it (docs/concepts/transactions.md,
+// "Hooks run inside the transaction").
 type AccessRuleFunc func(ctx context.Context, req AccessRequest) error
 
 // AccessRule installs the whole-request access rule; see AccessRuleFunc. It
@@ -108,7 +116,9 @@ type AccessRuleFunc func(ctx context.Context, req AccessRequest) error
 // acts for a person; never for client_credentials, which has none) and
 // also when an issued token is checked (AccessStageTokenCheck). With
 // ClientAccess also set, both must allow; ClientAccess is asked first. Off by
-// default. A nil fn is a configuration error reported by auth.New.
+// default. Like ClientAccess it runs inside the request's transaction and
+// reads through auth.Conn(ctx) (see AccessRuleFunc). A nil fn is a
+// configuration error reported by auth.New.
 func AccessRule(fn AccessRuleFunc) Option {
 	return func(p *Plugin) {
 		if p.optErrs.RefuseNil("oauthprovider.AccessRule", fn) {

@@ -51,11 +51,20 @@ func OwnerClients() Option {
 
 // ClientPrivilegesFunc decides whether the signed-in user may perform an
 // action on a client (nil for create and list); false is ErrForbidden.
+//
+// For create, update, rotate and delete (Mutations) it runs inside the
+// operation's transaction, so read and write the database through
+// auth.Conn(ctx), or the library's Go API with this ctx, never through a
+// *sql.DB of the app's own: that takes a second pool connection while this
+// one is held, and enough concurrent requests doing it exhaust the pool and
+// deadlock it (docs/concepts/transactions.md, "Hooks run inside the
+// transaction").
 type ClientPrivilegesFunc func(ctx context.Context, action string, c *auth.Call, client *Client) bool
 
 // ClientPrivileges installs a ClientPrivilegesFunc over the owner
 // operations (create, get, list, update, rotate, delete) and opens them,
-// as OwnerClients does, with fn deciding each action.
+// as OwnerClients does, with fn deciding each action; it reads through
+// auth.Conn(ctx) (see ClientPrivilegesFunc).
 func ClientPrivileges(fn ClientPrivilegesFunc) Option {
 	return func(p *Plugin) {
 		if p.optErrs.RefuseNil("oauthprovider.ClientPrivileges", fn) {

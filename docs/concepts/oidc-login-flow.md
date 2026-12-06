@@ -209,7 +209,7 @@ var allowLists = map[string]oauthprovider.AllowList{
 A refusal goes to the no-access page, and the wiki gets nothing:
 
 <!-- ds:block id=oauthprovider-refuseaccess-fugdevc8 -->
-**Plugin.refuseAccess** · [`plugin/oauthprovider/access.go:148-158`](../../plugin/oauthprovider/access.go#L148-L158)
+**Plugin.refuseAccess** · [`plugin/oauthprovider/access.go:158-168`](../../plugin/oauthprovider/access.go#L158-L168)
 
 ```go
 func (p *Plugin) refuseAccess(z authzContext, in AuthorizeRequest, none bool, err error) (AuthorizeResult, error) {

@@ -1,4 +1,4 @@
-# docsync refs format=2 extract=5 repo=auth commit=75c3797 scanned_at=2026-12-06T10:13:33Z
+# docsync refs format=2 extract=5 repo=auth commit=d7f6991 scanned_at=2026-12-06T10:14:50Z
 id	repo	doc	line	verb	carrier	acked_hash	seen_hash	sentence_hash	env	args
 defaultsessioncachettl-8knzqpgz	auth	README.md	181	block	link		cce38a4c4ea1c121549f0c91e33aba9d27a751ef86c84fde51749414341e364d	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=defaultsessioncachettl-8knzqpgz
 maxsessioncachettl-2sh2x4n6	auth	README.md	181	block	link		dacb38de707bb81a9c0beb0a097ee7ce0bb5267d7ac576965643fe0b207a19a4	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=maxsessioncachettl-2sh2x4n6
@@ -788,6 +788,11 @@ saas-signup-nw9pz4mq	auth	docs/concepts/transactions.md	56	block	block		ee37eddc
 core-aftercommit-s8ap3vuj	auth	docs/concepts/transactions.md	103	block	block		56fb723da197225af8f314509a8bb6106c10e01511baf33c53a84eb68096b222			id=core-aftercommit-s8ap3vuj
 core-effect-t9y8u9f5	auth	docs/concepts/transactions.md	120	block	block	3eb5077943b84bd2216703972ca1bc784029e2c347dd4c337125e8774404d0c1	09ffb723860f3be48cc39fcd2f9f3e5bedf293c46dfdc1c5ffcc0bb0762250a3			id=core-effect-t9y8u9f5
 core-aftertx-4qx8tmhm	auth	docs/concepts/transactions.md	160	block	block		49c042af7dfb3ee3670931db74d3dd2d30d99d1fe4e5d117542e341fc381774a			id=core-aftertx-4qx8tmhm
+core-conn-5kq2wn8x	auth	docs/concepts/transactions.md	189	block	link		3446ea9effe2e342f8fc838e972da498d5eacb7502d812b02728332e9b0350a9	58199fadebfc7fefba91d724f23251d88f635c25686f55b048d6f94f2f595a4f		id=core-conn-5kq2wn8x
+core-each-h7cmxjbg	auth	docs/concepts/transactions.md	189	block	link		72b98bddc57a8e9aabe771f38bdc516956e28ebe0489966873c2690143fa9af2	58199fadebfc7fefba91d724f23251d88f635c25686f55b048d6f94f2f595a4f		id=core-each-h7cmxjbg
+core-exec-yaek8r9j	auth	docs/concepts/transactions.md	189	block	link		737168072b23c7c09c299a4dbc7159dce3ff13e5550d2b511f070bf37cf09a87	58199fadebfc7fefba91d724f23251d88f635c25686f55b048d6f94f2f595a4f		id=core-exec-yaek8r9j
+core-one-gc295a2p	auth	docs/concepts/transactions.md	189	block	link		c426a76b4c640c7091815ac000a5da0120a8ee3410128aa47d55d2d2d71d1e63	58199fadebfc7fefba91d724f23251d88f635c25686f55b048d6f94f2f595a4f		id=core-one-gc295a2p
+core-operationhook-e9d2av55	auth	docs/concepts/transactions.md	197	block	link		581e534aae094f6f3047d956409a47614166403ecd60851add9e9c0efcafb862	4aa1f9c44f2c6b026f206656a6be559ee3633ceea12679449f080be2ed4374c7		id=core-operationhook-e9d2av55
 core-plugin-ccn7kdrp	auth	docs/extending/01-plugin-anatomy.md	15	block	block		2a3f09b069af51acfe8592206b220cf0c7b42bf4418023e76da2af6e7795b47d			id=core-plugin-ccn7kdrp
 devices-name-zcbgc7tj	auth	docs/extending/01-plugin-anatomy.md	27	block	block		9fd92cd69d64c9d2375f63a6178c93457abe42593642a3e7dc1e39fc6ac0238e			id=devices-name-zcbgc7tj
 devices-interfaces-hk26c8qn	auth	docs/extending/01-plugin-anatomy.md	41	block	block	d2adb8564e3b47f696950b1a5ace585fda332ddb4b549422256febca49c5568e	1090d065a001e81525a6db8c6fc28a2170b08a12f07fe76698792820a424dfb7			id=devices-interfaces-hk26c8qn

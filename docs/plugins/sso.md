@@ -177,7 +177,7 @@ So an IdP you have not verified can create new accounts but cannot take over an 
 The plugin names no organization module. Give it an adapter:
 
 <!-- ds:block id=organizations-ad677n7w -->
-**Organizations** · [`plugin/sso/hooks.go:105-114`](../../plugin/sso/hooks.go#L105-L114)
+**Organizations** · [`plugin/sso/hooks.go:116-125`](../../plugin/sso/hooks.go#L116-L125)
 
 ```go
 type Organizations interface {
