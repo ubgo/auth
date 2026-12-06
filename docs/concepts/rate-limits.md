@@ -228,7 +228,7 @@ A plugin with a limit that is not a per-operation rule (failed attempts across m
 Direct Go calls (no transport attached a request) carry no address, so `ByIP` rules never count them; `ByIdentifier` and `ByFunc` rules do, so an app route that takes a password and calls the operation from Go cannot become an unlimited guess channel against one account. `auth.WithoutServerCallRateLimits()` skips every server call instead, as an escape hatch `auth.New` [warns about](ds:block?id=core-warnservercalllimitsoff-4nd8qw2k) at every start. Turn it on only when every Go call site is a trusted job (an import, a seed, a back-office tool); calls through `authhttp` and the adapters are still counted.
 
 <!-- ds:block id=opt-withoutservercallratelimits-7hq2xm5n -->
-**WithoutServerCallRateLimits** · [`escapes.go:83`](../../escapes.go#L83-L83)
+**WithoutServerCallRateLimits** · [`escapes.go:84`](../../escapes.go#L84-L84)
 
 ```go
 func WithoutServerCallRateLimits() Option { return func(s *settings) { s.noServerCallLimits = true } }

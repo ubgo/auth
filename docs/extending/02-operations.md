@@ -281,11 +281,11 @@ An operation on one of its own rows checks the row belongs to the caller with `c
 A plugin that hands a client a value it must not log (a ticket, a key) records it with `c.Effects.Header(name, value)` rather than putting it in the JSON body: authhttp sends the header and lists it in `Access-Control-Expose-Headers`, a CLI or job ignores it, and a Go caller reads it from `auth.RequestEffects`. The tickets plugin in [`examples/plugin-sweeper`](../../examples/plugin-sweeper/README.md) mints a short-lived link and hands it over that way; its insert runs first, and a failed call applies no effect, so a mint that failed hands out nothing:
 
 <!-- ds:block id=tickets-domint-6pz3nw8r -->
-**Plugin.doMint** · [`examples/plugin-sweeper/tickets/tickets.go:230-248`](../../examples/plugin-sweeper/tickets/tickets.go#L230-L248)
+**Plugin.doMint** · [`examples/plugin-sweeper/tickets/tickets.go:229-247`](../../examples/plugin-sweeper/tickets/tickets.go#L229-L247)
 
 ```go
 func (p *Plugin) doMint(ctx context.Context, c *auth.Call, in MintRequest) (MintResult, error) {
-	if !strings.HasPrefix(in.Target, "/") || strings.HasPrefix(in.Target, "//") || strings.Contains(in.Target, `\`) {
+	if !auth.IsSameSitePath(in.Target) {
 		return MintResult{}, ErrTargetInvalid // only this site's paths: no open redirect
 	}
 	id, err := p.a.NewID(IDPrefix)
@@ -304,12 +304,12 @@ func (p *Plugin) doMint(ctx context.Context, c *auth.Call, in MintRequest) (Mint
 	return MintResult{ExpiresAt: expires}, nil
 }
 ```
-<!-- /ds:block hash=fffbca -->
+<!-- /ds:block hash=3067a8 -->
 
 Redeeming records a redirect, which authhttp answers with a `302`:
 
 <!-- ds:block id=tickets-doredeem-2kd8vq5m -->
-**Plugin.doRedeem** · [`examples/plugin-sweeper/tickets/tickets.go:255-268`](../../examples/plugin-sweeper/tickets/tickets.go#L255-L268)
+**Plugin.doRedeem** · [`examples/plugin-sweeper/tickets/tickets.go:254-267`](../../examples/plugin-sweeper/tickets/tickets.go#L254-L267)
 
 ```go
 func (p *Plugin) doRedeem(ctx context.Context, c *auth.Call, in RedeemRequest) (auth.Done, error) {
@@ -414,7 +414,7 @@ type Identified interface {
 A budget that is neither per address nor per account (per signed-in user, per tenant, per API key, per device) is a [`ByFunc`](ds:block?id=core-ratekey-byfunc-7nq4wz2k) rule: its [`KeyFunc`](ds:block?id=core-ratekeyfunc-3vd8kq6m) derives the key from the call after the input is decoded, the value is hashed like every other key, and an error from it fails the call. See [Rate limits](../concepts/rate-limits.md). The tickets plugin limits minting per signed-in user, whatever address they come from:
 
 <!-- ds:block id=tickets-ratelimits-5nq8wk3d -->
-**Plugin.RateLimits** · [`examples/plugin-sweeper/tickets/tickets.go:200-205`](../../examples/plugin-sweeper/tickets/tickets.go#L200-L205)
+**Plugin.RateLimits** · [`examples/plugin-sweeper/tickets/tickets.go:199-204`](../../examples/plugin-sweeper/tickets/tickets.go#L199-L204)
 
 ```go
 func (p *Plugin) RateLimits() []auth.RateRule {

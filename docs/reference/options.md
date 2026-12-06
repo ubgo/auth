@@ -7,7 +7,7 @@ The rules every row follows:
 - The default is the value the library used before the option existed, so leaving an option out changes nothing.
 - For a limit, 0 or an empty value means off or no limit, except where 0 would remove a security protection: there it is refused when the client or `auth.New` starts, with an error naming the option, so an unset setting read as 0 never starts a server without the protection. [Where 0 is refused](#where-0-is-refused) lists those.
 - An option that existed before keeps the meaning its 0 had (for example a zero `oidcclient.Lifetimes` field is the default); a new "no limit" then has its own name, `NoLimit` in Go and `NO_LIMIT` in TypeScript.
-- What is deliberately fixed is listed with its reason: [clients](#fixed-in-the-clients), [provider](#fixed-in-the-provider).
+- What is deliberately fixed is listed with its reason: [clients](#fixed-in-the-clients), [provider](#fixed-in-the-provider), [return URLs](#core-return-urls).
 - Changes are backward compatible and ship as patch releases.
 
 ## OIDC clients: oidcclient and @ubgo/auth-client/oidc
@@ -199,6 +199,15 @@ Each is off by default; `auth.New` logs a warning while the first four are on.
 | `OnTimeout` | `LockTimeoutFail` | the default | `LockTimeoutSkip`, for the sweep only, returns `SweepOutcome{Skipped: true}` and no error; `New` refuses it on the migration lock |
 
 Fixed, with the reason: MySQL and SQLite have no transaction-level lock, so every kind but `LockNone` is MySQL's `GET_LOCK` held for the whole run and no lock on SQLite, as before; a migration that skipped on a timeout would start the app on a schema it was not written for, so the migration lock always fails.
+
+## Core: return URLs
+
+`auth.TrustsReturnURL` and `auth.IsSameSitePath` (the rule in [Security › Return URLs and the trusted set](../concepts/security.md#return-urls-and-the-trusted-set)); the destinations a deployment trusts are options (`WithTrustedOrigins`, `WithTrustedOriginFunc`, `WithLoopbackReturn`), the character floor is not.
+
+| Behaviour | Why it has no option |
+|---|---|
+| A return target is at most `auth.MaxReturnURLLength` (4096) bytes of valid UTF-8 | A real page address with its query fits well inside it; a setting could only widen what a crafted link may carry |
+| No control character, whitespace, invisible format character, backslash or slash look-alike in any target, and, in a path, none after percent-decoding once and twice; a path starts with exactly one `/`, also after its dot segments are resolved | Browsers and routers read each of these as part of another address; `WithoutOriginCheck` keeps this floor too, since it guards the `Location` header rather than choosing a destination |
 
 ## Where 0 is refused
 

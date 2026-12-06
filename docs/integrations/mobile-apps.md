@@ -196,22 +196,22 @@ Some sign-ins cannot stay in the app: an OAuth provider or a magic link opens th
 The library treats such a URL like any other return address: it must be trusted, and the one rule every `returnTo` goes through is `TrustsReturnURL`:
 
 <!-- ds:block id=core-trustsreturnurl-9tk2mq4w -->
-**Auth.TrustsReturnURL** · [`returnurl.go:83-108`](../../returnurl.go#L83-L108)
+**Auth.TrustsReturnURL** · [`returnurl.go:90-115`](../../returnurl.go#L90-L115)
 
 ```go
 func (a *Auth) TrustsReturnURL(target string) bool {
-	if a.noOriginCheck {
-		// WithoutOriginCheck: any destination. A line break or a backslash is
-		// still refused: that guards the Location header against injection
-		// and URL confusion, which is not a destination policy. See its
-		// comment for the risk.
-		return target != "" && !strings.ContainsAny(target, "\\\n\r")
-	}
-	if target == "" || strings.ContainsAny(target, "\\\n\r") {
+	if !plainReturnTarget(target) {
 		return false
 	}
+	if a.noOriginCheck {
+		// WithoutOriginCheck: any destination. The character floor above
+		// still holds: it guards the Location header against injection and
+		// URL confusion, which is not a destination policy. See its comment
+		// for the risk.
+		return true
+	}
 	if strings.HasPrefix(target, "/") {
-		return !strings.HasPrefix(target, "//")
+		return IsSameSitePath(target)
 	}
 	u, err := url.Parse(target)
 	if err != nil || u.Scheme == "" {
@@ -226,7 +226,7 @@ func (a *Auth) TrustsReturnURL(target string) bool {
 	return u.Host != "" && a.TrustsOrigin(u.Scheme+"://"+u.Host)
 }
 ```
-<!-- /ds:block hash=14f065 -->
+<!-- /ds:block hash=47a96e -->
 
 List the scheme once, at wiring, and the OAuth plugin's `returnTo` may name it:
 

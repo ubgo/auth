@@ -391,10 +391,11 @@ const (
 	schemeHTTP  = "http"
 )
 
-// isLocalPath reports whether p is a path on this site: it starts with one
-// slash, not two, and carries no backslash or line break, the same rule
-// auth.TrustsReturnURL applies to a path. Anything else could send the
-// browser to another site after sign-in.
+// isLocalPath reports whether p is a path on this site: auth.IsSameSitePath,
+// the rule auth.TrustsReturnURL applies to a path (exactly one leading
+// slash, no control character, whitespace or backslash, also after
+// percent-decoding). Anything else could send the browser to another site
+// after sign-in.
 func isLocalPath(p string) bool {
-	return strings.HasPrefix(p, rootPath) && !strings.HasPrefix(p, "//") && !strings.ContainsAny(p, "\\\r\n")
+	return auth.IsSameSitePath(p)
 }

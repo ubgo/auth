@@ -15,6 +15,7 @@
     "noFallthroughCasesInSwitch": true,
     "isolatedModules": true,
     "skipLibCheck": false,
+    "resolveJsonModule": true,
     "types": []
   },
   "include": ["src", "test/*.ts", "test/oidc/*.ts", "examples/*.ts"]
