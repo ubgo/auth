@@ -58,7 +58,7 @@ These operations are served by every transport under `/oauthprovider`:
 | `POST /oauthprovider/create-client` | fresh sign-in | A client the user owns; its secret is shown once |
 | `GET /oauthprovider/clients`, `GET /oauthprovider/client?client_id=` | signed in | The user's clients; another user's client is `client_not_found` |
 | `POST /oauthprovider/update-client` | fresh sign-in | Replace metadata; the authentication method cannot change |
-| `POST /oauthprovider/rotate-secret` | fresh sign-in | New secret; the old one stops at once |
+| `POST /oauthprovider/rotate-secret` | fresh sign-in | New secret; the old one stops at once (the operator's rotation of any client is `RotateClientSecret`, from Go) |
 | `POST /oauthprovider/delete-client` | signed in | Deletes the client with its codes, tokens and consents |
 | `GET /oauthprovider/get-consent?id=`, `POST /oauthprovider/update-consent` | signed in | One consent; replace its scopes (only scopes the client may request) |
 | `GET /oauthprovider/consents`, `POST /oauthprovider/revoke-consent` | signed in | The user's consents; withdrawing one revokes that client's tokens for the user |
@@ -204,7 +204,7 @@ The gates are decided on every route too: `PostLoginGate.ShouldRedirect` and the
 
 ## Managing clients
 
-`CreateClient`, `Client`, `UpdateClient` (the whole client), `PatchClient` and `DeleteClient` manage any client from Go; `AllClients` lists every stored client, whoever owns it, for an admin command or page. `PatchClient(ctx, id, ClientPatch{...})` changes only the non-nil fields (a pointer to an empty list clears one) and checks the result exactly as `UpdateClient` does; the authentication method never changes. The owner operations (`CreateOwnedClient`, `Clients`, `UpdateOwnedClient`, ...) are the same for a signed-in user's own clients.
+`CreateClient`, `Client`, `UpdateClient` (the whole client), `PatchClient`, `RotateClientSecret` and `DeleteClient` manage any client from Go; `AllClients` lists every stored client, whoever owns it, for an admin command or page. `PatchClient(ctx, id, ClientPatch{...})` changes only the non-nil fields (a pointer to an empty list clears one) and checks the result exactly as `UpdateClient` does; the authentication method never changes. `ClientPatch.BackchannelLogoutURI` sets or (with `""`) removes the back-channel logout URL alone. `ClientPatch.ApplicationType` switches a client between `ApplicationTypeWeb` and `ApplicationTypeNative`, and the redirect URIs it ends up with are checked against the new type, so a web client gains an `http://localhost` redirect URI by becoming native in the same patch. `RotateClientSecret(ctx, id)` gives any stored confidential client a new secret, returned once, with no session and no registration access token: the old secret stops at once (no grace period), tokens already issued keep working and refresh with the new secret, a refresh sent with the old secret revokes that refresh token's family, and the secret's expiry is kept; a client with no secret (public, `private_key_jwt`, an extension method) is `ErrInvalidClientMetadata` and a trusted one `ErrForbidden`. The app records it in its own audit trail. The owner operations (`CreateOwnedClient`, `Clients`, `UpdateOwnedClient`, ...) are the same for a signed-in user's own clients.
 
 With [authcli](../../authcli) wired, the plugin adds `auth oauth-client` to the app's command line (it implements `authcli.CommandProvider`), with no code:
 
@@ -213,11 +213,13 @@ myapp auth oauth-client create --name wiki --redirect-uri https://wiki.example.c
 myapp auth oauth-client list
 myapp auth oauth-client show wiki --json
 myapp auth oauth-client update wiki --post-logout-uri https://wiki.example.com/signed-out --disabled=false
+myapp auth oauth-client update wiki --redirect-uri https://wiki.example.com/callback --redirect-uri http://localhost:8082/callback --application-type native
+myapp auth oauth-client rotate-secret wiki --secret-file wiki.secret
 myapp auth oauth-client delete wiki --dry-run
 myapp auth oauth-client revoke-user wiki sam@partner.io
 ```
 
-A client is named by its id or its name; `create` refuses a name another client has, and a name two clients share (made from Go) is `ErrAmbiguousClient`. The secret is printed once, or with `--secret-file` written to a new file with mode 0600 and never printed. `update` changes only the flags given; a list flag given as `""` clears the list.
+A client is named by its id or its name; `create` refuses a name another client has, and a name two clients share (made from Go) is `ErrAmbiguousClient`. The secret is printed once, or with `--secret-file` written to a new file with mode 0600 and never printed; `rotate-secret` does the same with the new secret. `update` changes only the flags given; a list flag given as `""` clears the list. `create` and `update` take `--application-type web|native`.
 
 `RevokeUserForClient(ctx, RevokeUserRequest{ClientID, UserID})` (the CLI's `revoke-user`, which also takes a verified email address for the user) ends everything one user holds at one client, in one transaction: every access and refresh token (introspection answers inactive and a refresh is `invalid_grant`, inside `RefreshReuseInterval` too), every unredeemed code, and the consent; after the commit the client is sent a back-channel logout per session when it registered one. It returns what it ended (`RevokeUserResult`); a second run returns all zero. It does not stop the user from authorizing again, so change the `ClientAccess` rule first, then revoke. A JWT access token a resource server checks by signature alone stays valid there until it expires. `integration/revokeuser_test.go` pins each of these.
 

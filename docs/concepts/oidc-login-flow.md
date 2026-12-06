@@ -716,7 +716,7 @@ ok  	github.com/ubgo/auth/examples/sso-client	0.457s
 
 | Symptom or trap | Cause | Fix |
 |---|---|---|
-| `auth oauth-client create` refuses `http://localhost:8082/callback` | A web client's redirect URI must be `https` on a non-loopback host | Serve the app at an `https` address (behind a TLS proxy in development too) |
+| `auth oauth-client create` refuses `http://localhost:8082/callback` | A web client's redirect URI must be `https` on a non-loopback host | Serve the app at an `https` address (behind a TLS proxy in development too), or register it with `--application-type native`, which allows `http` on exactly `localhost`, `127.0.0.1` or `[::1]` (`update … --application-type native` for an app that exists) |
 | The callback fails with "no valid login cookie" | The step-1 cookie did not come back: `SameSite=Strict`, a different host or path, or more than ten minutes passed | `SameSite=Lax` (it is sent on the top-level redirect back), `Path=/`, and start again from the app |
 | `invalid_grant` at the token endpoint | The code was used already, expired, belongs to another client, the `redirect_uri` differs from step 1, or the verifier does not match | Send the same `redirect_uri` and the verifier from the cookie, and swap the code at once |
 | `invalid_grant` when the app retries the exchange after fixing a wrong verifier, `redirect_uri` or secret | The failed attempt spent the code; a code gets one try | Start the sign-in again from the app (step 1) for a new code; never retry a code |

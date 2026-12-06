@@ -93,3 +93,69 @@ func TestSSOServer_EnableSignOutRefuses(t *testing.T) {
 		t.Fatalf("a refused patch changed the client: %+v %v", stored, err)
 	}
 }
+
+// authenticates says whether secret is the client's current secret: a
+// refresh with a token that does not exist fails as invalid_grant only
+// after the client authenticated, and as invalid_client before.
+func authenticates(t *testing.T, op *oauthprovider.Plugin, clientID, secret string) bool {
+	t.Helper()
+	_, err := op.Token(context.Background(), oauthprovider.TokenRequest{GrantType: "refresh_token", RefreshToken: "ubor_none",
+		ClientID: clientID, ClientSecret: secret, ClientAuthMethod: oauthprovider.AuthMethodBasic})
+	switch {
+	case errors.Is(err, oauthprovider.ErrInvalidGrant):
+		return true
+	case errors.Is(err, oauthprovider.ErrInvalidClient):
+		return false
+	}
+	t.Fatalf("token: %v", err)
+	return false
+}
+
+// rotateSecret gives the app a new secret that works at once, and the old
+// one stops at once; an unknown app is ErrClientNotFound.
+//
+//ds:def id=testssoserver-rotatesecret-8xr4kd2m owner=@khanakia stability=stable
+func TestSSOServer_RotateSecret(t *testing.T) {
+	ctx := context.Background()
+	op := newProvider(t)
+	reg, err := op.CreateClient(ctx, oauthprovider.ClientSpec{ClientMetadata: oauthprovider.ClientMetadata{Name: "wiki", RedirectURIs: []string{appRedirect}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret, err := rotateSecret(ctx, op, "wiki")
+	if err != nil || secret == "" || secret == reg.Secret {
+		t.Fatalf("rotate = %q %v", secret, err)
+	}
+	if authenticates(t, op, reg.ClientID, reg.Secret) || !authenticates(t, op, reg.ClientID, secret) {
+		t.Fatal("the old secret still works, or the new one does not")
+	}
+	if _, err := rotateSecret(ctx, op, "nobody"); !errors.Is(err, oauthprovider.ErrClientNotFound) {
+		t.Fatalf("unknown app: %v", err)
+	}
+}
+
+// allowLocalDevelopment adds the localhost redirect URI by making the app
+// native in the same patch, and keeps the https one; the same URI on its
+// own patch (without the type) is refused.
+//
+//ds:def id=testssoserver-allowlocaldevelopment-4mz7cq9w owner=@khanakia stability=stable
+func TestSSOServer_AllowLocalDevelopment(t *testing.T) {
+	ctx := context.Background()
+	op := newProvider(t)
+	reg, err := op.CreateClient(ctx, oauthprovider.ClientSpec{ClientMetadata: oauthprovider.ClientMetadata{Name: "wiki", RedirectURIs: []string{appRedirect}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	local := "http://localhost:8082/callback"
+	uris := []string{appRedirect, local}
+	if _, err := op.PatchClient(ctx, reg.ClientID, oauthprovider.ClientPatch{RedirectURIs: &uris}); !errors.Is(err, oauthprovider.ErrInvalidRedirectURI) {
+		t.Fatalf("http redirect on a web client: %v", err)
+	}
+	c, err := allowLocalDevelopment(ctx, op, "wiki", local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.ApplicationType != oauthprovider.ApplicationTypeNative || !slices.Equal(c.RedirectURIs, uris) {
+		t.Fatalf("after = %+v", c)
+	}
+}

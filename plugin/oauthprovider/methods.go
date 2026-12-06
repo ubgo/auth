@@ -32,7 +32,8 @@ func (p *Plugin) UpdateOwnedClient(ctx context.Context, in UpdateClientRequest) 
 }
 
 // RotateSecret replaces an owned confidential client's secret; the old one
-// stops at once.
+// stops at once. The operator's version, for any client and with no
+// session, is RotateClientSecret.
 func (p *Plugin) RotateSecret(ctx context.Context, clientID string) (Registration, error) {
 	return p.rotateSecret.Call(ctx, ClientIDRequest{ClientID: clientID})
 }

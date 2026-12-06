@@ -164,7 +164,7 @@ go run ./sso-server auth oauth-client create --name wiki \
 
 Check: `go run ./sso-server auth oauth-client list` shows the wiki, and [`TestOAuthClientCLI`](ds:block?id=testoauthclientcli-3zqydh5j&assert=true) runs every subcommand against a real database.
 
-The same is available from Go: `op.CreateClient`, `op.AllClients` (every stored client, for an admin page), `op.Client` and `op.DeleteClient`.
+The same is available from Go: `op.CreateClient`, `op.AllClients` (every stored client, for an admin page), `op.Client`, `op.RotateClientSecret` and `op.DeleteClient`.
 
 ## Step 5 — Change an app later
 
@@ -176,7 +176,23 @@ go run ./sso-server auth oauth-client update wiki --post-logout-uri https://wiki
 
 `update` changes only the flags you give and keeps everything else. A list flag given as `""` clears that list. `--disabled=true` switches the app off without deleting it. The authentication method never changes; for a new one, register a new client.
 
-From Go, `op.PatchClient(ctx, clientID, oauthprovider.ClientPatch{PostLogoutRedirectURIs: &uris})` does the same: a nil field is kept, and the result is checked as strictly as a new registration. [`TestOAuthProvider_PatchClient`](ds:block?id=testoauthprovider-patchclient-ctwjkqxc&assert=true) checks that the other fields stay as they were. The example's [`enableSignOut`](ds:block?id=ssoserver-enablesignout-7n3vb8wd) finds the app by its name through `AllClients` and patches only the post-logout URIs and the end-session switch; [`TestSSOServer_EnableSignOutKeepsTheRest`](ds:block?id=testssoserver-enablesignoutkeepstherest-5q8mx2kw&assert=true) checks that the redirect URI and the skipped consent stay as they were.
+From Go, `op.PatchClient(ctx, clientID, oauthprovider.ClientPatch{PostLogoutRedirectURIs: &uris})` does the same: a nil field is kept, and the result is checked as strictly as a new registration. [`TestOAuthProvider_PatchClient`](ds:block?id=testoauthprovider-patchclient-ctwjkqxc&assert=true) checks that the other fields stay as they were. `ClientPatch.BackchannelLogoutURI` sets or (with `""`) removes the app's back-channel logout URL the same way ([`TestOAuthProvider_PatchBackchannelLogoutURI`](ds:block?id=testoauthprovider-patchbackchannel-w6pz3knd&assert=true)). The example's [`enableSignOut`](ds:block?id=ssoserver-enablesignout-7n3vb8wd) finds the app by its name through `AllClients` and patches only the post-logout URIs and the end-session switch; [`TestSSOServer_EnableSignOutKeepsTheRest`](ds:block?id=testssoserver-enablesignoutkeepstherest-5q8mx2kw&assert=true) checks that the redirect URI and the skipped consent stay as they were.
+
+To give an app a new secret, for when the old one may have leaked or someone who knew it left:
+
+```sh
+go run ./sso-server auth oauth-client rotate-secret wiki --secret-file wiki.secret
+```
+
+The new secret is printed once, or with `--secret-file` written to a new file with mode 0600 and never printed. The old secret stops at once; there is no grace period, because the client stores one secret and you rotate when the old one may be known to someone else. Tokens the app already holds keep working, and its refresh tokens refresh with the new secret. So put the new secret into the app before its next refresh: a refresh sent with the old secret is a refused request, which revokes that refresh token and its user signs in again. From Go, [`op.RotateClientSecret(ctx, clientID)`](ds:block?id=oauthprovider-rotateclientsecret-m4tq8vze) does the same for any stored client, with no session and no registration access token; the app records it in its own audit trail. The example's [`rotateSecret`](ds:block?id=ssoserver-rotatesecret-6bq2nwxe) finds the app by name and rotates; [`TestSSOServer_RotateSecret`](ds:block?id=testssoserver-rotatesecret-8xr4kd2m&assert=true) checks that the old secret stops and the new one works, and [`TestOAuthProvider_RotateClientSecret`](ds:block?id=testoauthprovider-rotateclientsecret-q8vn3cwe&assert=true) pins the rest (a refresh token issued before the rotation, the kept expiry, the refusals).
+
+A web app accepts only `https` redirect URIs on public hosts. To let a developer run the wiki on their own machine against the real login server, add the `http://localhost` redirect URI and make the app native in the same command:
+
+```sh
+go run ./sso-server auth oauth-client update wiki --redirect-uri https://wiki.example.com/callback --redirect-uri http://localhost:8082/callback --application-type native
+```
+
+The new list is checked against the new type, exactly as at registration, so the localhost URI alone (without `--application-type native`) is refused with `invalid_redirect_uri`, and the app goes back to `web` only in a command that also drops the localhost URI. From Go: `ClientPatch{RedirectURIs: &uris, ApplicationType: &native}`, with the [application types](ds:block?id=oauthprovider-applicationtypes-r7wq2kdm) as constants. The example's [`allowLocalDevelopment`](ds:block?id=ssoserver-allowlocaldevelopment-t3hv9xqa) does it ([`TestSSOServer_AllowLocalDevelopment`](ds:block?id=testssoserver-allowlocaldevelopment-4mz7cq9w&assert=true)); [`TestOAuthProvider_PatchApplicationType`](ds:block?id=testoauthprovider-patchapplicationtype-h2kd7msx&assert=true) pins every case.
 
 To remove an app, look first, then delete:
 

@@ -295,6 +295,7 @@ A plugin can add its own words to `auth`. Registering the plugin is all the app 
 myapp auth oauth-client create --name wiki --redirect-uri https://wiki.example.com/callback --skip-consent --secret-file wiki.secret
 myapp auth oauth-client list
 myapp auth oauth-client update wiki --post-logout-uri https://wiki.example.com/signed-out
+myapp auth oauth-client rotate-secret wiki --secret-file wiki.secret
 myapp auth oauth-client delete wiki --dry-run
 myapp auth oauth-client revoke-user wiki sam@partner.io
 ```
