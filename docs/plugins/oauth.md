@@ -75,7 +75,7 @@ func Google(clientID, clientSecret string) *OAuth2 {
 <!-- /ds:block hash=c8822c -->
 
 <!-- ds:block id=github-xhq2md6c -->
-**GitHub** · [`plugin/oauth/provider.go:1032-1038`](../../plugin/oauth/provider.go#L1032-L1038)
+**GitHub** · [`plugin/oauth/provider.go:1076-1082`](../../plugin/oauth/provider.go#L1076-L1082)
 
 ```go
 func GitHub(clientID, clientSecret string) *OAuth2 {
@@ -1413,10 +1413,10 @@ Check: with `ALLOWED_EMAIL_DOMAINS=example.com`, `mallory@example.net` lands on 
 
 ## Step 18 — Build the providers from settings, and draw their buttons
 
-Use this when which providers an install offers is configuration, not code: Google when its client is set, the customer's own single sign-on when its issuer is set. [`oauth.Settings`](ds:block?id=oauth-settings-7wk3nq9x) is one provider as strings, and `oauth.FromSettings` turns a list of them into providers, in the order given, which is the order of the buttons:
+Use this when which providers an install offers is configuration, not code: Google when its client is set, the customer's own single sign-on when its issuer is set. [`oauth.Settings`](ds:block?id=oauth-settings-7wk3nq9x) is one provider as strings (a Google one may name a `HostedDomain`, the Workspace its accounts must belong to: the chooser is narrowed and the `hd` claim checked, as [`GoogleWorkspace`](ds:block?id=oauth-googleworkspace-8vn2kq4x) does), and `oauth.FromSettings` turns a list of them into providers, in the order given, which is the order of the buttons:
 
 <!-- ds:block id=oauth-fromsettings-9wq2nk6x -->
-**FromSettings** · [`plugin/oauth/settings.go:142-160`](../../plugin/oauth/settings.go#L142-L160)
+**FromSettings** · [`plugin/oauth/settings.go:153-171`](../../plugin/oauth/settings.go#L153-L171)
 
 ```go
 func FromSettings(list ...Settings) ([]Provider, error) {
@@ -1685,7 +1685,7 @@ func (s *signInSettings) saveSignIn(ctx context.Context, orgs *organization.Plug
 
 - While a name has no provider it is not in `GET /oauth/providers` or `SignInMethods`, and its start and callback answer [`ErrProviderNotSetUp`](../../plugin/oauth/source.go) (`oauth.provider_not_set_up`, 404; a callback lands on `ErrorURL`). A provider switched off between a start and its callback ends that flow the same way.
 - A source error, a provider whose `Name` is not the name asked for, and one that fails `ValidateProvider` each count as none, logged with the name and the reason, never a value. The source should answer from memory and build a provider again only when its settings changed: an OpenID Connect provider caches its discovery document and keys. A real app reads its settings table (with the secret sealed) and keeps the built provider until the row changes, so every process of the app answers the same.
-- A provider from a source serves the redirect flow, the Go API's `Start` and `Callback`, re-authentication, `Tokens`, `Refresh`, `Profile` and revocation on unlink. ID-token sign-in, provider logout routes and form-post callbacks are mounted per provider when the plugin is built, so they exist only for `WithProviders`' providers; so do `AllowProviderInitiated`, `SkipBrokenProviders` and AllowList's `hd` hint (a source that wants Google's account chooser narrowed sets `hd` in the provider's `AuthParams`).
+- A provider from a source serves the redirect flow, the Go API's `Start` and `Callback`, re-authentication, `Tokens`, `Refresh`, `Profile` and revocation on unlink. ID-token sign-in, provider logout routes and form-post callbacks are mounted per provider when the plugin is built, so they exist only for `WithProviders`' providers; so do `AllowProviderInitiated`, `SkipBrokenProviders` and AllowList's `hd` hint and check, which are fixed when the plugin is built. A source whose Google provider must stay in one Workspace domain builds it with [`oauth.GoogleWorkspace(id, secret, domain)`](ds:block?id=oauth-googleworkspace-8vn2kq4x) from the current setting (or `Settings{Kind: KindGoogle, HostedDomain: domain}` through `FromSettings`): the chooser is narrowed to the domain and a profile without that verified `hd` claim, such as a personal Google account made with a work address, is refused with `403 oauth.hosted_domain` ([`ErrNotInHostedDomain`](ds:block?id=oauth-errnotinhosteddomain-3qk8wn5v)). When the setting changes, the source hands out a provider built with the new domain and the next sign-in is held to it. `TestOAuthGoogleWorkspace_DomainFromARunTimeSetting` runs it on the three engines.
 - The names are fixed: they are route segments, the redirect addresses registered at the providers (Step 21 shows them before anything is set up), and the provider names accounts are stored under. `auth.New` refuses a nil source, no names, a name that is not route-safe, and a name used twice or also given to `WithProviders` (`oauth.ErrProviderSource`). A plugin with only a source passes `auth.New`'s "no sign-in method" check.
 
 Check: `go run ./members-only`, sign in as the owner, `POST /settings/sign-in` with `{"orgId":"…","kind":"google","clientId":"…","clientSecret":"…"}`, and `curl -s localhost:8081/auth/oauth/providers` lists Google at once; `POST /settings/sign-in/remove` takes it away. `TestOAuthProviderSource_AppearsAndGoesWithoutRestart`, `TestOAuthProviderSource_GuardsWhatTheSourceGives` and `TestOAuthProviderSource_Refusals` (integration) and `TestSignInSettings_OwnerSetsUpAProviderWithoutRestart` (examples/members-only) pin it.
@@ -1818,7 +1818,8 @@ Check: `APP_ENV=dev go run ./dash-mount`, open `http://localhost:8081/-/auth/oau
 | `OIDCProvider.SubjectClaim`, `oauth.UserInfoProfile(url, claim)` | The issuer's stable identifier is a claim other than `sub` (Entra ID's `oid`) |
 | `Plugin.Refresh`, `Plugin.Profile` | The app needs the tokens renewed now, or the provider's current profile, without a new sign-in |
 | `/start?prompt=…&loginHint=…` | Per-request `prompt` and `login_hint` for any `*oauth.OAuth2` or `*oauth.OIDCProvider` |
-| `oauth.GoogleProfileFor(url, "acme.example")` | Only accounts of one Google Workspace domain may sign in; the `hd` claim is checked, not just hinted |
+| `oauth.GoogleProfileFor(url, "acme.example")` | Only accounts of one Google Workspace domain may sign in; the `hd` claim is checked, not just hinted; a refusal is `403 oauth.hosted_domain` |
+| [`oauth.GoogleWorkspace(id, secret, "acme.example")`](ds:block?id=oauth-googleworkspace-8vn2kq4x), `oauth.Settings{HostedDomain: …}` | Google held to one Workspace domain: the chooser hint and the `hd` check together; from a provider source it follows a run-time domain setting (Step 22) |
 | `OAuth2.DisplayName`, `GET /auth/oauth/providers`, `SignInMethods()` | A sign-in page draws its buttons from the configured providers (Step 3) |
 | `POST /auth/oauth/logout {"provider"}` | One logout route with the provider in the body instead of the path (Step 9) |
 | `OAuth2.GetToken` | The provider's token endpoint is not RFC 6749 and the rest is (Step 14) |
@@ -2025,6 +2026,7 @@ Every method with its route and types: [TypeScript client reference › oauth](.
 
 - `403 oauth.sign_up_not_requested` "No account is linked to this provider account. Use sign-up to create one." — `oauth.ExplicitSignUp` applies and the start had no `signUp=true` (or the id-token request no `"signUp": true`).
 - `403 oauth.email_not_allowed` "This email address is not allowed to sign in. Ask … to add your address or its domain." — `oauth.AllowList` does not admit the profile: the address is on neither list, the provider did not mark it verified, or (one domain, no address) the Google account is not in that Workspace (Step 17).
+- `403 oauth.hosted_domain` "This account is not part of the organization this app signs in." — the Google provider is held to a Workspace domain (`GoogleWorkspace`, `GoogleProfileFor`, `Settings.HostedDomain`) and the account's verified `hd` claim is another domain or none (a personal account). Sign in with the organization account. Before this code existed the refusal was answered `502 oauth.provider_failed`.
 - `auth.New` fails with "oauth.AllowList: a provider is set but nobody is named who may sign in: …" — the list is empty outside development; name a domain or an address, or set `Anyone` on purpose.
 - `oauth.FromSettings: OIDC needs an issuer, a client id and a client secret` at start-up — a provider's settings are half filled (Step 18).
 - `oauthdev: the stand-in provider approves anyone, so it is built only for an app that states it runs in development: …` at start-up — `oauthdev.New` without `Development(true)`; in production that is the point (Step 19).

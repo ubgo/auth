@@ -1176,6 +1176,12 @@
     "plugin": "oauth"
   },
   {
+    "code": "oauth.hosted_domain",
+    "status": 403,
+    "message": "This account is not part of the organization this app signs in. Use your organization account.",
+    "plugin": "oauth"
+  },
+  {
     "code": "oauth.id_token_invalid",
     "status": 401,
     "message": "The sign-in token was not accepted.",

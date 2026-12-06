@@ -1908,7 +1908,7 @@ func (p *Plugin) doCallback(ctx context.Context, c *auth.Call, prov Provider, in
 	profile, err := prov.Exchange(ctx, p.hc, in.Code, meta.Verifier, p.callback(prov.Name()))
 	if err != nil {
 		c.Auth.Logger().Warn("oauth: exchange failed", "provider", prov.Name(), "error", err)
-		return CallbackResult{}, ErrProviderFailed
+		return CallbackResult{}, exchangeFailure(err)
 	}
 	if pp, ok := prov.(PostedProfile); ok {
 		pp.ApplyPosted(in.User, &profile)
