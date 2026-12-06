@@ -224,7 +224,7 @@ document.getElementById("f").onsubmit = async (e) => {
 ```
 <!-- /ds:block hash=63c6fa -->
 
-A user who has not yet consented to this client and these scopes lands on your consent page with a signed copy of the same parameters. The page shows the client from `GET /auth/oauthprovider/public-client?client_id=…` and posts the user's answer with the query unchanged:
+A user who has not yet consented to this client and these scopes lands on your consent page with a signed copy of the same parameters. With `auth.WithSecret` that copy also carries `ba_cs`, a marker of the session it was shown to, and the consent answer is taken only from that session: a query copied out of one browser (a log line, a `Referer`, a shared link) cannot be approved by anyone else, who would otherwise get a code for themselves to a client they never chose. Without a secret nothing is signed or bound, and `auth.New` logs a warning when a consent page is set. The page shows the client from `GET /auth/oauthprovider/public-client?client_id=…` and posts the user's answer with the query unchanged:
 
 <!-- ds:block id=consentpagehtml-oauthprovider-example -->
 **consentPageHTML** · [`examples/oauth-provider/main.go:385-405`](../../examples/oauth-provider/main.go#L385-L405)
@@ -590,7 +590,7 @@ A company login usually lets everyone into one app and only a few people into an
 The rule gets the client as `Client` returns it, with its `ReferenceID`, owner and redirect addresses, not only its name and id. An app that registers one client per tenant keys its lists on the reference, and a client of another tenant, or of none, lets nobody in:
 
 <!-- ds:block id=testoauthprovider-clientaccessfullclient-k7v2qd9m -->
-**TestOAuthProvider_ClientAccessSeesWholeClient** · [`integration/clientaccess_test.go:123-153`](../../integration/clientaccess_test.go#L123-L153)
+**TestOAuthProvider_ClientAccessSeesWholeClient** · [`integration/clientaccess_test.go:125-155`](../../integration/clientaccess_test.go#L125-L155)
 
 ```go
 func TestOAuthProvider_ClientAccessSeesWholeClient(t *testing.T) {
@@ -907,7 +907,7 @@ Every method with its route and types: [TypeScript client reference › oauthpro
 | Authorize answers `invalid_redirect` instead of redirecting | A redirect URI that is not registered exactly (a trailing slash counts) | Register the exact URI the client sends |
 | The callback gets `error=invalid_request` for `offline_access` | No PKCE challenge: a refresh token needs one unless a confidential client sends `openid` and a `nonce` | Send `code_challenge` |
 | The client's callback gets `error=consent_required` | No `ConsentPage`, or `prompt=none` without a stored consent | Set `ConsentPage`, or make the client `SkipConsent` |
-| Consent answers `oauthprovider.invalid_signature` | The consent page changed the query it was sent | Post `location.search` back unchanged; narrow with `scope` |
+| Consent answers `oauthprovider.invalid_signature` | The consent page changed the query it was sent, or the answer came from another session than the one the page was shown to (another browser, a sign-in in between) | Post `location.search` back unchanged; narrow with `scope` |
 | `invalid_client` at the token endpoint | Wrong secret, a disabled client, or the wrong method (Basic versus form) for the registered `token_endpoint_auth_method` | Use the registered method |
 | Userinfo and the MCP server answer 401 right after a successful exchange | The client exchanged the same code twice; the second exchange revoked what the first issued | Exchange each code once |
 | `invalid_grant` on a refresh | The refresh token was already used, or an earlier refresh with it was refused for another client, an expired token or a DPoP proof of another key, so the family was revoked | Start again from authorize, or allow `RefreshReuseInterval` for clients that refresh concurrently |

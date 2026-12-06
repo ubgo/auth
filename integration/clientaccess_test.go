@@ -46,7 +46,9 @@ func TestOAuthProvider_ClientAccess(t *testing.T) {
 		if r, err := o.op.Continue(ctx, oauthprovider.ContinueRequest{Query: q, PostLogin: true}); err != nil || !strings.HasPrefix(r.RedirectTo, "/no-access?") {
 			t.Fatalf("continue while refused = %+v, %v", r, err)
 		}
-		if r, err := o.op.Consent(ctx, oauthprovider.ConsentRequest{Query: q, Accept: true}); err != nil || !strings.HasPrefix(r.RedirectTo, "/no-access?") {
+		// The consent route takes only a consent page's query, which
+		// carries the session's consent marker; this one carries none.
+		if r, err := o.op.Consent(ctx, oauthprovider.ConsentRequest{Query: q, Accept: true}); !errors.Is(err, oauthprovider.ErrInvalidSignature) {
 			t.Fatalf("consent while refused = %+v, %v", r, err)
 		}
 		// prompt=none cannot show the page: access_denied at the client.
