@@ -27,7 +27,10 @@ func TestOAuthProvider_RotateClientSecret(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		trusted := oauthprovider.TrustedClient{ClientID: "oac_trusted_cli", ClientSpec: oauthprovider.ClientSpec{SkipConsent: true,
 			ClientMetadata: oauthprovider.ClientMetadata{Name: "CLI", RedirectURIs: []string{opRedirect}, AuthMethod: oauthprovider.AuthMethodNone}}}
-		o := newOPEnv(t, e, oauthprovider.TrustedClients(trusted), oauthprovider.Scopes("openid", "profile", "email", "offline_access", "api:read"))
+		// OwnerClients: the test also makes owned clients and checks the
+		// owner's rotation, and those routes are closed without it.
+		o := newOPEnv(t, e, oauthprovider.TrustedClients(trusted), oauthprovider.OwnerClients(),
+			oauthprovider.Scopes("openid", "profile", "email", "offline_access", "api:read"))
 		ctx := context.Background() // no session: the operator's own code
 
 		exp := e.clock.Now().Add(240 * time.Hour).UTC().Truncate(time.Second)
