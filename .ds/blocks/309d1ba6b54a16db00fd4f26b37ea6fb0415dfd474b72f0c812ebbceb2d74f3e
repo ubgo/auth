@@ -1,0 +1,1 @@
+var ErrAddressChanged = auth.NewError("oauth.address_changed", http.StatusForbidden, "The address on this provider account has changed since it was linked. Ask an administrator to confirm the change.")

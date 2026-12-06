@@ -296,7 +296,7 @@ browser: GET https://login.example.com/oauth2/authorize
 The browser brings the code to the wiki's `/callback`, and with it the wiki's own cookie from step 1. The wiki opens the cookie (signature and expiry, in [`open`](ds:block?id=ssoclient-open-x8x2avc3)), deletes it at once (its values are good for one try), and compares the `state` in the URL with the `state` in the cookie:
 
 <!-- ds:block id=ssoclient-handlecallback-pj2pem52 lines=1-18 -->
-**App.handleCallback** · [`examples/sso-client/client.go:241-282`](../../examples/sso-client/client.go#L241-L282)
+**App.handleCallback** · [`examples/sso-client/client.go:241-258`](../../examples/sso-client/client.go#L241-L258)
 
 ```go
 func (a *App) handleCallback(w http.ResponseWriter, r *http.Request) {

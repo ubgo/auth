@@ -1,0 +1,1 @@
+func AllowEncodedSlash() Option { return func(c *config) { c.encodedSlash = true } }

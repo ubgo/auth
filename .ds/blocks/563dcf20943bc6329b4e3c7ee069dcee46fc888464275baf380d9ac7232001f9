@@ -1,0 +1,1 @@
+type AddressChangeHook func(ctx context.Context, c *auth.Call, ev AddressChangeEvent) error

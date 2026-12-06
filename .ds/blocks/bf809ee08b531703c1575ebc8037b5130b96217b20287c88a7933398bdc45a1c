@@ -1,0 +1,1 @@
+"authhttp: AllowEncodedSlash is on: a path with %2F or %5C is routed on its decoded form, so a mux or proxy rule that matches the escaped path no longer guards the library's routes"

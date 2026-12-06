@@ -1,0 +1,9 @@
+func allowLocalDevelopment(ctx context.Context, op *oauthprovider.Plugin, name, uri string) (oauthprovider.Client, error) {
+	c, err := clientByName(ctx, op, name)
+	if err != nil {
+		return oauthprovider.Client{}, err
+	}
+	uris := append(slices.Clone(c.RedirectURIs), uri)
+	native := oauthprovider.ApplicationTypeNative
+	return op.PatchClient(ctx, c.ClientID, oauthprovider.ClientPatch{RedirectURIs: &uris, ApplicationType: &native})
+}

@@ -1,0 +1,1 @@
+var ErrOwnerClientsOff = auth.NewError("oauthprovider.owner_clients_off", http.StatusNotFound, "Not found.")

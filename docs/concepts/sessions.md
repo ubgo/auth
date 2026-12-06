@@ -12,7 +12,7 @@ A session is what a signed-in request holds. This page explains what the token i
 Signing in creates a session row and a token. The token is 32 random bytes, base64url, 43 characters; the database stores only its SHA-256 hash, so a database backup contains no live session. The token exists in the response once and in the client afterwards; in Go it is `auth.Token`, which prints as `[redacted]` through every formatting path, so a logged struct never leaks one.
 
 <!-- ds:block id=core-session-vv6smfng lines=1-24 -->
-**Session** · [`types.go:84-155`](../../types.go#L84-L155)
+**Session** · [`types.go:84-107`](../../types.go#L84-L107)
 
 ```go
 type Session struct {

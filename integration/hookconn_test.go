@@ -22,11 +22,17 @@ type hookConnPlugin struct {
 	arrived atomic.Int32
 	all     chan struct{}
 	once    sync.Once
-	n       int32
+	// read counts the calls whose read returned; allRead closes when every
+	// call's has, so no transaction ends (and frees its connection) while
+	// another call's read still waits for one.
+	readDone atomic.Int32
+	allRead  chan struct{}
+	readOnce sync.Once
+	n        int32
 }
 
 func newHookConnPlugin(n int32) *hookConnPlugin {
-	p := &hookConnPlugin{n: n, all: make(chan struct{})}
+	p := &hookConnPlugin{n: n, all: make(chan struct{}), allRead: make(chan struct{})}
 	p.op = auth.Define(auth.OpInfo{ID: "acme.hold", Kind: auth.Mutation, Require: auth.Public, Path: "/hold"},
 		func(ctx context.Context, _ *auth.Call, _ struct{}) (auth.Done, error) {
 			if p.arrived.Add(1) == p.n {
@@ -36,7 +42,19 @@ func newHookConnPlugin(n int32) *hookConnPlugin {
 			case <-p.all:
 			case <-time.After(time.Second):
 			}
-			return auth.Done{OK: true}, p.read(ctx)
+			err := p.read(ctx)
+			// Hold this transaction until every call's read has returned:
+			// the reads' deadlines differ by microseconds, and a call that
+			// gave up first would otherwise roll back and hand its
+			// connection to a read still waiting in another call.
+			if p.readDone.Add(1) == p.n {
+				p.readOnce.Do(func() { close(p.allRead) })
+			}
+			select {
+			case <-p.allRead:
+			case <-time.After(5 * time.Second):
+			}
+			return auth.Done{OK: true}, err
 		})
 	return p
 }
@@ -101,7 +119,15 @@ func TestHookConn_PoolOfNDoesNotDeadlock(t *testing.T) {
 		}
 
 		for i, err := range run(func(a *auth.Auth) func(context.Context) error {
-			return func(ctx context.Context) error { return selectOne(ctx, a.DB()) }
+			return func(ctx context.Context) error {
+				// The read gives up before the call's own deadline, so every
+				// transaction is still open (database/sql rolls one back when
+				// its context ends, which would free a connection) while the
+				// three reads wait for a connection.
+				rctx, cancel := context.WithTimeout(ctx, time.Second)
+				defer cancel()
+				return selectOne(rctx, a.DB())
+			}
 		}) {
 			if !errors.Is(err, context.DeadlineExceeded) {
 				t.Fatalf("call %d reading through its own pool: %v, want it stuck until its deadline", i, err)

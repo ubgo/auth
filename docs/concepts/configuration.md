@@ -1026,7 +1026,7 @@ Check: `TestObservability` in `examples/observability` finds the delivery failur
 <!-- /ds:block hash=36a07f -->
 
 <!-- ds:block id=core-envoptions-ewjb2mvy lines=1-14 -->
-**EnvOptions** · [`env.go:40-90`](../../env.go#L40-L90)
+**EnvOptions** · [`env.go:40-53`](../../env.go#L40-L53)
 
 ```go
 func EnvOptions(lookup func(string) (string, bool)) ([]Option, error) {
