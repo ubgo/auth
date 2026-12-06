@@ -461,7 +461,7 @@ func TestOAuthProvider_LoginPromptAndConsent(t *testing.T) {
 // kills the old secret; registration is closed unless opened.
 func TestOAuthProvider_OwnerRegistry(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
-		o := newOPEnv(t, e)
+		o := newOPEnv(t, e, oauthprovider.OwnerClients())
 		ctx := request(o.a, o.token)
 		meta := oauthprovider.ClientMetadata{Name: "Mine", RedirectURIs: []string{opRedirect}}
 		reg := must[oauthprovider.Registration](t)(o.op.CreateOwnedClient(ctx, meta))

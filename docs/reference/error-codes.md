@@ -243,6 +243,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `oauthprovider.login_required` | 401 | The user must sign in. | oauthprovider |
 | `oauthprovider.no_access` | 403 | This account has no access to this app. | oauthprovider |
 | `oauthprovider.not_found` | 404 | Not found. | oauthprovider |
+| `oauthprovider.owner_clients_off` | 404 | Not found. | oauthprovider |
 | `oauthprovider.registration_closed` | 403 | Dynamic client registration is not open. | oauthprovider |
 | `oauthprovider.request_not_supported` | 400 | Request objects are not supported. | oauthprovider |
 | `oauthprovider.request_uri_not_supported` | 400 | request_uri is not supported. | oauthprovider |

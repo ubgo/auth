@@ -516,6 +516,7 @@ var edgeRegistry = map[string]any{
 	"oauthprovider.MaxRequestBytes":                  oauthprovider.MaxRequestBytes,
 	"oauthprovider.NoDefaultRateLimits":              oauthprovider.NoDefaultRateLimits,
 	"oauthprovider.OnTokenEvent":                     oauthprovider.OnTokenEvent,
+	"oauthprovider.OwnerClients":                     oauthprovider.OwnerClients,
 	"oauthprovider.PairwiseSecret":                   oauthprovider.PairwiseSecret,
 	"oauthprovider.PostLogin":                        oauthprovider.PostLogin,
 	"oauthprovider.ClientAccess":                     oauthprovider.ClientAccess,
