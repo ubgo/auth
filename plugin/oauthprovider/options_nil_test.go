@@ -38,6 +38,7 @@ func TestOptions_RefuseNil(t *testing.T) {
 		"oauthprovider.HashStoredSecrets":             oauthprovider.HashStoredSecrets(nil),
 		"oauthprovider.IdentifierValidator":           oauthprovider.IdentifierValidator(nil),
 		"oauthprovider.RequestURIResolver":            oauthprovider.RequestURIResolver(nil),
+		"oauthprovider.RegistrationPolicy":            oauthprovider.RegistrationPolicy(nil),
 		"oauthprovider.SignupRedirect":                oauthprovider.SignupRedirect(nil),
 		"oauthprovider.TokenResponseFields":           oauthprovider.TokenResponseFields(nil),
 		"oauthprovider.ValidateInitialAccessToken":    oauthprovider.ValidateInitialAccessToken(nil),

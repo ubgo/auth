@@ -342,7 +342,11 @@ type Plugin struct {
 	// allowSignerRoutes is AllowSignerRoutes: a jwt signer may keep its
 	// token routes.
 	allowSignerRoutes bool
-	clientReference   func(ctx context.Context, c *auth.Call) string
+	// registrationPolicy and accessEmail are RegistrationPolicy and
+	// AccessTokenEmail.
+	registrationPolicy RegistrationPolicyFunc
+	accessEmail        bool
+	clientReference    func(ctx context.Context, c *auth.Call) string
 	// consentTTL is ConsentTTL: 0 is a consent that never expires.
 	consentTTL time.Duration
 	// The end-session options of logout.go: the confirmation's lifetime,
