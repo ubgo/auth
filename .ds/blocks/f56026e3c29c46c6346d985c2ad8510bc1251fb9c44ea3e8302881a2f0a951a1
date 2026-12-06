@@ -1,0 +1,3 @@
+func WithIPv6Prefix(bits int) Option {
+	return func(s *settings) { s.ipv6Prefix, s.ipv6PrefixSet = bits, true }
+}

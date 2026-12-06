@@ -356,8 +356,10 @@ type settings struct {
 	appRules   []RateRule
 	globalRate *RateRule
 	// ipv6Prefix is the block ByIP counters group IPv6 addresses by; 0 is the
-	// whole address.
-	ipv6Prefix int
+	// whole address. ipv6PrefixSet says WithIPv6Prefix was given; without it
+	// New uses DefaultIPv6Prefix.
+	ipv6Prefix    int
+	ipv6PrefixSet bool
 	// sqlTypes are the WithSQLTypes overrides by engine.
 	sqlTypes map[string]SQLTypes
 	// secretSet is whether WithSecret was called at all, so an empty value
@@ -808,7 +810,11 @@ func New(opts ...Option) (*Auth, error) {
 	if err := a.wireLocks(&s); err != nil {
 		return nil, err
 	}
-	lim, err := newLimiter(a, store, s.appRules, s.globalRate, s.ipv6Prefix, s.rateChallenger)
+	ipv6Prefix := s.ipv6Prefix
+	if !s.ipv6PrefixSet {
+		ipv6Prefix = DefaultIPv6Prefix
+	}
+	lim, err := newLimiter(a, store, s.appRules, s.globalRate, ipv6Prefix, s.rateChallenger)
 	if err != nil {
 		return nil, err
 	}

@@ -277,16 +277,32 @@ func TestWithRateLimit_IsAFloorUnderEveryOperation(t *testing.T) {
 
 func TestWithIPv6Prefix_CountsABlockAsOneClient(t *testing.T) {
 	clk := &movingClock{t: time.Unix(1_700_000_000, 0)}
-	// Default: whole addresses, so two addresses of one /64 are two clients.
+	// Default: a /64 is one client (DefaultIPv6Prefix), so a caller that
+	// rotates through its own block's addresses gains nothing.
 	a, p := limitedAuth(t, clk)
 	if n := callsUntilLimited(t, a, p.echo, "2001:db8:1:2::10", 10); n != 2 {
 		t.Fatalf("first address: %d", n)
 	}
-	if n := callsUntilLimited(t, a, p.echo, "2001:db8:1:2::11", 10); n != 2 {
-		t.Fatalf("by default a second address of the block has its own counter, got %d", n)
+	if n := callsUntilLimited(t, a, p.echo, "2001:db8:1:2:ffff:ffff:ffff:11", 10); n != 0 {
+		t.Fatalf("by default another address of the /64 must share the counter, got %d calls", n)
 	}
-	// Canonical forms are one counter even by default.
-	a, p = limitedAuth(t, clk)
+	if n := callsUntilLimited(t, a, p.echo, "2001:db8:1:3::10", 10); n != 2 {
+		t.Fatalf("by default the next /64 is another client: %d", n)
+	}
+	// WithIPv6Prefix(IPv6PrefixBits), and 0 (its meaning before the default
+	// changed), count whole addresses: two addresses of one /64 are two
+	// clients.
+	for _, bits := range []int{auth.IPv6PrefixBits, 0} {
+		a, p = limitedAuth(t, clk, auth.WithIPv6Prefix(bits))
+		if n := callsUntilLimited(t, a, p.echo, "2001:db8:1:2::10", 10); n != 2 {
+			t.Fatalf("bits %d: first address: %d", bits, n)
+		}
+		if n := callsUntilLimited(t, a, p.echo, "2001:db8:1:2::11", 10); n != 2 {
+			t.Fatalf("bits %d: a second address of the block must have its own counter, got %d", bits, n)
+		}
+	}
+	// Canonical forms are one counter whatever the prefix.
+	a, p = limitedAuth(t, clk, auth.WithIPv6Prefix(auth.IPv6PrefixBits))
 	if n := callsUntilLimited(t, a, p.echo, "2001:db8::1", 10); n != 2 {
 		t.Fatalf("canonical: %d", n)
 	}
@@ -299,7 +315,15 @@ func TestWithIPv6Prefix_CountsABlockAsOneClient(t *testing.T) {
 	if n := callsUntilLimited(t, a, p.echo, "203.0.113.7", 10); n != 0 {
 		t.Fatalf("an IPv4-mapped address is its IPv4 address, got %d calls", n)
 	}
-	// With a /64 the block shares one counter; IPv4 is unaffected.
+	// With a /64 named explicitly the block shares one counter; IPv4 is
+	// unaffected. A /48 joins every /64 of the site.
+	a, p = limitedAuth(t, clk, auth.WithIPv6Prefix(48))
+	if n := callsUntilLimited(t, a, p.echo, "2001:db8:1:2::10", 10); n != 2 {
+		t.Fatalf("/48: first address: %d", n)
+	}
+	if n := callsUntilLimited(t, a, p.echo, "2001:db8:1:3::10", 10); n != 0 {
+		t.Fatalf("/48: another /64 of the site must share the counter, got %d calls", n)
+	}
 	a, p = limitedAuth(t, clk, auth.WithIPv6Prefix(64))
 	if n := callsUntilLimited(t, a, p.echo, "2001:db8:1:2::10", 10); n != 2 {
 		t.Fatalf("first address of the block: %d", n)

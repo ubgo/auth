@@ -41,7 +41,7 @@ func newAuth(db *sql.DB, m email.Mailer) (*auth.Auth, error) {
 | `auth.WithBaseURL(url)` | The app's public URL. Its origin is trusted for cookie-authenticated mutations, and plugins build the links they mail from it. | empty: no origin is trusted and links are relative | always, in production |
 
 <!-- ds:block id=opt-withdb-6nvjnp2w -->
-**WithDB** · [`auth.go:478-485`](../../auth.go#L478-L485)
+**WithDB** · [`auth.go:480-487`](../../auth.go#L480-L487)
 
 ```go
 func WithDB(db *sql.DB, d sqlb.Dialect) Option {
@@ -56,7 +56,7 @@ func WithDB(db *sql.DB, d sqlb.Dialect) Option {
 <!-- /ds:block hash=e383a8 -->
 
 <!-- ds:block id=opt-withplugins-37cf99g2 -->
-**WithPlugins** · [`auth.go:503-510`](../../auth.go#L503-L510)
+**WithPlugins** · [`auth.go:505-512`](../../auth.go#L505-L512)
 
 ```go
 func WithPlugins(ps ...Plugin) Option {
@@ -71,7 +71,7 @@ func WithPlugins(ps ...Plugin) Option {
 <!-- /ds:block hash=652572 -->
 
 <!-- ds:block id=opt-withbaseurl-zkfj99z8 -->
-**WithBaseURL** · [`auth.go:515`](../../auth.go#L515-L515)
+**WithBaseURL** · [`auth.go:517`](../../auth.go#L517-L517)
 
 ```go
 func WithBaseURL(u string) Option { return func(s *settings) { s.cfg.BaseURL = u } }
@@ -79,7 +79,7 @@ func WithBaseURL(u string) Option { return func(s *settings) { s.cfg.BaseURL = u
 <!-- /ds:block hash=592126 -->
 
 <!-- ds:block id=opt-withdialect-xuerha78 -->
-**WithDialect** · [`auth.go:490-497`](../../auth.go#L490-L497)
+**WithDialect** · [`auth.go:492-499`](../../auth.go#L492-L499)
 
 ```go
 func WithDialect(d sqlb.Dialect) Option {
@@ -247,7 +247,7 @@ func (a *Auth) BaseURL(ctx context.Context) string {
 <!-- /ds:block hash=b8092b -->
 
 <!-- ds:block id=opt-withtrustedorigins-78h3s8tt -->
-**WithTrustedOrigins** · [`auth.go:521-523`](../../auth.go#L521-L523)
+**WithTrustedOrigins** · [`auth.go:523-525`](../../auth.go#L523-L525)
 
 ```go
 func WithTrustedOrigins(origins ...string) Option {
@@ -257,7 +257,7 @@ func WithTrustedOrigins(origins ...string) Option {
 <!-- /ds:block hash=396633 -->
 
 <!-- ds:block id=opt-withfreshwindow-9d7339p8 -->
-**WithFreshWindow** · [`auth.go:530`](../../auth.go#L530-L530)
+**WithFreshWindow** · [`auth.go:532`](../../auth.go#L532-L532)
 
 ```go
 func WithFreshWindow(d time.Duration) Option { return func(s *settings) { s.cfg.FreshWindow = d } }
@@ -512,7 +512,7 @@ type MultiSessionConfig struct {
 <!-- /ds:block hash=5122b6 -->
 
 <!-- ds:block id=opt-withsession-3xdevfcb -->
-**WithSession** · [`auth.go:538`](../../auth.go#L538-L538)
+**WithSession** · [`auth.go:540`](../../auth.go#L540-L540)
 
 ```go
 func WithSession(c SessionConfig) Option { return func(s *settings) { s.cfg.Session = c } }
@@ -568,7 +568,7 @@ func WithStatelessVersion(n int) Option { return func(s *settings) { s.stateless
 <!-- /ds:block hash=f01bff -->
 
 <!-- ds:block id=opt-withpendingsessionttl-6ngzx4pw -->
-**WithPendingSessionTTL** · [`auth.go:546-548`](../../auth.go#L546-L548)
+**WithPendingSessionTTL** · [`auth.go:548-550`](../../auth.go#L548-L550)
 
 ```go
 func WithPendingSessionTTL(d time.Duration) Option {
@@ -663,7 +663,7 @@ Check: `TestMapVerificationStore_Contract` runs `verificationtest.Run`; removing
 | `auth.WithRateRules(rules...)` | Your own rules. A rule for an operation a plugin limits replaces that plugin's rules for it; a rule for an operation with none adds the first. Validated like a plugin's: the operation must exist, `Limit` is one or more. A limit cannot be removed; `WithDisabledOperations` switches an operation off. | the plugins' rules | a shipped budget is too tight or too loose for your users |
 | `auth.RateRule{Key: auth.ByFunc, KeyFunc: fn}` | A rule that counts by any key `fn` derives from the call (user, tenant, API key, device); the value is hashed like every other key and an error from `fn` fails the call. `auth.New` refuses a `ByFunc` rule without a `KeyFunc`. See [Rate limits](rate-limits.md). | `ByIP` and `ByIdentifier` only | a budget per user, per tenant or per API key |
 | `auth.WithRateExempt(fn)` | A function asked once per call, before the input is decoded, whether the client is exempt from every `ByIP` rule, including `WithRateLimit`: a health checker, an internal range, a partner's gateway. `ByIdentifier` rules are never exempt, since they count guesses at one account from any address. It must be fast and answer `false` on its own failure. | nobody is exempt | an address of yours trips the limits and nothing in front of the app can be told about it |
-| `auth.WithIPv6Prefix(bits)` | `ByIP` rules count an IPv6 address by its first `bits`, typically 64, so one subscriber's allocation is one counter. IPv4 is unaffected. Addresses are canonicalized in every case. Outside 1..[128](ds:block?id=core-ipv6prefixbits-5hz8nqkv) is refused. | the whole address | you see one client rotate through a /64 |
+| `auth.WithIPv6Prefix(bits)` | `ByIP` rules count an IPv6 address by its first `bits`, so one subscriber's allocation is one counter. IPv4 is unaffected. Addresses are canonicalized in every case. [128](ds:block?id=core-ipv6prefixbits-5hz8nqkv) or 0 counts each whole address; outside 0..128 is refused. | a /64 ([`DefaultIPv6Prefix`](ds:block?id=core-defaultipv6prefix-7mw3kq9t)) | separate people share a /64 (128), or one client owns a whole /56 or /48 |
 
 <!-- ds:block id=core-rateexemptfunc-9wk2tn5x -->
 **RateExemptFunc** · [`ratelimit.go:161`](../../ratelimit.go#L161-L161)
@@ -674,7 +674,7 @@ type RateExemptFunc func(ctx context.Context, c *Call) bool
 <!-- /ds:block hash=42ec38 -->
 
 <!-- ds:block id=opt-withratestore-8wytkptr -->
-**WithRateStore** · [`auth.go:601-608`](../../auth.go#L601-L608)
+**WithRateStore** · [`auth.go:603-610`](../../auth.go#L603-L610)
 
 ```go
 func WithRateStore(r RateStore) Option {
@@ -709,12 +709,14 @@ func WithRateRules(rules ...RateRule) Option {
 <!-- /ds:block hash=5698af -->
 
 <!-- ds:block id=opt-withipv6prefix-8cfh3b2a -->
-**WithIPv6Prefix** · [`ratelimit.go:196`](../../ratelimit.go#L196-L196)
+**WithIPv6Prefix** · [`ratelimit.go:211-213`](../../ratelimit.go#L211-L213)
 
 ```go
-func WithIPv6Prefix(bits int) Option { return func(s *settings) { s.ipv6Prefix = bits } }
+func WithIPv6Prefix(bits int) Option {
+	return func(s *settings) { s.ipv6Prefix, s.ipv6PrefixSet = bits, true }
+}
 ```
-<!-- /ds:block hash=1981b7 -->
+<!-- /ds:block hash=f56026 -->
 
 <!-- ds:block id=opt-withdbratestore-9gffdmh4 -->
 **WithDBRateStore** · [`ratestore_db.go:32`](../../ratestore_db.go#L32-L32)
@@ -894,7 +896,7 @@ type MessageCatalog interface {
 <!-- /ds:block hash=118215 -->
 
 <!-- ds:block id=opt-withcodelength-9rp4wvmt -->
-**WithCodeLength** · [`auth.go:558`](../../auth.go#L558-L558)
+**WithCodeLength** · [`auth.go:560`](../../auth.go#L560-L560)
 
 ```go
 func WithCodeLength(digits int) Option { return func(s *settings) { s.cfg.CodeLength = digits } }
@@ -902,7 +904,7 @@ func WithCodeLength(digits int) Option { return func(s *settings) { s.cfg.CodeLe
 <!-- /ds:block hash=1eea46 -->
 
 <!-- ds:block id=opt-withclock-7jfkrht9 -->
-**WithClock** · [`auth.go:563-570`](../../auth.go#L563-L570)
+**WithClock** · [`auth.go:565-572`](../../auth.go#L565-L572)
 
 ```go
 func WithClock(now func() time.Time) Option {
@@ -917,7 +919,7 @@ func WithClock(now func() time.Time) Option {
 <!-- /ds:block hash=bb63a1 -->
 
 <!-- ds:block id=opt-withids-cwqcmudc -->
-**WithIDs** · [`auth.go:576-583`](../../auth.go#L576-L583)
+**WithIDs** · [`auth.go:578-585`](../../auth.go#L578-L585)
 
 ```go
 func WithIDs(gen func(prefix string) (string, error)) Option {
@@ -1069,7 +1071,7 @@ Check: `AUTH_FRESH_WINDOW=soon` fails with `auth: AUTH_FRESH_WINDOW="soon" is no
 - `auth: origin is not an absolute URL: pattern "https://api.*" may use "*" and "?" only in labels left of a domain of 2 labels or more, with no path` — a wildcard must sit left of a domain you own: `https://*.example.com`, `https://preview-*.example.com`.
 - `auth: hook names an operation that is not registered: WithDisabledOperations names "password.signup"` — a typo in a disabled id would leave the operation served; use the plugin's `Endpoint…` constant.
 - `auth: operation description is not valid: WithStatelessVersion needs WithStatelessSessions` — the version rides in stateless tokens only.
-- `auth: operation description is not valid: IPv6 prefix 129 is not in 1..128`, `code length 3 is not in 4..10`, `pending session TTL 0s is not positive` — each option's bounds.
+- `auth: operation description is not valid: auth.WithIPv6Prefix: IPv6 prefix 129 is not in 0..128`, `code length 3 is not in 4..10`, `pending session TTL 0s is not positive` — each option's bounds.
 
 ## Next
 
