@@ -198,6 +198,7 @@ export const AUTH_ERROR_CODES = {
   "oauth.email_not_found": { status: 403, message: "The provider did not share an email address. Allow access to your email and try again.", plugin: "oauth" },
   "oauth.email_not_verified": { status: 403, message: "Verify your email address, then sign in again.", plugin: "oauth" },
   "oauth.email_unverified": { status: 403, message: "The provider has not verified your email address.", plugin: "oauth" },
+  "oauth.hosted_domain": { status: 403, message: "This account is not part of the organization this app signs in. Use your organization account.", plugin: "oauth" },
   "oauth.id_token_invalid": { status: 401, message: "The sign-in token was not accepted.", plugin: "oauth" },
   "oauth.id_token_replayed": { status: 401, message: "This sign-in token was already used. Sign in with the provider again.", plugin: "oauth" },
   "oauth.id_token_unsupported": { status: 400, message: "This provider does not accept sign-in tokens.", plugin: "oauth" },

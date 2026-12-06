@@ -87,9 +87,10 @@ type sourceSlot struct {
 // The plugin applies the same checks to a provider from a source as to one
 // given at start (ValidateProvider) each time it gets one, and treats a
 // provider that fails them as none, logging why. AllowList's hosted-domain
-// hint is added only to providers given to WithProviders: a source that
-// wants Google's account chooser narrowed sets the hd parameter in the
-// provider's AuthParams itself.
+// hint and check apply to providers given to WithProviders and are fixed at
+// auth.New: a source whose Google provider must stay in a Workspace domain
+// that is a run-time setting builds it with GoogleWorkspace from the
+// current value, which carries both the hint and the hd check.
 func WithProviderSource(src ProviderSource, names ...string) Option {
 	return func(p *Plugin) {
 		if p.optErrs.RefuseNil("oauth.WithProviderSource", src) {

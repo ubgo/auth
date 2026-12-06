@@ -51,11 +51,14 @@ var settingsReserved = []string{googleName, "dev"}
 // plain strings, the way they arrive from environment variables or a
 // settings file. Which fields are used depends on Kind:
 //
-//   - KindGoogle: ClientID, ClientSecret. ID, Title and Issuer are ignored
-//     (the name is "google", the display name "Google").
+//   - KindGoogle: ClientID, ClientSecret, and optionally HostedDomain (a
+//     Google Workspace domain the accounts must belong to: GoogleWorkspace).
+//     ID, Title and Issuer are ignored (the name is "google", the display
+//     name "Google").
 //   - KindOIDC: Issuer, ClientID, ClientSecret, and optionally ID (the
 //     name, DefaultOIDCID when empty) and Title (the display name,
-//     DefaultOIDCTitle when empty).
+//     DefaultOIDCTitle when empty). HostedDomain is refused: it is a Google
+//     claim.
 //
 //ds:def id=oauth-settings-7wk3nq9x owner=@khanakia stability=stable
 type Settings struct {
@@ -65,6 +68,11 @@ type Settings struct {
 	Issuer       string
 	ClientID     string
 	ClientSecret string
+	// HostedDomain holds a Google provider to one Workspace domain: the
+	// account chooser is narrowed to it and a profile without the verified
+	// hd claim of that domain is refused (ErrNotInHostedDomain). Empty
+	// accepts every Google account.
+	HostedDomain string
 }
 
 // ErrSettings wraps every refusal of FromSettings, so a caller can tell a
@@ -99,12 +107,15 @@ func (s Settings) build() (Provider, error) {
 		if s.ClientID == "" || s.ClientSecret == "" {
 			return nil, fmt.Errorf("%w: Google needs both a client id and a client secret", ErrSettings)
 		}
-		g := Google(s.ClientID, s.ClientSecret)
+		g := GoogleWorkspace(s.ClientID, s.ClientSecret, s.HostedDomain)
 		g.Icon = IconGoogle
 		return g, nil
 	case KindOIDC:
 		if s.Issuer == "" || s.ClientID == "" || s.ClientSecret == "" {
 			return nil, fmt.Errorf("%w: OIDC needs an issuer, a client id and a client secret", ErrSettings)
+		}
+		if s.HostedDomain != "" {
+			return nil, fmt.Errorf("%w: a hosted domain is a Google setting; an OIDC issuer limits its own accounts", ErrSettings)
 		}
 		u, err := url.Parse(s.Issuer)
 		if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
@@ -127,13 +138,13 @@ func (s Settings) build() (Provider, error) {
 
 // FromSettings builds the providers an app's configuration describes, in
 // the order given (the order of the buttons): Google through the Google
-// preset with IconGoogle, an OpenID Connect issuer through OIDC with its
+// preset with IconGoogle (GoogleWorkspace when HostedDomain is set), an OpenID Connect issuer through OIDC with its
 // display name and IconSSO. Pass the result to WithProviders.
 //
 // It refuses, with an error that wraps ErrSettings and names the kind and
 // what is missing but never a value: a Google provider without both client
 // values, an OIDC provider without an issuer and both client values or
-// whose issuer is not an http(s) URL, an OIDC id that is "google" or "dev"
+// whose issuer is not an http(s) URL or that names a HostedDomain, an OIDC id that is "google" or "dev"
 // or not a route-safe name, a name used twice, and an unknown kind. No
 // settings at all is an empty list and no error, for an app that starts
 // before its provider is configured.

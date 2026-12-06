@@ -200,6 +200,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `oauth.email_not_found` | 403 | The provider did not share an email address. Allow access to your email and try again. | oauth |
 | `oauth.email_not_verified` | 403 | Verify your email address, then sign in again. | oauth |
 | `oauth.email_unverified` | 403 | The provider has not verified your email address. | oauth |
+| `oauth.hosted_domain` | 403 | This account is not part of the organization this app signs in. Use your organization account. | oauth |
 | `oauth.id_token_invalid` | 401 | The sign-in token was not accepted. | oauth |
 | `oauth.id_token_replayed` | 401 | This sign-in token was already used. Sign in with the provider again. | oauth |
 | `oauth.id_token_unsupported` | 400 | This provider does not accept sign-in tokens. | oauth |
