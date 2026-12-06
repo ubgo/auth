@@ -138,9 +138,9 @@ func TestTrustsReturnURL_PathVectors(t *testing.T) {
 	}
 	for _, bad := range []string{
 		"https://app.example.com/a\tb", "https://app.example.com\t.evil.example/", "https://app.example.com/\u0085",
-		"https://evil.example／.example.org/", "https://evil.example∕x.example.org/", "https://app.example.com/a b",
+		"https://evil.example\uff0f.example.org/", "https://evil.example\u2215x.example.org/", "https://app.example.com/a b",
 		"https://app.example.com\\@evil.example/", "https://app.example.com/" + strings.Repeat("a", auth.MaxReturnURLLength),
-		"myapp://x​", "javascript:alert(1)//https://app.example.com/",
+		"myapp://x\u200b", "javascript:alert(1)//https://app.example.com/",
 	} {
 		if a.TrustsReturnURL(bad) {
 			t.Errorf("TrustsReturnURL(%q) = true, want false", bad)
@@ -159,7 +159,7 @@ func TestTrustsReturnURL_NoOriginCheckKeepsCharacterFloor(t *testing.T) {
 	if !a.TrustsReturnURL("https://anywhere.example/x") || !a.TrustsReturnURL("/x") {
 		t.Fatal("WithoutOriginCheck must accept any plain destination")
 	}
-	for _, bad := range []string{"", "/\t/x", "/x\r\nSet-Cookie: a=b", "/\\x", "/a b", "/\u0085", "/​"} {
+	for _, bad := range []string{"", "/\t/x", "/x\r\nSet-Cookie: a=b", "/\\x", "/a b", "/\u0085", "/\u200b"} {
 		if a.TrustsReturnURL(bad) {
 			t.Errorf("WithoutOriginCheck: TrustsReturnURL(%q) = true, want false", bad)
 		}
