@@ -953,9 +953,53 @@ func GoogleProfile(u string) func(ctx context.Context, hc *http.Client, accessTo
 }
 
 // ErrHostedDomain is a Google userinfo whose hd claim is not the Workspace
-// domain the app requires. It wraps ErrExchange, so the user sees
-// ErrProviderFailed and the log says which domain answered.
+// domain the app requires. It wraps ErrExchange; a callback answers it as
+// ErrNotInHostedDomain, its own code, and the log says which domain
+// answered.
 var ErrHostedDomain = fmt.Errorf("%w: the account is not in the required Google Workspace domain", ErrExchange)
+
+// ErrNotInHostedDomain is the answer to a sign-in whose Google account is
+// not in the Workspace domain the provider requires (GoogleWorkspace,
+// GoogleProfileFor, Settings.HostedDomain): a personal account, or another
+// organisation's, even one whose address looks like the domain's. Its own
+// code lets the app's error page say so rather than blame the provider.
+//
+//ds:def id=oauth-errnotinhosteddomain-3qk8wn5v owner=@khanakia stability=stable
+var ErrNotInHostedDomain = auth.NewError("oauth.hosted_domain", http.StatusForbidden, "This account is not part of the organization this app signs in. Use your organization account.")
+
+// exchangeFailure is what a callback answers for a failed exchange:
+// ErrNotInHostedDomain for a hosted-domain refusal, ErrProviderFailed for
+// everything else (the reason is logged by the caller).
+func exchangeFailure(err error) error {
+	if errors.Is(err, ErrHostedDomain) {
+		return ErrNotInHostedDomain
+	}
+	return ErrProviderFailed
+}
+
+// GoogleWorkspace is Google sign-in held to one Google Workspace domain:
+// the authorization URL carries hd=domain, which narrows Google's account
+// chooser, and the profile must carry the verified hd claim domain, or the
+// sign-in is refused with ErrNotInHostedDomain. The hint alone proves
+// nothing (anyone can drop it from the URL); the claim is the enforcement,
+// and it is what keeps a personal Google account whose address is at the
+// domain (one made with a work address, kept after the person left) from
+// passing as a member. An empty domain is plain Google. A provider built
+// here can come from a WithProviderSource source, so an app whose domain is
+// a run-time setting rebuilds it when the setting changes; FromSettings
+// builds it from Settings.HostedDomain.
+//
+//ds:def id=oauth-googleworkspace-8vn2kq4x owner=@khanakia stability=stable
+func GoogleWorkspace(clientID, clientSecret, domain string) *OAuth2 {
+	g := Google(clientID, clientSecret)
+	domain = strings.ToLower(strings.TrimSpace(domain))
+	if domain == "" {
+		return g
+	}
+	g.FetchProfile = GoogleProfileFor(GoogleUserInfoURL, domain)
+	g.AuthParams = url.Values{googleHostedDomainClaim: {domain}}
+	return g
+}
 
 // GoogleProfileFor is GoogleProfile restricted to one Google Workspace
 // domain: a userinfo whose hd claim is not hostedDomain is refused. The hd

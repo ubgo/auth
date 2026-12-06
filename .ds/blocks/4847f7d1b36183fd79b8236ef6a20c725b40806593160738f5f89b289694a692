@@ -1,0 +1,13 @@
+type Settings struct {
+	Kind         ProviderKind
+	ID           string
+	Title        string
+	Issuer       string
+	ClientID     string
+	ClientSecret string
+	// HostedDomain holds a Google provider to one Workspace domain: the
+	// account chooser is narrowed to it and a profile without the verified
+	// hd claim of that domain is refused (ErrNotInHostedDomain). Empty
+	// accepts every Google account.
+	HostedDomain string
+}
