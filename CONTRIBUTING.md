@@ -2,7 +2,7 @@
 
 ## The gate
 
-**Full and release gates run on GitHub Actions (test.yml via workflow_dispatch) on the exact commit; locally only per-package tests.** `.github/workflows/test.yml` runs `task check` (gofmt, vet and tests in every module, the SQLite integration suite plain and with every table prefixed, the regenerated gqlgen example, the negative type-check build, the PoC's wiring guards, the doc gates) and the integration suite on SQLite, Postgres and MySQL with the race detector, plain and with every table prefixed. It is started by hand only, never on push or pull request:
+**Full and release gates run on GitHub Actions (test.yml via workflow_dispatch) on the exact commit; locally only per-package tests.** `.github/workflows/test.yml` runs `task check` (gofmt, vet and tests in every module, the SQLite integration suite plain and with every table prefixed, the regenerated gqlgen example, the negative type-check build, the PoC's wiring guards, the doc gates) and the integration suite on SQLite, Postgres and MySQL with the race detector, plain and with every table prefixed, as eight jobs at once (each pass split into four shards by test name with `scripts/test-shard.sh`, about 12 minutes each). It is started by hand only, never on push or pull request:
 
 ```sh
 git push origin <branch>
