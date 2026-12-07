@@ -183,6 +183,8 @@ func (p *Plugin) trustedForLink(pr Provider) bool {
 //  4. otherwise a user is created, unless DisableImplicitSignUp holds and
 //     the sign-in did not ask for it.
 //
+// A link (2 or 3) tells the user's verified identities (notifyLinked).
+//
 //ds:def id=plugin-resolve-y5d3hvbs owner=@khanakia stability=stable
 func (p *Plugin) resolve(ctx context.Context, c *auth.Call, pr Provider, proto Protocol, issuer string, info UserInfo, meta flowMeta) (resolved, error) {
 	acc, err := p.accountBySubject(ctx, pr.ProviderID, info.Subject)
@@ -205,6 +207,9 @@ func (p *Plugin) resolve(ctx context.Context, c *auth.Call, pr Provider, proto P
 			if err := p.createAccount(ctx, d.UserID, pr, issuer, info); err != nil {
 				return resolved{}, err
 			}
+			if err := notifyLinked(ctx, c, d.UserID, pr, info); err != nil {
+				return resolved{}, err
+			}
 			u, err := p.userAfter(ctx, c, d.UserID, pr, info, d.UpdateProfile)
 			return resolved{user: u}, err
 		}
@@ -223,6 +228,9 @@ func (p *Plugin) resolve(ctx context.Context, c *auth.Call, pr Provider, proto P
 				return resolved{}, ErrAccountExists
 			}
 			if err := p.createAccount(ctx, idn.UserID, pr, issuer, info); err != nil {
+				return resolved{}, err
+			}
+			if err := notifyLinked(ctx, c, idn.UserID, pr, info); err != nil {
 				return resolved{}, err
 			}
 			u, err := p.userAfter(ctx, c, idn.UserID, pr, info, false)
@@ -249,6 +257,18 @@ func (p *Plugin) resolve(ctx context.Context, c *auth.Call, pr Provider, proto P
 		return resolved{}, err
 	}
 	return resolved{user: u, created: true}, nil
+}
+
+// notifyLinked tells the user's verified identities that an IdP account was
+// linked to their existing account (auth.NotifySignInMethodAdded), whether
+// the app's resolve decision linked it or a trusted provider's matching
+// verified address did: the account is a way to sign in from now on. It runs
+// in the sign-in's transaction, so a link a later hook refuses (rolled back)
+// tells nobody; a user the provider creates tells nobody (resolve does not
+// call it there). The provider is named by its ProviderID.
+func notifyLinked(ctx context.Context, c *auth.Call, userID string, pr Provider, info UserInfo) error {
+	added := auth.SignInMethodAddedData{Method: PluginName, Provider: pr.ProviderID, Value: info.Email, IP: c.Client.IP, UserAgent: c.Client.UserAgent}
+	return c.Auth.NotifySignInMethodAdded(ctx, userID, "", added)
 }
 
 // userAfter loads the user, first copying the IdP's name and image when
