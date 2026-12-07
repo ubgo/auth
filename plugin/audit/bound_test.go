@@ -94,13 +94,19 @@ type boundEnv struct {
 
 func newBoundEnv(t *testing.T, opts ...Option) *boundEnv {
 	t.Helper()
+	return newBoundEnvCore(t, nil, opts...)
+}
+
+// newBoundEnvCore is newBoundEnv with core options added to auth.New.
+func newBoundEnvCore(t *testing.T, core []auth.Option, opts ...Option) *boundEnv {
+	t.Helper()
 	env := &boundEnv{stub: newBoundStub(), sink: &boundSink{}, now: time.Date(2026, 5, 6, 7, 8, 9, 0, time.UTC), log: &bytes.Buffer{}}
 	clock := func() time.Time { env.mu.Lock(); defer env.mu.Unlock(); return env.now }
-	a, err := auth.New(
+	a, err := auth.New(append([]auth.Option{
 		auth.WithClock(clock), auth.WithRateStore(auth.NewMemoryRateStore(clock)),
 		auth.WithLogger(slog.New(slog.NewTextHandler(env.log, nil))),
 		auth.WithPlugins(env.stub, New(append([]Option{To(env.sink)}, opts...)...)),
-	)
+	}, core...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,20 +275,23 @@ func TestFailuresOnly_RecordsRefusalsNotSuccesses(t *testing.T) {
 	}
 }
 
-// TestAddressKey groups an IPv6 address by its /64, keeps an IPv4 one and an
-// IPv4-mapped one as the IPv4 address, and keeps what does not parse.
-func TestAddressKey(t *testing.T) {
-	for in, want := range map[string]string{
-		"203.0.113.7":          "203.0.113.7",
-		"::ffff:203.0.113.7":   "203.0.113.7",
-		"2001:db8:1:2:3:4:5:6": "2001:db8:1:2::/64",
-		"2001:db8:1:2::ffff":   "2001:db8:1:2::/64",
-		"not-an-address":       "not-an-address",
-		"2001:db8:1:3::1":      "2001:db8:1:3::/64",
-	} {
-		if got := addressKey(in); got != want {
-			t.Errorf("addressKey(%q) = %q, want %q", in, got, want)
-		}
+// TestAnonymousRefusals_FollowWithIPv6Prefix: the bound groups addresses as
+// the app's ByIP rules do (auth.WithIPv6Prefix through
+// auth.Auth.RateAddressKey). Under a /48 two addresses in different /64s of
+// one site share one budget; under IPv6PrefixBits two addresses of one /64
+// each have their own.
+func TestAnonymousRefusals_FollowWithIPv6Prefix(t *testing.T) {
+	site := newBoundEnvCore(t, []auth.Option{auth.WithIPv6Prefix(48)})
+	site.times(t, site.stub.mut, "2001:db8:1:2::1", outcome{Fail: true}, DefaultAnonymousRefusalLimit)
+	site.times(t, site.stub.mut, "2001:db8:1:3::1", outcome{Fail: true}, 5)
+	if got := site.sink.count("acme.token", false); got != DefaultAnonymousRefusalLimit {
+		t.Fatalf("WithIPv6Prefix(48): two /64s of one /48 wrote %d rows, want one budget of %d", got, DefaultAnonymousRefusalLimit)
+	}
+	each := newBoundEnvCore(t, []auth.Option{auth.WithIPv6Prefix(auth.IPv6PrefixBits)})
+	each.times(t, each.stub.mut, "2001:db8:1:2::1", outcome{Fail: true}, DefaultAnonymousRefusalLimit)
+	each.times(t, each.stub.mut, "2001:db8:1:2::2", outcome{Fail: true}, 5)
+	if got := each.sink.count("acme.token", false); got != DefaultAnonymousRefusalLimit+5 {
+		t.Fatalf("WithIPv6Prefix(IPv6PrefixBits): two addresses of one /64 wrote %d rows, want %d (a budget each)", got, DefaultAnonymousRefusalLimit+5)
 	}
 }
 

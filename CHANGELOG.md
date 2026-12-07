@@ -2,6 +2,18 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## Unreleased
+
+### Changed (core, plugin/audit, plugin/oauthprovider): one IPv6 grouping for every per-address count
+
+Use case. acme's users sit behind sites that each own a whole /48, so acme set `auth.WithIPv6Prefix(48)` to count a site as one client. Its `ByIP` rules followed, but three counts kept by plugins did not: the audit bound on refused anonymous calls, the OAuth provider's failed client authentications and its registration budget per source each grouped IPv6 addresses by a fixed /64, so a guesser moving across the /64s of its site got a fresh budget in each. Now every per-address count groups addresses the same way, so one option sets them all.
+
+- **[security]** core: new `a.RateAddressKey(ip)`, the key a `ByIP` rule counts an address by: the canonical form, an IPv4-mapped address as its IPv4 address, an IPv6 address reduced to the `auth.WithIPv6Prefix` block (`auth.DefaultIPv6Prefix`, a /64, without the option; each whole address under `auth.IPv6PrefixBits` or 0), and a value that does not parse as it came. A plugin that counts by address on its own (`RateHit`, `RatePeek`, a per-address budget) keys it with this. The limiter uses the same function.
+- **[security]** plugin/audit: the anonymous refusal bound (`AnonymousRefusals`) counts an address through `RateAddressKey`, so it follows `auth.WithIPv6Prefix`.
+- **[security]** plugin/oauthprovider: `ClientAuthFailureLimit` and `MaxUnusedRegistrationsPerSource` count an address through `RateAddressKey`, so they follow `auth.WithIPv6Prefix`.
+- Default unchanged: an app that does not set `auth.WithIPv6Prefix` still has every count by a /64. An app that set it now gets that grouping in the three plugin counts as well; one that set `auth.WithIPv6Prefix(128)` (or 0) now counts each IPv6 address on its own there too. Under `MaxUnusedRegistrationsPerSource`, a client registered before the upgrade by such an app keeps the tag of its /64, so it counts for the new block only if the two are the same. No schema or migration change. `plugin/oauthprovider` needs the core with `RateAddressKey`.
+- Guide: [rate limits](docs/concepts/rate-limits.md), the [configuration table](docs/concepts/configuration.md), [Limits and options](docs/reference/options.md), the audit and OAuth provider guides and READMEs. Tests: `TestRateAddressKey_FollowsWithIPv6Prefix` (default /64, 48, 128 and 0, IPv4 and mapped forms), `TestAnonymousRefusals_FollowWithIPv6Prefix`, and in the integration suite `TestOAuthProvider_ClientAuthFailureLimitFollowsIPv6Prefix` and `TestRegistrationBudget_PerSourceFollowsIPv6Prefix` (under a /48 two /64s of one site share one counter; under 128 two addresses of one /64 each have their own). The audit test `TestAddressKey` moved to the core test.
+
 ## v0.1.17 and every changed module, 2026-12-07
 
 The core (`github.com/ubgo/auth`) is tagged v0.1.17. The modules of their own that changed move to their next patch version and require core v0.1.17: `plugin/oauthprovider` v0.1.13, `plugin/organization` v0.1.14, `plugin/access`, `plugin/agentauth`, `plugin/deviceauth`, `plugin/passkey`, `plugin/password`, `plugin/referral`, `plugin/scim`, `plugin/siwe` and `plugin/sso` v0.1.5, `plugin/ldap`, `plugin/webhook` and `authui` v0.1.1. Every other module is unchanged and keeps working with them.

@@ -665,7 +665,7 @@ Check: `TestMapVerificationStore_Contract` runs `verificationtest.Run`; removing
 | `auth.WithRateRules(rules...)` | Your own rules. A rule for an operation a plugin limits replaces that plugin's rules for it; a rule for an operation with none adds the first. Validated like a plugin's: the operation must exist, `Limit` is one or more. A limit cannot be removed; `WithDisabledOperations` switches an operation off. | the plugins' rules | a shipped budget is too tight or too loose for your users |
 | `auth.RateRule{Key: auth.ByFunc, KeyFunc: fn}` | A rule that counts by any key `fn` derives from the call (user, tenant, API key, device); the value is hashed like every other key and an error from `fn` fails the call. `auth.New` refuses a `ByFunc` rule without a `KeyFunc`. See [Rate limits](rate-limits.md). | `ByIP` and `ByIdentifier` only | a budget per user, per tenant or per API key |
 | `auth.WithRateExempt(fn)` | A function asked once per call, before the input is decoded, whether the client is exempt from every `ByIP` rule, including `WithRateLimit`: a health checker, an internal range, a partner's gateway. `ByIdentifier` rules are never exempt, since they count guesses at one account from any address. It must be fast and answer `false` on its own failure. | nobody is exempt | an address of yours trips the limits and nothing in front of the app can be told about it |
-| `auth.WithIPv6Prefix(bits)` | `ByIP` rules count an IPv6 address by its first `bits`, so one subscriber's allocation is one counter. IPv4 is unaffected. Addresses are canonicalized in every case. [128](ds:block?id=core-ipv6prefixbits-5hz8nqkv) or 0 counts each whole address; outside 0..128 is refused. | a /64 ([`DefaultIPv6Prefix`](ds:block?id=core-defaultipv6prefix-7mw3kq9t)) | separate people share a /64 (128), or one client owns a whole /56 or /48 |
+| `auth.WithIPv6Prefix(bits)` | `ByIP` rules, and every plugin's own per-address count (audit's anonymous refusal bound, the OAuth provider's client authentication failures and registration budget per source), count an IPv6 address by its first `bits`, so one subscriber's allocation is one counter. IPv4 is unaffected. Addresses are canonicalized in every case. [128](ds:block?id=core-ipv6prefixbits-5hz8nqkv) or 0 counts each whole address; outside 0..128 is refused. | a /64 ([`DefaultIPv6Prefix`](ds:block?id=core-defaultipv6prefix-7mw3kq9t)) | separate people share a /64 (128), or one client owns a whole /56 or /48 |
 
 <!-- ds:block id=core-rateexemptfunc-9wk2tn5x -->
 **RateExemptFunc** · [`ratelimit.go:206`](../../ratelimit.go#L206-L206)
@@ -711,7 +711,7 @@ func WithRateRules(rules ...RateRule) Option {
 <!-- /ds:block hash=5698af -->
 
 <!-- ds:block id=opt-withipv6prefix-8cfh3b2a -->
-**WithIPv6Prefix** · [`ratelimit.go:256-258`](../../ratelimit.go#L256-L258)
+**WithIPv6Prefix** · [`ratelimit.go:259-261`](../../ratelimit.go#L259-L261)
 
 ```go
 func WithIPv6Prefix(bits int) Option {
