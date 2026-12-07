@@ -55,7 +55,11 @@ func c2Build(t *testing.T, e *env, opts ...sso.Option) *c2World {
 func c2BuildWith(t *testing.T, e *env, authOpts []auth.Option, plugins []auth.Plugin, opts ...sso.Option) *c2World {
 	t.Helper()
 	w := &c2World{oidc: ssotest.NewOIDC(t), saml: ssotest.NewSAMLIdP(t, "https://idp.example.com/acme"), e: e}
-	w.p = sso.New(append([]sso.Option{sso.WithTrustedOrigins(w.oidc.URL)}, opts...)...)
+	// Self-service registration and unverified routing on, as these tests
+	// were written before both became opt-in; their ACS posts are Go calls
+	// with no cookies, so the SAML browser binding is off here (its own
+	// test, TestSSO_SAMLBoundToTheStartingBrowser, posts over HTTP).
+	w.p = sso.New(append([]sso.Option{sso.WithTrustedOrigins(w.oidc.URL), sso.ProvidersLimit(10), sso.RouteUnverifiedDomains(), sso.SAMLUnboundFlows()}, opts...)...)
 	w.a = e.newAuth(t, append([]auth.Option{auth.WithSecret(r31Secret)}, authOpts...), append([]auth.Plugin{e.emailPlugin(), w.p}, plugins...)...)
 	w.uid, w.admin = identUser(t, w.a, "admin@corp.test")
 	return w
@@ -520,7 +524,7 @@ func TestC2_SAMLSkipInResponseTo(t *testing.T) {
 func TestC2_SAMLIdPInitiated(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		dns := &r31Resolver{txts: map[string][]string{}}
-		w := c2Build(t, e, sso.WithDomainVerification(sso.DomainVerification{Resolver: dns}))
+		w := c2Build(t, e, sso.WithDomainVerification(sso.DomainVerification{Resolver: dns}), sso.AllowSelfServiceIdPInitiated())
 		in := w.samlRequest(t, c2SAML)
 		in.SAMLConfig.AllowIdPInitiated, in.SAMLConfig.IdPInitiatedCallbackURL = true, "https://evil.example/landing"
 		reg := w.register(t, in)
@@ -1159,7 +1163,7 @@ func c2Corrupt(t *testing.T, e *env, providerID, column, value string) {
 // settings do not parse fails each operation that needs them.
 func TestC2_CorruptProviderRows(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
-		w := c2Build(t, e, sso.WithSAMLOptions(sso.SAMLOptions{EnableSingleLogout: true}))
+		w := c2Build(t, e, sso.WithSAMLOptions(sso.SAMLOptions{EnableSingleLogout: true}), sso.AllowSelfServiceIdPInitiated())
 		bg := context.Background()
 		for _, c := range []struct{ column, value string }{
 			{"fields", "{"},

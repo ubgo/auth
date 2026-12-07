@@ -1,4 +1,4 @@
-# docsync refs format=2 extract=6 repo=auth commit=41d6b1a scanned_at=2026-12-07T08:57:53Z
+# docsync refs format=2 extract=6 repo=auth commit=96f0215 scanned_at=2026-12-07T08:58:08Z
 id	repo	doc	line	verb	carrier	acked_hash	seen_hash	sentence_hash	env	args
 defaultsessioncachettl-8knzqpgz	auth	README.md	181	block	link		cce38a4c4ea1c121549f0c91e33aba9d27a751ef86c84fde51749414341e364d	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=defaultsessioncachettl-8knzqpgz
 maxsessioncachettl-2sh2x4n6	auth	README.md	181	block	link		dacb38de707bb81a9c0beb0a097ee7ce0bb5267d7ac576965643fe0b207a19a4	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=maxsessioncachettl-2sh2x4n6
@@ -801,13 +801,13 @@ unknowndevice-example-test-3m8x6v2q	auth	docs/concepts/sessions.md	848	block	blo
 core-tx-7y49gnwg	auth	docs/concepts/transactions.md	14	block	block		b245f87393bd6c29efbde02fa1c8aea03c005393d06a3bb4d7e15c960e5600fc			id=core-tx-7y49gnwg
 saas-signup-nw9pz4mq	auth	docs/concepts/transactions.md	56	block	block		ee37eddc465bfe856b18e39da767c5bdc5930f66a105bd4b314e3e3ffa0938eb			id=saas-signup-nw9pz4mq
 core-aftercommit-s8ap3vuj	auth	docs/concepts/transactions.md	103	block	block		56fb723da197225af8f314509a8bb6106c10e01511baf33c53a84eb68096b222			id=core-aftercommit-s8ap3vuj
-core-effect-t9y8u9f5	auth	docs/concepts/transactions.md	120	block	block	3eb5077943b84bd2216703972ca1bc784029e2c347dd4c337125e8774404d0c1	09ffb723860f3be48cc39fcd2f9f3e5bedf293c46dfdc1c5ffcc0bb0762250a3			id=core-effect-t9y8u9f5
-core-aftertx-4qx8tmhm	auth	docs/concepts/transactions.md	160	block	block		49c042af7dfb3ee3670931db74d3dd2d30d99d1fe4e5d117542e341fc381774a			id=core-aftertx-4qx8tmhm
-core-conn-5kq2wn8x	auth	docs/concepts/transactions.md	189	block	link		3446ea9effe2e342f8fc838e972da498d5eacb7502d812b02728332e9b0350a9	58199fadebfc7fefba91d724f23251d88f635c25686f55b048d6f94f2f595a4f		id=core-conn-5kq2wn8x
-core-each-h7cmxjbg	auth	docs/concepts/transactions.md	189	block	link		72b98bddc57a8e9aabe771f38bdc516956e28ebe0489966873c2690143fa9af2	58199fadebfc7fefba91d724f23251d88f635c25686f55b048d6f94f2f595a4f		id=core-each-h7cmxjbg
-core-exec-yaek8r9j	auth	docs/concepts/transactions.md	189	block	link		737168072b23c7c09c299a4dbc7159dce3ff13e5550d2b511f070bf37cf09a87	58199fadebfc7fefba91d724f23251d88f635c25686f55b048d6f94f2f595a4f		id=core-exec-yaek8r9j
-core-one-gc295a2p	auth	docs/concepts/transactions.md	189	block	link		c426a76b4c640c7091815ac000a5da0120a8ee3410128aa47d55d2d2d71d1e63	58199fadebfc7fefba91d724f23251d88f635c25686f55b048d6f94f2f595a4f		id=core-one-gc295a2p
-core-operationhook-e9d2av55	auth	docs/concepts/transactions.md	199	block	link	43a9f5ffa88cfadbd32414f8f6e58db70884574d791c0bee8d43f71c4bf4a941	581e534aae094f6f3047d956409a47614166403ecd60851add9e9c0efcafb862	4aa1f9c44f2c6b026f206656a6be559ee3633ceea12679449f080be2ed4374c7		id=core-operationhook-e9d2av55
+core-effect-t9y8u9f5	auth	docs/concepts/transactions.md	120	block	block	37b8cf5f0a18bf0b80693ea9ba9ad9e59e7750b843df5fef702e3bf5c344460a	09ffb723860f3be48cc39fcd2f9f3e5bedf293c46dfdc1c5ffcc0bb0762250a3			id=core-effect-t9y8u9f5
+core-aftertx-4qx8tmhm	auth	docs/concepts/transactions.md	164	block	block		49c042af7dfb3ee3670931db74d3dd2d30d99d1fe4e5d117542e341fc381774a			id=core-aftertx-4qx8tmhm
+core-conn-5kq2wn8x	auth	docs/concepts/transactions.md	193	block	link		3446ea9effe2e342f8fc838e972da498d5eacb7502d812b02728332e9b0350a9	58199fadebfc7fefba91d724f23251d88f635c25686f55b048d6f94f2f595a4f		id=core-conn-5kq2wn8x
+core-each-h7cmxjbg	auth	docs/concepts/transactions.md	193	block	link		72b98bddc57a8e9aabe771f38bdc516956e28ebe0489966873c2690143fa9af2	58199fadebfc7fefba91d724f23251d88f635c25686f55b048d6f94f2f595a4f		id=core-each-h7cmxjbg
+core-exec-yaek8r9j	auth	docs/concepts/transactions.md	193	block	link		737168072b23c7c09c299a4dbc7159dce3ff13e5550d2b511f070bf37cf09a87	58199fadebfc7fefba91d724f23251d88f635c25686f55b048d6f94f2f595a4f		id=core-exec-yaek8r9j
+core-one-gc295a2p	auth	docs/concepts/transactions.md	193	block	link		c426a76b4c640c7091815ac000a5da0120a8ee3410128aa47d55d2d2d71d1e63	58199fadebfc7fefba91d724f23251d88f635c25686f55b048d6f94f2f595a4f		id=core-one-gc295a2p
+core-operationhook-e9d2av55	auth	docs/concepts/transactions.md	203	block	link	43a9f5ffa88cfadbd32414f8f6e58db70884574d791c0bee8d43f71c4bf4a941	581e534aae094f6f3047d956409a47614166403ecd60851add9e9c0efcafb862	4aa1f9c44f2c6b026f206656a6be559ee3633ceea12679449f080be2ed4374c7		id=core-operationhook-e9d2av55
 core-plugin-ccn7kdrp	auth	docs/extending/01-plugin-anatomy.md	15	block	block		2a3f09b069af51acfe8592206b220cf0c7b42bf4418023e76da2af6e7795b47d			id=core-plugin-ccn7kdrp
 devices-name-zcbgc7tj	auth	docs/extending/01-plugin-anatomy.md	27	block	block		9fd92cd69d64c9d2375f63a6178c93457abe42593642a3e7dc1e39fc6ac0238e			id=devices-name-zcbgc7tj
 devices-interfaces-hk26c8qn	auth	docs/extending/01-plugin-anatomy.md	41	block	block	49ec0bb41c5fbae7a6184906d3dede7bef54424e2e7ed577e92146d4337c1612	1090d065a001e81525a6db8c6fc28a2170b08a12f07fe76698792820a424dfb7			id=devices-interfaces-hk26c8qn
@@ -2053,18 +2053,18 @@ siwe-example-newauth-4k8m2q7w	auth	docs/plugins/siwe.md	19	block	block		89e855e1
 siwe-example-page-9t2w6n4x	auth	docs/plugins/siwe.md	39	block	block		22fcff4c3e091b0739d9dd6723a9a31b56205b4f30be9708d432b1f22cde3bba			id=siwe-example-page-9t2w6n4x
 siwe-example-test-signin-6h3k9p2m	auth	docs/plugins/siwe.md	77	block	block		29044361bf095648b38643fff16a00d2f9599ff95db345cd5277383d99d564aa			id=siwe-example-test-signin-6h3k9p2m
 tsp-siwe-signin-6mq2xk8w	auth	docs/plugins/siwe.md	131	block	block		7c5e1e7cf792ff172f22cce6f673d56c0c66c6ffbbb1efc429542c97cde4a305			id=tsp-siwe-signin-6mq2xk8w
-sso-newauth-4p8vx2nd	auth	docs/plugins/sso.md	26	block	block		75be4bf0b35c4ed169b809dedeba8deee451798e65b6da23e536a3e6717568a9			id=sso-newauth-4p8vx2nd
-withdefaultproviders-qph6yfbg	auth	docs/plugins/sso.md	47	block	block	7d121c8643f289acaa2464dccdb9ad95828170c99264112e8f3eac12d98faacc	7d121c8643f289acaa2464dccdb9ad95828170c99264112e8f3eac12d98faacc			id=withdefaultproviders-qph6yfbg
-sso-providerfromenv-7k3qw9mz	auth	docs/plugins/sso.md	64	block	block		67d481adfd1fa44b71f72c29d681a49fd119f1133763ae7ea0305d56e9462ed5			id=sso-providerfromenv-7k3qw9mz
-signinrequest-u64snknb	auth	docs/plugins/sso.md	112	block	block	07c41578623de5906ce66a568bb67c634ee9242b8d9c0fe80d63f0bc9ee097a5	07c41578623de5906ce66a568bb67c634ee9242b8d9c0fe80d63f0bc9ee097a5			id=signinrequest-u64snknb
-plugin-resolve-y5d3hvbs	auth	docs/plugins/sso.md	170	block	link	15ab3dec0364d5bd9a8102b603afcc29affe14d5050880761876e5b12b89c229	15ab3dec0364d5bd9a8102b603afcc29affe14d5050880761876e5b12b89c229	a1ddef303bfe217cd44405af41d678c87c88e46cfd3e9a48cb53fd2884aa6b54		id=plugin-resolve-y5d3hvbs
-organizations-ad677n7w	auth	docs/plugins/sso.md	179	block	block	76dcf5d67b002a60a90db68951fe54c6bf72a5be3d16ea146282dd41fcbf679d	76dcf5d67b002a60a90db68951fe54c6bf72a5be3d16ea146282dd41fcbf679d			id=organizations-ad677n7w
-ssodomains-newauth-6p3kw8zn	auth	docs/plugins/sso.md	200	block	block		85ec2d30fa961bb8be7e2a1bd99dab70222d2c53a09b09983d57249d36df6ef6			id=ssodomains-newauth-6p3kw8zn
-ssodomains-role-5j8rv3kc	auth	docs/plugins/sso.md	227	block	block		3affb6290df3ac1df1d2328d7d6296525b7c607c559703c69f4426214eb4fa0a			id=ssodomains-role-5j8rv3kc
-ssodomains-byslug-8k2nw5qr	auth	docs/plugins/sso.md	246	block	block		e7e2068a1f66441b2c6bc309a3c138afa50d15f5f7dc84081a566b8fa50860b0			id=ssodomains-byslug-8k2nw5qr
-ssodomains-addmember-2w6qt9ny	auth	docs/plugins/sso.md	273	block	block		fbc2c250c162a945a5e2473eabfa9f988fa89774f43d307bdd9dce0910eb6edf			id=ssodomains-addmember-2w6qt9ny
-domainverification-gbvt37je	auth	docs/plugins/sso.md	289	block	block	57e5e294de58e65a638b438b83647c54f43bdc10f581043b3e36ad8468fd11b5	57e5e294de58e65a638b438b83647c54f43bdc10f581043b3e36ad8468fd11b5			id=domainverification-gbvt37je
-checkassertion-8evwc35n	auth	docs/plugins/sso.md	337	block	link	a5138caa679ea94f10bf1447122ca864385a176d03a8f4031ffbae1b0945f1d7	a5138caa679ea94f10bf1447122ca864385a176d03a8f4031ffbae1b0945f1d7	8e8cdf840aa8f61ac3cb4bf15a49fb65358afb4a996574e77c8c332d777b5cfa		id=checkassertion-8evwc35n
+sso-newauth-4p8vx2nd	auth	docs/plugins/sso.md	26	block	block	f67e743fd38df9ab9b80c03154570a920d548273557374b335317a17e52de395	75be4bf0b35c4ed169b809dedeba8deee451798e65b6da23e536a3e6717568a9			id=sso-newauth-4p8vx2nd
+withdefaultproviders-qph6yfbg	auth	docs/plugins/sso.md	52	block	block	7d121c8643f289acaa2464dccdb9ad95828170c99264112e8f3eac12d98faacc	7d121c8643f289acaa2464dccdb9ad95828170c99264112e8f3eac12d98faacc			id=withdefaultproviders-qph6yfbg
+sso-providerfromenv-7k3qw9mz	auth	docs/plugins/sso.md	69	block	block		67d481adfd1fa44b71f72c29d681a49fd119f1133763ae7ea0305d56e9462ed5			id=sso-providerfromenv-7k3qw9mz
+signinrequest-u64snknb	auth	docs/plugins/sso.md	117	block	block	07c41578623de5906ce66a568bb67c634ee9242b8d9c0fe80d63f0bc9ee097a5	07c41578623de5906ce66a568bb67c634ee9242b8d9c0fe80d63f0bc9ee097a5			id=signinrequest-u64snknb
+plugin-resolve-y5d3hvbs	auth	docs/plugins/sso.md	175	block	link	15ab3dec0364d5bd9a8102b603afcc29affe14d5050880761876e5b12b89c229	15ab3dec0364d5bd9a8102b603afcc29affe14d5050880761876e5b12b89c229	a1ddef303bfe217cd44405af41d678c87c88e46cfd3e9a48cb53fd2884aa6b54		id=plugin-resolve-y5d3hvbs
+organizations-ad677n7w	auth	docs/plugins/sso.md	184	block	block	76dcf5d67b002a60a90db68951fe54c6bf72a5be3d16ea146282dd41fcbf679d	76dcf5d67b002a60a90db68951fe54c6bf72a5be3d16ea146282dd41fcbf679d			id=organizations-ad677n7w
+ssodomains-newauth-6p3kw8zn	auth	docs/plugins/sso.md	205	block	block	e85ff4024b015fa5dad03a82023afb51b15f9183a712cf10230db3a9b56e048e	85ec2d30fa961bb8be7e2a1bd99dab70222d2c53a09b09983d57249d36df6ef6			id=ssodomains-newauth-6p3kw8zn
+ssodomains-role-5j8rv3kc	auth	docs/plugins/sso.md	233	block	block		3affb6290df3ac1df1d2328d7d6296525b7c607c559703c69f4426214eb4fa0a			id=ssodomains-role-5j8rv3kc
+ssodomains-byslug-8k2nw5qr	auth	docs/plugins/sso.md	252	block	block		e7e2068a1f66441b2c6bc309a3c138afa50d15f5f7dc84081a566b8fa50860b0			id=ssodomains-byslug-8k2nw5qr
+ssodomains-addmember-2w6qt9ny	auth	docs/plugins/sso.md	279	block	block		fbc2c250c162a945a5e2473eabfa9f988fa89774f43d307bdd9dce0910eb6edf			id=ssodomains-addmember-2w6qt9ny
+domainverification-gbvt37je	auth	docs/plugins/sso.md	295	block	block	57e5e294de58e65a638b438b83647c54f43bdc10f581043b3e36ad8468fd11b5	57e5e294de58e65a638b438b83647c54f43bdc10f581043b3e36ad8468fd11b5			id=domainverification-gbvt37je
+checkassertion-8evwc35n	auth	docs/plugins/sso.md	343	block	link	a5138caa679ea94f10bf1447122ca864385a176d03a8f4031ffbae1b0945f1d7	a5138caa679ea94f10bf1447122ca864385a176d03a8f4031ffbae1b0945f1d7	8e8cdf840aa8f61ac3cb4bf15a49fb65358afb4a996574e77c8c332d777b5cfa		id=checkassertion-8evwc35n
 staleaccounts-example-plugins-3qk8wn5v	auth	docs/plugins/stale.md	16	block	block		8052a20ed3893561d7a0d09e770cefc680dd86e753c2cf361efeaadc1aa6adf6			id=staleaccounts-example-plugins-3qk8wn5v
 staleaccounts-example-options-6wn2qk8x	auth	docs/plugins/stale.md	30	block	block		e2aa62828a6ea531ad2eacd320e41b1f9dcf6b7d8b70132fdf82897b56d2578c			id=staleaccounts-example-options-6wn2qk8x
 stale-defaultinactiveafter-6mk2xq8n	auth	docs/plugins/stale.md	42	block	link		31196f7327ff4a8fe2af89163936b687c60910ebbe03bcfa02dc401dd114d26e	fd64a5fec30aadccd2427072c571dcf2566128565533e52498f33be95f189ddc		id=stale-defaultinactiveafter-6mk2xq8n
@@ -2287,10 +2287,10 @@ orgteams-hooks-8m2kx5vd	auth	examples/org-teams/README.md	129	block	block		9cabf
 scim-example-newscim-5r2wk8qp	auth	examples/scim/README.md	114	block	block		5d8568a9e3e42ac3354393f8194d5ee058958c38b1434d8b32a8c4b0ad33aa9a			id=scim-example-newscim-5r2wk8qp
 scim-example-newhandler-9m4tq7vx	auth	examples/scim/README.md	130	block	block		7879dfd6b8d2584d85169aa778402c3eea176665f788d93f8399425eb9c28bba			id=scim-example-newhandler-9m4tq7vx
 sessionrevocation-options-8vk2mq4d	auth	examples/session-revocation/README.md	55	block	block		bc8269c3a24a6067230db1d06d3a84db6eabe2856507b32d7dfa445afe464c68			id=sessionrevocation-options-8vk2mq4d
-ssodomains-newauth-6p3kw8zn	auth	examples/sso-domains/README.md	55	block	block		85ec2d30fa961bb8be7e2a1bd99dab70222d2c53a09b09983d57249d36df6ef6			id=ssodomains-newauth-6p3kw8zn
-ssodomains-byslug-8k2nw5qr	auth	examples/sso-domains/README.md	82	block	block		e7e2068a1f66441b2c6bc309a3c138afa50d15f5f7dc84081a566b8fa50860b0			id=ssodomains-byslug-8k2nw5qr
+ssodomains-newauth-6p3kw8zn	auth	examples/sso-domains/README.md	55	block	block	e85ff4024b015fa5dad03a82023afb51b15f9183a712cf10230db3a9b56e048e	85ec2d30fa961bb8be7e2a1bd99dab70222d2c53a09b09983d57249d36df6ef6			id=ssodomains-newauth-6p3kw8zn
+ssodomains-byslug-8k2nw5qr	auth	examples/sso-domains/README.md	83	block	block		e7e2068a1f66441b2c6bc309a3c138afa50d15f5f7dc84081a566b8fa50860b0			id=ssodomains-byslug-8k2nw5qr
 sso-providerfromenv-7k3qw9mz	auth	examples/sso/README.md	100	block	block		67d481adfd1fa44b71f72c29d681a49fd119f1133763ae7ea0305d56e9462ed5			id=sso-providerfromenv-7k3qw9mz
-sso-newauth-4p8vx2nd	auth	examples/sso/README.md	121	block	block		75be4bf0b35c4ed169b809dedeba8deee451798e65b6da23e536a3e6717568a9			id=sso-newauth-4p8vx2nd
+sso-newauth-4p8vx2nd	auth	examples/sso/README.md	121	block	block	f67e743fd38df9ab9b80c03154570a920d548273557374b335317a17e52de395	75be4bf0b35c4ed169b809dedeba8deee451798e65b6da23e536a3e6717568a9			id=sso-newauth-4p8vx2nd
 example-gwg3tegh	auth	plugin/access/README.md	15	block	block		e6c0324797710cf16eb47105be705f5bf913e81fd3266e8e34f399cc62014ec5			id=example-gwg3tegh
 admin-adminemails-6w3kq8nx	auth	plugin/admin/README.md	53	block	link		1bf9c531d8208bae2875f573e6bbdf102538817a02c557865a1771533ac887a2	2c08297ea88117d86d041e055f20c6bcc7c57f107b4928d1515cce54f603949a		id=admin-adminemails-6w3kq8nx
 admin-withoutroutes-9m4xk2wq	auth	plugin/admin/README.md	54	block	link		0ba8e88decea75749067a8c1572f746c13e6c5404654923c59b3d013dfa2b04d	ee7690b6e1d38a2a05028bc72ca1da28daa20cdf5863515594d8700d539a869d		id=admin-withoutroutes-9m4xk2wq

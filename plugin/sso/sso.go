@@ -88,8 +88,12 @@ const DefaultMountPrefix = "/auth"
 
 // Defaults.
 const (
-	// DefaultProvidersLimit is how many providers one user may register.
-	DefaultProvidersLimit = 10
+	// DefaultProvidersLimit is how many providers one user may register:
+	// none, so self-service registration is off until the app turns it on
+	// with ProvidersLimit or WithProvidersLimit. A provider any account
+	// holder registers names any domain and any IdP; open registration
+	// belongs with WithDomainVerification.
+	DefaultProvidersLimit = 0
 	// DefaultStateTTL bounds an OIDC flow and an SP-initiated SAML request.
 	DefaultStateTTL = 10 * time.Minute
 	// DefaultSAMLRequestTTL is how long an AuthnRequest's ID is accepted

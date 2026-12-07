@@ -118,7 +118,7 @@ func (a *Auth) AfterCommit(ctx context.Context, fn func(context.Context)) {
 <!-- /ds:block hash=56fb72 -->
 
 <!-- ds:block id=core-effect-t9y8u9f5 -->
-**Effect** · [`effects.go:86-110`](../../effects.go#L86-L110)
+**Effect** · [`effects.go:87-115`](../../effects.go#L87-L115)
 
 ```go
 type Effect struct {
@@ -137,6 +137,10 @@ type Effect struct {
 	// Name is the response header an EffectHeader sets, or the plugin
 	// cookie an EffectCookie sets.
 	Name string
+	// CrossSite asks the transport to send an EffectCookie with a
+	// cross-site request too (authhttp: SameSite=None, still Secure and
+	// HttpOnly): Effects.SetCrossSiteCookie.
+	CrossSite bool
 	// Replaces is set on an EffectIssueSession whose token takes the place
 	// of the one the request presented, for the same sign-in: a refresh
 	// that changed the token (WithTokenRotation, a resealed stateless
@@ -147,7 +151,7 @@ type Effect struct {
 	Replaces bool
 }
 ```
-<!-- /ds:block hash=3eb507 -->
+<!-- /ds:block hash=37b8cf -->
 
 Your own after-commit work goes through the same hook: register a function with `a.AfterCommit(ctx, fn)` inside the callback and it runs after the commit, at once when `ctx` has no transaction, and never after a rollback.
 

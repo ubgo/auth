@@ -154,9 +154,10 @@ func (p *Plugin) byOrganization(ctx context.Context, slug string) (Provider, err
 // ProviderForDomain returns the provider for an email domain: a default
 // provider first, then a stored one whose domain is exactly d, then one
 // whose domain list holds d or a parent of it (a provider for company.com
-// serves eng.company.com). Under WithDomainVerification an unverified
-// provider is passed over in the list scan, so a domain one tenant claimed
-// without proof cannot capture another tenant's routing.
+// serves eng.company.com). A registered provider is picked only once its
+// domain is verified (WithDomainVerification), unless
+// RouteUnverifiedDomains, so a domain one account holder claimed without
+// proof cannot capture another tenant's routing.
 func (p *Plugin) ProviderForDomain(ctx context.Context, d string) (Provider, error) {
 	d = strings.ToLower(strings.TrimSpace(d))
 	if d == "" {
@@ -187,20 +188,24 @@ func (p *Plugin) ProviderForDomain(ctx context.Context, d string) (Provider, err
 	if pr, ok := p.firstUsable(matched); ok {
 		return pr, nil
 	}
-	if len(exact) > 0 {
+	// Under domain verification an unverified match is still answered, so
+	// the sign-in says the domain is unverified (ErrDomainUnverified)
+	// rather than that no provider exists.
+	if p.domain != nil && len(exact) > 0 {
 		return exact[0], nil
 	}
-	if len(matched) > 0 {
+	if p.domain != nil && len(matched) > 0 {
 		return matched[0], nil
 	}
 	return Provider{}, ErrProviderNotFound
 }
 
-// firstUsable returns the first provider a sign-in may use: any, or under
-// domain verification the first verified one.
+// firstUsable returns the first provider email-domain routing may use: a
+// verified one, or any under RouteUnverifiedDomains when domain
+// verification is off.
 func (p *Plugin) firstUsable(ps []Provider) (Provider, bool) {
 	for _, pr := range ps {
-		if p.domain == nil || pr.DomainVerified {
+		if pr.DomainVerified || (p.domain == nil && p.routeUnverified) {
 			return pr, true
 		}
 	}

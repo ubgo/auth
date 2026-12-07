@@ -185,7 +185,7 @@ None has a production use that a safer switch does not cover: `WithTrustedOrigin
 `__Host-auth_session`, `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`. `__Host-` makes the browser refuse the cookie from any other host, port or scheme and forbids a `Domain`; `HttpOnly` keeps it from scripts; `Secure` keeps it off plain HTTP; `Lax` keeps it off cross-site `POST`s while letting a link to your site work. The value is a random token, never anything a client could decode; the database holds its hash, so a backup contains no live session.
 
 <!-- ds:block id=authhttp-cookie-hnq6pz4u -->
-**config.cookie** · [`authhttp/authhttp.go:1528-1555`](../../authhttp/authhttp.go#L1528-L1555)
+**config.cookie** · [`authhttp/authhttp.go:1532-1559`](../../authhttp/authhttp.go#L1532-L1559)
 
 ```go
 func (cfg config) cookie(name, value string, expiresAt time.Time) *http.Cookie {
