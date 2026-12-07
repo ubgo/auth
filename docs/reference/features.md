@@ -629,3 +629,4 @@ Write a plugin of your own; the built-in plugins use the same API.
 | Test a plugin: fresh database, recorded messages, the clock | `auth` | [09-testing-plugins › Step 1](../extending/09-testing-plugins.md#step-1--a-fresh-sqlite-database-per-test) | [plugin-delivery](../../examples/plugin-delivery/) |
 | Test an OAuth provider with the conformance kit | `plugin/oauth/oauthtest` | [09-testing-plugins › Step 8](../extending/09-testing-plugins.md#step-8--an-oauth-provider-runs-the-conformance-kit) | [oauth-providers](../../examples/oauth-providers/) |
 | Ship a plugin as its own module | `auth` | [10-ship-a-plugin › Step 1](../extending/10-ship-a-plugin.md#step-1--one-module-per-plugin) | — |
+| Security checklist for a new plugin, option or route | `auth` | [12-security-checklist › 1. Session freshness](../extending/12-security-checklist.md#1-session-freshness) | — |

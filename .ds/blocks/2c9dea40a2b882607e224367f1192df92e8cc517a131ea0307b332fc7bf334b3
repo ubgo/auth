@@ -1,0 +1,33 @@
+func TestWithoutCSRFCheck(t *testing.T) {
+	cross := auth.Request{Transport: auth.TransportHTTP, Client: auth.Client{FetchSite: auth.FetchSiteCrossSite, Origin: "https://evil.example"}}
+	cookie := auth.Request{Transport: auth.TransportHTTP, Credential: auth.CredentialCookie, Token: "t", Client: auth.Client{Origin: "https://evil.example"}}
+
+	// Off by default: both refused, and nothing is logged about it.
+	p := newTestPlugin()
+	a, log := logged(t, auth.WithPlugins(p), auth.WithFetchMetadata())
+	if strings.Contains(log, auth.WarnCSRFCheckOff) {
+		t.Fatalf("warned with the check on: %s", log)
+	}
+	for _, req := range []auth.Request{cross, cookie} {
+		if _, err := p.echo.Call(a.WithRequest(context.Background(), req), echoIn{Text: "x"}); !errors.Is(err, auth.ErrOriginNotTrusted) {
+			t.Fatalf("default: %v, want ErrOriginNotTrusted", err)
+		}
+	}
+
+	// On: neither is refused for its origin, and New warns.
+	p = newTestPlugin()
+	a, log = logged(t, auth.WithPlugins(p), auth.WithFetchMetadata(), auth.WithoutCSRFCheck())
+	if !strings.Contains(log, "level=WARN") || !strings.Contains(log, auth.WarnCSRFCheckOff) {
+		t.Fatalf("no start-up warning: %q", log)
+	}
+	if _, err := p.echo.Call(a.WithRequest(context.Background(), cross), echoIn{Text: "x"}); err != nil {
+		t.Fatalf("cross-site mutation with the check off: %v", err)
+	}
+	if _, err := p.echo.Call(a.WithRequest(context.Background(), cookie), echoIn{Text: "x"}); errors.Is(err, auth.ErrOriginNotTrusted) {
+		t.Fatal("a cookie mutation from an untrusted origin was refused with the check off")
+	}
+	// Return URLs are not its business.
+	if a.TrustsReturnURL("https://evil.example/x") {
+		t.Fatal("WithoutCSRFCheck opened return URLs")
+	}
+}

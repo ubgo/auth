@@ -205,7 +205,7 @@ A typed TypeScript client generated from the same operations the Go server serve
 
 ## Extending
 
-[Extending auth](extending/README.md): eleven guides on writing plugins of your own, from plugin anatomy to tables, hooks, identifier kinds, session rules, custom session stores, testing and shipping, and on bringing your own authorization.
+[Extending auth](extending/README.md): twelve guides on writing plugins of your own, from plugin anatomy to tables, hooks, identifier kinds, session rules, custom session stores, testing and shipping, on bringing your own authorization, and the [security checklist](extending/12-security-checklist.md) every new plugin, option or route passes.
 
 ## Reference
 

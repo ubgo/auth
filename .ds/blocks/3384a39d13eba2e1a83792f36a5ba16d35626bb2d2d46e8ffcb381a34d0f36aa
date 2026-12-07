@@ -1,0 +1,55 @@
+func TestAdmin_ImpersonationIsVisibleLimitedAndStoppable(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		em, pw, ad := e.emailPlugin(), e.passwordPlugin(), admin.New()
+		a := e.newAuth(t, nil, em, pw, ad)
+		boss := signUpVerified(t, e, a, pw, em)
+		if err := ad.Grant(context.Background(), boss.User.ID); err != nil {
+			t.Fatal(err)
+		}
+		bob := must[password.SignInResult](t)(pw.SignUp(anon(a), password.SignUpRequest{Identifier: "bob@example.com", Password: secret, Name: "Bob"}))
+
+		if _, err := ad.Impersonate(request(a, bob.Token), admin.ImpersonateRequest{UserID: boss.User.ID}); !errors.Is(err, admin.ErrForbidden) {
+			t.Fatalf("a non-admin impersonating: %v", err)
+		}
+		if _, err := ad.Impersonate(request(a, boss.Token), admin.ImpersonateRequest{UserID: boss.User.ID}); !errors.Is(err, admin.ErrAdminTarget) {
+			t.Fatalf("impersonating an admin: %v", err)
+		}
+		as := must[admin.ImpersonateResult](t)(ad.Impersonate(request(a, boss.Token), admin.ImpersonateRequest{UserID: bob.User.ID, Minutes: 600}))
+		if got := as.ExpiresAt.Sub(e.clock.Now()); got > auth.MaxImpersonationTTL {
+			t.Fatalf("impersonation lasts %v, want at most %v", got, auth.MaxImpersonationTTL)
+		}
+		ctx := request(a, as.Token)
+		if err := a.Resolve(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if u, ok := auth.CurrentUser(ctx); !ok || u.ID != bob.User.ID {
+			t.Fatalf("acting as = %+v %v", u, ok)
+		}
+		// Looking is allowed; changing the password is not.
+		if err := pw.Change(request(a, as.Token), password.ChangeRequest{Current: secret, New: "hijacked passphrase"}); !errors.Is(err, auth.ErrImpersonationRefused) {
+			t.Fatalf("password change while impersonating: %v", err)
+		}
+		// Bob sees the impersonation in his own session list.
+		op, _ := a.Operation(auth.EndpointSessions)
+		out, err := op.Invoke(request(a, bob.Token), func(any) error { return nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		seen := false
+		for _, s := range out.(auth.SessionsResult).Sessions {
+			seen = seen || s.Impersonated
+		}
+		if !seen {
+			t.Fatal("the impersonation must appear in the user's session list")
+		}
+		if _, err := ad.StopImpersonating(request(a, as.Token)); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, _, err := a.ResolveSession(context.Background(), as.Token); !errors.Is(err, auth.ErrSignedOut) {
+			t.Fatalf("after stop: %v", err)
+		}
+		if _, err := ad.StopImpersonating(request(a, bob.Token)); !errors.Is(err, admin.ErrNotImpersonating) {
+			t.Fatalf("stop on an ordinary session: %v", err)
+		}
+	})
+}

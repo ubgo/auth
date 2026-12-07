@@ -28,6 +28,7 @@ func logged(t *testing.T, opts ...auth.Option) (*auth.Auth, string) {
 	return a, buf.String()
 }
 
+//ds:def id=testwithoutcsrfcheck-jhf6kxqm
 func TestWithoutCSRFCheck(t *testing.T) {
 	cross := auth.Request{Transport: auth.TransportHTTP, Client: auth.Client{FetchSite: auth.FetchSiteCrossSite, Origin: "https://evil.example"}}
 	cookie := auth.Request{Transport: auth.TransportHTTP, Credential: auth.CredentialCookie, Token: "t", Client: auth.Client{Origin: "https://evil.example"}}

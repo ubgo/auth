@@ -95,6 +95,8 @@ func (outputPlugin[Out]) Operations() []auth.Operation {
 // TestNew_RefusesARedactedTokenInAnOutput: auth.New refuses an operation
 // whose answer would carry "[redacted]" in place of a token, naming the
 // field, and accepts tokens hidden from JSON or carried as WireToken.
+//
+//ds:def id=testnew-refusesaredactedtokeninanoutput-yma2cfzq
 func TestNew_RefusesARedactedTokenInAnOutput(t *testing.T) {
 	refused := map[string]auth.Plugin{
 		"Token":       outputPlugin[outDirect]{},

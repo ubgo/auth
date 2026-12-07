@@ -38,6 +38,8 @@ If it is not green, the change is not done.
 
 **Docs cite code, they do not copy it.** A value a README restates is a `//ds:def` block cited with `[text](ds:block?id=…)`; `task docs:drift` (`ds check`) lists every sentence whose code changed.
 
+**Every new plugin, option, route or hook passes the [security checklist](docs/extending/12-security-checklist.md).** The pull request's "Security review" answers each of its ten items with the adversarial, break-verified test that proves it, or says why the item does not apply.
+
 **Never commit or push without the owner's approval.**
 
 ## Where things live

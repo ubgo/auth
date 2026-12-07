@@ -24,6 +24,8 @@ import (
 // The zero value is ready to use. Keep it in an unexported field and expose
 // OptionErr through a one-line method, so the type's public surface gains
 // only OptionErr.
+//
+//ds:def id=core-optionerrors-3ukpz7e7
 type OptionErrors struct{ err error }
 
 // RefuseNil records ErrNilOption naming the option name ("email.WithMailer")

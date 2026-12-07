@@ -115,6 +115,8 @@ func TestIsSameSitePath_LengthAndEncoding(t *testing.T) {
 // IsSameSitePath takes, so every flow (an OAuth callback, a magic link, a
 // password reset) holds the same floor; trusted absolute URLs still pass,
 // and the character floor applies to them too.
+//
+//ds:def id=testtrustsreturnurl-pathvectors-vmgcefxz
 func TestTrustsReturnURL_PathVectors(t *testing.T) {
 	a, err := newAuth(auth.WithPlugins(newTestPlugin()), auth.WithTrustedOrigins("https://app.example.com", "https://*.example.org", "myapp://"))
 	if err != nil {
