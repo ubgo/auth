@@ -1,4 +1,4 @@
-# docsync ledger format=2 extract=6 repo=auth commit=fbe51f8 scanned_at=2026-12-07T08:59:06Z
+# docsync ledger format=2 extract=6 repo=auth commit=c838c40 scanned_at=2026-12-07T08:59:21Z
 id	repo	kind	file	symbol	lines	hash	owner	stability	env	args
 accesstokeniplimit-x4wn8kqt	auth	const	plugin/oauth/clientaccess.go	accessTokenIPLimit	98	624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4	@khanakia	stable		id=accesstokeniplimit-x4wn8kqt owner=@khanakia stability=stable
 accesstokenipwindow-m7qk2xwn	auth	const	plugin/oauth/clientaccess.go	accessTokenIPWindow	100	9a24c52b7c6f8eb74643956369aba5ed0c892980a341c700ccb98ca61a12c23e	@khanakia	stable		id=accesstokenipwindow-m7qk2xwn owner=@khanakia stability=stable
@@ -1111,7 +1111,7 @@ lastlogin-defaultcookiemaxage-8wr3mt6q	auth	const	plugin/lastlogin/lastlogin.go	
 lastlogin-defaultcookiename-5qk8nw2v	auth	const	plugin/lastlogin/lastlogin.go	DefaultCookieName	84	e6cec32489b69500ac52a891233ca95fed909171ef6388285d50b9b0ffc5337d	@khanakia	stable		id=lastlogin-defaultcookiename-5qk8nw2v owner=@khanakia stability=stable
 lastlogin-withcookie-3vn9qk5t	auth	func	plugin/lastlogin/lastlogin.go	WithCookie	157-159	0f5ff02e3d483f361dc711971d245fbb4643c35f55876354a0724037cacd4c86	@khanakia	stable		id=lastlogin-withcookie-3vn9qk5t owner=@khanakia stability=stable
 ldap-example-newdirectory-5r8w2k6n	auth	func	examples/ldap-sign-in/main.go	newDirectory	93-104	a53a0629a2e3ec402d80a3f5b01b0acf5b66938f66d05e77186cba466eb09ccc		stable		id=ldap-example-newdirectory-5r8w2k6n
-ldap-example-plugins-7m3q9x2v	auth	func	examples/ldap-sign-in/main.go	plugins	113-118	99771058511ab0e945a7a1abb0d579bd09cdf055b143e8693551331e3daca3dd		stable		id=ldap-example-plugins-7m3q9x2v
+ldap-example-plugins-7m3q9x2v	auth	func	examples/ldap-sign-in/main.go	plugins	115-120	d8f820a36126ceca34e353d72550de5f372aa8a06528be49c45741e645edfe50		stable		id=ldap-example-plugins-7m3q9x2v
 ldap-example-test-signin-2p8x4m6k	auth	func	examples/ldap-sign-in/main_test.go	TestLDAP_FirstSignInCreatesThenSignsIn	40-61	86d887762520d186bb13e009de6e206899ee142c0883cd56db02a9877ede37b9		stable		id=ldap-example-test-signin-2p8x4m6k
 ledger-execute-agentauth-example	auth	func	examples/agent-auth/main.go	ledger.execute	216-245	32a7e8f8c91bca8f2391df12497ee3e6660c97d890b4f8a5f60c58d795af1615		stable		id=ledger-execute-agentauth-example
 legacyclient-mnsdjy8v	auth	func	clients/react/examples/custom-backend/translate-fetch.tsx	legacyClient	82-84	d900b8b5970090fc5c38a008962062d9a90999cf1179be6a4c481cb31b77e5c4	@khanakia	stable		id=legacyclient-mnsdjy8v owner=@khanakia stability=stable

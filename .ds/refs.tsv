@@ -1,4 +1,4 @@
-# docsync refs format=2 extract=6 repo=auth commit=fbe51f8 scanned_at=2026-12-07T08:59:06Z
+# docsync refs format=2 extract=6 repo=auth commit=c838c40 scanned_at=2026-12-07T08:59:21Z
 id	repo	doc	line	verb	carrier	acked_hash	seen_hash	sentence_hash	env	args
 defaultsessioncachettl-8knzqpgz	auth	README.md	181	block	link		cce38a4c4ea1c121549f0c91e33aba9d27a751ef86c84fde51749414341e364d	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=defaultsessioncachettl-8knzqpgz
 maxsessioncachettl-2sh2x4n6	auth	README.md	181	block	link		dacb38de707bb81a9c0beb0a097ee7ce0bb5267d7ac576965643fe0b207a19a4	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=maxsessioncachettl-2sh2x4n6
@@ -1557,9 +1557,9 @@ meresponse-6k3tv9qp	auth	docs/plugins/lastlogin.md	65	block	block		2e6cecf6b9aee
 plugin-of-5t8wn3qr	auth	docs/plugins/lastlogin.md	106	block	block		1023a037527b00917091c8213bdd47ae874a2493f1441a7d2fbf81aac234fb4f			id=plugin-of-5t8wn3qr
 resolver-3m9xk2wt	auth	docs/plugins/lastlogin.md	132	block	block		65e60ef0e0830933bde3155f83d5d5a0e9ecedf320ad1fb872d7f3233b853ee4			id=resolver-3m9xk2wt
 ldap-example-newdirectory-5r8w2k6n	auth	docs/plugins/ldap.md	19	block	block		a53a0629a2e3ec402d80a3f5b01b0acf5b66938f66d05e77186cba466eb09ccc			id=ldap-example-newdirectory-5r8w2k6n
-ldap-example-plugins-7m3q9x2v	auth	docs/plugins/ldap.md	42	block	block		99771058511ab0e945a7a1abb0d579bd09cdf055b143e8693551331e3daca3dd			id=ldap-example-plugins-7m3q9x2v
+ldap-example-plugins-7m3q9x2v	auth	docs/plugins/ldap.md	42	block	block	d8f820a36126ceca34e353d72550de5f372aa8a06528be49c45741e645edfe50	99771058511ab0e945a7a1abb0d579bd09cdf055b143e8693551331e3daca3dd			id=ldap-example-plugins-7m3q9x2v
 ldap-example-test-signin-2p8x4m6k	auth	docs/plugins/ldap.md	67	block	block		86d887762520d186bb13e009de6e206899ee142c0883cd56db02a9877ede37b9			id=ldap-example-test-signin-2p8x4m6k
-tsp-ldap-signin-2kx9mw5q	auth	docs/plugins/ldap.md	145	block	block		7866f3c6b0ca39c80de9e4a5522f2651aa6d973102984e82d59f2d844fabf760			id=tsp-ldap-signin-2kx9mw5q
+tsp-ldap-signin-2kx9mw5q	auth	docs/plugins/ldap.md	146	block	block		7866f3c6b0ca39c80de9e4a5522f2651aa6d973102984e82d59f2d844fabf760			id=tsp-ldap-signin-2kx9mw5q
 newauth-y26rzz6h	auth	docs/plugins/magiclink.md	17	block	block		1914fde894ce394af91dc0a13509b22f877e109afcee7db1740293b4a31b61fc			id=newauth-y26rzz6h
 defaultpage-uke973qb	auth	docs/plugins/magiclink.md	34	block	link		ae77d8b1d6fda7abcc7ab398127f929adb07c288a815baaf18d7680a224d8d38	932c4f94359a06de42b2fc44c9c7199df5503f2ba180c56a6634699c7a25ec08		id=defaultpage-uke973qb
 newhandler-6aen47q9	auth	docs/plugins/magiclink.md	36	block	block		3035e5852e7457c2f67d18a4e159e136496df90072c66472d6428b6458df39e8			id=newhandler-6aen47q9

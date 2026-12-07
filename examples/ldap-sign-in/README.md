@@ -1,6 +1,6 @@
 # Sign in with a directory username and password
 
-People sign in with the username and password their organization gives them. The app stores no password: an LDAP directory checks it. The first sign-in links the directory account to the user holding its email address, or creates a user from the entry. The guide is [docs/plugins/ldap.md](../../docs/plugins/ldap.md).
+People sign in with the username and password their organization gives them. The app stores no password: an LDAP directory checks it. The first sign-in links the directory account to the user holding its email address (`ldap.LinkByDirectoryEmail()`, off by default because many directories let users write their own `mail`), or creates a user from the entry. The guide is [docs/plugins/ldap.md](../../docs/plugins/ldap.md).
 
 ## Run it
 
