@@ -230,6 +230,10 @@ type Plugin struct {
 	// budgetTotal and budgetPerSource are MaxUnusedRegistrations and
 	// MaxUnusedRegistrationsPerSource; 0 is no cap.
 	budgetTotal, budgetPerSource int
+	// budgetNew and budgetWindow are MaxNewRegistrations: the most
+	// self-registered clients registered within the window; 0 is no cap.
+	budgetNew    int
+	budgetWindow time.Duration
 
 	// optErrs collects what the options found while they ran, such as a
 	// nil func or interface (auth.ErrNilOption); see OptionErr.

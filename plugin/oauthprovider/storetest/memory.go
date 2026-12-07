@@ -184,6 +184,8 @@ func clientMatches(f oauthprovider.ClientFilter, c oauthprovider.ClientRecord) b
 		return false
 	case f.CreatedBefore != nil && !c.CreatedAt.Before(*f.CreatedBefore):
 		return false
+	case f.CreatedSince != nil && c.CreatedAt.Before(*f.CreatedSince):
+		return false
 	case f.UsedBefore != nil && (c.LastUsedAt == nil || !c.LastUsedAt.Before(*f.UsedBefore)):
 		return false
 	case f.UsedSince != nil && (c.LastUsedAt == nil || c.LastUsedAt.Before(*f.UsedSince)):

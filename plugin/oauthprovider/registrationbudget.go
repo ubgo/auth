@@ -75,6 +75,23 @@ var (
 //ds:def id=oauthprovider-maxunusedregistrations-3nv8kq2w owner=@khanakia stability=stable
 func MaxUnusedRegistrations(n int) Option { return func(p *Plugin) { p.budgetTotal = n } }
 
+// MaxNewRegistrations caps the self-registered clients nobody owns that
+// were registered within the last window and are still stored, used or
+// not, across every instance: a daily total of new clients, say, with
+// MaxNewRegistrations(500, 24*time.Hour). An anonymous registration at the
+// cap first deletes the oldest never-used client registered within the
+// window that has no unspent code or live token, the registering address's
+// own first (with MaxUnusedRegistrationsPerSource set), and is refused with
+// ErrRegistrationLimit only when every client of the window is used or in
+// use. A client deleted (by a sweep, an eviction or the operator) no longer
+// counts. 0, the default, is no cap; a positive n needs a positive window
+// (ErrBadRegistrationBudget otherwise).
+//
+//ds:def id=oauthprovider-maxnewregistrations-8rk3vq5m owner=@khanakia stability=stable
+func MaxNewRegistrations(n int, window time.Duration) Option {
+	return func(p *Plugin) { p.budgetNew, p.budgetWindow = n, window }
+}
+
 // MaxUnusedRegistrationsPerSource is MaxUnusedRegistrations for one
 // registering address (grouped as the app's auth.ByIP rules group it,
 // auth.Auth.RateAddressKey: an IPv6 address by its /64 unless
@@ -91,13 +108,18 @@ func MaxUnusedRegistrationsPerSource(n int) Option {
 }
 
 // budgetOn reports whether a registration budget is set.
-func (p *Plugin) budgetOn() bool { return p.budgetTotal > 0 || p.budgetPerSource > 0 }
+func (p *Plugin) budgetOn() bool {
+	return p.budgetTotal > 0 || p.budgetPerSource > 0 || p.budgetNew > 0
+}
 
 // validateRegistrationBudget refuses a negative budget, and a per-source
 // one without a secret to key the tag with.
 func (p *Plugin) validateRegistrationBudget() error {
 	if p.budgetTotal < 0 || p.budgetPerSource < 0 {
 		return fmt.Errorf("%w: MaxUnusedRegistrations(%d), MaxUnusedRegistrationsPerSource(%d)", ErrBadRegistrationBudget, p.budgetTotal, p.budgetPerSource)
+	}
+	if p.budgetNew < 0 || (p.budgetNew > 0 && p.budgetWindow <= 0) {
+		return fmt.Errorf("%w: MaxNewRegistrations(%d, %s)", ErrBadRegistrationBudget, p.budgetNew, p.budgetWindow)
 	}
 	if p.budgetPerSource > 0 && !p.hasSecret {
 		return fmt.Errorf("%w: MaxUnusedRegistrationsPerSource keys the registering address's tag", ErrNoSecret)
@@ -121,9 +143,9 @@ func (p *Plugin) budgeted(spec ClientSpec) bool {
 
 // registerWithinBudget stores spec under the budgets: in the request's
 // transaction, under the registration lock, it counts the never-used
-// self-registered clients nobody owns (the source's, then all), evicts the
-// oldest it may until there is room, and inserts the client with its
-// source tag. The counts and the candidates are read as last committed
+// self-registered clients nobody owns (the source's, then all), then those
+// registered within MaxNewRegistrations' window, evicts the oldest it may
+// until there is room, and inserts the client with its source tag. The counts and the candidates are read as last committed
 // (latestRead), never from a snapshot older than the lock.
 func (p *Plugin) registerWithinBudget(ctx context.Context, c *auth.Call, spec ClientSpec) (Registration, error) {
 	tags, err := p.sourceTags(c)
@@ -137,21 +159,33 @@ func (p *Plugin) registerWithinBudget(ctx context.Context, c *auth.Call, spec Cl
 		}
 		now := p.core.Now()
 		waiting := ClientFilter{Origins: SelfRegisteredOrigins, Unowned: true, NeverUsed: true}
+		// ownFirst is pool with the registering source's clients ahead.
+		ownFirst := func(pool ClientFilter) []ClientFilter {
+			if len(tags) == 0 {
+				return []ClientFilter{pool}
+			}
+			own := pool
+			own.Sources = tags
+			return []ClientFilter{own, pool}
+		}
 		if p.budgetPerSource > 0 && len(tags) > 0 {
 			own := waiting
 			own.Sources = tags
-			if err := p.makeRoom(ctx, own, nil, p.budgetPerSource, now); err != nil {
+			if err := p.makeRoom(ctx, own, []ClientFilter{own}, p.budgetPerSource, now); err != nil {
 				return err
 			}
 		}
 		if p.budgetTotal > 0 {
-			var first *ClientFilter
-			if len(tags) > 0 {
-				own := waiting
-				own.Sources = tags
-				first = &own
+			if err := p.makeRoom(ctx, waiting, ownFirst(waiting), p.budgetTotal, now); err != nil {
+				return err
 			}
-			if err := p.makeRoom(ctx, waiting, first, p.budgetTotal, now); err != nil {
+		}
+		if p.budgetNew > 0 {
+			since := now.Add(-p.budgetWindow)
+			recent := ClientFilter{Origins: SelfRegisteredOrigins, Unowned: true, CreatedSince: &since}
+			unused := recent
+			unused.NeverUsed = true
+			if err := p.makeRoom(ctx, recent, ownFirst(unused), p.budgetNew, now); err != nil {
 				return err
 			}
 		}
@@ -164,11 +198,12 @@ func (p *Plugin) registerWithinBudget(ctx context.Context, c *auth.Call, spec Cl
 	return reg, err
 }
 
-// makeRoom evicts clients counted by f until fewer than limit remain, the
-// oldest first, from first (the registering source's) before the rest. A
-// client with an unspent code or a live token is skipped; when nothing can
-// go, the registration is ErrRegistrationLimit.
-func (p *Plugin) makeRoom(ctx context.Context, f ClientFilter, first *ClientFilter, limit int, now time.Time) error {
+// makeRoom evicts clients until fewer than limit of those counted by f
+// remain, the oldest first, from each pool in turn (the registering
+// source's before the rest); every pool selects a subset of f, so each
+// eviction lowers f's count. A client with an unspent code or a live token
+// is skipped; when nothing can go, the registration is ErrRegistrationLimit.
+func (p *Plugin) makeRoom(ctx context.Context, f ClientFilter, pools []ClientFilter, limit int, now time.Time) error {
 	n, err := p.store.(sqlStore).countLatest(ctx, f)
 	if err != nil {
 		return err
@@ -179,10 +214,6 @@ func (p *Plugin) makeRoom(ctx context.Context, f ClientFilter, first *ClientFilt
 	}
 	if over > maxEvictionsPerRegistration {
 		return ErrRegistrationLimit
-	}
-	pools := []ClientFilter{f}
-	if first != nil {
-		pools = []ClientFilter{*first, f}
 	}
 	for _, pool := range pools {
 		k, err := p.evict(ctx, pool, over, now)
