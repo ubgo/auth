@@ -608,6 +608,7 @@ What the operator runs, and how the app is tested.
 | Configure from the environment | `auth` | [production › Step 1](../start/production.md#step-1--configure-from-the-environment) | [cli](../../examples/cli/) |
 | Production security checklist | `auth` | [production › Step 9](../start/production.md#step-9--the-security-checklist) | — |
 | Upgrading to v0.1.17: every security default that changed, what an app notices, and the option that restores each | `auth`, `plugins` | [upgrading-to-v0.1.17 › Step 3](../start/upgrading-to-v0.1.17.md#step-3--go-through-the-new-defaults) | — |
+| Upgrading to v0.1.18: the follow-ups of v0.1.17, what an app notices, and the option that restores each | `auth`, `plugins` | [upgrading-to-v0.1.18 › Step 2](../start/upgrading-to-v0.1.18.md#step-2--go-through-what-changed) | — |
 | Import users from Auth0, Clerk, Supabase, Auth.js or WorkOS | `auth`, `plugins` | [migrating › How every import works](../migrating/README.md#how-every-import-works) | [import-users](../../examples/import-users/) |
 | Import organizations and roles | `plugin/organization`, `plugin/admin` | [auth0 › Step 5](../migrating/auth0.md#step-5--organizations-and-roles) | [import-orgs](../../examples/import-orgs/) |
 | Import SAML SSO providers | `plugin/sso` | [supabase › Step 5](../migrating/supabase.md#step-5--sso-providers) | [import-sso](../../examples/import-sso/) |

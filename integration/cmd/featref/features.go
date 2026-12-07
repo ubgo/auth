@@ -594,6 +594,7 @@ var areas = []area{
 			{Feature: "Configure from the environment", Package: "auth", Guide: "start/production.md|Step 1", Example: "cli", Uses: `EnvOptions`},
 			{Feature: "Production security checklist", Package: "auth", Guide: "start/production.md|Step 9"},
 			{Feature: "Upgrading to v0.1.17: every security default that changed, what an app notices, and the option that restores each", Package: "auth, plugins", Guide: "start/upgrading-to-v0.1.17.md|Step 3"},
+			{Feature: "Upgrading to v0.1.18: the follow-ups of v0.1.17, what an app notices, and the option that restores each", Package: "auth, plugins", Guide: "start/upgrading-to-v0.1.18.md|Step 2"},
 			{Feature: "Import users from Auth0, Clerk, Supabase, Auth.js or WorkOS", Package: "auth, plugins", Guide: "migrating/README.md|How every import works", Example: "import-users", Uses: `a\.Tx\(`},
 			{Feature: "Import organizations and roles", Package: "plugin/organization, plugin/admin", Guide: "migrating/auth0.md|Step 5", Example: "import-orgs", Uses: `organization\.`},
 			{Feature: "Import SAML SSO providers", Package: "plugin/sso", Guide: "migrating/supabase.md|Step 5", Example: "import-sso", Uses: `RegisterProvider`},
