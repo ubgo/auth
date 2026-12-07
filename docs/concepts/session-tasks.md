@@ -73,7 +73,7 @@ Check: `TestPendingTask_ReachesOnlyWhatTheTaskAllows` in `examples/session-tasks
 
 ## Step 3 — Finish the task
 
-The operation that finishes a task calls [`a.CompleteSessionTask(ctx, c, task)`](ds:block?id=core-completesessiontask-9fp3xm6w) after it has done the work. The session is replaced by one without the task, under a new token (a new cookie, or `Set-Auth-Token` in bearer mode), as a second-factor promotion does: the token that carried the task stops working. When the last task is done the new session is an ordinary one.
+The operation that finishes a task calls [`a.CompleteSessionTask(ctx, c, task)`](ds:block?id=core-completesessiontask-9fp3xm6w) after it has done the work. The session is replaced by one without the task, under a new token (a new cookie, or `Set-Auth-Token` in bearer mode), as a second-factor promotion does: the token that carried the task stops working. When the last task is done the new session is an ordinary one. It continues the same sign-in: it is no fresher than the session it replaces (`Session.FreshAt`), and it ends when that sign-in would have ended, so finishing a task (accepting terms, choosing a workspace), which proves nothing about who holds the session, never lets a session left open pass a `FreshSignIn` operation or start its maximum lifetime again. Check: `TestCompletingTheTask_KeepsTheSessionsFreshness` and `TestCompletingTheTask_KeepsTheSessionsHardStop` in `examples/session-tasks`.
 
 ```text
 POST /auth/workspace/choose  {"name":"Acme"}      -> 200, new session cookie

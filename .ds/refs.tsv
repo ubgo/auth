@@ -1,4 +1,4 @@
-# docsync refs format=2 extract=6 repo=auth commit=610396d scanned_at=2026-12-07T08:52:44Z
+# docsync refs format=2 extract=6 repo=auth commit=4a0181d scanned_at=2026-12-07T08:53:01Z
 id	repo	doc	line	verb	carrier	acked_hash	seen_hash	sentence_hash	env	args
 defaultsessioncachettl-8knzqpgz	auth	README.md	181	block	link		cce38a4c4ea1c121549f0c91e33aba9d27a751ef86c84fde51749414341e364d	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=defaultsessioncachettl-8knzqpgz
 maxsessioncachettl-2sh2x4n6	auth	README.md	181	block	link		dacb38de707bb81a9c0beb0a097ee7ce0bb5267d7ac576965643fe0b207a19a4	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=maxsessioncachettl-2sh2x4n6
@@ -708,7 +708,7 @@ core-tasksetupmfa-3wq8nk5v	auth	docs/concepts/session-tasks.md	33	block	link		c6
 sessiontasks-plugin-6mw3kq8v	auth	docs/concepts/session-tasks.md	37	block	block		dc945f7aa5be271d5b65e7e504c6959a9ab62ccb1425682714a3e2853e88b21d			id=sessiontasks-plugin-6mw3kq8v
 core-errsessiontaskpending-4tn8xw2k	auth	docs/concepts/session-tasks.md	62	block	link		2a74aa53db4f85183d1a4b94437ec1171fc2739aede0e50fbca6788a3ab2144f	b7a8cf5be8175a46e1c8a27fa8c56e8a38823d71ab2cd704f993058297f207a3		id=core-errsessiontaskpending-4tn8xw2k
 core-currentsessiontasks-2hx7mq4n	auth	docs/concepts/session-tasks.md	66	block	link		f3856ce3aa0a4eef80774aa27d1011dc42a1c9a295378cb79bba41edbf369dfa	4fdada994d1d5fb97f89600f586b58b7ad98c03c94589b3a3474a697fcf9c0e3		id=core-currentsessiontasks-2hx7mq4n
-core-completesessiontask-9fp3xm6w	auth	docs/concepts/session-tasks.md	76	block	link	b915e0b67d6aadf1a3dc2bd8eb4d559599537f073cb600d78d4cb9f898cf21cb	8c212cca18ea4a8b1d7a4fa11f51f74a823caade3c4666469f179895ea0a7756	db2b3f97503401186b782b01267aeab29316456f5a29f1394473f0e78a279630		id=core-completesessiontask-9fp3xm6w
+core-completesessiontask-9fp3xm6w	auth	docs/concepts/session-tasks.md	76	block	link	a73e351bd63748c8c3ae46cd7a73dcca04d7c3363756790a6efc1bf4df86600d	8c212cca18ea4a8b1d7a4fa11f51f74a823caade3c4666469f179895ea0a7756	db2b3f97503401186b782b01267aeab29316456f5a29f1394473f0e78a279630		id=core-completesessiontask-9fp3xm6w
 core-session-vv6smfng	auth	docs/concepts/sessions.md	14	block	block	b4899399a1b8840337c9118eb30b18bdcedcd236bb0de151723fae11f32f74d6	816a1cd4d8d0fb216a37783790cfbb9b42a6514f8b3f9aa6306f3f4587162436			id=core-session-vv6smfng lines=1-24
 core-token-ha3zshdn	auth	docs/concepts/sessions.md	45	block	block		4fb91e59c02f1fe8aaf5031f788b95c71db69b7f1aea469fd294f84e1d8eac11			id=core-token-ha3zshdn
 core-request-e9s7echt	auth	docs/concepts/sessions.md	53	block	block	a9bfae6c3e07d5beb3aec89f8c0bbcbd8743238ececcb1308fac17b334626205	a2e7a2cf9eb06d93675e1665802507b701a6c0b2f45e76d6f80be01c176b3258			id=core-request-e9s7echt

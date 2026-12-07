@@ -473,7 +473,7 @@ var DefaultSessionConfig = SessionConfig{
 <!-- /ds:block hash=a08020 -->
 
 <!-- ds:block id=opt-withdeferredsessionrefresh-4qn7xm2k -->
-**WithDeferredSessionRefresh** · [`session.go:1054`](../../session.go#L1054-L1054)
+**WithDeferredSessionRefresh** · [`session.go:1061`](../../session.go#L1061-L1061)
 
 ```go
 func WithDeferredSessionRefresh() Option { return func(s *settings) { s.deferRefresh = true } }
