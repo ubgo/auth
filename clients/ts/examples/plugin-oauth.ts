@@ -64,10 +64,17 @@ export async function afterReauthentication(askForCode: () => Promise<string>): 
 // again and hands over a fresh ID token, posted here on the session the app
 // already holds. It must be a token of an account linked to this user
 // (oauth.reauth_not_linked otherwise) and verify as at native sign-in
-// (oauth.id_token_invalid otherwise). When the second factor is due, the
-// ticket goes to twofactor.reauthenticate with the code, as after a password.
+// (oauth.id_token_invalid otherwise). The nonce comes from this server first
+// (oauth.id-token-nonce, single use): sdkSignIn hands it to the SDK, which puts
+// it in the token, and the route takes the token only with it. When the second
+// factor is due, the ticket goes to twofactor.reauthenticate with the code, as
+// after a password.
 // ds:def id=tsp-oauth-reauth-idtoken-6wq3kn8m owner=@khanakia stability=stable
-export async function reauthenticateWithIdToken(provider: string, idToken: string, nonce: string, askForCode: () => Promise<string>): Promise<"fresh" | AuthError["code"]> {
+export async function reauthenticateWithIdToken(provider: string, sdkSignIn: (nonce: string) => Promise<string>, askForCode: () => Promise<string>): Promise<"fresh" | AuthError["code"]> {
+  const issued = await auth.oauth.idTokenNonce({ provider });
+  if (issued.error) return issued.error.code;
+  const nonce = issued.data.nonce;
+  const idToken = await sdkSignIn(nonce);
   const { data, error } = await auth.oauth.reauthenticateIdToken({ provider, idToken, nonce });
   if (error) return error.code;
   if (data.fresh) return "fresh";

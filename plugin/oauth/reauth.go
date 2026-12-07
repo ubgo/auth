@@ -169,8 +169,9 @@ type ReauthenticateIDTokenRequest struct {
 	Provider string `json:"provider"`
 	// IDToken is the provider's ID token, a compact JWS.
 	IDToken string `json:"idToken"`
-	// Nonce is the value the app sent to the provider, when it sent one,
-	// under the same rule as IDTokenRequest.Nonce.
+	// Nonce is the value the app passed to the provider's SDK, under the
+	// same rule as IDTokenRequest.Nonce: by default one EndpointIDTokenNonce
+	// issued.
 	Nonce string `json:"nonce,omitempty"`
 	// AccessToken is the access token the SDK received with the ID token,
 	// taken only when the ID token's at_hash binds it, and then stored under

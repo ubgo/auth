@@ -1,0 +1,9 @@
+func WithIDTokenNonceTTL(d time.Duration) Option {
+	return func(p *Plugin) {
+		if d <= 0 {
+			p.optErrs.JoinOptionErr(fmt.Errorf("%w: oauth.WithIDTokenNonceTTL: lifetime %s must be positive", auth.ErrBadOperation, d))
+			return
+		}
+		p.nonceTTL = d
+	}
+}

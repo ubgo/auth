@@ -176,7 +176,7 @@ var homePage = template.Must(template.New("home").Parse(`<!doctype html>
 The input the start route reads from the query string:
 
 <!-- ds:block id=startrequest-q2z8uxqk -->
-**StartRequest** · [`plugin/oauth/oauth.go:1443-1481`](../../plugin/oauth/oauth.go#L1443-L1481)
+**StartRequest** · [`plugin/oauth/oauth.go:1463-1501`](../../plugin/oauth/oauth.go#L1463-L1501)
 
 ```go
 type StartRequest struct {
@@ -313,7 +313,7 @@ The callback decides whose account this is, in this order. It never guesses from
 The result of a callback, which the Go API returns and the HTTP transport turns into a redirect:
 
 <!-- ds:block id=callbackresult-2a98g7rq -->
-**CallbackResult** · [`plugin/oauth/oauth.go:1525-1553`](../../plugin/oauth/oauth.go#L1525-L1553)
+**CallbackResult** · [`plugin/oauth/oauth.go:1545-1573`](../../plugin/oauth/oauth.go#L1545-L1573)
 
 ```go
 type CallbackResult struct {
@@ -429,7 +429,7 @@ curl -s -b cookies.txt localhost:8081/tokens
 From Go, for the signed-in user of the request in `ctx`:
 
 <!-- ds:block id=plugin-unlink-x4mcynf2 -->
-**Plugin.Unlink** · [`plugin/oauth/oauth.go:2691-2694`](../../plugin/oauth/oauth.go#L2691-L2694)
+**Plugin.Unlink** · [`plugin/oauth/oauth.go:2711-2714`](../../plugin/oauth/oauth.go#L2711-L2714)
 
 ```go
 func (p *Plugin) Unlink(ctx context.Context, provider string) error {
@@ -442,7 +442,7 @@ func (p *Plugin) Unlink(ctx context.Context, provider string) error {
 And for any user, for an admin page:
 
 <!-- ds:block id=plugin-accounts-2c9y8gse -->
-**Plugin.Accounts** · [`plugin/oauth/oauth.go:2572-2583`](../../plugin/oauth/oauth.go#L2572-L2583)
+**Plugin.Accounts** · [`plugin/oauth/oauth.go:2592-2603`](../../plugin/oauth/oauth.go#L2592-L2603)
 
 ```go
 func (p *Plugin) Accounts(ctx context.Context, userID string) ([]Account, error) {
@@ -539,7 +539,7 @@ Use this in a mobile, desktop or command-line app that holds a bearer token and 
 <!-- /ds:block hash=e3b8af -->
 
 <!-- ds:block id=oauth-reauthidtokenrequest-3vn8kq2w -->
-**ReauthenticateIDTokenRequest** · [`plugin/oauth/reauth.go:165-179`](../../plugin/oauth/reauth.go#L165-L179)
+**ReauthenticateIDTokenRequest** · [`plugin/oauth/reauth.go:165-180`](../../plugin/oauth/reauth.go#L165-L180)
 
 ```go
 type ReauthenticateIDTokenRequest struct {
@@ -549,8 +549,9 @@ type ReauthenticateIDTokenRequest struct {
 	Provider string `json:"provider"`
 	// IDToken is the provider's ID token, a compact JWS.
 	IDToken string `json:"idToken"`
-	// Nonce is the value the app sent to the provider, when it sent one,
-	// under the same rule as IDTokenRequest.Nonce.
+	// Nonce is the value the app passed to the provider's SDK, under the
+	// same rule as IDTokenRequest.Nonce: by default one EndpointIDTokenNonce
+	// issued.
 	Nonce string `json:"nonce,omitempty"`
 	// AccessToken is the access token the SDK received with the ID token,
 	// taken only when the ID token's at_hash binds it, and then stored under
@@ -567,12 +568,12 @@ POST /auth/oauth/reauthenticate-id-token
 Authorization: Bearer <session token>
 Content-Type: application/json
 
-{"provider":"apple","idToken":"eyJ…","nonce":"<the nonce the app sent>"}
+{"provider":"apple","idToken":"eyJ…","nonce":"<a nonce from POST /auth/oauth/id-token-nonce>"}
 ```
 
 It is rate limited per IP like a native sign-in ([30 a minute](ds:block?id=idtokeniplimit-r8vq2mzc)) and [per signed-in user](ds:block?id=oauth-reauthuserlimit-5wm2kq7x) in 15 minutes. Every refused proof (a token that does not verify, an unlinked account, a hook's refusal) reaches the [security stream](../concepts/security-events.md) as `session.reauthenticated` with `reauth_step=failed`; a key set that cannot be fetched is `502 oauth.provider_failed` and is not counted as one. From Go, `p.ReauthenticateIDToken(ctx, oauth.ReauthenticateIDTokenRequest{Provider: "apple", IDToken: tok, Nonce: n})`.
 
-What it proves is possession of a valid, unexpired ID token for the linked account, never seen before. Each token is accepted once, shared with the native sign-in ([replay protection](#replay-protection)): the token that signed the person in cannot also re-authenticate them, and a token used once is `401 oauth.id_token_replayed` on any session after that, so the app asks the SDK for a new token every time. Send a fresh nonce with every SDK call and set [`IDTokenConfig.RequireNonce`](ds:block?id=idtokenconfig-k3mq7wzd) so a token issued for another app's flow is refused.
+What it proves is possession of a valid, unexpired ID token for the linked account, never seen before. Each token is accepted once, shared with the native sign-in ([replay protection](#replay-protection)): the token that signed the person in cannot also re-authenticate them, and a token used once is `401 oauth.id_token_replayed` on any session after that, so the app asks the SDK for a new token every time. The nonce follows the [native sign-in's rule](#step-8--sign-in-from-a-native-app-with-an-id-token): by default one from `POST /auth/oauth/id-token-nonce`, single use, so a token issued for another app's flow is refused.
 
 Check: `TestOAuthReauthIDToken_OnlyALinkedAccountOfThisUser`, `TestOAuthReauthIDToken_RealVerification` and `TestOAuthReauthIDToken_HTTPBearerAndCookie` in `integration/` refuse another user's and an unlinked account, a token for another audience, issuer or key, an expired one, a nonce mismatch and a token already used (the sign-in's, or one that re-authenticated before) through the real verifier, and refresh a bearer session with no new token, on every engine.
 
@@ -581,7 +582,7 @@ Check: `TestOAuthReauthIDToken_OnlyALinkedAccountOfThisUser`, `TestOAuthReauthID
 Without `oauth.StoreTokens` the plugin throws the provider's tokens away after reading the profile. With it, each account's access and refresh token are kept sealed (AES-256-GCM, bound to the account row) and read back with `Tokens`; the sealing key is the one you pass, or with `oauth.StoreTokens()` and no key the one derived from `auth.WithSecret`, so a rotated secret (`auth.WithSecret(new, old)`) still opens the tokens sealed under the old one:
 
 <!-- ds:block id=storetokens-3srdantg -->
-**StoreTokens** · [`plugin/oauth/oauth.go:614-621`](../../plugin/oauth/oauth.go#L614-L621)
+**StoreTokens** · [`plugin/oauth/oauth.go:623-630`](../../plugin/oauth/oauth.go#L623-L630)
 
 ```go
 func StoreTokens(key ...[]byte) Option {
@@ -598,7 +599,7 @@ func StoreTokens(key ...[]byte) Option {
 When the key must stay in a key service (Vault transit, AWS KMS), seal through an [`auth.Sealer`](ds:block?id=core-sealer-4kw9vn2t) instead: [`oauth.StoreTokensWith(s)`](ds:block?id=storetokenswith-8vk2nq5d) for this plugin, or `auth.WithSealer(s)` for every plugin that keeps secrets. The order is a `StoreTokens` key, then `StoreTokensWith`, then `auth.WithSealer`, then the key derived from `auth.WithSecret`. Each token is sealed with the account id as additional data; a seal error fails the sign-in that would have stored it, and an open error comes back from `Tokens` rather than an empty token. See [Security](../concepts/security.md#keys-in-a-kms-the-sealer).
 
 <!-- ds:block id=plugin-tokens-ue968772 -->
-**Plugin.Tokens** · [`plugin/oauth/oauth.go:2407-2420`](../../plugin/oauth/oauth.go#L2407-L2420)
+**Plugin.Tokens** · [`plugin/oauth/oauth.go:2427-2440`](../../plugin/oauth/oauth.go#L2427-L2440)
 
 ```go
 func (p *Plugin) Tokens(ctx context.Context, userID, provider string) (TokenSet, error) {
@@ -684,7 +685,7 @@ Check: `TestTokensOAuth_ExposeAccessTokens`, `TestTokensOAuth_AccessTokenRouteIs
 
 ## Step 8 — Sign in from a native app with an ID token
 
-A phone app does not run the redirect dance against your server: the provider's SDK (Google Sign-In, Sign in with Apple, One Tap) signs the person in and hands the app an ID token, a signed JWT naming the person. The app posts that token to `/auth/oauth/<provider>/id-token` and gets a session back. The plugin verifies the token against the provider's published keys (`jwks_uri`), checks the issuer, the audience, the lifetime and the nonce, then resolves the person exactly as a callback would (Step 5): a linked account signs in, a verified address links, a caller who sends `"link": true` links the provider, otherwise a user is created. A link, here and on the redirect flow (`start?link=true`, checked at the start and again at the callback), needs a fresh session of the user's own: a session past the fresh window is `403 auth.fresh_session_required` (re-authenticate, then link), an API key `auth.api_key_refused` and an admin acting as the user `auth.impersonation_refused`, because a linked provider account is a way into the account that survives a password reset. A signed-in caller who does not send `link` is signed in to the token's own user like anyone else; `oauth.LinkIDTokenWhenSignedIn()` links every signed-in caller instead, as before this default changed, still only for a fresh session.
+A phone app does not run the redirect dance against your server: the provider's SDK (Google Sign-In, Sign in with Apple, One Tap) signs the person in and hands the app an ID token, a signed JWT naming the person. The app posts that token to `/auth/oauth/<provider>/id-token` and gets a session back. The plugin verifies the token against the provider's published keys (`jwks_uri`), checks the issuer, the audience, the lifetime and that the nonce is one this server issued, then resolves the person exactly as a callback would (Step 5): a linked account signs in, a verified address links, a caller who sends `"link": true` links the provider, otherwise a user is created. A link, here and on the redirect flow (`start?link=true`, checked at the start and again at the callback), needs a fresh session of the user's own: a session past the fresh window is `403 auth.fresh_session_required` (re-authenticate, then link), an API key `auth.api_key_refused` and an admin acting as the user `auth.impersonation_refused`, because a linked provider account is a way into the account that survives a password reset. A signed-in caller who does not send `link` is signed in to the token's own user like anyone else; `oauth.LinkIDTokenWhenSignedIn()` links every signed-in caller instead, as before this default changed, still only for a fresh session.
 
 The route exists for every `*oauth.OIDCProvider` (the key set and issuer come from discovery) and for an `*oauth.OAuth2` with an `IDToken` configuration:
 
@@ -707,8 +708,8 @@ type IDTokenConfig struct {
 	// challenge, which AuthCodeURL sends as the nonce parameter.
 	ProfileFromToken bool
 	// RequireNonce refuses an ID token that carries no nonce claim
-	// (ErrNonceRequired), for an app whose clients always send one: a token
-	// replayed from another app's sign-in then has no way in.
+	// (ErrNonceRequired). It matters only for a provider AllowClientNonces
+	// names: every other one already needs a nonce this server issued.
 	RequireNonce bool
 	// HostedDomain refuses a token whose hd claim is not this Google
 	// Workspace domain (ErrIDTokenInvalid), the native counterpart of
@@ -739,14 +740,17 @@ func newOAuth(issuer string, key []byte) *oauth.Plugin {
 The request body, and the call a native app makes (in bearer mode, so the session arrives in a header rather than a cookie):
 
 <!-- ds:block id=idtokenrequest-g7mw4ztk -->
-**IDTokenRequest** · [`plugin/oauth/native.go:41-64`](../../plugin/oauth/native.go#L41-L64)
+**IDTokenRequest** · [`plugin/oauth/native.go:41-67`](../../plugin/oauth/native.go#L41-L67)
 
 ```go
 type IDTokenRequest struct {
 	// IDToken is the provider's ID token, a compact JWS.
 	IDToken string `json:"idToken"`
-	// Nonce is the value the app sent to the provider, when it sent one;
-	// the token's nonce claim must be it or its SHA-256 hex.
+	// Nonce is the value the app passed to the provider's SDK; the token's
+	// nonce claim must be it or its SHA-256 hex. It must be a nonce
+	// EndpointIDTokenNonce issued for this provider (single use), unless
+	// AllowClientNonces names the provider, when it is the app's own value
+	// or empty.
 	Nonce string `json:"nonce,omitempty"`
 	// SignUp says the person meant to sign up, which ExplicitSignUp
 	// requires before a user is created.
@@ -770,8 +774,9 @@ type IDTokenRequest struct {
 <!-- /ds:block hash=22b9ff -->
 
 ```sh
-TOKEN=$(curl -s 'localhost:8083/mint?nonce=n-1' | jq -r .id_token)
-curl -si -X POST localhost:8081/auth/oauth/corp/id-token -H 'Auth-Token-Mode: bearer' -d "{\"idToken\":\"$TOKEN\",\"nonce\":\"n-1\"}"
+NONCE=$(curl -s -X POST localhost:8081/auth/oauth/id-token-nonce -d '{"provider":"corp"}' | jq -r .nonce)
+TOKEN=$(curl -s "localhost:8083/mint?nonce=$NONCE" | jq -r .id_token)
+curl -si -X POST localhost:8081/auth/oauth/corp/id-token -H 'Auth-Token-Mode: bearer' -d "{\"idToken\":\"$TOKEN\",\"nonce\":\"$NONCE\"}"
 ```
 
 ```text
@@ -780,7 +785,11 @@ Set-Auth-Token: …
 {"user":{"id":"usr_…","name":"Carol","image":""},"created":true,"linked":false,"redirectTo":"","secondFactorRequired":false,"data":""}
 ```
 
-The nonce ties a token to the app's own request: the app chooses a random value, hands it to the SDK, and sends it along with the token; a token whose `nonce` claim is neither that value nor its SHA-256 hex (Apple's SDK hashes it) is refused. A wrong nonce, a forged signature, an expired token and a token for another audience all answer the same `401 oauth.id_token_invalid`; the reason is in the log. `IDToken.RequireNonce` refuses tokens that carry no nonce at all. The nonce alone does not stop a replay, because the client chooses it and sends it beside the token: whoever captured both can send both again. That is what the replay guard below is for.
+The nonce ties a token to this sign-in. Before it calls the SDK, the app asks for one: [`POST /auth/oauth/id-token-nonce`](ds:block?id=oauth-endpointidtokennonce-7qk3nw8v) with `{"provider":"corp"}`, anonymous, answers `{"nonce":"…","expiresAt":"…"}`, a single-use value filed under that provider and good for [ten minutes](ds:block?id=oauth-defaultidtokennoncettl-9vn2kw4q) (from Go, `p.IDTokenNonce(ctx, "corp")`). The app hands it to the SDK (Apple's takes its SHA-256 hex, which ends up in the token) and sends it back beside the token. The token's `nonce` claim must be that value or its SHA-256 hex, and accepting the token spends the nonce. A request without a nonce is `401 oauth.nonce_required`; a nonce this server did not issue (the app's own value, a redirect flow's PKCE challenge), one issued for another provider, an expired one and one already spent are `401 oauth.nonce_invalid` "The sign-in nonce is unknown, expired or already used. Ask for a new one.", even when the token carries it. A wrong nonce, a forged signature, an expired token and a token for another audience all answer the same `401 oauth.id_token_invalid`; the reason is in the log. The nonce route is rate limited per IP like the sign-in ([30 a minute](ds:block?id=idtokeniplimit-r8vq2mzc)), since each nonce is a verification row until `a.Sweep` removes it.
+
+Why the server issues it: an ID token travels. A redirect flow's token reaches the browser as logout's `id_token_hint`, a front-end flow may carry one in a URL, another app of yours may hold tokens for the same client id. A nonce the app chose does not tie such a token to this request, because the claim is readable inside the token and the client sends the nonce back beside it; a nonce only this server hands out, once, does.
+
+[`oauth.AllowClientNonces("corp", …)`](ds:block?id=oauth-allowclientnonces-4nq7wk2v) turns this off for the providers it names, for an SDK that cannot pass a nonce through: their routes take the app's own nonce, or none ([`IDToken.RequireNonce`](ds:block?id=idtokenconfig-k3mq7wzd) then refuses a token without one), and the replay guard below is the only thing that stops a travelled token. `auth.New` logs a warning, and fails with `oauth.ErrClientNoncesConfig` for a name that is not a configured ID-token provider.
 
 ```sh
 curl -s -X POST localhost:8081/auth/oauth/corp/id-token -d "{\"idToken\":\"$TOKEN\",\"nonce\":\"other\"}"
@@ -805,7 +814,7 @@ Two options change it, and nothing else does:
 - [`oauth.WithIDTokenReplayGuard(g)`](ds:block?id=oauth-withidtokenreplayguard-8qn2wk4v) swaps the guard: a shared cache, a table of your own, a service. `g.Claim(ctx, claim)` returns nil the first time and `oauth.ErrIDTokenReplayed` for a key already claimed; of concurrent claims of one key exactly one may succeed; any other error fails the request rather than accept an unchecked token. `oauth.IDTokenReplayGuardFunc` adapts a function, and over Redis it is `SET NX` with the claim's lifetime. A nil guard is refused.
 - [`oauth.AllowIDTokenReplay()`](ds:block?id=oauth-allowidtokenreplay-5wq8nk3d) turns the check off by name, for a client that must post one token twice and cannot ask for another. A captured token then signs in, or re-authenticates its user, until it expires; `auth.New` logs a warning. Setting both options is `oauth.ErrIDTokenReplayConfig`.
 
-A server-issued nonce (the server hands out a single-use nonce, the app passes it to the SDK, the server spends it on the way back) is a second defence that also stops a token minted for another app's flow; it is not built in yet, and `IDToken.RequireNonce` with a nonce the app generates per sign-in covers that case today.
+The server-issued nonce (above) is a second defence. The claim is checked first, so a token posted again is reported as a replay whatever nonce comes with it; with the guard swapped or off, the same token is still refused by its spent nonce (`oauth.nonce_invalid`), and a redirect flow's token, whose nonce is the PKCE challenge or absent, never passes. A nonce refused after the claim fails the request, and under the default guard its transaction takes the claim back.
 
 Check: `TestOAuthIDTokenReplay_SignInOnce`, `TestOAuthIDTokenReplay_ConcurrentSignIn`, `TestOAuthIDTokenReplay_ClaimHeldUntilExpiry` and `TestOAuthIDTokenReplay_SwapAndEscapeHatch` in `integration/` run on every engine.
 
@@ -860,7 +869,7 @@ Set-Cookie: __Host-auth_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=
 The request body may name where the provider sends the browser afterwards, for this logout only: `{"returnTo":"/signed-out"}`. It passes the same check as a sign-in's `returnTo` (a path on this site, a URL on an origin from `auth.WithTrustedOrigins`, or a trusted deep-link scheme), a path is made absolute against the base URL because `post_logout_redirect_uri` must be absolute, and it replaces `oauth.PostLogoutURL` in the redirect. An untrusted one answers `400 oauth.bad_return_to` and the session is not ended. The provider still refuses an address that is not registered there, on its own page, so register every one you send.
 
 <!-- ds:block id=logoutrequest-q7hn2vwc -->
-**LogoutRequest** · [`plugin/oauth/native.go:114-129`](../../plugin/oauth/native.go#L114-L129)
+**LogoutRequest** · [`plugin/oauth/native.go:117-132`](../../plugin/oauth/native.go#L117-L132)
 
 ```go
 type LogoutRequest struct {
@@ -959,7 +968,7 @@ Check: `TestTokensOAuth_ServerContextCrossesTheRedirect`, `TestTokensOAuth_Serve
 Two decisions are the app's, not the plugin's: whether a provider account may sign in at all (an allow-list of Workspace domains, a refusal of addresses from a provider you do not trust), and what to copy from the provider into your own user columns (a login handle, a locale, an employee id). Both see the provider's answer, which no `DataHooks` hook does. `oauth.ValidateProfile` runs once the plugin knows what it is about to do and before it writes anything:
 
 <!-- ds:block id=profilehook-y8rm2vkn -->
-**ProfileHook** · [`plugin/oauth/oauth.go:860`](../../plugin/oauth/oauth.go#L860-L860)
+**ProfileHook** · [`plugin/oauth/oauth.go:869`](../../plugin/oauth/oauth.go#L869-L869)
 
 ```go
 type ProfileHook func(ctx context.Context, c *auth.Call, ev ProfileEvent) error
@@ -967,7 +976,7 @@ type ProfileHook func(ctx context.Context, c *auth.Call, ev ProfileEvent) error
 <!-- /ds:block hash=e7051a -->
 
 <!-- ds:block id=profileevent-n3kw7xqt -->
-**ProfileEvent** · [`plugin/oauth/oauth.go:812-843`](../../plugin/oauth/oauth.go#L812-L843)
+**ProfileEvent** · [`plugin/oauth/oauth.go:821-852`](../../plugin/oauth/oauth.go#L821-L852)
 
 ```go
 type ProfileEvent struct {
@@ -1010,7 +1019,7 @@ type ProfileEvent struct {
 `oauth.OnResolved` runs after the flow resolved its user, inside the same transaction and before the session is issued, with the user id, `Created` and `Linked`:
 
 <!-- ds:block id=resolvedhook-c2nv8mkt -->
-**ResolvedHook** · [`plugin/oauth/oauth.go:900`](../../plugin/oauth/oauth.go#L900-L900)
+**ResolvedHook** · [`plugin/oauth/oauth.go:909`](../../plugin/oauth/oauth.go#L909-L909)
 
 ```go
 type ResolvedHook func(ctx context.Context, c *auth.Call, ev ResolvedEvent) error
@@ -1285,7 +1294,7 @@ A company identity provider (Okta, Entra ID, Google Workspace) has a dashboard o
 `oauth.RestartProviderInitiated("okta")` is the one to reach for first: the tile's code is dropped unread and the callback answers an ordinary start in its place, a fresh state bound to this browser plus PKCE. The browser goes back to the provider, which signs a person who is signed in there straight through (a provider that shows a consent or account-picker page shows it again), and the callback that follows is checked like any other, landing on `/`. Because the forged code is never exchanged, nobody can sign someone else's browser in this way; it works for every provider, at the price of one more round trip.
 
 <!-- ds:block id=restartproviderinitiated-q3wn8xkt -->
-**RestartProviderInitiated** · [`plugin/oauth/oauth.go:1058-1060`](../../plugin/oauth/oauth.go#L1058-L1060)
+**RestartProviderInitiated** · [`plugin/oauth/oauth.go:1067-1069`](../../plugin/oauth/oauth.go#L1067-L1069)
 
 ```go
 func RestartProviderInitiated(provider string, more ...string) Option {
@@ -1304,7 +1313,7 @@ On that path the code is exchanged without PKCE, and the sign-in is accepted onl
 - the browser lands on `/`.
 
 <!-- ds:block id=allowproviderinitiated-t8kw3nqm -->
-**AllowProviderInitiated** · [`plugin/oauth/oauth.go:1040-1042`](../../plugin/oauth/oauth.go#L1040-L1042)
+**AllowProviderInitiated** · [`plugin/oauth/oauth.go:1049-1051`](../../plugin/oauth/oauth.go#L1049-L1051)
 
 ```go
 func AllowProviderInitiated(provider string, more ...string) Option {
@@ -1777,7 +1786,7 @@ Check: `APP_ENV=dev go run ./dash-mount`, open `http://localhost:8081/-/auth/oau
 | `oauth.ExposeAccessTokens()` | The page itself must call the provider's API with the user's token; read the risk in Step 7 first |
 | `OAuth2.NoPKCE` | One provider's web flow has no PKCE and refuses the parameters; per provider, never on a public client |
 | `oauth.PostLogoutURL(fn)` | The provider should send the browser somewhere other than the base URL after a logout (register it at the provider) |
-| `OAuth2.IDToken` / `OIDCProvider.IDToken` | A native app sends the provider's ID token (Step 8); `Audiences` for the app's own client ids, `RequireNonce` to refuse tokens without one, `ProfileFromToken` for a provider with no userinfo endpoint |
+| `OAuth2.IDToken` / `OIDCProvider.IDToken` | A native app sends the provider's ID token (Step 8); `Audiences` for the app's own client ids, `RequireNonce` to refuse tokens without one (for a provider under `AllowClientNonces`), `ProfileFromToken` for a provider with no userinfo endpoint |
 | `OAuth2.EndSessionURL` | A plain OAuth 2.0 provider with an RP-initiated logout endpoint; discovered for an OIDC issuer |
 | `OAuth2.ClientSecretFunc` | The client secret is computed per request, as Apple's is (`oauth.AppleClientSecret`) |
 | `oauth.Apple(clientID, secret, bundleIDs...)` | Sign in with Apple, web and native |
@@ -1794,6 +1803,8 @@ Check: `APP_ENV=dev go run ./dash-mount`, open `http://localhost:8081/-/auth/oau
 | `oauth.WithHTTPClient(hc)` | Provider calls need a proxy, a CA bundle or a timeout other than 10 seconds |
 | `oauth.WithIDTokenReplayGuard(g)` | ID-token claims should live somewhere other than the verification store, such as a shared cache ([replay protection](#replay-protection)) |
 | `oauth.AllowIDTokenReplay()` | A native client must post one ID token more than once and cannot ask the SDK for another; a captured token then works until it expires |
+| `oauth.WithIDTokenNonceTTL(d)` | The SDK's account picker and consent take more or less than [10 minutes](ds:block?id=oauth-defaultidtokennoncettl-9vn2kw4q) between fetching a nonce and posting the ID token; not positive fails `auth.New` |
+| `oauth.AllowClientNonces(provider, …)` | A native SDK cannot pass a server-issued nonce through; the named providers' ID-token routes take the app's own nonce (or none), and only the replay guard stops a token that travelled |
 | (always) | Provider calls never follow a redirect (`oauth.ErrRedirectRefused`, logged, answered `502 oauth.provider_failed`), an SSRF rule; a client given to `WithHTTPClient` gets the same policy unless it sets its own `CheckRedirect` |
 | `oauth.StoreTokens(key)` | Your app calls the provider's API for the user later (Step 7); `oauth.StoreTokens()` with no key seals under the `auth.WithSecret` key instead, and a rotated secret keeps old tokens opening |
 | `oauth.NoSignUp(providers...)` | Accounts are invited, not opened: a stranger's callback is `403 oauth.sign_up_disabled`, while linked accounts, verified-email matches and link flows still work; name providers to close only those |
@@ -1862,7 +1873,7 @@ type Provider interface {
 The option signatures:
 
 <!-- ds:block id=withstatettl-chn8ez43 -->
-**WithStateTTL** · [`plugin/oauth/oauth.go:603`](../../plugin/oauth/oauth.go#L603-L603)
+**WithStateTTL** · [`plugin/oauth/oauth.go:612`](../../plugin/oauth/oauth.go#L612-L612)
 
 ```go
 func WithStateTTL(d time.Duration) Option { return func(p *Plugin) { p.stateTTL = d } }
@@ -1870,7 +1881,7 @@ func WithStateTTL(d time.Duration) Option { return func(p *Plugin) { p.stateTTL 
 <!-- /ds:block hash=9289db -->
 
 <!-- ds:block id=callbackurl-drghsqqe -->
-**CallbackURL** · [`plugin/oauth/oauth.go:688-695`](../../plugin/oauth/oauth.go#L688-L695)
+**CallbackURL** · [`plugin/oauth/oauth.go:697-704`](../../plugin/oauth/oauth.go#L697-L704)
 
 ```go
 func CallbackURL(fn func(provider string) string) Option {
@@ -1885,7 +1896,7 @@ func CallbackURL(fn func(provider string) string) Option {
 <!-- /ds:block hash=880a6e -->
 
 <!-- ds:block id=withhttpclient-yfjw32mp -->
-**WithHTTPClient** · [`plugin/oauth/oauth.go:529`](../../plugin/oauth/oauth.go#L529-L529)
+**WithHTTPClient** · [`plugin/oauth/oauth.go:538`](../../plugin/oauth/oauth.go#L538-L538)
 
 ```go
 func WithHTTPClient(hc *http.Client) Option { return func(p *Plugin) { p.hc = refuseRedirects(hc) } }
@@ -1956,7 +1967,7 @@ export async function linkedProviders(): Promise<{ id: string; name: string; lin
 Unlinking needs a recent sign-in. A user with a password re-proves it as [password's From TypeScript](password.md#from-typescript) shows; a user who signs in only with a provider [confirms with a linked provider](#confirm-it-is-still-you-with-a-linked-provider), which leaves the page and comes back:
 
 <!-- ds:block id=tsp-oauth-unlink-9kw3mx6q -->
-**unlink** · [`clients/ts/examples/plugin-oauth.ts:87-89`](../../clients/ts/examples/plugin-oauth.ts#L87-L89)
+**unlink** · [`clients/ts/examples/plugin-oauth.ts:94-96`](../../clients/ts/examples/plugin-oauth.ts#L94-L96)
 
 ```typescript
 export async function unlink(account: OauthAccount): Promise<AuthResult<unknown>> {
@@ -2002,13 +2013,17 @@ export async function afterReauthentication(askForCode: () => Promise<string>): 
 ```
 <!-- /ds:block hash=cba22d -->
 
-A native app re-authenticates with the ID token its provider SDK just returned, [on the session it holds](#from-a-native-app-an-id-token), and finishes a due second factor with the ticket:
+A native app asks for a nonce, has its provider SDK sign the person in with it, re-authenticates with the ID token the SDK returned [on the session it holds](#from-a-native-app-an-id-token), and finishes a due second factor with the ticket:
 
 <!-- ds:block id=tsp-oauth-reauth-idtoken-6wq3kn8m -->
-**reauthenticateWithIdToken** · [`clients/ts/examples/plugin-oauth.ts:70-80`](../../clients/ts/examples/plugin-oauth.ts#L70-L80)
+**reauthenticateWithIdToken** · [`clients/ts/examples/plugin-oauth.ts:73-87`](../../clients/ts/examples/plugin-oauth.ts#L73-L87)
 
 ```typescript
-export async function reauthenticateWithIdToken(provider: string, idToken: string, nonce: string, askForCode: () => Promise<string>): Promise<"fresh" | AuthError["code"]> {
+export async function reauthenticateWithIdToken(provider: string, sdkSignIn: (nonce: string) => Promise<string>, askForCode: () => Promise<string>): Promise<"fresh" | AuthError["code"]> {
+  const issued = await auth.oauth.idTokenNonce({ provider });
+  if (issued.error) return issued.error.code;
+  const nonce = issued.data.nonce;
+  const idToken = await sdkSignIn(nonce);
   const { data, error } = await auth.oauth.reauthenticateIdToken({ provider, idToken, nonce });
   if (error) return error.code;
   if (data.fresh) return "fresh";
@@ -2020,9 +2035,9 @@ export async function reauthenticateWithIdToken(provider: string, idToken: strin
   return "auth.fresh_session_required";
 }
 ```
-<!-- /ds:block hash=8fc784 -->
+<!-- /ds:block hash=5df0ba -->
 
-The codes a frontend handles, explained in [What can go wrong](#what-can-go-wrong): `oauth.state_invalid` and `oauth.denied` on the page `errorTo` names, `oauth.account_exists` and `oauth.linked_elsewhere` after a sign-in or a link, `auth.fresh_session_required` and `auth.last_sign_in_method` on unlink, `oauth.reauth_not_linked` after a re-authentication with the wrong account, `oauth.id_token_invalid` for an ID token that does not verify, and `auth.rate_limited`.
+The codes a frontend handles, explained in [What can go wrong](#what-can-go-wrong): `oauth.state_invalid` and `oauth.denied` on the page `errorTo` names, `oauth.account_exists` and `oauth.linked_elsewhere` after a sign-in or a link, `auth.fresh_session_required` and `auth.last_sign_in_method` on unlink, `oauth.reauth_not_linked` after a re-authentication with the wrong account, `oauth.id_token_invalid` for an ID token that does not verify, `oauth.nonce_invalid` for a nonce that is spent, expired or not issued by this server (ask for a new one), and `auth.rate_limited`.
 
 Try it: `task demo` runs the [React demo](../client/react.md); sign in with "Continue with Demo provider", wait past the fresh window, change the email, and the dialog offers "Continue with Demo provider" (the headless `task ui:e2e` does exactly this, with a pick of another persona refused first).
 
@@ -2065,7 +2080,9 @@ Every method with its route and types: [TypeScript client reference › oauth](.
 - `401 oauth.id_token_replayed` "This sign-in token was already used. Sign in with the provider again." — the ID token was already accepted once, by a sign-in or a re-authentication ([replay protection](#replay-protection)). The app asks the SDK for a new token; one that keeps its last token must refresh it. Repeated from devices you do not know, it is a stolen token: watch for `token.replay` on the security stream.
 - `auth.New` fails with `oauth.ErrIDTokenReplayConfig` — `WithIDTokenReplayGuard` and `AllowIDTokenReplay` are both set, or the verification store cannot refuse a duplicate (a custom store without `auth.ExclusiveVerificationStore`, or a key-value storage without `SetIfAbsent`).
 - `400 oauth.id_token_unsupported` — the provider has no key set: an issuer whose discovery document lacks `jwks_uri`, or an `*oauth.OAuth2` without `IDToken`.
-- `401 oauth.nonce_required` — `IDToken.RequireNonce` is set and the token carries no nonce.
+- `401 oauth.nonce_required` — the request carries no nonce, where the provider needs one this server issued (the default); or, under `AllowClientNonces`, `IDToken.RequireNonce` is set and the token carries no nonce.
+- `401 oauth.nonce_invalid` "The sign-in nonce is unknown, expired or already used. Ask for a new one." — the nonce beside the ID token is not one `POST /auth/oauth/id-token-nonce` issued for this provider, or it expired, or a token already spent it. The app asks for a new nonce and runs the SDK again.
+- `auth.New` fails with `oauth.ErrClientNoncesConfig` — `AllowClientNonces` names a provider that is not configured or verifies no ID tokens.
 - `404 oauth.logout_unsupported` — the provider has no end-session endpoint; on `POST /auth/oauth/logout`, also a provider that is not configured.
 - `400 oauth.logout_provider` "Name the provider to sign out of." — `POST /auth/oauth/logout` without a `provider`, or a provider's own logout route with another provider in the body.
 - `400 oauth.state_invalid` on a dashboard tile — the provider is named in neither `oauth.RestartProviderInitiated` nor `oauth.AllowProviderInitiated`, so its state-less callback is refused as login forgery would be (Step 16).

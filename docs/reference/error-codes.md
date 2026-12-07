@@ -210,6 +210,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `oauth.logout_provider` | 400 | Name the provider to sign out of. | oauth |
 | `oauth.logout_unsupported` | 404 | This provider has no sign-out endpoint. | oauth |
 | `oauth.no_tokens` | 404 | No provider tokens are stored for this account. | oauth |
+| `oauth.nonce_invalid` | 401 | The sign-in nonce is unknown, expired or already used. Ask for a new one. | oauth |
 | `oauth.nonce_required` | 401 | The sign-in token carries no nonce. | oauth |
 | `oauth.not_linked` | 404 | Not found. | oauth |
 | `oauth.params_unsupported` | 400 | This provider does not take sign-in options. | oauth |

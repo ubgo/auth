@@ -1,0 +1,3 @@
+func AllowClientNonces(provider string, more ...string) Option {
+	return func(p *Plugin) { p.clientNonces = append(append(p.clientNonces, provider), more...) }
+}

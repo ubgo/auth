@@ -38,6 +38,7 @@ func TestOAuthIDTokenReplay_SignInOnce(t *testing.T) {
 			return nil
 		})
 		a := e.newAuth(t, []auth.Option{auth.WithSecuritySink(sink, auth.SecurityQueue{})}, e.emailPlugin(), oauth.New(oauth.WithProviders(s.provider())))
+		s.bind(a)
 
 		tok := s.sign(t, "ann", map[string]any{"jti": "one"})
 		// A token that fails verification (an unbound access token) is
@@ -58,7 +59,7 @@ func TestOAuthIDTokenReplay_SignInOnce(t *testing.T) {
 		}
 
 		web := newApp(t, a)
-		if res := web.post(t, "/auth/oauth/"+edProviderN+"/id-token", oauth.IDTokenRequest{IDToken: tok}); res.StatusCode != http.StatusUnauthorized {
+		if res := web.post(t, "/auth/oauth/"+edProviderN+"/id-token", oauth.IDTokenRequest{IDToken: tok, Nonce: signedNonce(tok)}); res.StatusCode != http.StatusUnauthorized {
 			t.Fatalf("HTTP replay: %d", res.StatusCode)
 		} else if body := readAll(t, res); !strings.Contains(body, `"oauth.id_token_replayed"`) {
 			t.Fatalf("HTTP replay body: %s", body)
@@ -96,6 +97,7 @@ func TestOAuthIDTokenReplay_ConcurrentSignIn(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		s := newEdSigner(t)
 		a := e.newAuth(t, nil, e.emailPlugin(), oauth.New(oauth.WithProviders(s.provider())))
+		s.bind(a)
 		// Ann exists first, so the racers only sign in and never race to
 		// create her.
 		must[oauth.CallbackResult](t)((&tokensBrowser{a: a}).idToken(edProviderN, oauth.IDTokenRequest{IDToken: s.sign(t, "ann", map[string]any{"jti": "setup"})}))
@@ -129,11 +131,13 @@ func TestOAuthIDTokenReplay_ConcurrentSignIn(t *testing.T) {
 // token's exp plus the verifier's leeway, so a sweep before then removes
 // nothing and the token stays refused; a sweep after removes it, when the
 // token itself is expired. Under a key-value verification store (memory, as
-// contrib/redis) the claim is refused the same way.
+// contrib/redis) the claim is refused the same way. The provider takes the
+// app's own nonce (AllowClientNonces), where the claim is the only guard,
+// and no nonce row joins the sweep's count.
 func TestOAuthIDTokenReplay_ClaimHeldUntilExpiry(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		s := newEdSigner(t)
-		a := e.newAuth(t, nil, e.emailPlugin(), oauth.New(oauth.WithProviders(s.provider())))
+		a := e.newAuth(t, nil, e.emailPlugin(), oauth.New(oauth.WithProviders(s.provider()), oauth.AllowClientNonces(edProviderN)))
 		exp := e.clock.Now().Add(10 * time.Minute)
 		tok := s.sign(t, "ann", map[string]any{"exp": exp.Unix()})
 		must[oauth.CallbackResult](t)((&tokensBrowser{a: a}).idToken(edProviderN, oauth.IDTokenRequest{IDToken: tok}))
@@ -151,7 +155,7 @@ func TestOAuthIDTokenReplay_ClaimHeldUntilExpiry(t *testing.T) {
 			t.Fatalf("a sweep after the claim's expiry removed %d rows, want the claim", res[key])
 		}
 
-		kv := e.newAuth(t, []auth.Option{auth.WithVerificationStore(auth.NewMemoryVerificationStore(e.clock.Now))}, e.emailPlugin(), oauth.New(oauth.WithProviders(s.provider())))
+		kv := e.newAuth(t, []auth.Option{auth.WithVerificationStore(auth.NewMemoryVerificationStore(e.clock.Now))}, e.emailPlugin(), oauth.New(oauth.WithProviders(s.provider()), oauth.AllowClientNonces(edProviderN)))
 		kvTok := s.sign(t, "ann", map[string]any{"jti": "kv"})
 		must[oauth.CallbackResult](t)((&tokensBrowser{a: kv}).idToken(edProviderN, oauth.IDTokenRequest{IDToken: kvTok}))
 		if _, err := (&tokensBrowser{a: kv}).idToken(edProviderN, oauth.IDTokenRequest{IDToken: kvTok}); !errors.Is(err, oauth.ErrIDTokenReplayed) {
@@ -177,12 +181,15 @@ func (g *recordingGuard) Claim(_ context.Context, c oauth.IDTokenClaim) error {
 // replay answer refuses, its failure fails the call, and the default row is
 // never written); AllowIDTokenReplay lets one token sign in twice; both
 // together, a nil guard, and the default guard over a store that cannot
-// refuse a duplicate are refused at start-up.
+// refuse a duplicate are refused at start-up. The provider takes the app's
+// own nonce (AllowClientNonces): with a server nonce the second use is
+// refused by its spent nonce whatever the guard says
+// (TestOAuthIDTokenNonce_StopsAReplayWithoutTheGuard).
 func TestOAuthIDTokenReplay_SwapAndEscapeHatch(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		s := newEdSigner(t)
 		g := &recordingGuard{}
-		a := e.newAuth(t, nil, e.emailPlugin(), oauth.New(oauth.WithProviders(s.provider()), oauth.WithIDTokenReplayGuard(oauth.IDTokenReplayGuardFunc(g.Claim))))
+		a := e.newAuth(t, nil, e.emailPlugin(), oauth.New(oauth.WithProviders(s.provider()), oauth.AllowClientNonces(edProviderN), oauth.WithIDTokenReplayGuard(oauth.IDTokenReplayGuardFunc(g.Claim))))
 		exp := time.Now().Add(time.Hour).Truncate(time.Second)
 		tok := s.sign(t, "ann", map[string]any{"exp": exp.Unix()})
 		must[oauth.CallbackResult](t)((&tokensBrowser{a: a}).idToken(edProviderN, oauth.IDTokenRequest{IDToken: tok}))
@@ -200,7 +207,7 @@ func TestOAuthIDTokenReplay_SwapAndEscapeHatch(t *testing.T) {
 			t.Fatalf("the guard's failure: %v", err)
 		}
 
-		open := e.newAuth(t, nil, e.emailPlugin(), oauth.New(oauth.WithProviders(s.provider()), oauth.AllowIDTokenReplay()))
+		open := e.newAuth(t, nil, e.emailPlugin(), oauth.New(oauth.WithProviders(s.provider()), oauth.AllowClientNonces(edProviderN), oauth.AllowIDTokenReplay()))
 		twice := s.sign(t, "ann", map[string]any{"jti": "twice"})
 		must[oauth.CallbackResult](t)((&tokensBrowser{a: open}).idToken(edProviderN, oauth.IDTokenRequest{IDToken: twice}))
 		must[oauth.CallbackResult](t)((&tokensBrowser{a: open}).idToken(edProviderN, oauth.IDTokenRequest{IDToken: twice}))
@@ -210,10 +217,10 @@ func TestOAuthIDTokenReplay_SwapAndEscapeHatch(t *testing.T) {
 			opts   []auth.Option
 			want   error
 		}{
-			"guard and escape hatch": {plugin: oauth.New(oauth.WithProviders(s.provider()), oauth.WithIDTokenReplayGuard(g), oauth.AllowIDTokenReplay()), want: oauth.ErrIDTokenReplayConfig},
-			"nil guard":              {plugin: oauth.New(oauth.WithProviders(s.provider()), oauth.WithIDTokenReplayGuard(nil)), want: auth.ErrNilOption},
+			"guard and escape hatch": {plugin: oauth.New(oauth.WithProviders(s.provider()), oauth.AllowClientNonces(edProviderN), oauth.WithIDTokenReplayGuard(g), oauth.AllowIDTokenReplay()), want: oauth.ErrIDTokenReplayConfig},
+			"nil guard":              {plugin: oauth.New(oauth.WithProviders(s.provider()), oauth.AllowClientNonces(edProviderN), oauth.WithIDTokenReplayGuard(nil)), want: auth.ErrNilOption},
 			"a store that keeps duplicates": {
-				plugin: oauth.New(oauth.WithProviders(s.provider())),
+				plugin: oauth.New(oauth.WithProviders(s.provider()), oauth.AllowClientNonces(edProviderN)),
 				opts:   []auth.Option{auth.WithVerificationStore(plainVerificationStore{auth.NewMemoryVerificationStore(nil)})},
 				want:   oauth.ErrIDTokenReplayConfig,
 			},
@@ -225,7 +232,7 @@ func TestOAuthIDTokenReplay_SwapAndEscapeHatch(t *testing.T) {
 		}
 		// The same store is fine when the escape hatch is named.
 		if _, err := auth.New(e.withDB(), auth.WithBaseURL(testBaseURL), auth.WithVerificationStore(plainVerificationStore{auth.NewMemoryVerificationStore(nil)}),
-			auth.WithPlugins(e.emailPlugin(), oauth.New(oauth.WithProviders(s.provider()), oauth.AllowIDTokenReplay()))); err != nil {
+			auth.WithPlugins(e.emailPlugin(), oauth.New(oauth.WithProviders(s.provider()), oauth.AllowClientNonces(edProviderN), oauth.AllowIDTokenReplay()))); err != nil {
 			t.Fatalf("escape hatch over a plain store: %v", err)
 		}
 	})
