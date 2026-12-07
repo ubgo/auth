@@ -38,7 +38,7 @@ func newApp(db *sql.DB, m email.Mailer) (*app, error) {
 ```
 <!-- /ds:block hash=387409 -->
 
-Without `CanCreate`, every signed-in user may create an invite with no role, and an invite with any role is refused. The example lets every member invite, and only the owner give a role, from a fixed set:
+Without `CanCreate`, every signed-in user may create an invite with no role, and an invite with any role is refused. Under `Required()` that default would let any member mint an unlimited, month-long link and post it, which opens invite-only sign-up to whoever it reaches, so `Required()` needs `CanCreate` (your rule on who invites, how many uses, how long) or [`invite.AnyMemberInvites()`](ds:block?id=invite-anymemberinvites-6qw2nk8v) to say every member may; `auth.New` fails with `invite.ErrRequiredNeedsCanCreate` otherwise. The example lets every member invite, and only the owner give a role, from a fixed set:
 
 <!-- ds:block id=app-cancreate-9sdhf92a -->
 **app.canCreate** · [`examples/invite-only/main.go:162-177`](../../examples/invite-only/main.go#L162-L177)
@@ -214,7 +214,7 @@ curl -s -b bob.txt localhost:8081/me
 The sign-up spends the invite, whatever the method, because a data hook on user creation reads the [`Invite-Token`](ds:block?id=inviteheader-b6pq8rb7) header or the cookie. An OAuth sign-up's callback carries the cookie too. A bad invite refuses the sign-up, so nobody ends up with an account nobody invited. The same hook on session creation lets an existing user who signs in with an invite in the cookie or header use it; there an invalid invite is ignored rather than refusing the sign-in:
 
 <!-- ds:block id=plugin-datahooks-8kkfp2xr -->
-**Plugin.DataHooks** · [`plugin/invite/invite.go:400-423`](../../plugin/invite/invite.go#L400-L423)
+**Plugin.DataHooks** · [`plugin/invite/invite.go:424-447`](../../plugin/invite/invite.go#L424-L447)
 
 ```go
 func (p *Plugin) DataHooks() auth.DataHooks {
@@ -247,7 +247,7 @@ func (p *Plugin) DataHooks() auth.DataHooks {
 Each use is one guarded update: the invite must still be pending, unexpired and have uses left, so two sign-ups racing for the last use cannot both get it, and one user uses one invite once:
 
 <!-- ds:block id=plugin-use-cza5uksu -->
-**Plugin.use** · [`plugin/invite/invite.go:517-553`](../../plugin/invite/invite.go#L517-L553)
+**Plugin.use** · [`plugin/invite/invite.go:541-577`](../../plugin/invite/invite.go#L541-L577)
 
 ```go
 func (p *Plugin) use(ctx context.Context, tok auth.Token, userID string, newAccount bool) error {
@@ -326,7 +326,8 @@ A canceled invite stops working at once: `get` and `activate` answer `invite.inv
 | Situation | Option | What it changes |
 |---|---|---|
 | Nobody joins without an invite | `Required()` | A client's sign-up needs a valid invite; Go-side creation is never refused. Default off |
-| Only some users may invite, or give roles | `CanCreate(fn)` | Decides who may create which invite; required for any role. Default: every signed-in user, no role |
+| Only some users may invite, or give roles | `CanCreate(fn)` | Decides who may create which invite; required for any role, and under `Required()` unless `AnyMemberInvites()`. Default: every signed-in user, no role |
+| Every member may invite under `Required()` | `AnyMemberInvites()` | Every signed-in user creates invites (no role) with no `CanCreate`, as before `Required()` needed one. **The risk:** one member's unlimited link opens the sign-up. Default off |
 | The invite stands for a role, a plan or a membership | `OnAccepted(fn)` | Runs in the use's transaction with the role; an error undoes the use and the sign-up |
 | Invites should live longer or shorter | `WithTTL(d)` | An invite's default life, at most 30 days. Default one hour |
 | Visitors take long to sign up | `WithCookieTTL(d)` | How long an activated invite waits in the cookie. Default ten minutes |
@@ -386,6 +387,7 @@ Every method with its route and types: [TypeScript client reference › invite](
 
 | Symptom | Cause | Fix |
 |---|---|---|
+| `auth.New` fails with `invite: Required() needs invite.CanCreate …` | `Required()` with neither `CanCreate` nor `AnyMemberInvites()` | Pass `CanCreate` with your rule, or `AnyMemberInvites()` |
 | `403 invite.required` for every sign-up, and no account exists yet | `Required()` with no first account | Create the first account from Go, as in Step 2 |
 | `auth.New` fails with `invite: private invites mail an address, so the email plugin must be wired (or pass invite.PublicOnly)` | `ErrNoEmail`: no plugin delivers email, and a private invite is mailed | Wire `plugin/email` with a mailer, or pass `invite.PublicOnly()` |
 | `403 invite.forbidden` | `CanCreate` refused, the request has a `role` and no `CanCreate` is wired, or it names an `email` under `PublicOnly()` | Pass `CanCreate`; return nil for the roles the inviter may give; drop `email` or `PublicOnly()` |

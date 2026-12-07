@@ -106,6 +106,12 @@ Use case. acme's app has a "support" role whose staff assign plan roles to custo
 
 - **[breaking] [security]** plugin/admin: `set-role` and `set-admin` are capped by the caller (the grant ceiling). A role that allows a permission the caller is not allowed, whether it is being granted or is held by the target now, is the new `403 admin.role_above_caller` (`ErrRoleAboveCaller`). The ceiling asks the `Authorizer` about every permission of `DefaultStatements`, and of `admin.RoleCeilingPermissions(perms)` for an app's own resources; a role the caller holds is always within it. With the built-in roles nothing changes for an admin, except that it cannot hand out a custom role holding `impersonate-admins`, which the built-in admin lacks. `SetRoleFor` and `Grant` from Go (the operator's) are not capped. An app that relied on the old behaviour sets `admin.UncappedRoleGrants()`.
 - Tests: `integration/admin_ceiling_test.go` (`TestSetRole_CannotGrantAboveOwnPermissions`); `TestR30_AdminRoles` now seeds its super-admin from Go and pins that an admin can neither grant nor revoke it. Docs: the admin README and guide, errors.md, the regenerated error-code lists and TypeScript client.
+### Changed (core github.com/ubgo/auth: plugin/invite, not yet tagged)
+
+Use case. acme's community app is invite-only (`invite.Required()`) so that only people its members vouch for can join. With no `CanCreate`, every signed-in member could create a public invite with unlimited uses that lasts 30 days, and one member who posted that link on a forum turned invite-only sign-up into open sign-up. Invite-only now needs the app to say who invites.
+
+- **[breaking] [security]** plugin/invite: `Required()` with neither `CanCreate` nor the new `invite.AnyMemberInvites()` fails `auth.New` with `invite.ErrRequiredNeedsCanCreate`. An app keeps the old behaviour with `invite.AnyMemberInvites()`; better, it passes `CanCreate` with its own rule (who may invite, `MaxUses`, `ExpiresIn`). Without `Required()` nothing changes.
+- Tests: `integration/invite_required_test.go` (`TestInviteRequired_DefaultRefusesMemberInvites`); two tests that use `Required()` with member invites now pass `AnyMemberInvites()`. Docs: the invite guide.
 
 ### Fixed (core, not yet tagged)
 

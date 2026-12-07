@@ -153,6 +153,11 @@ var (
 	ErrNoBase  = errors.New("invite: links need auth.WithBaseURL or invite.Links")
 	ErrBadTTL  = errors.New("invite: WithTTL and WithCookieTTL need a positive duration, WithTTL at most MaxTTL")
 	ErrNoEmail = errors.New("invite: private invites mail an address, so the email plugin must be wired (or pass invite.PublicOnly)")
+	// ErrRequiredNeedsCanCreate fails auth.New for Required() with neither
+	// CanCreate nor AnyMemberInvites: invite-only sign-up whose invites any
+	// member may mint (unlimited uses, a month long) is open sign-up behind
+	// one member's link.
+	ErrRequiredNeedsCanCreate = errors.New("invite: Required() needs invite.CanCreate to decide who may invite, or invite.AnyMemberInvites() to let every signed-in user")
 )
 
 // Request is the input of create.
@@ -204,6 +209,8 @@ type Plugin struct {
 	shareInviter   bool
 	// publicOnly turns private (addressed) invites off; see PublicOnly.
 	publicOnly bool
+	// anyMember is AnyMemberInvites.
+	anyMember  bool
 	canCreate  func(ctx context.Context, inviter auth.User, in Request) error
 	onAccepted func(ctx context.Context, a Accepted) error
 	links      func(t auth.Token) string
@@ -227,7 +234,19 @@ type Option func(*Plugin)
 
 // Required refuses a sign-up by a client (a public operation) that brings no
 // valid invite. Users an admin or the app creates from Go are not refused.
+// It needs CanCreate, so the app decides who may hand out invites (and how
+// many uses and how long), or AnyMemberInvites to let every signed-in user;
+// auth.New fails with ErrRequiredNeedsCanCreate otherwise.
 func Required() Option { return func(p *Plugin) { p.required = true } }
+
+// AnyMemberInvites lets every signed-in user create invites under Required()
+// with no CanCreate, as before Required() needed one: any member may then
+// mint a public link of unlimited uses for up to MaxTTL, which opens the
+// invite-only sign-up to whoever the link reaches. Use CanCreate instead
+// when that matters.
+//
+//ds:def id=invite-anymemberinvites-6qw2nk8v owner=@khanakia stability=stable
+func AnyMemberInvites() Option { return func(p *Plugin) { p.anyMember = true } }
 
 // PublicOnly turns private invites off: a create that names an Email is
 // refused with ErrForbidden, and the email plugin is no longer needed.
@@ -248,7 +267,8 @@ func HideInviter() Option { return func(p *Plugin) { p.shareInviter = false } }
 
 // CanCreate decides who may create which invite: return an error (such as
 // ErrForbidden) to refuse. Without it every signed-in user may create an
-// invite with no role, and any role is refused.
+// invite with no role, and any role is refused; under Required() that needs
+// AnyMemberInvites.
 func CanCreate(fn func(ctx context.Context, inviter auth.User, in Request) error) Option {
 	return func(p *Plugin) {
 		if p.optErrs.RefuseNil("invite.CanCreate", fn) {
@@ -324,13 +344,17 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 	}
 }
 
-// Validate refuses lifetimes that are not positive, or longer than MaxTTL.
+// Validate refuses lifetimes that are not positive, or longer than MaxTTL,
+// and Required() with nobody deciding who may invite.
 func (p *Plugin) Validate(c *auth.Config) error {
 	if p.ttl <= 0 || p.ttl > MaxTTL || p.cookieTTL <= 0 {
 		return ErrBadTTL
 	}
 	if p.links == nil && c.BaseURL == "" {
 		return ErrNoBase
+	}
+	if p.required && p.canCreate == nil && !p.anyMember {
+		return ErrRequiredNeedsCanCreate
 	}
 	// A private invite is mailed (doCreate's Deliver), so a kind nobody
 	// delivers fails here, as organization.InviteBy does, instead of at the
