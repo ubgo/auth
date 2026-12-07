@@ -686,6 +686,7 @@ var edgeRegistry = map[string]any{
 	"referral.AfterCompleted":                        referral.AfterCompleted,
 	"referral.AfterSignUp":                           referral.AfterSignUp,
 	"referral.AfterStep":                             referral.AfterStep,
+	"referral.AttributeWhen":                         referral.AttributeWhen,
 	"referral.GenerateCode":                          referral.GenerateCode,
 	"referral.ShowEmails":                            referral.ShowEmails,
 	"referral.Steps":                                 referral.Steps,

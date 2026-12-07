@@ -1,4 +1,4 @@
-# docsync refs format=2 extract=6 repo=auth commit=9301bb8 scanned_at=2026-12-07T08:58:38Z
+# docsync refs format=2 extract=6 repo=auth commit=e0487cd scanned_at=2026-12-07T08:58:52Z
 id	repo	doc	line	verb	carrier	acked_hash	seen_hash	sentence_hash	env	args
 defaultsessioncachettl-8knzqpgz	auth	README.md	181	block	link		cce38a4c4ea1c121549f0c91e33aba9d27a751ef86c84fde51749414341e364d	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=defaultsessioncachettl-8knzqpgz
 maxsessioncachettl-2sh2x4n6	auth	README.md	181	block	link		dacb38de707bb81a9c0beb0a097ee7ce0bb5267d7ac576965643fe0b207a19a4	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=maxsessioncachettl-2sh2x4n6
@@ -2002,13 +2002,13 @@ stepfirstpurchase-me5ky9sj	auth	docs/plugins/referral.md	19	block	block		cb4408b
 newapp-s4mxwkng	auth	docs/plugins/referral.md	27	block	block		099cbc5fcb76e88b2293765f5c340f68a3f9b12a4a761e6c33a77402536e2428			id=newapp-s4mxwkng
 app-reward-zr85bp6m	auth	docs/plugins/referral.md	52	block	block		54887889f0d5bf14b605912ef6a8226b3c4082d37d004b3b2d3ee2191a69fff1			id=app-reward-zr85bp6m
 referralheader-dmcrtk6w	auth	docs/plugins/referral.md	69	block	link		14dd2cd9f80a04a5274b62e1e8b6a80c9ec98716b60060bbbd6a6ef70cefd902	9afdc0300081cef5065a77f7441d2870b3c136cbbca9f39d77b99a5d8a9f41e5		id=referralheader-dmcrtk6w
-plugin-datahooks-h9da73gq	auth	docs/plugins/referral.md	71	block	block		dc3035298edc91a2ba304ecb244037509b5806a7a0e6e09872d2e610519fba44			id=plugin-datahooks-h9da73gq
-app-handler-3gwp4pzy	auth	docs/plugins/referral.md	125	block	block		13fe6a7252cb9be100053abb4df12b08f919c12a2db5e99646f80655fe572d39			id=app-handler-3gwp4pzy
-app-purchase-fbp9p3q5	auth	docs/plugins/referral.md	142	block	block		4fd8057a2a5c9093c9ea3ff67b38959548646fe8f1f65c069aa34a98a964f720			id=app-purchase-fbp9p3q5
-plugin-markstep-sk2dyp6p	auth	docs/plugins/referral.md	181	block	block		9b1ac0b4c73298b911f57a0e1c378f2cbb202d8d41b64aa618c8de62d60cd15c			id=plugin-markstep-sk2dyp6p
-testp3communityreferral-ht6p5vdu	auth	docs/plugins/referral.md	228	block	link		58d5a7254076e4bd566f3a151fe5d151db9f5109eb7936ee0cac2ff952704f05	df1add6570ae3f79e3400ff20ef0d5d7798278cb7e983f194c3ee65bc2625832		id=testp3communityreferral-ht6p5vdu
-tsp-referral-signup-6nx2qk8w	auth	docs/plugins/referral.md	260	block	block	ee3d1c0a4cc8d1f6eddbec32d686f4bd41f7e1f20266300c93f167af8ee6f011	9b3035298237a6adfebd1b5af2b1d3e25097cd8b9aa785fcb23136a822f8421c			id=tsp-referral-signup-6nx2qk8w
-tsp-referral-dashboard-2wq9kn4x	auth	docs/plugins/referral.md	276	block	block		28990ec449ca819de7c6d6e5b7f328023b33e6932757ea588e028f63ae9990ac			id=tsp-referral-dashboard-2wq9kn4x
+plugin-datahooks-h9da73gq	auth	docs/plugins/referral.md	71	block	block	6b61d07d9518fa98730e8c146ef1980a5baf58a5c9d9ee3c1999f0aa38e35b0c	dc3035298edc91a2ba304ecb244037509b5806a7a0e6e09872d2e610519fba44			id=plugin-datahooks-h9da73gq
+app-handler-3gwp4pzy	auth	docs/plugins/referral.md	132	block	block		13fe6a7252cb9be100053abb4df12b08f919c12a2db5e99646f80655fe572d39			id=app-handler-3gwp4pzy
+app-purchase-fbp9p3q5	auth	docs/plugins/referral.md	149	block	block		4fd8057a2a5c9093c9ea3ff67b38959548646fe8f1f65c069aa34a98a964f720			id=app-purchase-fbp9p3q5
+plugin-markstep-sk2dyp6p	auth	docs/plugins/referral.md	188	block	block		9b1ac0b4c73298b911f57a0e1c378f2cbb202d8d41b64aa618c8de62d60cd15c			id=plugin-markstep-sk2dyp6p
+testp3communityreferral-ht6p5vdu	auth	docs/plugins/referral.md	235	block	link		58d5a7254076e4bd566f3a151fe5d151db9f5109eb7936ee0cac2ff952704f05	df1add6570ae3f79e3400ff20ef0d5d7798278cb7e983f194c3ee65bc2625832		id=testp3communityreferral-ht6p5vdu
+tsp-referral-signup-6nx2qk8w	auth	docs/plugins/referral.md	267	block	block	ee3d1c0a4cc8d1f6eddbec32d686f4bd41f7e1f20266300c93f167af8ee6f011	9b3035298237a6adfebd1b5af2b1d3e25097cd8b9aa785fcb23136a822f8421c			id=tsp-referral-signup-6nx2qk8w
+tsp-referral-dashboard-2wq9kn4x	auth	docs/plugins/referral.md	283	block	block		28990ec449ca819de7c6d6e5b7f328023b33e6932757ea588e028f63ae9990ac			id=tsp-referral-dashboard-2wq9kn4x
 demosp-samlidp-example	auth	docs/plugins/samlidp.md	18	block	block		6fba50b3600ed953aa3b95efc7474c791d404a34abafb29c53f3c569ebc64d60			id=demosp-samlidp-example
 newauth-samlidp-example	auth	docs/plugins/samlidp.md	38	block	block		d74ad9b445d956ea18d112614c40d7ff95c590e56b01c86d1b25a7ebed676e0e			id=newauth-samlidp-example
 samlidp-defaultbasepath-q4m8zt2k	auth	docs/plugins/samlidp.md	59	block	link		9ca5face83117e6eebd184dabc403f3fe4f52b8ad8816f52a759e01f5205d41f	ac83829add662223f1174395fa240d39e635bbd6d93b536f212981dde92e41e3		id=samlidp-defaultbasepath-q4m8zt2k

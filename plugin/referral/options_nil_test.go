@@ -20,6 +20,7 @@ func TestOptions_RefuseNil(t *testing.T) {
 		"referral.AfterCompleted": referral.AfterCompleted(nil),
 		"referral.AfterSignUp":    referral.AfterSignUp(nil),
 		"referral.AfterStep":      referral.AfterStep(nil),
+		"referral.AttributeWhen":  referral.AttributeWhen(nil),
 		"referral.GenerateCode":   referral.GenerateCode(nil),
 	} {
 		err := referral.New(opt).OptionErr()

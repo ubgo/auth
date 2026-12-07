@@ -1,4 +1,4 @@
-# docsync ledger format=2 extract=6 repo=auth commit=9301bb8 scanned_at=2026-12-07T08:58:38Z
+# docsync ledger format=2 extract=6 repo=auth commit=e0487cd scanned_at=2026-12-07T08:58:52Z
 id	repo	kind	file	symbol	lines	hash	owner	stability	env	args
 accesstokeniplimit-x4wn8kqt	auth	const	plugin/oauth/clientaccess.go	accessTokenIPLimit	98	624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4	@khanakia	stable		id=accesstokeniplimit-x4wn8kqt owner=@khanakia stability=stable
 accesstokenipwindow-m7qk2xwn	auth	const	plugin/oauth/clientaccess.go	accessTokenIPWindow	100	9a24c52b7c6f8eb74643956369aba5ed0c892980a341c700ccb98ca61a12c23e	@khanakia	stable		id=accesstokenipwindow-m7qk2xwn owner=@khanakia stability=stable
@@ -1753,7 +1753,7 @@ plugin-create-frxwwt3z	auth	func	plugin/apikey/apikey.go	Plugin.Create	600-602	b
 plugin-createfor-h8wd5qrv	auth	func	plugin/apikey/limits.go	Plugin.CreateFor	250-266	22e84af8952ad4ca9fb262860f242920cc06ccb9fe7cc5d70843ef4b7de705ea	@khanakia	stable		id=plugin-createfor-h8wd5qrv owner=@khanakia stability=stable
 plugin-datahooks-8kkfp2xr	auth	func	plugin/invite/invite.go	Plugin.DataHooks	424-447	b38a5f2d462c139d3d7d609bc6cb7b871080b78ee3398d9b75e6415698f473d1	@khanakia	stable		id=plugin-datahooks-8kkfp2xr owner=@khanakia stability=stable
 plugin-datahooks-fejs8nh6	auth	func	examples/custom-plugin/referral/referral.go	Plugin.DataHooks	99-112	29be2248142bbe5692c997582d7454de83bfa386ae00d15dcc854804a24c2bd4		stable		id=plugin-datahooks-fejs8nh6
-plugin-datahooks-h9da73gq	auth	func	plugin/referral/referral.go	Plugin.DataHooks	427-449	dc3035298edc91a2ba304ecb244037509b5806a7a0e6e09872d2e610519fba44	@khanakia	stable		id=plugin-datahooks-h9da73gq owner=@khanakia stability=stable
+plugin-datahooks-h9da73gq	auth	func	plugin/referral/referral.go	Plugin.DataHooks	463-492	6b61d07d9518fa98730e8c146ef1980a5baf58a5c9d9ee3c1999f0aa38e35b0c	@khanakia	stable		id=plugin-datahooks-h9da73gq owner=@khanakia stability=stable
 plugin-datahooks-vu9edt3a	auth	func	plugin/terms/terms.go	Plugin.DataHooks	256-265	823d087ff538aea4002ab885986ee6d63766af5da1b052d676b0522242deeac0	@khanakia	stable		id=plugin-datahooks-vu9edt3a owner=@khanakia stability=stable
 plugin-delete-3n8vq5yc	auth	func	plugin/anonymous/anonymous.go	Plugin.Delete	346-349	9c875710ec2f27a63eafb5a6c23e8114cbdb66246a4749664033286eba9905ca	@khanakia	stable		id=plugin-delete-3n8vq5yc owner=@khanakia stability=stable
 plugin-deletekeysbymetadata-r7mq2xwd	auth	func	plugin/apikey/bymetadata.go	Plugin.DeleteKeysByMetadata	60-88	a505f5d3c8e0d2a92cbfbcd03d9347ec9aa678643dcb3adab107e13a5a7c1d43	@khanakia	stable		id=plugin-deletekeysbymetadata-r7mq2xwd owner=@khanakia stability=stable
@@ -1782,7 +1782,7 @@ plugin-listfor-4kq8wm2v	auth	func	plugin/apikey/apikey.go	Plugin.ListFor	651-653
 plugin-listkeys-c4vt9nzk	auth	func	plugin/apikey/apikey.go	Plugin.ListKeys	616-618	dc731e5152a5a1c2ec5a38fe4787ce00ca8975d69b54ed93cd8939bb006c0b28	@khanakia	stable		id=plugin-listkeys-c4vt9nzk owner=@khanakia stability=stable
 plugin-loginfinish-f3wwymqp	auth	func	plugin/passkey/passkey.go	Plugin.LoginFinish	712-714	5e9018e35839b0989fda39c810ebc244df7bf3d8fba91f5b42631f84c75d39aa	@khanakia	stable		id=plugin-loginfinish-f3wwymqp owner=@khanakia stability=stable
 plugin-makeprimary-7bpn7cqu	auth	func	plugin/email/email.go	Plugin.MakePrimary	1399-1402	76703efab5991a88d3f5d815589ba9a37c0fd76e46d45c08a9194a9bb6e68482		stable		id=plugin-makeprimary-7bpn7cqu
-plugin-markstep-sk2dyp6p	auth	func	plugin/referral/referral.go	Plugin.MarkStep	608-635	9b1ac0b4c73298b911f57a0e1c378f2cbb202d8d41b64aa618c8de62d60cd15c	@khanakia	stable		id=plugin-markstep-sk2dyp6p owner=@khanakia stability=stable
+plugin-markstep-sk2dyp6p	auth	func	plugin/referral/referral.go	Plugin.MarkStep	651-678	9b1ac0b4c73298b911f57a0e1c378f2cbb202d8d41b64aa618c8de62d60cd15c	@khanakia	stable		id=plugin-markstep-sk2dyp6p owner=@khanakia stability=stable
 plugin-of-5t8wn3qr	auth	func	plugin/lastlogin/lastlogin.go	Plugin.Of	357-366	1023a037527b00917091c8213bdd47ae874a2493f1441a7d2fbf81aac234fb4f	@khanakia	stable		id=plugin-of-5t8wn3qr owner=@khanakia stability=stable
 plugin-operationhooks-captcha-4qt7mw9n	auth	func	plugin/captcha/captcha.go	Plugin.OperationHooks	369-395	dadf3e19e4ea0defa31d508ff4f6822a3ccefbcb7cac44c4587bafa5487eed87	@khanakia	stable		id=plugin-operationhooks-captcha-4qt7mw9n owner=@khanakia stability=stable
 plugin-profile-a3zr7xpq	auth	func	plugin/oauth/oauth.go	Plugin.Profile	2510-2529	10a3a69732099958ce8baf0d6de7a742accf94fb0ca3e433d8a0d819b91a5c25	@khanakia	stable		id=plugin-profile-a3zr7xpq owner=@khanakia stability=stable

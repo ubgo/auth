@@ -247,6 +247,13 @@ Use case. bob, an admin of acme's organization without `organization:delete`, po
 - **[security]** plugin/access: `Role.Authorize` denies a connector other than `And`, `Or` or empty, on the request and on a resource's actions; `Connector.Known` reports it. plugin/admin: `Grants` denies one too (`admin.Connector.Known`). Tests: `TestAuthorize_UnknownConnectorDenied`, `TestGrants_UnknownConnectorDenied`.
 - **[security]** plugin/organization and plugin/admin: has-permission refuses an unknown connector as a bad request: `organization.bad_connector` (`ErrBadConnector`) and `admin.bad_connector` (`ErrBadConnector`), 400. Test: `TestHasPermission_UnknownConnectorRefused`.
 - Guides: organization, admin, the access, admin and organization READMEs, errors.md and the regenerated error-code lists. No schema or migration change.
+### Changed (plugin/referral, not yet tagged)
+
+Use case. acme rewards referrals (`AfterCompleted`) and lets anyone create an organization and add members by address. mallory created her own organization and called add-member for fresh addresses with `Referral-Code: <her code>`: the referral hook ran for every user creation inside a request, whoever's request it was, so each call created a user referred by mallory, and with no steps configured each referral completed at once and fired the reward for people who never signed up. The same held for an admin's create-user or SCIM provisioning carrying a header or a cookie. Separately, a stale referral cookie whose owner was deleted made every user creation in that browser fail with `referral.invalid_code`, an admin creating users included.
+
+- **[breaking] [security]** plugin/referral: a referral is recorded only for a self sign-up: a request with no session or key (`auth.RequestCredential` is `CredentialNone`) and no signed-in user. What an app that credited other creations must set: `referral.AttributeWhen(fn)`. Test: `TestReferral_OnlySelfSignUpsAreAttributed`.
+- plugin/referral: an unknown code from the remembered cookie is ignored instead of refusing the creation; an unknown code typed in the `Referral-Code` header still refuses the sign-up.
+- Guide: [referral](docs/plugins/referral.md), the referral README. No schema or migration change.
 
 ### Fixed (core, not yet tagged)
 

@@ -184,7 +184,9 @@ type Plugin struct {
 	afterSignUp    func(ctx context.Context, e Event)
 	afterStep      func(ctx context.Context, e Event)
 	afterCompleted func(ctx context.Context, e Event)
-	core           *auth.Auth
+	// attributeWhen is AttributeWhen; nil is selfSignUp.
+	attributeWhen func(ctx context.Context, u auth.User) bool
+	core          *auth.Auth
 
 	dashboard *auth.Op[struct{}, Dashboard]
 	list      *auth.Op[ListRequest, ListResult]
@@ -198,6 +200,36 @@ func (p *Plugin) OptionErr() error { return p.optErrs.OptionErr() }
 
 // Option configures the plugin.
 type Option func(*Plugin)
+
+// AttributeWhen decides which user creations a referral code is recorded
+// for. The default records it only for a self sign-up: a request that
+// presents no session or key (auth.RequestCredential is CredentialNone) and
+// has no signed-in user. A user someone else creates (an organization's
+// add-member, an admin's create-user, SCIM provisioning, any signed-in or
+// keyed request) is never credited to the code that request carries, or
+// an org owner could mint rewarded referrals by adding addresses. fn runs
+// in the creating transaction, after the user row exists. The default reads
+// the credential the request presents, not whether it is still accepted: a
+// browser still sending a session cookie the server no longer accepts is not
+// a self sign-up.
+func AttributeWhen(fn func(ctx context.Context, u auth.User) bool) Option {
+	return func(p *Plugin) {
+		if p.optErrs.RefuseNil("referral.AttributeWhen", fn) {
+			return
+		}
+		p.attributeWhen = fn
+	}
+}
+
+// selfSignUp is the default AttributeWhen: a request with no credential and
+// no signed-in user, the shape of a person signing themselves up.
+func selfSignUp(ctx context.Context, _ auth.User) bool {
+	if auth.RequestCredential(ctx) != auth.CredentialNone {
+		return false
+	}
+	_, signedIn := auth.CurrentUser(ctx)
+	return !signedIn
+}
 
 // Steps are the app's steps a referral needs after sign-up to complete, such
 // as "email_verified" and "first_purchase", recorded with MarkStep.
@@ -411,29 +443,40 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 func NormalizeCode(code string) string { return strings.ToUpper(strings.TrimSpace(code)) }
 
 // requestCode is the code the request brings: the header's, else the
-// cookie's.
-func requestCode(ctx context.Context) string {
+// cookie's; typed reports that it came from the header, which the person
+// entered, rather than a remembered cookie.
+func requestCode(ctx context.Context) (code string, typed bool) {
 	if h := auth.RequestHeader(ctx, ReferralHeader); strings.TrimSpace(h) != "" {
-		return NormalizeCode(h)
+		return NormalizeCode(h), true
 	}
 	v, _ := auth.RequestCookie(ctx, CookieName)
-	return NormalizeCode(v)
+	return NormalizeCode(v), false
 }
 
-// DataHooks give every new user a code and, when the sign-up brings a
-// referral code, record the referral and its sign-up step, in the sign-up's
-// transaction.
+// DataHooks give every new user a code and, when a self sign-up
+// (AttributeWhen) brings a referral code, record the referral and its
+// sign-up step, in the sign-up's transaction. An unknown code typed in the
+// header refuses the sign-up (ErrInvalidCode); one from a remembered cookie
+// (its owner deleted since) is ignored, so a stale cookie never blocks a
+// browser's sign-ups.
 // ds:def id=plugin-datahooks-h9da73gq owner=@khanakia stability=stable
 func (p *Plugin) DataHooks() auth.DataHooks {
 	return auth.DataHooks{User: auth.TableHooks[auth.User]{AfterCreate: func(ctx context.Context, _ sqlb.DBTX, u *auth.User) error {
-		code := requestCode(ctx)
+		code, typed := requestCode(ctx)
+		attribute := p.attributeWhen
+		if attribute == nil {
+			attribute = selfSignUp
+		}
+		if code != "" && !attribute(ctx, *u) {
+			code = ""
+		}
 		var referrer string
 		if code != "" {
 			id, ok, err := p.owner(ctx, code)
 			if err != nil {
 				return err
 			}
-			if !ok {
+			if !ok && typed {
 				return ErrInvalidCode
 			}
 			referrer = id
