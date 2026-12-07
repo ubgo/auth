@@ -251,6 +251,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `oauthprovider.not_found` | 404 | Not found. | oauthprovider |
 | `oauthprovider.owner_clients_off` | 404 | Not found. | oauthprovider |
 | `oauthprovider.registration_closed` | 403 | Dynamic client registration is not open. | oauthprovider |
+| `oauthprovider.registration_limit` | 429 | Too many clients are waiting for their first sign-in. Try again later. | oauthprovider |
 | `oauthprovider.request_not_supported` | 400 | Request objects are not supported. | oauthprovider |
 | `oauthprovider.request_uri_not_supported` | 400 | request_uri is not supported. | oauthprovider |
 | `oauthprovider.resource_exists` | 409 | This resource is already registered. | oauthprovider |

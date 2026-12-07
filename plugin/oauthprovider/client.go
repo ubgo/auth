@@ -203,8 +203,10 @@ type ClientSpec struct {
 	// they are unexported so no registration can claim them.
 	discovery string
 	// origin is set by dynamic registration; insertClient derives every
-	// other origin, so no caller can claim one.
+	// other origin, so no caller can claim one. source is the registering
+	// address's tag under a registration budget.
 	origin    ClientOrigin
+	source    *string
 	fetchedAt *time.Time
 	// id overrides the generated client_id (CIMD: the document's URL).
 	id string
@@ -711,7 +713,7 @@ func (p *Plugin) insertClient(ctx context.Context, spec ClientSpec) (Registratio
 		ApplicationType: optional(m.ApplicationType), ClientCredentialsScopes: ccScopes, ReferenceID: optional(spec.ReferenceID),
 		Metadata: meta, SecretExpiresAt: spec.SecretExpiresAt,
 		SoftwareID: optional(m.SoftwareID), SoftwareVersion: optional(m.SoftwareVersion),
-		SoftwareStatement: optional(m.SoftwareStatement), Origin: c.Origin,
+		SoftwareStatement: optional(m.SoftwareStatement), Origin: c.Origin, RegistrationSource: spec.source,
 	}
 	// The client and its resource links are one write: a failed link must
 	// not leave a client that no resource accepts. The SQL store writes
@@ -857,6 +859,9 @@ func (p *Plugin) doRegister(ctx context.Context, c *auth.Call, in ClientMetadata
 		return Registration{}, err
 	}
 	if c.User == nil {
+		if p.budgeted(spec) {
+			return p.registerWithinBudget(ctx, c, spec)
+		}
 		return p.insertClient(ctx, spec)
 	}
 	return p.createOwned(ctx, c, spec)

@@ -1482,6 +1482,12 @@
     "plugin": "oauthprovider"
   },
   {
+    "code": "oauthprovider.registration_limit",
+    "status": 429,
+    "message": "Too many clients are waiting for their first sign-in. Try again later.",
+    "plugin": "oauthprovider"
+  },
+  {
     "code": "oauthprovider.request_not_supported",
     "status": 400,
     "message": "Request objects are not supported.",

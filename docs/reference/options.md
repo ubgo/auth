@@ -119,6 +119,8 @@ Options go to `oauthprovider.New`; the CIMD options go to `ClientIDMetadataDocum
 | [`ClientLastUsedWriteInterval(d)`](ds:block?id=oauthprovider-clientlastusedwriteinterval-6tq3vn8w) | [5 minutes](ds:block?id=oauthprovider-defaultclientlastusedwriteinterval-4mv9kq2t) | written on every issuance; negative refused | How often a client's last use (`Client.LastUsedAt`) is written, in the token request's transaction |
 | [`SweepNeverUsedClients(ttl)`](ds:block?id=oauthprovider-sweepneverusedclients-3kx7wq5m) | off | off; under [one hour](ds:block?id=oauthprovider-minclientsweepttl-9wd2kv6n) refused | A self-registered client nobody owns with no token in `ttl` since it registered is deleted by `Sweep` / `SweepClients` |
 | [`SweepIdleClients(ttl)`](ds:block?id=oauthprovider-sweepidleclients-8nv4kd2q) | off | off; under one hour, or not longer than the write interval, refused | The same for a client whose last token is older than `ttl`; held back while no self-registered client was used within `ttl` |
+| [`MaxUnusedRegistrations(n)`](ds:block?id=oauthprovider-maxunusedregistrations-3nv8kq2w) | off | no budget; negative refused | Self-registered clients nobody owns that never got a token, across every instance; at the budget an anonymous registration evicts the oldest (the address's own first), and is `ErrRegistrationLimit` when none can go |
+| [`MaxUnusedRegistrationsPerSource(n)`](ds:block?id=oauthprovider-maxunusedregistrationspersource-7kd2wm5q) | off | no budget; negative refused; needs `auth.WithSecret` | The same per registering address (IPv6 per /64), kept as a keyed tag only |
 
 ### Hooks and seams
 

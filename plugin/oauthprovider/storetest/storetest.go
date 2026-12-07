@@ -104,7 +104,7 @@ func fullClient(id, owner, ref string, created time.Time) oauthprovider.ClientRe
 		DPoPBound: true, ApplicationType: str("web"), ClientCredentialsScopes: str("api"), ReferenceID: str(ref),
 		Metadata: str(`{"tier":"gold"}`), SecretExpiresAt: at(24 * time.Hour), SoftwareID: str("sw"), SoftwareVersion: str("1.2"),
 		SoftwareStatement: str("eyJ.statement"), CIMDExpiresAt: at(time.Hour), CIMDETag: str(`"v1"`), CIMDLastModified: str("Wed, 30 Sep 2026 11:00:00 GMT"),
-		Origin: oauthprovider.ClientOriginRegistration, LastUsedAt: at(-2 * time.Hour),
+		Origin: oauthprovider.ClientOriginRegistration, LastUsedAt: at(-2 * time.Hour), RegistrationSource: str("source-" + id),
 	}
 }
 
@@ -419,7 +419,7 @@ var cases = map[string]func(t T, s oauthprovider.Store){
 			t.Fatalf("Clients(all) = %s, want %s", got, want)
 		}
 	},
-	"client: filters by origin, ownership and use, pages, and counts (ClientUseStore)": func(t T, s oauthprovider.Store) {
+	"client: filters by origin, ownership, use and source, pages, and counts (ClientUseStore)": func(t T, s oauthprovider.Store) {
 		if _, ok := s.(oauthprovider.ClientUseStore); !ok {
 			return
 		}
@@ -427,6 +427,9 @@ var cases = map[string]func(t T, s oauthprovider.Store){
 		mk := func(id string, origin oauthprovider.ClientOrigin, owned bool, created time.Duration, used *time.Time) {
 			c := bareClient(id, now.Add(created))
 			c.Origin, c.LastUsedAt = origin, used
+			if origin == oauthprovider.ClientOriginRegistration {
+				c.RegistrationSource = str("src-" + strings.TrimPrefix(id, "cl_storetest_reg_"))
+			}
 			if owned {
 				c.OwnerID = str(UserA)
 			}
@@ -470,6 +473,9 @@ var cases = map[string]func(t T, s oauthprovider.Store){
 			{oauthprovider.ClientFilter{Offset: 2, Limit: 3}, "reg_old,doc_new,reg_owned", 6},
 			{oauthprovider.ClientFilter{Offset: 5}, "unknown", 6},
 			{oauthprovider.ClientFilter{Offset: 9}, "", 6},
+			{oauthprovider.ClientFilter{Sources: []string{"src-never", "src-owned"}}, "reg_never,reg_owned", 2},
+			{oauthprovider.ClientFilter{Sources: []string{"src-never"}, NeverUsed: true, Unowned: true}, "reg_never", 1},
+			{oauthprovider.ClientFilter{Sources: []string{"src-none"}}, "", 0},
 		} {
 			if got := ids(tc.f, tc.count); got != tc.want {
 				t.Fatalf("Clients(%+v) = %s, want %s", tc.f, got, tc.want)

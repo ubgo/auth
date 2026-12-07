@@ -1,0 +1,17 @@
+func TestRegistrationBudget_TheSourceIsNeverShown(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		x := newBudgetEnv(t, e, &sweptLog{}, oauthprovider.MaxUnusedRegistrationsPerSource(5))
+		reg := x.mustRegisterFrom(t, "198.51.100.9")
+		rec := must[oauthprovider.ClientRecord](t)(x.op.Store().Client(context.Background(), reg.ClientID))
+		if rec.RegistrationSource == nil || len(*rec.RegistrationSource) != 32 || strings.Contains(*rec.RegistrationSource, "198.51") {
+			t.Fatalf("stored source = %v", rec.RegistrationSource)
+		}
+		page := must[oauthprovider.ClientPage](t)(x.op.ListClients(context.Background(), oauthprovider.ClientQuery{}))
+		for _, v := range []any{reg, x.clientOf(t, reg.ClientID), page} {
+			raw := must[[]byte](t)(json.Marshal(v))
+			if strings.Contains(string(raw), *rec.RegistrationSource) || strings.Contains(string(raw), "registration_source") {
+				t.Fatalf("an answer carries the source: %s", raw)
+			}
+		}
+	})
+}
