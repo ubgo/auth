@@ -392,7 +392,7 @@ Every method with its route and types: [TypeScript client reference › device](
 | `expired_token` | The code outlived `WithExpiresIn`. | Start again with a new code. |
 | `access_denied` | The user denied it. | Stop polling. |
 | `invalid_grant` | Unknown or spent device code, another client id, or a client `ValidateClient` now refuses. | Start again; check the client id. |
-| `device.invalid_user_code` on approve or deny | The code is unknown, was never opened with a signed-in verify, or another user claimed it first: one answer, so approve tells a guesser nothing. | Call verify signed in, then approve; if another user claimed it, start again with a new code. |
+| `device.invalid_user_code` on approve or deny | The code is unknown, was never opened with a signed-in verify, or another user claimed it first: one answer, so approve tells a guesser nothing. A page that showed a message for `device.not_claimed` or `device.not_owner` shows it for this code; no option brings the distinct answers back, since they were the oracle. | Call verify signed in, then approve; if another user claimed it, start again with a new code. |
 | `auth.impersonation_refused` on verify, approve or deny | An impersonation session: approving would hand the device a full, unmarked session of the user. | Sign in as the user. |
 | `auth.rate_limited` (429) on verify, approve or deny | Too many lookups from one address (approve and deny also per user), the verify limit each. | Wait for `Retry-After`. |
 

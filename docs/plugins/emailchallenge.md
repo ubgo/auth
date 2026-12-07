@@ -98,7 +98,7 @@ Check: `go run ./email-challenge` in `examples/` prints `listening on http://loc
 
 ## Step 2 — Start a challenge from the sign-in page
 
-`POST /auth/emailchallenge/start {"identifier":"ada@example.com"}` answers `{"state":"pending","pollToken":…,"expiresAt":"…"}` and sets the cookie `__Host-auth_email_challenge` to the poll token. A browser uses the cookie. A client that keeps no cookies (a native app) reads `pollToken` from the answer and sends it back in the `pollToken` field of `poll` and `verify-otp`; a Go caller gets it in `Result.PollToken` from `Start` and passes it to `Poll` and `VerifyOTP`. The field is an `auth.WireToken`: it encodes as its value in JSON and prints `[redacted]` in a log.
+`POST /auth/emailchallenge/start {"identifier":"ada@example.com"}` answers `{"state":"pending","pollToken":…,"match":"…","expiresAt":"…"}` (`match` is the number the page shows for [number matching](#step-4--the-approval-page-the-link-opens)) and sets the cookie `__Host-auth_email_challenge` to the poll token. A browser uses the cookie. A client that keeps no cookies (a native app) reads `pollToken` from the answer and sends it back in the `pollToken` field of `poll` and `verify-otp`; a Go caller gets it in `Result.PollToken` from `Start` and passes it to `Poll` and `VerifyOTP`. The field is an `auth.WireToken`: it encodes as its value in JSON and prints `[redacted]` in a log.
 
 ```sh
 O='Origin: http://localhost:8081'
@@ -106,17 +106,17 @@ curl -s -c laptop.txt -X POST localhost:8081/auth/emailchallenge/start -H "$O" -
 ```
 
 ```json
-{"state":"pending","pollToken":"4Vt9-2YZSRbL0zu03mJiIR-wHlFRdBz7FBStCqdBciU","expiresAt":"2026-10-09T04:55:58.957929Z"}
+{"state":"pending","pollToken":"MKqc8mjiYygQFkspA35JUoQ9xybke0a7aHVcijM0ikE","match":"14","expiresAt":"2026-12-07T09:19:39.791546541Z"}
 ```
 
 The server log shows the mail, with the link, the code, and the browser and IP that asked, so the person can refuse a request they did not make:
 
 ```text
-2026/10/09 08:35:24 mail to=ada@example.com subject="Your sign-in request"
+2026/12/07 09:14:39 mail to=ada@example.com subject="Your sign-in request"
 To sign in, open this link and confirm:
-http://localhost:8081/email-challenge?token=giwgvy5xdIkNOji0rkFZpi_dNMZbGShE2_D6rygnx3Y
+http://localhost:8081/email-challenge?token=6Ec9vzQlb5ylp2GCPVHrW97y3vlTFxZWsBbBuKcr_Hs
 
-Or type this code in the page that asked: 505527
+Or type this code in the page that asked: 128933
 
 The request came from Firefox on a laptop (127.0.0.1). If you did not ask to sign in, ignore this message.
 ```
@@ -132,14 +132,14 @@ The mail also carries a code. `POST /auth/emailchallenge/verify-otp {"otp":"1234
 ```sh
 curl -s -c l2.txt -X POST localhost:8081/auth/emailchallenge/start -H "$O" -d '{"identifier":"ada@example.com"}'
 curl -s -b l2.txt -X POST localhost:8081/auth/emailchallenge/verify-otp -H "$O" -d '{"otp":"000000"}'
-curl -s -b l2.txt -c l2.txt -X POST localhost:8081/auth/emailchallenge/verify-otp -H "$O" -d '{"otp":"520611"}'
-curl -s -X POST localhost:8081/auth/emailchallenge/verify-otp -H "$O" -d '{"otp":"520611"}'
+curl -s -b l2.txt -c l2.txt -X POST localhost:8081/auth/emailchallenge/verify-otp -H "$O" -d '{"otp":"713186"}'
+curl -s -X POST localhost:8081/auth/emailchallenge/verify-otp -H "$O" -d '{"otp":"713186"}'
 ```
 
 ```json
-{"state":"pending","pollToken":"15UZwXO0TCEhgME5c7fGi5TcYFtge2vFgKPhYprXXtw","expiresAt":"2026-10-09T04:55:58.977647Z"}
+{"state":"pending","pollToken":"oD8J7fLyGb585ML0eXkqoM33fxQ9ta--1CU9O0hh81M","match":"15","expiresAt":"2026-12-07T09:19:40.87392874Z"}
 {"error":{"code":"auth.code_invalid","message":"This code is not right, or it has expired."}}
-{"state":"completed","user":{"id":"usr_ofbntffetaakxkcx3iuaf7v4","name":"","image":""}}
+{"state":"completed","user":{"id":"usr_5cypm3sn5llqq6ghurekv4hv","name":"","image":""}}
 {"error":{"code":"emailchallenge.invalid","message":"This sign-in request is not valid or has expired."}}
 ```
 
@@ -156,29 +156,29 @@ The link opens `DefaultPage` (`/email-challenge?token=…`, or your own with `Li
 | `wrong-browser` | Another device under `WithLinkMode(SameDevice)` | "Open this link in the browser where you started" |
 | `invalid` | Unknown, spent or expired | One generic message |
 
-The run from the first mail: the phone opens the link and sees who asked, the laptop is still pending, the phone confirms, and the laptop's next poll creates the account and gets the session cookie. The poll cookie is cleared in the same answer:
+The run from the first mail: the phone opens the link and sees who asked, the laptop is still pending and shows the number, the phone confirms with that number, and the laptop's next poll creates the account and gets the session cookie. The poll cookie is cleared in the same answer:
 
 ```sh
-curl -s 'localhost:8081/auth/emailchallenge/context?token=giwgvy5xdIkNOji0rkFZpi_dNMZbGShE2_D6rygnx3Y'
+curl -s 'localhost:8081/auth/emailchallenge/context?token=6Ec9vzQlb5ylp2GCPVHrW97y3vlTFxZWsBbBuKcr_Hs'
 curl -s -b laptop.txt -X POST localhost:8081/auth/emailchallenge/poll -H "$O"
-curl -s -X POST localhost:8081/auth/emailchallenge/approve -H "$O" -d '{"token":"giwgvy5xdIkNOji0rkFZpi_dNMZbGShE2_D6rygnx3Y"}'
+curl -s -X POST localhost:8081/auth/emailchallenge/approve -H "$O" -d '{"token":"6Ec9vzQlb5ylp2GCPVHrW97y3vlTFxZWsBbBuKcr_Hs","match":"14"}'
 curl -si -b laptop.txt -c laptop.txt -X POST localhost:8081/auth/emailchallenge/poll -H "$O"
 curl -s -b laptop.txt localhost:8081/me
 ```
 
 ```text
-{"state":"needs-confirmation","identifier":"ada@example.com","ipAddress":"127.0.0.1","userAgent":"Firefox on a laptop","expiresAt":"2026-10-09T03:10:24.87951Z"}
-{"state":"pending"}
+{"state":"needs-confirmation","identifier":"ada@example.com","ipAddress":"127.0.0.1","userAgent":"Firefox on a laptop","expiresAt":"2026-12-07T09:19:39.791546541Z","needsMatch":true}
+{"state":"pending","match":"14"}
 {"state":"approved"}
 HTTP/1.1 200 OK
 Content-Type: application/json
-Set-Cookie: __Host-auth_session=f41UG8mo_ezknf2EzSstlXMYjRNQ9_IVX5XdSsi23ps; Path=/; Expires=Fri, 16 Oct 2026 03:05:25 GMT; HttpOnly; Secure; SameSite=Lax
+Set-Cookie: __Host-auth_session=jK6U72C1SKVABe47Q6kis5q0Ytb0oqBC_6uz3X6eqgY; Path=/; Expires=Mon, 14 Dec 2026 09:14:40 GMT; HttpOnly; Secure; SameSite=Lax
 Set-Cookie: __Host-auth_email_challenge=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax
-Date: Fri, 09 Oct 2026 03:05:25 GMT
+Date: Mon, 07 Dec 2026 09:14:40 GMT
 Content-Length: 103
 
-{"state":"completed","user":{"id":"usr_ofbntffetaakxkcx3iuaf7v4","name":"","image":""},"created":true}
-{"id":"usr_ofbntffetaakxkcx3iuaf7v4"}
+{"state":"completed","user":{"id":"usr_5cypm3sn5llqq6ghurekv4hv","name":"","image":""},"created":true}
+{"id":"usr_5cypm3sn5llqq6ghurekv4hv"}
 ```
 
 Check: `TestEmailChallenge_LinkOnPhoneSignsInLaptop` in the example asserts each of those answers, that the phone never holds a session cookie, and that a third poll answers `expired`.

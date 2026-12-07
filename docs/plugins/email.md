@@ -1032,7 +1032,7 @@ Every method with its route and types: [TypeScript client reference › email](.
 | `email.single_address` (409, "This account can have one email address. Change it instead.") | `add` without `Multiple()`. | Use `change`, or pass `Multiple()`. |
 | `email.too_many_addresses` (409, "This account has as many email addresses as it can hold. Remove one first.") | `add` under `Multiple()` past `MaxAddresses` (10 by default). | Remove an address first, or raise `email.MaxAddresses`. |
 | `email.address_rejected` (400, "This email address cannot be used. Use another one.") | A `CheckAddresses` check refused a new address on sign-up, `add` or `change`. | Ask for another address. |
-| `auth.fresh_session_required` (403, "Sign in again to continue.") | `add`, `make-primary`, `remove` or `change` on a session older than the fresh window. `add` is fresh-only since the auth release after v0.1.15 (`email.AddWithoutFreshSignIn()` restores the old requirement). | Have the user sign in again, then retry. |
+| `auth.fresh_session_required` (403, "Sign in again to continue.") | `add`, `make-primary`, `remove` or `change` on a session older than the fresh window. `add` is fresh-only since v0.1.17 (`email.AddWithoutFreshSignIn()` restores the old requirement). | Have the user sign in again, then retry. |
 | `auth.rate_limited` (429, "Too many attempts. Wait a moment and try again.") | More than 3 resends or codes, 5 changes or 10 guesses per address in the window. | Wait; the limits are per address. |
 
 Known limits:
