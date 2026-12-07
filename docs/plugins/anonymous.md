@@ -220,6 +220,7 @@ Every method with its route and types: [TypeScript client reference › anonymou
 
 | Error | When | Fix |
 |---|---|---|
+| `400 captcha.missing` on `POST /auth/anonymous/sign-in` | The captcha plugin is wired: a guest is an account an anonymous request creates, so it is on the captcha's default list (a bot would otherwise make guests and send mail through their sessions) | Send the provider's token in `X-Captcha-Response`, running the widget invisibly before the guest is created; or `captcha.Unprotect("anonymous.sign-in")` if the page cannot run it, accepting that bots can then make guests |
 | `anonymous.already` (409, "You already have a guest session.") | A guest called `sign-in` again. | Use the session you have; the client should not ask twice. |
 | `anonymous.not_anonymous` (403, "This is not a guest account.") | A real account called `delete`. | Account deletion for real users is the app's own feature (`a.DeleteUser`). |
 | `auth.rate_limited` (429) | More than 10 guests from one IP in an hour. | Wait, or raise `WithSignInLimit` behind a shared NAT. |

@@ -67,7 +67,13 @@ const DefaultTimeout = 10 * time.Second
 const DefaultMinScore = 0.5
 
 // Default protected operations: every way an anonymous request can create an
-// account, prove a password, or make the app send a message. The ids are
+// account, prove a password, or make the app send a message. Account creation
+// includes the routes a bot can run for free: a guest (anonymous.sign-in,
+// whose session can then reach the signed-in senders), a passkey sign-up (a
+// software authenticator costs nothing) and a wallet sign-in (siwe.verify).
+// The signed-in senders themselves (email.add, email.change, invite.create)
+// are not listed: every account behind them was created through a guarded
+// route, and their own rate rules bound each account. The ids are
 // spelled out because their plugins live in other modules (password) or would
 // make this plugin depend on every identifier plugin; the ones whose plugin
 // is not registered are dropped at auth.New, so the default list is safe in
@@ -80,6 +86,9 @@ var DefaultProtected = []auth.EndpointID{
 	"phone.send-code", "phone.sign-in",
 	"magiclink.send",
 	"emailchallenge.start",
+	"anonymous.sign-in",
+	"passkey.sign-up-begin",
+	"siwe.verify",
 }
 
 // Errors. The first three carry stable codes a client checks for; the message
