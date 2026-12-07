@@ -516,6 +516,8 @@ var edgeRegistry = map[string]any{
 	"oauthprovider.ClientReference":                  oauthprovider.ClientReference,
 	"oauthprovider.ClockSkew":                        oauthprovider.ClockSkew,
 	"oauthprovider.CodeTTL":                          oauthprovider.CodeTTL,
+	"oauthprovider.ConsentEveryTime":                 oauthprovider.ConsentEveryTime,
+	"oauthprovider.ConsentEveryTimeWhen":             oauthprovider.ConsentEveryTimeWhen,
 	"oauthprovider.ConsentPage":                      oauthprovider.ConsentPage,
 	"oauthprovider.ConsentTTL":                       oauthprovider.ConsentTTL,
 	"oauthprovider.DPoPClockSkew":                    oauthprovider.DPoPClockSkew,

@@ -1,0 +1,8 @@
+func ConsentEveryTimeWhen(fn ConsentEveryTimeFunc) Option {
+	return func(p *Plugin) {
+		if p.optErrs.RefuseNil("oauthprovider.ConsentEveryTimeWhen", fn) {
+			return
+		}
+		p.consentEveryWhen = append(p.consentEveryWhen, fn)
+	}
+}
