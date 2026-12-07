@@ -57,6 +57,8 @@ Who is an admin is data (`admin_granted_at`); the options add admins fixed in co
 | `admin.ImpersonationTTL(d)` | Length of an impersonation whose request names no `minutes`; the core cap of [one hour](ds:block?id=maximpersonationttl-3f39wbus) still applies | the cap |
 | `admin.SearchRate(limit, window)` | The per-IP limit on `search-users`; `auth.New` refuses a limit below one, so the search can be loosened but never left unlimited | [30](ds:block?id=defaultsearchlimit-p3w8zn6c) per minute |
 | `admin.AllowImpersonatingAdmins()` | An admin may impersonate another admin; everything else about impersonation stays (see the risk below) | refused, `admin.admin_target` |
+| [`admin.UncappedRoleGrants()`](ds:block?id=admin-uncappedrolegrants-5kw2nq8x) | `set-role` and `set-admin` grant any role and change anyone's roles for whoever holds `user:set-role`, as before the grant ceiling. **The risk:** a support role given `set-role` to assign plan roles makes itself an admin | the grant ceiling: a role that allows something the caller is not allowed is `403 admin.role_above_caller`, granted or taken |
+| [`admin.RoleCeilingPermissions(perms)`](ds:block?id=admin-roleceilingpermissions-8vq3mk2w) | Adds the app's own permissions (`{"billing": ["refund"]}`) to those the grant ceiling compares | `DefaultStatements` only |
 | `admin.EditableColumns(admin.Editable(col, check), …)` | The app columns (`auth.WithUserColumns`) an admin may set through `update-user`'s `data`, typed by the column's Go type and checked by `check` (nil for none); written with `auth.SetUserColumn` under `auth.AppName` | none: `data` takes `name` and `image` only |
 | `admin.BannedMessage(func(ctx, admin.Ban) string)` | The text a banned user reads at sign-in, from the ban's reason and dates; an empty result falls back to the default | ["This account is banned."](ds:block?id=defaultbannedmessage-wjzk8uve) |
 
@@ -146,7 +148,7 @@ Fine-grained roles built from a statement vocabulary come from the [`accessadmin
 | `admin.AdminRoles(names...)` | Roles that make an admin: protected from ban, impersonation and removal, counted for the last-admin rule, kept in step with the flag | `admin` |
 | `admin.DefaultRole(name)` | The role of a user with none | `user` |
 
-`set-role` and `set-admin` keep the flag and the roles in step; `Grant` still sets the flag only. `ErrBadRole` (`admin.bad_role`, 400) is a role the authorizer does not define (`RoleCatalog`, or `admin` and `user` without one), or none. `auth.New` refuses a nil authorizer (`auth.ErrNilOption` naming `admin.WithAuthorizer`), an undefined default or admin role, a role name with a comma and no admin roles. `admin.Grants(granted, want, connector)` is the role check the built-in roles use, exported for an authorizer that keeps a role table of its own.
+`set-role` and `set-admin` keep the flag and the roles in step; `Grant` still sets the flag only. Both are capped by the caller (the grant ceiling): a role that allows a permission of `DefaultStatements` (and `RoleCeilingPermissions`) the caller is not allowed, whether it is granted or held by the target now, is `403 admin.role_above_caller`, so a support role that may set roles cannot make anyone an admin or demote one; a role the caller holds is always within it. `SetRoleFor` and `Grant` from Go are the operator's and are not capped. `UncappedRoleGrants()` turns the ceiling off. `ErrBadRole` (`admin.bad_role`, 400) is a role the authorizer does not define (`RoleCatalog`, or `admin` and `user` without one), or none. `auth.New` refuses a nil authorizer (`auth.ErrNilOption` naming `admin.WithAuthorizer`), an undefined default or admin role, a role name with a comma and no admin roles. `admin.Grants(granted, want, connector)` is the role check the built-in roles use, exported for an authorizer that keeps a role table of its own.
 
 ## Tables and columns
 
@@ -170,6 +172,7 @@ Typed columns: `admin.GrantedAt`, `admin.BannedAt`, `admin.BanReason`, `admin.Ba
 | `ErrAdminTarget` | `admin.admin_target` | 409 | Banning (over HTTP or `BanFor`), impersonating, removing, or pausing or resetting the second factor of an admin (granted or listed) |
 | `ErrBannedTarget` | `admin.banned_target` | 409 | Impersonating a banned user |
 | `ErrSelfTarget` | `admin.self_target` | 409 | Impersonating yourself with `AllowImpersonatingAdmins()` on (without it, `admin.admin_target` answers first) |
+| `ErrRoleAboveCaller` | `admin.role_above_caller` | 403 | `set-role` or `set-admin` with a role, granted or held by the target, that allows something the caller is not allowed |
 | `ErrSearchValue` | `admin.search_value` | 400 | `search-users` with an empty value or one over 320 characters |
 | `ErrBadSearchField` | `admin.bad_search_field` | 400 | `search-users` with a `field` outside `SearchFieldValues` |
 | `ErrBadSearchOperator` | `admin.bad_search_operator` | 400 | `search-users` with an `operator` outside `SearchOperatorValues` |
@@ -232,6 +235,7 @@ Go-only (`WithoutRoutes`): the option removes routes, not checks. A Go call stil
 | Every database failure in the round-2 operations and in a banned user's sign-in reaches the caller | `TestAdmin_Round2EveryDatabaseFailureSurfaces` |
 
 | Every operation checks its permission; a role without it is refused before the target is read; set-role keeps the flag in step and never removes the last admin; impersonating an admin needs `impersonate-admins` or the opt-in | `TestR30_AdminRoles`, `TestR30_AdminRolesValidate` |
+| A role can grant only what it holds: support with `set-role` cannot make itself or anyone an admin, demote an admin, or hand out an app permission named in `RoleCeilingPermissions`; an admin cannot hand out `impersonate-admins`; `UncappedRoleGrants` lifts it | `TestSetRole_CannotGrantAboveOwnPermissions`, `TestR30_AdminRoles` |
 | The two-factor routes refuse a caller without the permission before reading the target (an unknown id reads the same as a real one); pause keeps the factor, codes and sessions; enable ends the sessions and the kept codes work again; reset removes everything; an admin target cannot be paused or reset over HTTP but can from Go; every route and the Go reset are audited | `TestBatch1_AdminTwoFactor` |
 | The routes ask the Authorizer for `two-factor` permissions, so a role with `two-factor:get` alone reads and cannot reset; the built-in admin role holds all four | `TestBatch1_AdminTwoFactorAuthorizer` |
 | Without a second-factor plugin the routes answer `admin.no_two_factor_plugin` to an admin only; over HTTP an anonymous caller gets 401 and a non-admin 403 on all four | `TestBatch1_AdminTwoFactorWithoutThePlugin`, `TestBatch1_AdminTwoFactorOverHTTP` |

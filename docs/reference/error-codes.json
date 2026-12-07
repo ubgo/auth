@@ -132,6 +132,12 @@
     "plugin": "admin"
   },
   {
+    "code": "admin.role_above_caller",
+    "status": 403,
+    "message": "You cannot grant or change a role that allows more than yours.",
+    "plugin": "admin"
+  },
+  {
     "code": "admin.search_value",
     "status": 400,
     "message": "Search for one to 320 characters.",

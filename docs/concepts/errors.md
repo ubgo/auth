@@ -541,6 +541,7 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `admin.bad_search_operator` | 400 | This search operator does not exist. |
 | `admin.search_value` | 400 | Search for one to 320 characters. |
 | `admin.self_target` | 409 | You cannot do this to yourself. |
+| `admin.role_above_caller` | 403 | You cannot grant or change a role that allows more than yours. |
 | `apikey.name_required` | 400 | Give the key a name. |
 | `apikey.expiry_out_of_range` | 400 | The expiry is outside what this app allows. |
 | `apikey.metadata_disabled` | 400 | This app does not keep metadata on keys. |

@@ -303,7 +303,69 @@ func (p *Plugin) doSetRole(ctx context.Context, c *auth.Call, in SetRoleRequest)
 	if err := p.require(ctx, c, ResourceUser, ActionSetRole); err != nil {
 		return auth.Done{}, err
 	}
+	if err := p.checkCeiling(ctx, c, in.UserID, in.Role); err != nil {
+		return auth.Done{}, err
+	}
 	return auth.Done{OK: true}, p.writeRoles(ctx, in.UserID, in.Role)
+}
+
+// checkCeiling refuses (ErrRoleAboveCaller) a role change by the caller of c
+// that involves a role allowing a permission the caller is not allowed: one
+// of granted, or one the target holds now (taking a role is changing it
+// too). A role the caller holds itself is within the ceiling. Every
+// permission of DefaultStatements and RoleCeilingPermissions is asked: of
+// the role through the Authorizer as CheckRolePermission does, of the caller
+// as every operation's own check does. A target that does not exist is left
+// to writeRoles, which answers it as before.
+func (p *Plugin) checkCeiling(ctx context.Context, c *auth.Call, target string, granted []string) error {
+	if p.uncappedGrants {
+		return nil
+	}
+	mine, err := p.rolesNow(ctx, c.User.ID)
+	if err != nil {
+		return err
+	}
+	roles := splitRoles(strings.Join(granted, roleSeparator))
+	if current, err := p.rolesNow(ctx, target); err == nil {
+		roles = append(roles, current...)
+	} else if !errors.Is(err, auth.ErrUserNotFound) {
+		return err
+	}
+	vocabulary := DefaultStatements.Clone()
+	for res, acts := range p.ceilingExtra {
+		vocabulary[res] = append(vocabulary[res], acts...)
+	}
+	callerMay := map[string]bool{}
+	seen := map[string]bool{}
+	for _, role := range roles {
+		if seen[role] || slices.Contains(mine, role) {
+			continue
+		}
+		seen[role] = true
+		for res, acts := range vocabulary {
+			for _, act := range acts {
+				grants, err := p.decide(ctx, AccessRequest{Roles: []string{role}, Permissions: Permissions{res: {act}}, Connector: And})
+				if err != nil {
+					return err
+				}
+				if !grants {
+					continue
+				}
+				key := res + ":" + act
+				ok, asked := callerMay[key]
+				if !asked {
+					if ok, err = p.may(ctx, c, c.User.ID, res, act); err != nil {
+						return err
+					}
+					callerMay[key] = ok
+				}
+				if !ok {
+					return ErrRoleAboveCaller
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // writeRoles stores roles and keeps the staff flag in step: set when the

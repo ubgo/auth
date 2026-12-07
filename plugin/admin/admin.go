@@ -160,6 +160,11 @@ var (
 	// AllowImpersonatingAdmins is on (without it, ErrAdminTarget answers
 	// first): it shows nothing new and would only rotate their own session.
 	ErrSelfTarget = auth.NewError("admin.self_target", http.StatusConflict, "You cannot do this to yourself.")
+	// ErrRoleAboveCaller refuses a set-role or set-admin that would grant a
+	// role, or change the roles of a user holding one, that allows
+	// something the caller is not allowed: a role can hand out only what it
+	// holds (the grant ceiling; UncappedRoleGrants turns it off).
+	ErrRoleAboveCaller = auth.NewError("admin.role_above_caller", http.StatusForbidden, "You cannot grant or change a role that allows more than yours.")
 )
 
 // Search bounds and its rate rule.
@@ -230,6 +235,10 @@ type EventQuerier interface {
 // Plugin is the admin plugin. Build it with New; the zero value has no
 // operations.
 type Plugin struct {
+	// uncappedGrants is UncappedRoleGrants; ceilingExtra is
+	// RoleCeilingPermissions.
+	uncappedGrants bool
+	ceilingExtra   Permissions
 	// optErrs collects what the options found while they ran, such as a
 	// nil func or interface (auth.ErrNilOption); see OptionErr.
 	optErrs auth.OptionErrors
@@ -432,6 +441,34 @@ func SearchRate(limit int, window time.Duration) Option {
 // compromise of all of them. Turn it on only where every admin is equally
 // trusted and an admin needs to see another admin's account as they see it.
 func AllowImpersonatingAdmins() Option { return func(p *Plugin) { p.impersonateAdmins = true } }
+
+// UncappedRoleGrants lets whoever holds user:set-role grant any role and
+// change anyone's roles, as before the grant ceiling. By default set-role
+// and set-admin refuse (ErrRoleAboveCaller) a role that allows a permission
+// the caller does not have, whether it is granted or taken from a user who
+// holds it, so a support role given set-role to assign plan roles cannot
+// make itself an admin. The ceiling asks the Authorizer about every
+// permission in DefaultStatements and RoleCeilingPermissions.
+//
+//ds:def id=admin-uncappedrolegrants-5kw2nq8x owner=@khanakia stability=stable
+func UncappedRoleGrants() Option { return func(p *Plugin) { p.uncappedGrants = true } }
+
+// RoleCeilingPermissions adds the app's own permissions to those the grant
+// ceiling compares (DefaultStatements always), for an app whose roles grant
+// permissions of its own resources ({"billing": ["refund"]}): a role that
+// may set roles then cannot hand out a refund right it lacks.
+//
+//ds:def id=admin-roleceilingpermissions-8vq3mk2w owner=@khanakia stability=stable
+func RoleCeilingPermissions(perms Permissions) Option {
+	return func(p *Plugin) {
+		if p.ceilingExtra == nil {
+			p.ceilingExtra = Permissions{}
+		}
+		for res, acts := range perms {
+			p.ceilingExtra[res] = append(p.ceilingExtra[res], acts...)
+		}
+	}
+}
 
 // New builds the plugin. Who is an admin is data (admin_granted_at); the
 // options only add fixed admins (AdminIDs, AdminEmails), defaults for bans
@@ -1479,6 +1516,11 @@ func (p *Plugin) admins(ctx context.Context) (int64, error) {
 // own rights and leave the app with nobody who can grant them back.
 func (p *Plugin) doSetAdmin(ctx context.Context, c *auth.Call, in SetAdminRequest) (auth.Done, error) {
 	if err := p.require(ctx, c, ResourceUser, ActionSetRole); err != nil {
+		return auth.Done{}, err
+	}
+	// Granting or taking the admin role is a grant of it: the ceiling
+	// compares the admin role and the target's current roles.
+	if err := p.checkCeiling(ctx, c, in.UserID, p.adminRoles[:1]); err != nil {
 		return auth.Done{}, err
 	}
 	if _, err := p.applyAdmin(ctx, in.UserID, in.Admin); err != nil {

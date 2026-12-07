@@ -50,7 +50,7 @@ func grantByEmail(ctx context.Context, a *auth.Auth, ad *admin.Plugin, address s
 <!-- /ds:block hash=d75539 -->
 
 <!-- ds:block id=plugin-grant-x65z5qqa -->
-**Plugin.Grant** · [`plugin/admin/admin.go:669-675`](../../plugin/admin/admin.go#L669-L675)
+**Plugin.Grant** · [`plugin/admin/admin.go:706-712`](../../plugin/admin/admin.go#L706-L712)
 
 ```go
 func (p *Plugin) Grant(ctx context.Context, userID string) error {
@@ -151,7 +151,7 @@ From Go: `ad.Users(ctx, admin.UsersRequest{FilterField: admin.FilterBanned, Filt
 `POST /auth/admin/ban` sets `admin_banned_at`, the reason and, for a temporary ban, `admin_ban_expires_at`, and deletes every session of the user. The ban is also a session check: the plugin adds "not banned, or the ban has expired" to every session lookup, evaluated per lookup, so a session made later does not work either, on every instance, and a temporary ban stops blocking the moment it passes. Deleting the sessions also evicts the user's entries from a server-side session cache (memory, contrib/redis) after the commit, so a cached device is refused on its next request; a client-held cache copy (snapshot, compact, JWT) keeps working until it expires.
 
 <!-- ds:block id=plugin-sessionpredicates-smtxeyuk -->
-**Plugin.SessionPredicates** · [`plugin/admin/admin.go:621-623`](../../plugin/admin/admin.go#L621-L623)
+**Plugin.SessionPredicates** · [`plugin/admin/admin.go:658-660`](../../plugin/admin/admin.go#L658-L660)
 
 ```go
 func (p *Plugin) SessionPredicates() []sqlb.Predicate {
@@ -263,7 +263,7 @@ From Go, with no signed-in admin (an operator's command line, a job), [`ad.Revok
 
 **Roles and permissions.** Every admin operation asks the plugin's `admin.Authorizer` for a permission of `admin.DefaultStatements`, passing the caller's roles: `users` and `search-users` need `user:list`, `user` `user:get`, `ban` and `unban` `user:ban`, `set-admin` and `set-role` `user:set-role`, `impersonate` `user:impersonate`, `create-user`, `update-user`, `remove-user`, `set-password` and `set-email` their `user:` action, `sessions` and `all-sessions` `session:list`, `revoke-session` and `revoke-sessions` `session:revoke`. Roles live in `auth_user.admin_role`, comma-joined. The staff flag is unchanged and is the default: an admin granted as above (or listed in `AdminIDs`) holds the `admin` role, which grants everything except `impersonate-admins`; everyone else holds `user`, which grants nothing (`admin.DefaultRole` changes it).
 
-`POST /auth/admin/set-role {"userId": …, "role": "support"}` (or `["support","user"]`) stores roles and keeps the flag in step, so a role in `admin.AdminRoles` (default `admin`) makes an admin and taking the last admin's is `409 admin.last_admin`; an unknown role is `400 admin.bad_role`. `POST /auth/admin/has-permission {"permissions": {"user": ["ban"]}}` answers `{"success": …}` for the caller, or for `userId` when the caller has `user:get`. From Go: `SetRoleFor` (no caller), `RolesOf`, and `CheckRolePermission(ctx, role, perms)`, which needs no database. Roles of your own come from the `accessadmin` adapter of the [access](access.md) module, `admin.WithAuthorizer(accessadmin.MustNew(accessadmin.DefaultAccessControl, roles))`, built from `accessadmin.DefaultAccessControl` or your own vocabulary; any other model (a policy engine, a relationship store, attributes) plugs in through `admin.WithAuthorizer` the same way, and an error from it refuses ([bring your own authorization](../extending/11-authorization.md)). Impersonating an admin is allowed to a role with `user:impersonate-admins`, as well as by `AllowImpersonatingAdmins`. `TestR30_AdminRoles` runs a support role, an admin role of the app's and the flag on the three engines.
+`POST /auth/admin/set-role {"userId": …, "role": "support"}` (or `["support","user"]`) stores roles and keeps the flag in step, so a role in `admin.AdminRoles` (default `admin`) makes an admin and taking the last admin's is `409 admin.last_admin`; an unknown role is `400 admin.bad_role`. A role can hand out only what it holds: a role that allows a permission the caller is not allowed, whether granted or held by the target now, is `403 admin.role_above_caller`, so a support role given `set-role` to assign plan roles cannot make itself an admin or demote one (`admin.RoleCeilingPermissions` adds your own permissions to the comparison, `admin.UncappedRoleGrants()` turns it off). `POST /auth/admin/has-permission {"permissions": {"user": ["ban"]}}` answers `{"success": …}` for the caller, or for `userId` when the caller has `user:get`. From Go: `SetRoleFor` (no caller), `RolesOf`, and `CheckRolePermission(ctx, role, perms)`, which needs no database. Roles of your own come from the `accessadmin` adapter of the [access](access.md) module, `admin.WithAuthorizer(accessadmin.MustNew(accessadmin.DefaultAccessControl, roles))`, built from `accessadmin.DefaultAccessControl` or your own vocabulary; any other model (a policy engine, a relationship store, attributes) plugs in through `admin.WithAuthorizer` the same way, and an error from it refuses ([bring your own authorization](../extending/11-authorization.md)). Impersonating an admin is allowed to a role with `user:impersonate-admins`, as well as by `AllowImpersonatingAdmins`. `TestR30_AdminRoles` runs a support role, an admin role of the app's and the flag on the three engines.
 
 [`examples/authorizer`](../../examples/authorizer) adds that support role to an app: it may list and read users and their sessions, nothing else.
 
@@ -577,7 +577,7 @@ export async function actAs(userId: string, work: () => Promise<void>): Promise<
 ```
 <!-- /ds:block hash=fdf8a7 -->
 
-The codes a frontend handles, explained in [What can go wrong](#what-can-go-wrong): `admin.forbidden`, `auth.fresh_session_required` on every changing call (ban, impersonate, set a role or a password, remove a user: re-authenticate on the held session as [password's From TypeScript](password.md#from-typescript) shows, then retry), `admin.self_target`, `admin.admin_target`, `admin.last_admin`, `admin.banned_target`, `admin.not_impersonating`, the `admin.bad_filter*`, `admin.bad_search*` and `admin.bad_sort` family from list and search inputs, and `admin.no_*_plugin` when the server lacks the plugin a call needs.
+The codes a frontend handles, explained in [What can go wrong](#what-can-go-wrong): `admin.forbidden`, `auth.fresh_session_required` on every changing call (ban, impersonate, set a role or a password, remove a user: re-authenticate on the held session as [password's From TypeScript](password.md#from-typescript) shows, then retry), `admin.self_target`, `admin.admin_target`, `admin.role_above_caller`, `admin.last_admin`, `admin.banned_target`, `admin.not_impersonating`, the `admin.bad_filter*`, `admin.bad_search*` and `admin.bad_sort` family from list and search inputs, and `admin.no_*_plugin` when the server lacks the plugin a call needs.
 
 There is no runnable TypeScript example for the admin plugin; the blocks above are type-checked by `task ts:check`, and Steps 3 to 8 show the same calls with curl.
 
@@ -607,6 +607,7 @@ Every method with its route and types: [TypeScript client reference › admin](.
 - `400 admin.bad_search_field` / `400 admin.bad_search_operator` — `search-users` with a `field` other than `email` or `name`, or an `operator` other than `contains`, `starts_with` or `ends_with`.
 - `429 auth.rate_limited` on `search-users` — more searches from one IP than `SearchRate` allows. Wait for the window, or raise the limit.
 - `409 admin.self_target` ("You cannot do this to yourself.") — impersonating yourself with `AllowImpersonatingAdmins()` on.
+- `403 admin.role_above_caller` ("You cannot grant or change a role that allows more than yours.") — `set-role` or `set-admin` with a role that allows something the caller is not allowed, granted or held by the target (the grant ceiling; `admin.UncappedRoleGrants()` turns it off).
 - `400 auth.profile_invalid` on `update-user` — the name is over the limit or the image is not an https URL; the same rule as the user's own profile update.
 - `409 admin.banned_target` ("This user is banned.") — impersonating a banned user. Unban first if that is really wanted.
 - `409 admin.last_admin` ("Keep at least one administrator.") — removing the last admin's rights. Grant another admin first.

@@ -24,6 +24,7 @@ export const AUTH_ERROR_CODES = {
   "admin.no_two_factor_plugin": { status: 409, message: "No two-factor plugin is registered.", plugin: "admin" },
   "admin.no_user_data": { status: 400, message: "There is nothing to update.", plugin: "admin" },
   "admin.not_impersonating": { status: 409, message: "This session is not an impersonation.", plugin: "admin" },
+  "admin.role_above_caller": { status: 403, message: "You cannot grant or change a role that allows more than yours.", plugin: "admin" },
   "admin.search_value": { status: 400, message: "Search for one to 320 characters.", plugin: "admin" },
   "admin.self_target": { status: 409, message: "You cannot do this to yourself.", plugin: "admin" },
   "admin.sessions_not_listable": { status: 409, message: "Sessions are not kept in the database, so they cannot be listed together.", plugin: "admin" },
