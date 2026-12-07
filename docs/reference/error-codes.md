@@ -169,6 +169,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `email.address_rejected` | 400 | This email address cannot be used. Use another one. | email |
 | `email.callback_invalid` | 400 | This page cannot be opened after verifying. | email |
 | `email.single_address` | 409 | This account can have one email address. Change it instead. | email |
+| `email.too_many_addresses` | 409 | This account has as many email addresses as it can hold. Remove one first. | email |
 | `emailchallenge.invalid` | 400 | This sign-in request is not valid or has expired. | emailchallenge |
 | `emailchallenge.wrong_browser` | 403 | Open this link in the browser where you started signing in. | emailchallenge |
 | `handoff.challenge_invalid` | 400 | The challenge is not a base64url SHA-256. | handoff |

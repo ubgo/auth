@@ -76,9 +76,10 @@ const DefaultMinScore = 0.5
 //ds:def id=defaultprotected-captcha-9vx4tn2c owner=@khanakia stability=stable
 var DefaultProtected = []auth.EndpointID{
 	"password.sign-up", "password.sign-in", "password.forgot", "password.reset",
-	"email.send-code", "email.sign-in-code",
+	"email.send-code", "email.sign-in-code", "email.resend",
 	"phone.send-code", "phone.sign-in",
 	"magiclink.send",
+	"emailchallenge.start",
 }
 
 // Errors. The first three carry stable codes a client checks for; the message
@@ -135,6 +136,8 @@ type Plugin struct {
 	timeout  time.Duration
 	protect  []auth.EndpointID
 	explicit bool
+	// unprotect is Unprotect: ids taken off the list.
+	unprotect []auth.EndpointID
 	// patterns are ProtectPaths' route patterns, resolved to ids in
 	// OperationHooks, when every operation is registered.
 	patterns []string
@@ -157,6 +160,20 @@ type Option func(*Plugin)
 //ds:def id=protect-captcha-6bn3zf8k owner=@khanakia stability=stable
 func Protect(ids ...auth.EndpointID) Option {
 	return func(p *Plugin) { p.protect, p.explicit = slices.Clone(ids), true }
+}
+
+// Unprotect takes ids off the protected list, the default one or Protect's,
+// for a route the app serves from a page that cannot show the widget. It is
+// how an app keeps a route DefaultProtected gained unguarded:
+// Unprotect("emailchallenge.start", "email.resend") is the default list as
+// it was before those two were added. Taking every id off fails auth.New
+// with ErrNothingProtected, as an empty list does. It takes ids off the
+// default list and Protect's, not the routes a ProtectPaths pattern
+// matches: narrow the pattern instead.
+//
+//ds:def id=unprotect-captcha-3km8wq2v owner=@khanakia stability=stable
+func Unprotect(ids ...auth.EndpointID) Option {
+	return func(p *Plugin) { p.unprotect = append(p.unprotect, ids...) }
 }
 
 // ProtectPaths guards every operation whose route matches one of patterns,
@@ -283,6 +300,9 @@ func (p *Plugin) Validate(cfg *auth.Config) error {
 // and auth.New checks each id.
 func (p *Plugin) Init(a *auth.Auth) error {
 	p.core = a
+	if len(p.unprotect) > 0 {
+		p.protect = slices.DeleteFunc(slices.Clone(p.protect), func(id auth.EndpointID) bool { return slices.Contains(p.unprotect, id) })
+	}
 	if p.challengeOnly {
 		p.protected = nil
 		return nil

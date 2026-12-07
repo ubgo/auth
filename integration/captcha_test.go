@@ -11,6 +11,7 @@ import (
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
 	"github.com/ubgo/auth/plugin/captcha"
+	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/password"
 )
 
@@ -30,8 +31,8 @@ func TestCaptcha_GuardsPasswordRoutes(t *testing.T) {
 		em, pw := e.emailPlugin(), e.passwordPlugin()
 		cp := captcha.New(captcha.Turnstile("secret", captcha.WithEndpoint(provider.URL)))
 		a := e.newAuth(t, nil, em, pw, cp)
-		want := []auth.EndpointID{password.EndpointSignUp, password.EndpointSignIn, password.EndpointForgot, password.EndpointReset}
-		if got := cp.Protected(); len(got) != len(want) || got[0] != want[0] || got[3] != want[3] {
+		want := []auth.EndpointID{password.EndpointSignUp, password.EndpointSignIn, password.EndpointForgot, password.EndpointReset, email.EndpointResend}
+		if got := cp.Protected(); len(got) != len(want) || got[0] != want[0] || got[3] != want[3] || got[4] != want[4] {
 			t.Fatalf("Protected = %v, want %v", got, want)
 		}
 		h := authhttp.Handler(a, authhttp.Prefix("/auth"))

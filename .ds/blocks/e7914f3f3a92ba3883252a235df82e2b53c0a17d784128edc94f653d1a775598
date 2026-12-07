@@ -1,0 +1,9 @@
+func MaxAddresses(n int) Option {
+	return func(p *Plugin) {
+		if n == 0 || n < NoAddressLimit {
+			p.optErrs.JoinOptionErr(fmt.Errorf("email.MaxAddresses(%d): pass a positive cap, or email.NoAddressLimit for none", n))
+			return
+		}
+		p.maxAddresses = n
+	}
+}
