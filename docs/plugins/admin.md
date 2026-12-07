@@ -175,6 +175,8 @@ curl -s -b alice.txt -X POST localhost:8081/auth/admin/unban -H "$O" -d '{"userI
 {"ok":true}
 ```
 
+With `plugin/oauthprovider` beside it, a ban also stops the user at the provider: every grant for the user (a refresh, a code exchange, an extension grant, `IssueTokens`) asks the same session check through `auth.Auth.CheckedUser`, so the next refresh is `invalid_grant` and its token family is revoked, even for a refresh token that no session end could revoke (one issued with no session, or after the ban), and the user's access tokens stop at userinfo, `VerifyAccessToken` and introspection.
+
 The reason is cut to [300](ds:block?id=maxreasonlength-s6upfze5) characters, so it fits the column on every engine. `unban` clears the ban and its reason; the sessions the ban ended stay ended, and Bob signs in again.
 
 While banned, Bob is told so at sign-in — but only once he has proved his password. The refusal is a data hook on the session write, so it covers every sign-in method (password, emailed code, magic link, passkey, OAuth, a pending second-factor session) and fires after the method proved the credential: a stranger guessing at Bob's address gets the ordinary wrong-credential answer and learns nothing about the ban. `admin.BannedMessage` composes the text from the ban; the example says why and, for a temporary ban, until when:
