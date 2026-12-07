@@ -315,9 +315,14 @@ func TestR30_PermissionsAndCustomRoles(t *testing.T) {
 		if !ask(w.bob, access.Permissions{organization.ResourceMember: {organization.ActionDelete}}, "") || ask(w.carol, access.Permissions{organization.ResourceMember: {organization.ActionDelete}}, "") {
 			t.Fatal("admin/member member:delete is wrong")
 		}
-		// The admin may now change roles, but not grant or touch the owner.
-		if err := w.org.SetRole(w.as(w.bob), organization.SetRoleRequest{OrgID: w.o.ID, UserID: w.carol.User.ID, Role: organization.JoinRoles(organization.RoleMember, "billing")}); err != nil {
-			t.Fatalf("admin sets a custom role: %v", err)
+		// The admin may change roles, but not grant or touch the owner, nor
+		// give a role holding a permission (project:create) the admin role
+		// lacks; the owner gives it.
+		if err := w.org.SetRole(w.as(w.bob), organization.SetRoleRequest{OrgID: w.o.ID, UserID: w.carol.User.ID, Role: organization.JoinRoles(organization.RoleMember, "billing")}); !errors.Is(err, organization.ErrForbidden) {
+			t.Fatalf("admin gives a role stronger than admin: %v", err)
+		}
+		if err := w.org.SetRole(w.ownerCtx(), organization.SetRoleRequest{OrgID: w.o.ID, UserID: w.carol.User.ID, Role: organization.JoinRoles(organization.RoleMember, "billing")}); err != nil {
+			t.Fatalf("owner sets a custom role: %v", err)
 		}
 		if !ask(w.carol, access.Permissions{"project": {"create"}}, "") {
 			t.Fatal("billing role grants nothing")
@@ -340,9 +345,13 @@ func TestR30_PermissionsAndCustomRoles(t *testing.T) {
 		if err := w.org.SetRole(w.ownerCtx(), organization.SetRoleRequest{OrgID: w.o.ID, UserID: w.owner.User.ID, Role: organization.RoleAdmin}); !errors.Is(err, organization.ErrLastOwner) {
 			t.Fatalf("last owner demotes self: %v", err)
 		}
-		// A billing member may invite (invitation:create) but not as admin... any
-		// non-owner role is allowed for them.
-		if err := w.org.Invite(w.as(w.carol), organization.InviteRequest{OrgID: w.o.ID, Email: "z@example.com", Role: organization.RoleAdmin}); err != nil {
+		// A billing member may invite (invitation:create), with a role
+		// within their own: a member or billing, never admin, whose
+		// permissions they lack.
+		if err := w.org.Invite(w.as(w.carol), organization.InviteRequest{OrgID: w.o.ID, Email: "z@example.com", Role: organization.RoleAdmin}); !errors.Is(err, organization.ErrForbidden) {
+			t.Fatalf("billing invites an admin: %v", err)
+		}
+		if err := w.org.Invite(w.as(w.carol), organization.InviteRequest{OrgID: w.o.ID, Email: "z@example.com", Role: organization.JoinRoles(organization.RoleMember, "billing")}); err != nil {
 			t.Fatalf("billing invites: %v", err)
 		}
 		// Server-side Can, and a stranger.

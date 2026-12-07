@@ -1,0 +1,12 @@
+func (r Role) AtLeast(need Role) bool {
+	for _, part := range need.Parts() {
+		if slices.Contains(RoleValues, part) {
+			if r.Rank() < part.Rank() {
+				return false
+			}
+		} else if !r.Has(part) {
+			return false
+		}
+	}
+	return true
+}

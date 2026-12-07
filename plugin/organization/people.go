@@ -73,6 +73,8 @@ func MemberActions() Option { return func(p *Plugin) { p.memberActions = true } 
 // rule refused, instead of one organization.forbidden or
 // organization.not_member for all of them: ErrOwnersOnly when a caller
 // without the creator role touches a holder of it or tries to grant it,
+// ErrRoleAboveYours when the role given holds a permission the caller's
+// own role lacks,
 // ErrMembersRole when the caller's role does not manage members at all, and
 // ErrMemberGone when the person named is not a member (any more). A caller
 // who is not a member themselves still gets ErrNotMember, the answer of an
@@ -118,6 +120,9 @@ var (
 	// ErrOwnersOnly refuses a caller without the creator role who changes or
 	// removes a holder of it, or grants it (PreciseRefusals).
 	ErrOwnersOnly = auth.NewError("organization.owners_only", http.StatusForbidden, "Only an owner can change or remove an owner, or make someone an owner.")
+	// ErrRoleAboveYours refuses a caller who grants a role holding a
+	// permission their own role lacks (PreciseRefusals).
+	ErrRoleAboveYours = auth.NewError("organization.role_above_yours", http.StatusForbidden, "You cannot give a role that allows more than your own.")
 	// ErrMembersRole refuses a caller whose role does not manage members
 	// (PreciseRefusals).
 	ErrMembersRole = auth.NewError("organization.members_role", http.StatusForbidden, "Your role does not allow managing members.")
@@ -260,6 +265,9 @@ func (p *Plugin) doAddByAddress(ctx context.Context, c *auth.Call, in AddByAddre
 	if err := p.guardCreatorMember(mine, in.Role); err != nil {
 		return out, err
 	}
+	if err := p.guardCeiling(ctx, c, orgID, mine, in.Role); err != nil {
+		return out, err
+	}
 	userID, created, err := email.EnsureUser(ctx, c.Auth, addr)
 	if err != nil {
 		return out, err
@@ -335,8 +343,12 @@ func (p *Plugin) callerActions(ctx context.Context, c *auth.Call, orgID string, 
 			return roles, err
 		}
 		for _, r := range p.roleChoices() {
-			if p.guardCreator(mine, r) == nil {
+			err := p.guardGrant(ctx, c, orgID, mine, r)
+			switch {
+			case err == nil:
 				roles = append(roles, r)
+			case !errors.Is(err, ErrForbidden) && !errors.Is(err, ErrRoleAboveYours):
+				return roles, err
 			}
 		}
 		return roles, nil
@@ -374,7 +386,18 @@ func (p *Plugin) withActions(ctx context.Context, c *auth.Call, orgID string, mi
 	if err != nil {
 		return err
 	}
-	roles := p.roleChoices()
+	// The role choices are those the caller may give (guardCeiling);
+	// actionsFor applies the creator-role and last-owner rules per member.
+	roles := []Role{}
+	for _, r := range p.roleChoices() {
+		err := p.guardCeiling(ctx, c, orgID, mine, r)
+		switch {
+		case err == nil:
+			roles = append(roles, r)
+		case !errors.Is(err, ErrForbidden) && !errors.Is(err, ErrRoleAboveYours):
+			return err
+		}
+	}
 	for i := range views {
 		views[i].Actions = p.actionsFor(mine, views[i].Role, views[i].User.ID == c.User.ID, owners, canUpdate, canDelete, roles)
 	}

@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-06T13:01:04.820Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "organization-role-ceiling",
+      "commit": "3ede16026d3a618d197d9d394ab473eae498465d",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "Decided 2026-12-06 (phase 2c audit MA-3, MA-4, MA-11). A caller without the creator role may give only roles whose permissions their own role holds (the checkGrant rule of create-role, applied to set-role, invite incl. hook and resend, add-member, domain enrollment role, membership approval); refused with ErrForbidden, ErrRoleAboveYours under PreciseRefusals; AllowGrantingStrongerRoles opts back. Role.AtLeast keeps rank for built-in roles and requires each custom role itself, rather than RequireRole panicking on a custom role (a panic at wiring breaks apps at start; Has keeps the call meaningful). The last-owner count is a locking read through a new core Auth.LockedRead (moved from oauthprovider's private lockedRead so both use one clause) instead of a re-count after the write, which does not hold under READ COMMITTED.",
+  "created_at": "2026-12-06T13:01:04.820000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a24b71954776f48058daf9ad806f52",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "organization: role ceiling on every grant; AtLeast requires custom roles; last-owner count is a locking read",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-06T13:01:04.820000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

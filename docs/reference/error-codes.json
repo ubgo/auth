@@ -1758,6 +1758,12 @@
     "plugin": "organization"
   },
   {
+    "code": "organization.role_above_yours",
+    "status": 403,
+    "message": "You cannot give a role that allows more than your own.",
+    "plugin": "organization"
+  },
+  {
     "code": "organization.role_in_use",
     "status": 409,
     "message": "Members still hold this role.",

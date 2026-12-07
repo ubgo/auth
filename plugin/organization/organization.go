@@ -246,10 +246,25 @@ func JoinRoles(roles ...Role) Role {
 	return Role(strings.Join(parts, roleSeparator))
 }
 
-// AtLeast reports whether r is at least as privileged as need.
+// AtLeast reports whether r is at least as privileged as need: for each
+// built-in role need holds, r ranks at least as high; each custom role
+// need holds, r holds itself. Custom roles rank 0, so comparing them by
+// rank would let every member pass a check for "billing"; their power is
+// their permissions, and RequirePermission checks those.
 //
 //ds:def id=role-atleast-wxmtstyb owner=@khanakia stability=stable
-func (r Role) AtLeast(need Role) bool { return r.Rank() >= need.Rank() }
+func (r Role) AtLeast(need Role) bool {
+	for _, part := range need.Parts() {
+		if slices.Contains(RoleValues, part) {
+			if r.Rank() < part.Rank() {
+				return false
+			}
+		} else if !r.Has(part) {
+			return false
+		}
+	}
+	return true
+}
 
 // Tables this plugin declares.
 var (
@@ -695,9 +710,11 @@ type Plugin struct {
 	// usersNeedMembership deletes a user who is left in no organization
 	// (UsersNeedMembership); firstOwners turns EnsureOwners and its record
 	// table on (FirstOwners). See people.go.
-	addByAddress        bool
-	memberActions       bool
-	preciseRefusals     bool
+	addByAddress    bool
+	memberActions   bool
+	preciseRefusals bool
+	// strongerRoles is AllowGrantingStrongerRoles.
+	strongerRoles       bool
 	usersNeedMembership bool
 	firstOwners         bool
 	// confirmDeleteName makes delete require the organization's name typed
@@ -2117,9 +2134,15 @@ func (p *Plugin) ownedCount(ctx context.Context, userID string) (int64, error) {
 // SQL, so the comparison is exact on every engine (SQLite's LIKE ignores
 // case) and a role name with % or _ in it means itself.
 func (p *Plugin) countHolders(ctx context.Context, where sqlb.Predicate) (int64, error) {
+	return p.countHoldersWith(ctx, where, func(q *sqlb.AnySelect) *sqlb.AnySelect { return q })
+}
+
+// countHoldersWith is countHolders with read applied to the statement (a
+// locking read, for ownersLocked).
+func (p *Plugin) countHoldersWith(ctx context.Context, where sqlb.Predicate, read func(*sqlb.AnySelect) *sqlb.AnySelect) (int64, error) {
 	var r Role
 	var n int64
-	q := p.core.Select().Columns(sqlb.Bind(MemberRole, &r)).From(TableMember).Where(where)
+	q := read(p.core.Select().Columns(sqlb.Bind(MemberRole, &r)).From(TableMember).Where(where))
 	err := p.core.Each(ctx, q, func() error {
 		if r.Has(p.creatorRole) {
 			n++
@@ -2291,7 +2314,7 @@ func (p *Plugin) doInvite(ctx context.Context, c *auth.Call, in InviteRequest) (
 	if err := p.authorize(ctx, c, orgID, mine, inviteNeeds); err != nil {
 		return auth.Done{}, err
 	}
-	if err := p.guardCreator(mine, in.Role); err != nil {
+	if err := p.guardGrant(ctx, c, orgID, mine, in.Role); err != nil {
 		return auth.Done{}, err
 	}
 	kind, addr, err := p.inviteAddress(c, in)
@@ -2350,7 +2373,7 @@ func (p *Plugin) doInvite(ctx context.Context, c *auth.Call, in InviteRequest) (
 		case len(open) > 0 && in.Resend:
 			// The invitation keeps its own role, so the creator-role rule
 			// is checked against that role too.
-			if err := p.guardCreator(mine, open[0].Role); err != nil {
+			if err := p.guardGrant(ctx, c, orgID, mine, open[0].Role); err != nil {
 				return auth.Done{}, err
 			}
 			if renew {
@@ -2393,7 +2416,7 @@ func (p *Plugin) doInvite(ctx context.Context, c *auth.Call, in InviteRequest) (
 		if err := p.checkRole(ctx, orgID, row.Role); err != nil {
 			return auth.Done{}, err
 		}
-		if err := p.guardCreator(mine, row.Role); err != nil {
+		if err := p.guardGrant(ctx, c, orgID, mine, row.Role); err != nil {
 			return auth.Done{}, err
 		}
 	}
@@ -2599,6 +2622,16 @@ func (p *Plugin) owners(ctx context.Context, orgID string) (int64, error) {
 	return p.countHolders(ctx, sqlb.Eq(MemberOrgID, orgID))
 }
 
+// ownersLocked counts orgID's holders of the creator role with a locking
+// read (auth.Auth.LockedRead) of the organization's memberships, for the
+// last-owner rule: two owners removing or demoting each other at once
+// would otherwise each count two under READ COMMITTED (or MySQL's first
+// snapshot) and both commit, leaving the organization without an owner.
+// The second transaction waits for the first and counts what it left.
+func (p *Plugin) ownersLocked(ctx context.Context, orgID string) (int64, error) {
+	return p.countHoldersWith(ctx, sqlb.Eq(MemberOrgID, orgID), p.core.LockedRead)
+}
+
 // doRemoveMember lets a member leave, and a member with member:delete remove
 // another; only a holder of the creator role may remove one, and the last
 // one can do neither to themself. Their team memberships in the
@@ -2671,7 +2704,7 @@ func (p *Plugin) memberAddress(in MemberRequest) (auth.IdentifierKindName, strin
 // (UsersNeedMembership, when it was their last organization).
 func (p *Plugin) applyRemove(ctx context.Context, orgID, userID string, theirs Role) (bool, error) {
 	if theirs.Has(p.creatorRole) {
-		n, err := p.owners(ctx, orgID)
+		n, err := p.ownersLocked(ctx, orgID)
 		if err != nil {
 			return false, err
 		}
@@ -2738,13 +2771,14 @@ func (p *Plugin) doSetRole(ctx context.Context, c *auth.Call, in SetRoleRequest)
 	if err := p.nameMember(ctx, in.UserID); err != nil {
 		return auth.Done{}, err
 	}
-	return auth.Done{OK: true}, p.applyRole(ctx, orgID, in.UserID, in.Role, mine, theirs)
+	return auth.Done{OK: true}, p.applyRole(ctx, c, orgID, in.UserID, in.Role, mine, theirs)
 }
 
 // applyRole gives userID, who holds theirs, role in orgID on behalf of a
-// caller holding mine: the role hooks, the creator-role rule and the
-// last-owner rule all apply.
-func (p *Plugin) applyRole(ctx context.Context, orgID, userID string, role, mine, theirs Role) error {
+// caller holding mine: the role hooks, the creator-role rule, the ceiling
+// (guardCeiling; c is nil for the operator's own call) and the last-owner
+// rule all apply.
+func (p *Plugin) applyRole(ctx context.Context, c *auth.Call, orgID, userID string, role, mine, theirs Role) error {
 	m := MemberChange{OrgID: orgID, UserID: userID, Role: JoinRoles(role)}
 	if h := p.hooks.BeforeUpdateMemberRole; h != nil {
 		if err := h(ctx, &m, theirs); err != nil {
@@ -2758,8 +2792,11 @@ func (p *Plugin) applyRole(ctx context.Context, orgID, userID string, role, mine
 	if err := p.guardCreatorMember(mine, theirs, m.Role); err != nil {
 		return err
 	}
+	if err := p.guardCeiling(ctx, c, orgID, mine, m.Role); err != nil {
+		return err
+	}
 	if theirs.Has(p.creatorRole) && !m.Role.Has(p.creatorRole) {
-		n, err := p.owners(ctx, orgID)
+		n, err := p.ownersLocked(ctx, orgID)
 		if err != nil {
 			return err
 		}
@@ -3014,7 +3051,9 @@ func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
 
 // RequireRole is middleware that refuses a request unless the signed-in user
 // holds at least role in the organization orgID names — read from the path,
-// a header or a subdomain, as the app routes. It must be inside
+// a header or a subdomain, as the app routes (Role.AtLeast: a custom role
+// must be held itself; RequirePermission checks a permission instead). It
+// must be inside
 // authhttp.Middleware. A non-member gets ErrNotMember, a lower role
 // ErrForbidden, so a stranger learns nothing about the organization.
 //
