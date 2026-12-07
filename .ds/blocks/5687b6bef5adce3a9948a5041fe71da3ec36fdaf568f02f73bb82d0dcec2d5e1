@@ -1,0 +1,12 @@
+func AccessTokenEmailForResources(ids ...string) Option {
+	return func(p *Plugin) {
+		for _, id := range ids {
+			if id == "" || strings.ContainsFunc(id, unicode.IsSpace) {
+				p.optErrs.JoinOptionErr(fmt.Errorf("oauthprovider.AccessTokenEmailForResources: %q is not one resource identifier", id))
+				return
+			}
+		}
+		set := slices.Clone(ids)
+		p.accessEmailFor = append(p.accessEmailFor, func(_ context.Context, resource string) (bool, error) { return slices.Contains(set, resource), nil })
+	}
+}
