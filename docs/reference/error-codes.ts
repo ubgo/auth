@@ -446,6 +446,7 @@ export const AUTH_ERROR_CODES = {
   "twofactor.trust_needs_session": { status: 400, message: "A device can only be remembered when signing in.", plugin: "twofactor" },
   "username.display_invalid": { status: 400, message: "This display username is not valid for the username.", plugin: "username" },
   "username.immutable": { status: 409, message: "Your username cannot be changed.", plugin: "username" },
+  "username.rename_limited": { status: 429, message: "You have changed your username too often. Try again later.", plugin: "username" },
   "username.reserved": { status: 409, message: "This username is not available.", plugin: "username" },
   "webhook.bad_description": { status: 400, message: "The webhook description is too long.", plugin: "webhook" },
   "webhook.bad_event_type": { status: 400, message: "The event type or filter is not valid.", plugin: "webhook" },

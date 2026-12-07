@@ -55,6 +55,8 @@ export async function claimHandle(handle: string): Promise<string> {
       return "This username is not available.";
     case "username.immutable":
       return "Your username cannot be changed.";
+    case "username.rename_limited":
+      return "You have changed your username too often. Try again later.";
     default:
       return error.message;
   }

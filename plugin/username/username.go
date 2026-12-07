@@ -8,6 +8,7 @@ package username
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"net/http"
 	"strings"
@@ -70,6 +71,20 @@ var (
 	// handle it is shown for.
 	//ds:def id=username-errdisplayinvalid-4kq8wz2m owner=@khanakia stability=stable
 	ErrDisplayInvalid = auth.NewError("username.display_invalid", http.StatusBadRequest, "This display username is not valid for the username.")
+	// ErrRenameLimited refuses a rename on the set route under RenameLimit:
+	// the user has renamed as often as the window allows. Its own code
+	// rather than auth.rate_limited, so a settings page can say what the
+	// limit is about instead of "too many requests".
+	//ds:def id=username-errrenamelimited-8tw3kq6v owner=@khanakia stability=stable
+	ErrRenameLimited = auth.NewError("username.rename_limited", http.StatusTooManyRequests, "You have changed your username too often. Try again later.")
+	// ErrBadRenameLimit is a configuration error from auth.New: RenameLimit
+	// was given a limit below one or a window of zero.
+	ErrBadRenameLimit = errors.New("username: RenameLimit needs a limit of one or more and a positive window")
+	// ErrRenameLimitStore is a configuration error from auth.New:
+	// RenameLimit reads its counter without adding to it, and the rate
+	// store given to auth.WithRateStore cannot (it is not an
+	// auth.RatePeeker). Every store the library ships can.
+	ErrRenameLimitStore = errors.New("username: RenameLimit needs a rate store that can read a count without adding to it (auth.RatePeeker)")
 )
 
 // TableAliasIdentity is this plugin's alias for the shared identity table.
@@ -146,6 +161,12 @@ type Plugin struct {
 	// availLimit and availWindow are the available route's ByIP rule.
 	availLimit  int
 	availWindow time.Duration
+	// renameLimit and renameWindow are RenameLimit's budget; renameSet
+	// says the option was given, so a zero is refused rather than read as
+	// off.
+	renameLimit  int
+	renameWindow time.Duration
+	renameSet    bool
 	// displayValid, displayNorm and displayAfterNorm make up the display
 	// rule (DisplayForm); nil means no extra rule and no rewriting.
 	displayValid     func(display string) error
@@ -205,7 +226,36 @@ func WithNormalizer(fn func(raw string) (string, error)) Option {
 
 // Immutable makes a handle permanent: set refuses with ErrImmutable once the
 // user has one. Pick it when handles appear in URLs other people have saved.
+// Without it (the default) a user renames any time, and the old handle is
+// free for anyone at once; RenameLimit bounds how often.
 func Immutable() Option { return func(p *Plugin) { p.immutable = true } }
+
+// RenameLimit lets a user rename their handle at most n times per window on
+// the set route, for a product where a handle frees the old one for anyone
+// and a user cycling through names (taking and dropping handles others want,
+// or posing as someone who just left a name) is the abuse to bound. Over the
+// budget, set answers ErrRenameLimited. Off by default: renames are not
+// limited.
+//
+// Only a rename counts: the first handle a user claims, setting the handle
+// they already have, and changing only its display form (case) are free. A
+// refused rename (taken, reserved, malformed) is not counted either, which is
+// why this is an option of its own and not an auth.RateRule on EndpointSet: a
+// rule counts every call, so a user who tried three taken names would be
+// locked out without having renamed at all.
+//
+// The count lives in the app's rate store (auth.WithRateStore,
+// auth.WithDBRateStore, auth.WithSecondaryStorage), per user, in a fixed
+// window like every other limit; the per-process default forgets it on a
+// restart, so use a shared store for a window of days. Claim, the app's own
+// call (a sign-up, an operator's tool), is not held by it. auth.New refuses
+// a limit below one or a window of zero (ErrBadRenameLimit), and a store
+// that cannot read a count without adding to it (ErrRenameLimitStore).
+//
+//ds:def id=username-renamelimit-3vn8qk2w owner=@khanakia stability=stable
+func RenameLimit(n int, window time.Duration) Option {
+	return func(p *Plugin) { p.renameLimit, p.renameWindow, p.renameSet = n, window, true }
+}
 
 // WithoutAvailability leaves the public available route out, for an app that
 // would rather not let anyone probe which handles exist.
@@ -280,6 +330,10 @@ var (
 	_ auth.RateLimiter        = (*Plugin)(nil)
 )
 
+// renameRateKey is RenameLimit's counter for one user on the rate store,
+// prefixed with the plugin's name so no other plugin shares it.
+func renameRateKey(userID string) string { return PluginName + "|rename|" + userID }
+
 // New builds the plugin. A handle is always unique over every row: it has no
 // verification, so "unique among verified" would mean not unique at all.
 func New(opts ...Option) *Plugin {
@@ -316,9 +370,13 @@ func (p *Plugin) Tables() []sqlb.Table { return []sqlb.Table{TableIdentity} }
 // owns its uniqueness check.
 func (p *Plugin) Identifiers() []auth.IdentifierKind { return []auth.IdentifierKind{p.kind} }
 
-// Init captures the core handle Of builds its query with.
+// Init captures the core handle Of builds its query with, and refuses
+// RenameLimit on a rate store that cannot read a count without adding to it.
 func (p *Plugin) Init(a *auth.Auth) error {
 	p.core = a
+	if p.renameSet && !a.CanPeekRates() {
+		return ErrRenameLimitStore
+	}
 	return nil
 }
 
@@ -338,6 +396,9 @@ func (p *Plugin) Validate(*auth.Config) error {
 	}
 	if p.availLimit < 1 || p.availWindow <= 0 {
 		return ErrBadAvailableLimit
+	}
+	if p.renameSet && (p.renameLimit < 1 || p.renameWindow <= 0) {
+		return ErrBadRenameLimit
 	}
 	return nil
 }
@@ -498,15 +559,19 @@ func (p *Plugin) Available(ctx context.Context, handle string) (bool, error) {
 }
 
 // Claim gives userID the handle as part of a larger operation, such as a
-// password sign-up that takes a username in the same body. It applies every
-// rule Set applies — normalization, length, characters, the reserved list,
+// password sign-up that takes a username in the same body, or from the app's
+// own code, such as an operator renaming a user. It applies every rule Set
+// applies — normalization, length, characters, the reserved list,
 // uniqueness — and refuses a user who already has a handle with ErrImmutable
-// under Immutable(), or replaces it otherwise.
+// under Immutable(), or replaces it otherwise. RenameLimit, a limit on the
+// user's own set route, does not hold it.
 //
-// It is not an operation of its own: the caller is one (the password
-// plugin's sign-up), already inside the pipeline and its transaction, so the
-// handle and the account commit or roll back together. From outside an
-// operation use Set.
+// It is not an operation of its own: inside an operation (the password
+// plugin's sign-up) it joins that operation's transaction, so the handle and
+// the account commit or roll back together; called on its own it opens its
+// own, so the new handle and the release of the old one still commit
+// together. From a request of the user's own use Set, which runs the set
+// route's hooks and limits.
 //
 //ds:def id=plugin-claim-2v8xk7qn owner=@khanakia stability=stable
 func (p *Plugin) Claim(ctx context.Context, userID, handle string) error {
@@ -519,46 +584,125 @@ func (p *Plugin) ClaimWithDisplay(ctx context.Context, userID, handle, display s
 	if p.core == nil {
 		return auth.ErrOperationNotWired
 	}
-	ids, err := p.core.Identities(ctx, userID)
-	if err != nil {
-		return err
-	}
-	_, err = p.replaceHandle(ctx, userID, ids, handle, display)
+	_, err := p.replaceHandle(ctx, userID, handle, display, false)
 	return err
 }
 
-// replaceHandle creates the new handle identity and removes the user's old
-// ones; Set and Claim share it so the rename rule lives once. The identity's
-// raw value is the display form, which normalizes to the handle by
-// DisplayForm's rule, so the stored handle is the same either way.
-func (p *Plugin) replaceHandle(ctx context.Context, userID string, ids []auth.Identity, handle, display string) (auth.Identity, error) {
-	if p.immutable && hasHandle(ids) {
-		return auth.Identity{}, ErrImmutable
-	}
-	raw, err := p.DisplayForm(handle, display)
-	if err != nil {
-		return auth.Identity{}, err
-	}
-	created, err := p.core.CreateIdentity(ctx, auth.NewIdentity{UserID: userID, Kind: KindUsername, Raw: raw, Verified: true, Primary: true})
-	if err != nil {
-		return auth.Identity{}, err
-	}
-	for _, idn := range ids {
-		if idn.Kind == KindUsername {
-			if err := p.core.DeleteIdentity(ctx, userID, idn.ID); err != nil {
-				return auth.Identity{}, err
+// replaceHandle gives userID the handle; Set and Claim share it so the rename
+// rule lives once. In one transaction, with the user's row locked so two
+// renames of one user (a double-submitted form, a user and an operator at
+// once) run one after the other instead of each keeping its new handle:
+//
+//   - the same handle as the user's current one changes at most its display
+//     form (auth.SetIdentityRaw); nothing is claimed, freed or counted;
+//   - a new handle is created first and the old one deleted after, so a
+//     taken handle fails before anything is released, and the old one is
+//     free for anyone once this commits.
+//
+// The identity's raw value is the display form, which normalizes to the
+// handle by DisplayForm's rule, so the stored handle is the same either way.
+// limited applies RenameLimit (the set route).
+func (p *Plugin) replaceHandle(ctx context.Context, userID, handle, display string, limited bool) (auth.Identity, error) {
+	var out auth.Identity
+	err := p.core.Tx(ctx, func(ctx context.Context, _ *sql.Tx) error {
+		current, err := p.lockedHandles(ctx, userID)
+		if err != nil {
+			return err
+		}
+		raw, err := p.DisplayForm(handle, display)
+		if err != nil {
+			return err
+		}
+		value, err := p.core.Normalize(KindUsername, raw)
+		if err != nil {
+			return err
+		}
+		for i, idn := range current {
+			if idn.Value != value {
+				continue
+			}
+			if p.immutable && raw != idn.ValueRaw {
+				return ErrImmutable
+			}
+			if out, err = p.core.SetIdentityRaw(ctx, userID, idn.ID, raw); err != nil {
+				return err
+			}
+			// Any other handle row is a leftover; the user keeps this one.
+			return p.deleteHandles(ctx, userID, append(current[:i:i], current[i+1:]...))
+		}
+		renaming := len(current) > 0
+		if p.immutable && renaming {
+			return ErrImmutable
+		}
+		counted := limited && renaming && p.renameSet
+		if counted {
+			n, err := p.core.RatePeek(ctx, renameRateKey(userID), p.renameWindow)
+			if err != nil {
+				return err
+			}
+			if n >= p.renameLimit {
+				return ErrRenameLimited
 			}
 		}
+		if out, err = p.core.CreateIdentity(ctx, auth.NewIdentity{UserID: userID, Kind: KindUsername, Raw: raw, Verified: true, Primary: true}); err != nil {
+			return err
+		}
+		if err := p.deleteHandles(ctx, userID, current); err != nil {
+			return err
+		}
+		if counted {
+			if _, err := p.core.RateHit(ctx, renameRateKey(userID), p.renameWindow); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
+// lockedHandles locks userID's row and returns their handle identities, read
+// after the lock so a rename of the same user that committed while this one
+// waited is seen: on Postgres every statement reads the latest commits, and
+// on MySQL the transaction's snapshot is taken by its first plain read, which
+// this is when nothing read before it in the transaction. The identities are
+// read without a lock of their own: a locking read of a range of a
+// secondary index takes gap locks on MySQL, and two users claiming handles
+// at once would deadlock on them. A user that does not exist is
+// auth.ErrUserNotFound.
+func (p *Plugin) lockedHandles(ctx context.Context, userID string) ([]auth.Identity, error) {
+	var id string
+	lock := p.core.LockedRead(p.core.Select().Columns(sqlb.Bind(auth.UserID, &id)).From(auth.TableUser).Where(sqlb.Eq(auth.UserID, userID)))
+	if err := p.core.One(ctx, lock); err != nil {
+		if errors.Is(err, sqlb.ErrNoRows) {
+			return nil, auth.ErrUserNotFound
+		}
+		return nil, err
 	}
-	return created, nil
+	ids, err := p.core.Identities(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	var out []auth.Identity
+	for _, idn := range ids {
+		if idn.Kind == KindUsername {
+			out = append(out, idn)
+		}
+	}
+	return out, nil
+}
+
+// deleteHandles removes the given handle identities of userID.
+func (p *Plugin) deleteHandles(ctx context.Context, userID string, ids []auth.Identity) error {
+	for _, idn := range ids {
+		if err := p.core.DeleteIdentity(ctx, userID, idn.ID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (p *Plugin) doSet(ctx context.Context, c *auth.Call, in Request) (Result, error) {
-	ids, err := c.Auth.Identities(ctx, c.User.ID)
-	if err != nil {
-		return Result{}, err
-	}
-	created, err := p.replaceHandle(ctx, c.User.ID, ids, in.Username, in.DisplayUsername)
+	created, err := p.replaceHandle(ctx, c.User.ID, in.Username, in.DisplayUsername, true)
 	if err != nil {
 		return Result{}, err
 	}
@@ -575,16 +719,6 @@ func (p *Plugin) doAvailable(ctx context.Context, c *auth.Call, in Request) (Ava
 		return Availability{Available: true}, nil
 	}
 	return Availability{}, err
-}
-
-// hasHandle reports whether ids holds a username identity.
-func hasHandle(ids []auth.Identity) bool {
-	for _, idn := range ids {
-		if idn.Kind == KindUsername {
-			return true
-		}
-	}
-	return false
 }
 
 // UserJoin brings the handle into a composite user query; see the

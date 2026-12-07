@@ -134,6 +134,7 @@ Email, phone and username are plugins over the one identity table.
 | Sign in with an Ethereum wallet (ERC-4361), several wallets per user | `plugin/siwe` | [siwe › Step 3](../plugins/siwe.md#step-3--verify-and-sign-in) | [siwe-sign-in](../../examples/siwe-sign-in/) |
 | Sign in with the username | `plugin/username` | [username › Step 3](../plugins/username.md#step-3--sign-in-with-the-handle) | [username](../../examples/username/) |
 | Rename, reserved names and availability | `plugin/username` | [username › Step 4](../plugins/username.md#step-4--rename-and-see-what-is-refused) | [username](../../examples/username/) |
+| Rename any time, the old handle free for anyone; a limit on how often (RenameLimit) | `plugin/username` | [username › Step 4](../plugins/username.md#step-4--rename-and-see-what-is-refused) | [username](../../examples/username/) |
 | Read the handle in your own queries | `plugin/username` | [username › Step 5](../plugins/username.md#step-5--read-the-handle-in-your-own-queries) | [username](../../examples/username/) |
 | An identifier kind of your own (chat handles, ...) | `auth` | [06-identifiers-and-delivery › Step 2](../extending/06-identifiers-and-delivery.md#step-2--describe-the-kind) | [plugin-delivery](../../examples/plugin-delivery/) |
 

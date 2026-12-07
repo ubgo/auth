@@ -490,6 +490,7 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `username.reserved` | 409 | This username is not available. |
 | `username.immutable` | 409 | Your username cannot be changed. |
 | `username.display_invalid` | 400 | This display username is not valid for the username. |
+| `username.rename_limited` | 429 | You have changed your username too often. Try again later. |
 | `magiclink.callback_invalid` | 400 | This page cannot be opened after signing in. |
 | `anonymous.already` | 409 | You already have a guest session. |
 | `anonymous.not_anonymous` | 403 | This is not a guest account. |

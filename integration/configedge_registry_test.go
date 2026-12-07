@@ -815,6 +815,7 @@ var edgeRegistry = map[string]any{
 	"username.ScopedByTenant":                        username.ScopedByTenant,
 	"username.ValidateDisplayAfterNormalization":     username.ValidateDisplayAfterNormalization,
 	"username.WithAvailableLimit":                    username.WithAvailableLimit,
+	"username.RenameLimit":                           username.RenameLimit,
 	"username.WithNormalizer":                        username.WithNormalizer,
 	"username.WithValidator":                         username.WithValidator,
 	"username.WithoutAvailability":                   username.WithoutAvailability,

@@ -132,6 +132,7 @@ var areas = []area{
 			{Feature: "Sign in with an Ethereum wallet (ERC-4361), several wallets per user", Package: "plugin/siwe", Guide: "plugins/siwe.md|Step 3", Example: "siwe-sign-in", Uses: `siwe\.New`},
 			{Feature: "Sign in with the username", Package: "plugin/username", Guide: "plugins/username.md|Step 3", Example: "username", Uses: `username\.Login\(\)`},
 			{Feature: "Rename, reserved names and availability", Package: "plugin/username", Guide: "plugins/username.md|Step 4", Example: "username", Uses: `Reserved`},
+			{Feature: "Rename any time, the old handle free for anyone; a limit on how often (RenameLimit)", Package: "plugin/username", Guide: "plugins/username.md|Step 4", Example: "username", Uses: `username\.RenameLimit`},
 			{Feature: "Read the handle in your own queries", Package: "plugin/username", Guide: "plugins/username.md|Step 5", Example: "username", Uses: `username\.UserBindings`},
 			{Feature: "An identifier kind of your own (chat handles, ...)", Package: "auth", Guide: "extending/06-identifiers-and-delivery.md|Step 2", Example: "plugin-delivery", Uses: `IdentifierProvider`},
 		},

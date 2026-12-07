@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-07T13:06:09.125Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "handles/rename",
+      "commit": "ff49bf86986b1d2c618895cff9f5e25bd30c7bbd",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "Handles change any time without Immutable(); a rename frees the old handle for anyone at once. Rename = one transaction with the user's row locked (LockedRead on auth_user), new handle created before the old one is deleted; Claim on its own opens its own transaction. Same handle again is a no-op; a case-only change updates value_raw in place through core Auth.SetIdentityRaw so the handle is never free in between. RenameLimit(n, window) is an option of its own, not an auth.RateRule on username.set, because a rule counts every call (refused attempts would lock a user out); it peeks before and hits after a successful rename on the app's rate store, and applies to set only (Claim is the app's own call: sign-up, operator tools). Decided 2026-12-07 in PR #124 for an app that drops Immutable().",
+  "created_at": "2026-12-07T13:06:09.125000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a2509c95cf71e9a9ecbff03ac66902",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "username: changeable handles; RenameLimit counts only renames, on the rate store",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-07T13:06:09.125000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

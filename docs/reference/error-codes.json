@@ -2664,6 +2664,12 @@
     "plugin": "username"
   },
   {
+    "code": "username.rename_limited",
+    "status": 429,
+    "message": "You have changed your username too often. Try again later.",
+    "plugin": "username"
+  },
+  {
     "code": "username.reserved",
     "status": 409,
     "message": "This username is not available.",

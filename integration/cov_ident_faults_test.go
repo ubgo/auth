@@ -3,6 +3,7 @@ package integration
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/plugin/email"
@@ -295,6 +296,24 @@ func TestIdentFaults_Username(t *testing.T) {
 				t.Fatal(err)
 			}
 			return func(ctx context.Context) error { return un.Claim(ctx, uid, "lovelace") }
+		}},
+		{"set changing only the display form", func(t *testing.T, e *faultEnv) func(context.Context) error {
+			un := username.New(username.Login())
+			a := e.newAuth(t, nil, e.emailPlugin(), e.passwordPlugin(), un)
+			_, tok := identUser(t, a, alice)
+			if _, err := un.Set(request(a, tok), "ada"); err != nil {
+				t.Fatal(err)
+			}
+			return func(context.Context) error { _, err := un.Set(request(a, tok), "Ada"); return err }
+		}},
+		{"set renaming under RenameLimit", func(t *testing.T, e *faultEnv) func(context.Context) error {
+			un := username.New(username.Login(), username.RenameLimit(3, time.Hour))
+			a := e.newAuth(t, nil, e.emailPlugin(), e.passwordPlugin(), un)
+			_, tok := identUser(t, a, alice)
+			if _, err := un.Set(request(a, tok), "ada"); err != nil {
+				t.Fatal(err)
+			}
+			return func(context.Context) error { _, err := un.Set(request(a, tok), "lovelace"); return err }
 		}},
 		{"available", func(t *testing.T, e *faultEnv) func(context.Context) error {
 			un := username.New(username.Login())

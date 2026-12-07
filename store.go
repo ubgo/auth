@@ -422,9 +422,80 @@ func (a *Auth) SetPrimaryIdentity(ctx context.Context, userID, id string) (Ident
 	return out, err
 }
 
+// SetIdentityRaw changes the spelling kept for display (Identity.ValueRaw)
+// of one of userID's identities, such as "AdaLovelace" for the handle
+// "adalovelace". raw must normalize to the value the identity already has:
+// the value is what uniqueness, sign-in and every lookup use, so changing it
+// in place would get around the unique index, the reserved names and the
+// hooks that judge a new value; a new value is a new identity
+// (CreateIdentity, then DeleteIdentity). Another value, or one the kind's
+// validator refuses, is ErrIdentifierInvalid; an identity of another user is
+// ErrIdentityNotFound. The update hooks run, and the row is unchanged when
+// raw is already the stored spelling.
+//
+//ds:def id=core-setidentityraw-5qk8wv2n owner=@khanakia stability=stable
+func (a *Auth) SetIdentityRaw(ctx context.Context, userID, id, raw string) (Identity, error) {
+	var out Identity
+	err := a.Tx(ctx, func(ctx context.Context, tx sqlbTx) error {
+		old, err := a.IdentityByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if old.UserID != userID {
+			return ErrIdentityNotFound
+		}
+		value, err := a.Normalize(old.Kind, raw)
+		if err != nil {
+			return err
+		}
+		if value != old.Value {
+			return fmt.Errorf("%w: the spelling must normalize to the identity's value", ErrIdentifierInvalid)
+		}
+		if raw == old.ValueRaw {
+			out = old
+			return nil
+		}
+		upd := old
+		upd.ValueRaw = raw
+		if err := runHooks(ctx, a, tx, pickIdentity, stageBeforeUpdate, &old, &upd); err != nil {
+			return err
+		}
+		q := sqlb.NewUpdate(a.cfg.Dialect).Table(TableIdentity).
+			Set(sqlb.Set(IdentityValueRaw, upd.ValueRaw)).Where(sqlb.Eq(IdentityID, id))
+		if _, err := a.Exec(ctx, q); err != nil {
+			return fmt.Errorf("auth: set identity spelling: %w", err)
+		}
+		if err := runHooks(ctx, a, tx, pickIdentity, stageAfterUpdate, &old, &upd); err != nil {
+			return err
+		}
+		out = upd
+		return nil
+	})
+	return out, err
+}
+
+// clearPrimary takes the primary mark off userID's identities of kind. It
+// finds them first and updates them by id, rather than one UPDATE over the
+// user's rows: on MySQL an UPDATE that scans a range of the user index
+// locks the gap after it, even when it matches nothing, and two
+// transactions creating a primary identity for two users whose ids fall in
+// one gap (two sign-ups, two users claiming one freed handle) each held the
+// gap the other's INSERT needed, so one died of a deadlock instead of
+// getting its answer (ErrIdentityTaken). An update by primary key locks only
+// the rows it changes.
 func (a *Auth) clearPrimary(ctx context.Context, userID string, kind IdentifierKindName) error {
+	var id string
+	sel := a.Select().Columns(sqlb.Bind(IdentityID, &id)).From(TableIdentity).
+		Where(sqlb.Eq(IdentityUserID, userID), sqlb.Eq(IdentityKind, kind), sqlb.Eq(IdentityIsPrimary, true))
+	var ids []string
+	if err := a.Each(ctx, sel, func() error { ids = append(ids, id); return nil }); err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		return nil
+	}
 	q := sqlb.NewUpdate(a.cfg.Dialect).Table(TableIdentity).Set(sqlb.Set(IdentityIsPrimary, false)).
-		Where(sqlb.Eq(IdentityUserID, userID), sqlb.Eq(IdentityKind, kind))
+		Where(sqlb.In(IdentityID, ids...))
 	_, err := a.Exec(ctx, q)
 	return err
 }

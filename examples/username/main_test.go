@@ -62,6 +62,38 @@ func TestUsername_ClaimRenameAndSignIn(t *testing.T) {
 	}
 }
 
+// TestUsername_FreedHandleCaseAndRenameLimit: after Ada's rename, Bob takes
+// her old handle; Ada changes only the case of her new one and sets it again,
+// both free; a second rename the same day is refused with
+// username.rename_limited, and Ada keeps her handle.
+func TestUsername_FreedHandleCaseAndRenameLimit(t *testing.T) {
+	a := newTestAuth(t)
+	ada := newBrowser(t, newHandler(a))
+	post[password.SignInResult](t, ada, "/auth/password/sign-up", fields{"identifier": address, "password": secret}, http.StatusOK)
+	post[username.Result](t, ada, "/auth/username/set", fields{"username": typed}, http.StatusOK)
+	post[username.Result](t, ada, "/auth/username/set", fields{"username": renamed}, http.StatusOK)
+
+	bob := newBrowser(t, newHandler(a))
+	post[password.SignInResult](t, bob, "/auth/password/sign-up", fields{"identifier": "bob@example.com", "password": secret}, http.StatusOK)
+	if set := post[username.Result](t, bob, "/auth/username/set", fields{"username": handle}, http.StatusOK); set.Username != handle {
+		t.Fatalf("bob taking the freed handle = %+v", set)
+	}
+
+	if set := post[username.Result](t, ada, "/auth/username/set", fields{"username": "Ada"}, http.StatusOK); set.Username != renamed {
+		t.Fatalf("case change = %+v", set)
+	}
+	post[username.Result](t, ada, "/auth/username/set", fields{"username": "Ada"}, http.StatusOK)
+	if me := get[meResponse](t, ada, "/me", http.StatusOK); me.Handle != renamed || me.Display != "Ada" {
+		t.Fatalf("/me after the case change = %+v", me)
+	}
+	if e := post[errorAnswer](t, ada, "/auth/username/set", fields{"username": "lovelace"}, http.StatusTooManyRequests); e.Error.Code != username.ErrRenameLimited.Code {
+		t.Fatalf("second rename in a day = %+v", e.Error)
+	}
+	if me := get[meResponse](t, ada, "/me", http.StatusOK); me.Handle != renamed {
+		t.Fatalf("/me after the refused rename = %+v", me)
+	}
+}
+
 // TestUsername_Refusals: reserved and malformed handles are refused and read
 // as unavailable, and a handle another user holds is taken.
 func TestUsername_Refusals(t *testing.T) {

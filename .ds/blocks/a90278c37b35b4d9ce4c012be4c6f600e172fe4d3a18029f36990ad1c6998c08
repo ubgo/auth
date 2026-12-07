@@ -1,0 +1,15 @@
+export async function claimHandle(handle: string): Promise<string> {
+  const { data, error } = await auth.username.set({ username: handle });
+  if (!error) return `You are @${data.username}.`;
+  switch (error.code) {
+    case "auth.identity_taken":
+    case "username.reserved":
+      return "This username is not available.";
+    case "username.immutable":
+      return "Your username cannot be changed.";
+    case "username.rename_limited":
+      return "You have changed your username too often. Try again later.";
+    default:
+      return error.message;
+  }
+}

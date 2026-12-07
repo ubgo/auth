@@ -166,7 +166,7 @@ type Verification struct {
 <!-- /ds:block hash=7af0ea -->
 
 <!-- ds:block id=core-issueverification-ddz4te35 -->
-**Auth.IssueVerification** · [`store.go:465-468`](../../store.go#L465-L468)
+**Auth.IssueVerification** · [`store.go:536-539`](../../store.go#L536-L539)
 
 ```go
 func (a *Auth) IssueVerification(ctx context.Context, purpose Purpose, identifier string, ttl time.Duration, meta string) (Token, error) {
@@ -177,7 +177,7 @@ func (a *Auth) IssueVerification(ctx context.Context, purpose Purpose, identifie
 <!-- /ds:block hash=684e3c -->
 
 <!-- ds:block id=core-consumeverification-gp5t3mcx -->
-**Auth.ConsumeVerification** · [`store.go:511-519`](../../store.go#L511-L519)
+**Auth.ConsumeVerification** · [`store.go:582-590`](../../store.go#L582-L590)
 
 ```go
 func (a *Auth) ConsumeVerification(ctx context.Context, purpose Purpose, tok Token) (Verification, error) {
@@ -246,7 +246,7 @@ A plugin that owns a kind delivers messages to it: the email plugin through its 
 <!-- /ds:block hash=898c74 -->
 
 <!-- ds:block id=core-deliver-nfr5jt99 -->
-**Auth.Deliver** · [`store.go:548-586`](../../store.go#L548-L586)
+**Auth.Deliver** · [`store.go:619-657`](../../store.go#L619-L657)
 
 ```go
 func (a *Auth) Deliver(ctx context.Context, to Identity, m Message) error {
