@@ -248,7 +248,7 @@ func (p *Plugin) createUser(ctx context.Context, conn string, u User) (userRow, 
 		switch link.Profile {
 		case "", ProfilePreserve:
 		case ProfileManage:
-			if row.identityID, err = p.claimProfile(ctx, row.userID, row.email, u); err != nil {
+			if row.identityID, err = p.claimProfile(ctx, conn, row.userID, row.email, u); err != nil {
 				return userRow{}, err
 			}
 		default:
@@ -263,7 +263,7 @@ func (p *Plugin) createUser(ctx context.Context, conn string, u User) (userRow, 
 			return userRow{}, err
 		}
 		row.userID = created.ID
-		ident, err := p.core.CreateIdentity(ctx, auth.NewIdentity{UserID: created.ID, Kind: email.KindEmail, Raw: row.email, Verified: p.trustEmails, Primary: true})
+		ident, err := p.core.CreateIdentity(ctx, auth.NewIdentity{UserID: created.ID, Kind: email.KindEmail, Raw: row.email, Verified: p.emailTrusted(ctx, conn, row.email), Primary: true})
 		if err != nil {
 			return userRow{}, err
 		}
@@ -303,10 +303,10 @@ func (p *Plugin) checkNoProfileSource(ctx context.Context, userID string) error 
 // source may hold it, the name is written, and the SCIM primary email becomes
 // the user's primary email identity, which the source then owns (the one it
 // replaces on a later email change). An identity of the user already holding
-// the address is adopted; otherwise a new one is created (verified only under
-// TrustEmails) and the user's old primary email identity removed, since a
+// the address is adopted; otherwise a new one is created (verified only when
+// emailTrusted says so for conn) and the user's old primary email identity removed, since a
 // managed profile has one email, the IdP's.
-func (p *Plugin) claimProfile(ctx context.Context, userID, addr string, u User) (*string, error) {
+func (p *Plugin) claimProfile(ctx context.Context, conn, userID, addr string, u User) (*string, error) {
 	if err := p.checkNoProfileSource(ctx, userID); err != nil {
 		return nil, err
 	}
@@ -337,7 +337,7 @@ func (p *Plugin) claimProfile(ctx context.Context, userID, addr string, u User) 
 	if err := p.checkEmailFree(ctx, addr); err != nil {
 		return nil, err
 	}
-	ident, err := p.core.CreateIdentity(ctx, auth.NewIdentity{UserID: userID, Kind: email.KindEmail, Raw: addr, Verified: p.trustEmails, Primary: true})
+	ident, err := p.core.CreateIdentity(ctx, auth.NewIdentity{UserID: userID, Kind: email.KindEmail, Raw: addr, Verified: p.emailTrusted(ctx, conn, addr), Primary: true})
 	if err != nil {
 		return nil, err
 	}
@@ -370,7 +370,7 @@ func (p *Plugin) replaceUser(ctx context.Context, row userRow, u User, f fence) 
 			if err := p.checkEmailFree(ctx, addr); err != nil {
 				return userRow{}, err
 			}
-			ident, err := p.core.CreateIdentity(ctx, auth.NewIdentity{UserID: row.userID, Kind: email.KindEmail, Raw: addr, Verified: p.trustEmails, Primary: true})
+			ident, err := p.core.CreateIdentity(ctx, auth.NewIdentity{UserID: row.userID, Kind: email.KindEmail, Raw: addr, Verified: p.emailTrusted(ctx, row.connectionID, addr), Primary: true})
 			if err != nil {
 				return userRow{}, err
 			}
