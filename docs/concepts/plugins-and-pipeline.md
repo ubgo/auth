@@ -80,7 +80,7 @@ res, err := pw.SignIn(r.Context(), password.SignInRequest{Identifier: in.Email, 
 The core's own operations are methods on `*auth.Auth`: `SignOut`, `SignOutAll`, `ListSessions`, `RevokeSession`, `UpdateProfile`. The request's user is `auth.CurrentUser(ctx)` (or `authhttp.MustUser(r)` behind `RequireUser`), and a wired plugin is `auth.PluginOf[*password.Plugin](a)`.
 
 <!-- ds:block id=core-currentuser-g6e2yzqp -->
-**CurrentUser** · [`call.go:475-481`](../../call.go#L475-L481)
+**CurrentUser** · [`call.go:485-491`](../../call.go#L485-L491)
 
 ```go
 func CurrentUser(ctx context.Context) (User, bool) {

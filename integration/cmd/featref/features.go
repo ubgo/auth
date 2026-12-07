@@ -43,6 +43,7 @@ var areas = []area{
 			{Feature: "Uniqueness is configuration, not schema", Package: "auth", Guide: "concepts/identifiers-and-verification.md|Step 2", Example: "multi-email", Uses: `email\.Multiple\(`},
 			{Feature: "Multi-tenancy: one account per tenant (`WithScope`)", Package: "auth", Guide: "concepts/multi-tenancy.md|Step 2", Example: "concepts-tenancy", Uses: `auth\.WithScope`},
 			{Feature: "Fail closed when a request has no tenant", Package: "auth", Guide: "concepts/multi-tenancy.md|Step 4", Example: "concepts-tenancy", Uses: `ErrNoScope`},
+			{Feature: "Sessions bound to their tenant on a shared origin (`WithScopedSessions`)", Package: "auth", Guide: "concepts/multi-tenancy.md|Bind sessions to their tenant"},
 			{Feature: "Self-service account deletion (`WithAccountDeletion`)", Package: "auth", Guide: "concepts/sessions.md|Step 8", Example: "account-settings", Uses: `WithAccountDeletion`},
 			{Feature: "App data hooks: veto or change a write (`WithDataHooks`)", Package: "auth", Guide: "extending/03-hooks.md|Step 3", Example: "saas-workspace", Uses: `DataHooks`},
 			{Feature: "App operation hooks: before and after (`WithOperationHooks`)", Package: "auth", Guide: "extending/03-hooks.md|Step 2", Example: "oauth-native", Uses: `WithOperationHooks`},

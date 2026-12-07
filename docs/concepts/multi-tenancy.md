@@ -117,9 +117,27 @@ alice@example.com|acme|usr_snvm4iv5sb2jrr4iu3zximq6
 alice@example.com|globex|usr_wmidytm5szqconbgbtelfn65
 ```
 
-Users, sessions and tokens are not scoped: a user is a user, and a session cookie is for the origin. The tenant is a property of the identifier. Magic links carry the tenant they were sent in and refuse a click in another; one-time codes are bound to the tenant through the identifier they were sent to.
+Users, sessions and tokens are not scoped by default: a user is a user, and a session cookie is for the origin. The tenant is a property of the identifier. Magic links carry the tenant they were sent in and refuse a click in another; one-time codes are bound to the tenant through the identifier they were sent to.
 
 Check: `select value, scope_id, user_id from auth_identity` shows one row per tenant for the shared address.
+
+### Bind sessions to their tenant: WithScopedSessions
+
+Use this when several tenants share one origin (a path per tenant, one cookie). **Without it, a user signed in at one tenant is signed in at every other tenant on the origin, as the user of the first one**: alice, signed in at `/t/acme/`, calling `/t/globex/me` is her acme user, and an app that reads "signed-in user plus the tenant in the path" as membership lets her into globex. Either turn this on, or check membership on every scoped route yourself.
+
+With `auth.WithScopedSessions()`, a request whose context names a tenant sees the session only when its user has an identity in that tenant, which is where a `ScopedByTenant` sign-up puts every user. In any other tenant the request is signed out: `CurrentUser` reports nobody, `SignedIn` and `FreshSignIn` operations answer `auth.signed_out`. The session and its cookie are left alone, so going back to the user's own tenant still finds them signed in. A request with no tenant in its context is not judged, and an API key is judged by its user. It costs one indexed query per request that names a tenant and resolves a session.
+
+Two things to know before turning it on. A user with no identity in the tenant is signed out there, so a user with no identity at all (an anonymous guest, a wallet or passkey account without an address) or only identities of a kind that is not `ScopedByTenant` is signed out in every tenant: use such sign-in methods only where each user also gets a scoped identity. And the tenant must be in the context before the session is resolved (Step 2: your tenant middleware runs before `authhttp.Middleware`): an operation judges the session again when it runs, but `CurrentUser` never queries, so it reports a session resolved without a tenant as it was.
+
+<!-- ds:block id=opt-withscopedsessions-6kq3wz8n -->
+**WithScopedSessions** · [`scopedsession.go:35`](../../scopedsession.go#L35-L35)
+
+```go
+func WithScopedSessions() Option { return func(s *settings) { s.scopedSessions = true } }
+```
+<!-- /ds:block hash=d098d5 -->
+
+Check: `TestScopedSessions_ASessionCountsOnlyInItsTenant` (integration): alice's acme session is signed out at globex and her globex session at acme under the option, and both count everywhere without it; the token is never marked rejected. `TestScopedSessions_AFreshSignInReadsTheTenantAgain`: a cached acme session cannot delete the account from globex.
 
 ## Step 4 — Fail closed without a tenant
 
