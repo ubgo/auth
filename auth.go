@@ -155,6 +155,9 @@ func (c Config) RecoveryKinds() []IdentifierKind {
 type Auth struct {
 	cfg     Config
 	plugins []Plugin
+	// codes lets one guess at a time be compared against an open code; see
+	// codeGuard.
+	codes codeGuard
 	// sqlTypes are the WithSQLTypes overrides by engine; see typesFor.
 	sqlTypes map[string]SQLTypes
 

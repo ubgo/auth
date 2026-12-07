@@ -211,7 +211,7 @@ func (a *Auth) IssueCode(ctx context.Context, purpose Purpose, subject string, t
 <!-- /ds:block hash=720ac1 -->
 
 <!-- ds:block id=core-checkcode-qm6w8n6c lines=1-12 -->
-**Auth.CheckCode** · [`code.go:275-286`](../../code.go#L275-L286)
+**Auth.CheckCode** · [`code.go:278-289`](../../code.go#L278-L289)
 
 ```go
 func (a *Auth) CheckCode(ctx context.Context, purpose Purpose, subject, code string, maxAttempts int) error {
