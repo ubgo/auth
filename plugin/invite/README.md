@@ -24,7 +24,7 @@ The package is in the core module `github.com/ubgo/auth`; it uses `plugin/email`
 
 ## Options
 
-`Required()`, `CanCreate(fn)`, `OnAccepted(fn)`, `WithTTL(d)` (1 hour, at most 30 days), `WithCookieTTL(d)` (10 minutes), `HideInviter()`, `Links(fn)`, `PublicOnly()` (no private invites: a create naming an `email` is `403 invite.forbidden`, and the email plugin is not needed). An option that takes a func given nil fails `auth.New` with `auth.ErrNilOption`.
+`Required()` (needs `CanCreate`, or `AnyMemberInvites()` to let every member invite; `auth.New` fails with `ErrRequiredNeedsCanCreate` otherwise), `CanCreate(fn)`, `AnyMemberInvites()`, `OnAccepted(fn)`, `WithTTL(d)` (1 hour, at most 30 days), `WithCookieTTL(d)` (10 minutes), `HideInviter()`, `Links(fn)`, `PublicOnly()` (no private invites: a create naming an `email` is `403 invite.forbidden`, and the email plugin is not needed). An option that takes a func given nil fails `auth.New` with `auth.ErrNilOption`.
 
 ## Tests
 

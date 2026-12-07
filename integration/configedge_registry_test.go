@@ -380,6 +380,7 @@ var edgeRegistry = map[string]any{
 	"handoff.WithGenerateLimit":                      handoff.WithGenerateLimit,
 	"handoff.WithTTL":                                handoff.WithTTL,
 	"handoff.WithVerifyLimit":                        handoff.WithVerifyLimit,
+	"invite.AnyMemberInvites":                        invite.AnyMemberInvites,
 	"invite.CanCreate":                               invite.CanCreate,
 	"invite.HideInviter":                             invite.HideInviter,
 	"invite.Links":                                   invite.Links,

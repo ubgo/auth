@@ -275,7 +275,7 @@ func TestOAuthNoImplicitLinking_RefusalReachesTheHook(t *testing.T) {
 		var seen []oauth.ProfileEvent
 		var answer error
 		alpha := &tokensProvider{name: "alpha", profile: oauth.Profile{Subject: "a-new", Email: alice, EmailVerified: true}}
-		iv := invite.New(invite.Required())
+		iv := invite.New(invite.Required(), invite.AnyMemberInvites())
 		op := oauth.New(oauth.WithProviders(alpha), oauth.NoImplicitLinking(),
 			oauth.ValidateProfile(func(_ context.Context, _ *auth.Call, ev oauth.ProfileEvent) error {
 				seen = append(seen, ev)
