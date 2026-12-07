@@ -43,7 +43,7 @@ MySQL and SQLite take the same lock whatever the kind.
 
 **Migrations that cannot run in a transaction.** None: every change auto mode makes to auth's tables runs in one transaction on Postgres and SQLite, so the transaction's lock covers all of it. A plugin of your own cannot ask for a statement outside a transaction (a hand-written `Migration` is a list of statements run in one transaction); run such a statement, `CREATE INDEX CONCURRENTLY` for example, from your own deploy step. If that step holds the same key (`pg_advisory_lock(auth.AdvisoryKey("ubgo_auth_migrate"))`, or `sqlb/contrib/migrate` under the same lock name) while another instance starts, the starting `Migrate` waits between tries and holds no snapshot, so the build finishes and `Migrate` then finds its work to do; wait the same way in your own step, never inside one blocked `pg_advisory_lock`.
 
-**The pool size.** `SweepIfDue` holds one connection for its lock and needs another for `Sweep`, as before; `Migrate` needs one.
+**The pool size.** `SweepIfDue` holds one connection for its lock and needs another for `Sweep`, as before; `Migrate` needs one. With a pool of one (`SetMaxOpenConns(1)`, or one left after a connection the app holds for something else, such as a `LISTEN`), `Sweep` waits for a connection the lock holds and never gets it: take `auth.WithSweepLock(auth.LockConfig{Kind: auth.LockNone})` there (two processes may then both sweep on the same day, which is harmless), and give the run a limit with `auth.WithSweepTimeout` so a mistake shows up as a timed-out run rather than a sweep that never ends.
 
 ## Choosing the lock
 

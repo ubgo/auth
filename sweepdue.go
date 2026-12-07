@@ -52,6 +52,21 @@ var (
 	sweepRunCounts    = sqlb.Col[string](TableSweepRun, colSweepRunCounts)
 )
 
+// DefaultSweepEvery is the interval an app that sweeps on a schedule
+// usually wants: once a day. SweepIfDue takes the interval as an argument;
+// this is the value the guides and examples pass.
+//
+//ds:def id=core-defaultsweepevery-5h2wq8nc owner=@khanakia stability=stable
+const DefaultSweepEvery = 24 * time.Hour
+
+// ErrSweepTimeout is a run of Sweep that SweepIfDue started and that ran
+// out of the time WithSweepTimeout gives it: the run stopped, what it
+// deleted so far stays deleted (SweepOutcome.Deleted), it is not recorded,
+// and the next call runs it again.
+//
+//ds:def id=core-errsweeptimeout-6k3pw9vd owner=@khanakia stability=stable
+var ErrSweepTimeout = errors.New("auth: the sweep ran out of its time (WithSweepTimeout)")
+
 // ErrSweepScheduleOff is SweepIfDue without WithSweepSchedule: there is no
 // table to keep the last run in, and running anyway would sweep on every
 // call while reporting a schedule.
@@ -70,6 +85,21 @@ func WithSweepSchedule() Option {
 	return func(s *settings) { s.sweepSchedule = true }
 }
 
+// WithSweepTimeout limits each run of Sweep that SweepIfDue starts to d, so
+// a run stuck on a lock or a slow statement gives its connections (and the
+// sweep's lock) back after d instead of holding them until the process
+// ends. Such a run stops with an error wrapping ErrSweepTimeout and an
+// outcome with TimedOut set and what it deleted so far; it is not recorded,
+// so the next call runs it again. The limit is the sweep's own: a caller's
+// context that ends first is the caller's error, not a timeout. Default 0:
+// no limit, as before. It needs WithSweepSchedule; a negative d fails New.
+// Sweep called directly takes the caller's context only.
+//
+//ds:def id=opt-withsweeptimeout-8r4mz2tj owner=@khanakia stability=stable
+func WithSweepTimeout(d time.Duration) Option {
+	return func(s *settings) { s.sweepTimeout, s.sweepTimeoutSet = d, true }
+}
+
 // SweepOutcome is what one SweepIfDue did.
 //
 //ds:def id=core-sweepoutcome-3v9tq6wd owner=@khanakia stability=stable
@@ -80,8 +110,15 @@ type SweepOutcome struct {
 	// LastRanAt is when the sweep last ran: now when Ran, the recorded time
 	// otherwise, the zero time when it never ran and this call failed.
 	LastRanAt time.Time
-	// Deleted is Sweep's result, by its owner.table keys; only when Ran.
+	// Deleted is Sweep's result, by its owner.table keys: when Ran, what the
+	// run deleted; when the run failed or timed out, what it deleted before
+	// it stopped (those rows stay deleted).
 	Deleted SweepResult
+	// TimedOut is true when the run stopped at its own limit
+	// (WithSweepTimeout); the error then wraps ErrSweepTimeout. A run that
+	// failed for another reason, or whose caller's context ended, leaves it
+	// false.
+	TimedOut bool
 	// Skipped is true when another process held the sweep's lock and this
 	// call, under WithSweepLock's LockTimeoutSkip, did nothing instead of
 	// failing; Ran is false and LastRanAt is the zero time.
@@ -204,8 +241,20 @@ func (a *Auth) sweepDue(ctx, rec context.Context, every, retention time.Duration
 	default:
 		return out, fmt.Errorf("auth: sweep schedule: last run: %w", err)
 	}
-	res, err := a.Sweep(ctx, retention)
+	sctx := ctx
+	if a.sweepTimeout > 0 {
+		var cancel context.CancelFunc
+		sctx, cancel = context.WithTimeout(ctx, a.sweepTimeout)
+		defer cancel()
+	}
+	res, err := a.Sweep(sctx, retention)
 	if err != nil {
+		out.Deleted = res
+		// Its own limit, not the caller's context.
+		if a.sweepTimeout > 0 && ctx.Err() == nil && errors.Is(sctx.Err(), context.DeadlineExceeded) {
+			out.TimedOut = true
+			return out, fmt.Errorf("%w after %s: %w", ErrSweepTimeout, a.sweepTimeout, err)
+		}
 		return out, err
 	}
 	out.Ran, out.LastRanAt, out.Deleted = true, now, res

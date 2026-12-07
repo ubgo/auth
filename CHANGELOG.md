@@ -12,6 +12,20 @@ Use case. Someone reads the [MCP servers guide](docs/integrations/mcp-servers.md
 - examples/mcp-remote-server: behind the same `ResourceGuard`, each MCP server answers minimal MCP over Streamable HTTP with JSON answers: `initialize`, notifications (202), `ping`, `tools/list` and `tools/call` for two harmless tools, `whoami` (who is calling, from the verified token) and `echo`. No new dependency.
 - Docs: [Protect MCP servers › What the MCP server answers](docs/integrations/mcp-servers.md#what-the-mcp-server-answers) and [› Run an MCP server behind another login server](docs/integrations/mcp-servers.md#run-an-mcp-server-behind-another-login-server) (the settings, what the login server must do, adding the connector in an AI tool), and the example's README (the settings table, the MCP calls in the walkthrough). Tests: `TestMCPRemote_AnswersMCP`, `TestMCPRemote_MCPNeedsAToken` (every MCP call, `initialize` first, without a token is 401 with the challenge, none answered), `TestMCPRemote_ServesBehindAnotherIssuer` (another issuer and a public URL with its own path: metadata, challenge, that issuer's token served, the example's own issuer's refused) and `TestMCPRemote_ConfigFromTheEnvironment`; `TestMCPRemote_ConnectorEndToEnd` now ends with a `whoami` call.
 
+## v0.1.20 (core), 2026-12-07
+
+The core (`github.com/ubgo/auth`, with every plugin without a `go.mod` of its own) is tagged v0.1.20. No module of its own changed; each keeps working with it.
+
+### Added (core): a time limit for a scheduled sweep, and a timed-out run told apart
+
+Use case. acme runs its login on two instances that call `SweepIfDue` from their own loop, once a day. One day a sweep statement waits on a lock another job holds. Until now the run kept its lock transaction and its connections until the process restarted, and when it did end, a timeout looked like any other failure, so acme's logs could not say "the sweep is slow" apart from "the sweep is broken".
+
+- core: new `auth.WithSweepTimeout(d)`: each run of `Sweep` that `SweepIfDue` starts is limited to `d`, so a stuck run stops and gives its connections and the sweep's lock back. Default 0: no limit, as before. It needs `WithSweepSchedule`; a negative `d` fails `New`. `Sweep` called directly is unchanged.
+- core: a run that stops at that limit returns an error wrapping the new `auth.ErrSweepTimeout`, and the outcome's new `SweepOutcome.TimedOut` is true. A run that fails for another reason, or whose caller's context ends first, is not a timeout. Either way it is not recorded, so the next call runs it again.
+- core: on a failed or timed-out run `SweepOutcome.Deleted` now holds what the run deleted before it stopped (it was empty), so the app can log the counts.
+- core: new constant `auth.DefaultSweepEvery` (24h), the interval the guides pass to `SweepIfDue`.
+- Guide: [Migrations and maintenance › Once a day, whichever process looks](docs/concepts/migrations-and-maintenance.md#once-a-day-whichever-process-looks), [connection poolers › The pool size](docs/concepts/connection-poolers.md), [Limits and options](docs/reference/options.md). Tests: `TestSweepIfDue_Timeout` (a stuck run, another failure, the caller's deadline, no option), `TestWithSweepTimeout_Refused`, and in the integration suite on every engine `TestSweepIfDue_TimeoutGivesTheLockBack` (a stuck run times out and another process sweeps at once).
+
 ## plugin/oauthprovider v0.1.16, 2026-12-07
 
 `plugin/oauthprovider` moves to v0.1.16 and still requires core v0.1.18; every other module is unchanged.

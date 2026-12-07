@@ -224,6 +224,8 @@ Each is off by default; `auth.New` logs a warning while the first four are on.
 | `Wait` | Postgres: until the context ends; MySQL: 60 seconds when the context has no deadline; SQLite (`Migrate`): until the context ends or the lock row is 15 minutes old | the default | A positive duration gives up after it; `auth.LockNoWait` tries once. A lock not got in time is an error wrapping `auth.ErrLocked` |
 | `OnTimeout` | `LockTimeoutFail` | the default | `LockTimeoutSkip`, for the sweep only, returns `SweepOutcome{Skipped: true}` and no error; `New` refuses it on the migration lock |
 
+`auth.WithSweepTimeout(d)` limits each run of `Sweep` that `SweepIfDue` starts. Default 0: no limit (as before); a negative `d` fails `New`, and so does the option without `WithSweepSchedule`. A run that reaches it returns an error wrapping `auth.ErrSweepTimeout` with `SweepOutcome.TimedOut` set and is not recorded. `auth.DefaultSweepEvery` (24h) is the usual `every`.
+
 Fixed, with the reason: MySQL and SQLite have no transaction-level lock, so every kind but `LockNone` is MySQL's `GET_LOCK` held for the whole run, and on SQLite contrib/migrate's lock row for `Migrate` (auto mode reads the schema before it writes, so two starts must take turns) and no lock for the idempotent sweep; a migration that skipped on a timeout would start the app on a schema it was not written for, so the migration lock always fails.
 
 ## Core: return URLs
