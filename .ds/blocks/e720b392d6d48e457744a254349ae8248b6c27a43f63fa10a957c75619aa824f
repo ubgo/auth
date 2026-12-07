@@ -1,0 +1,4 @@
+type PoolViolation struct {
+	Call  PoolCall
+	Stack string
+}

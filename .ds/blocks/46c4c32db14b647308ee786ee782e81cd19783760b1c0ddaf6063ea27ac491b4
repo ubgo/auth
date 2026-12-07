@@ -1,0 +1,11 @@
+type PoolGuard struct {
+	base        driver.Connector
+	reportOnly  bool
+	onViolation func(PoolViolation)
+	// optErrs holds the options given nil; Connect fails with them.
+	optErrs OptionErrors
+
+	mu         sync.Mutex
+	held       map[*txState]*guardConn
+	violations []PoolViolation
+}

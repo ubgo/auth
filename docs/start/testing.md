@@ -26,7 +26,7 @@ func plugins(m email.Mailer, s phone.SMSSender) []auth.Plugin {
 <!-- /ds:block hash=e6a2d7 -->
 
 <!-- ds:block id=apptests-newenv-3wr7kq9m -->
-**newEnv** · [`examples/app-tests/main_test.go:32-39`](../../examples/app-tests/main_test.go#L32-L39)
+**newEnv** · [`examples/app-tests/main_test.go:33-40`](../../examples/app-tests/main_test.go#L33-L40)
 
 ```go
 func newEnv(t *testing.T) *authtest.Env {
@@ -42,8 +42,10 @@ func newEnv(t *testing.T) *authtest.Env {
 
 `authtest.New` opens SQLite in memory, wires the plugins over a frozen clock and a memory rate store, migrates, and closes everything when the test ends; a failure in any of that fails the test at once. The `Env` has `Auth`, `DB`, `Clock`, `Mail`, `SMS` and `BaseURL` ([`https://app.example.test`](ds:block?id=authtest-baseurl-7kq3wm2d)).
 
+`authtest.New` opens that SQLite through an `auth.PoolGuard` by default and fails the test for every statement that took a second connection from the pool while the library's transaction for the same request held one: a hook of the app's (an operation hook, an OAuth profile check, an access rule) that reads through an `*sql.DB` of its own instead of `auth.Conn(ctx)`. A pool with connections to spare hides that fault until production traffic deadlocks it ([Transactions › Step 6](../concepts/transactions.md#step-6--hooks-run-inside-the-transaction)); [the recipe's test](ds:block?id=apptests-poolguard-7qw3nd5k&assert=true) shows such a hook caught and the same read through `e.Auth.Conn(ctx)` passing. `Env.PoolGuard` is the guard: a test that provokes one violation to assert it calls `e.PoolGuard.Reset()` before it ends, and a test that must take a second connection on purpose passes [`authtest.WithoutPoolGuard()`](ds:block?id=authtest-withoutpoolguard-9zm79ah4).
+
 <!-- ds:block id=authtest-new-4bm7xq9s -->
-**New** · [`authtest/authtest.go:159-195`](../../authtest/authtest.go#L159-L195)
+**New** · [`authtest/authtest.go:183-219`](../../authtest/authtest.go#L183-L219)
 
 ```go
 func New(t testing.TB, opts ...Option) *Env {
@@ -63,7 +65,7 @@ func New(t testing.TB, opts ...Option) *Env {
 	if s.db != nil {
 		e.DB, e.Dialect = s.db, s.dialect
 	} else {
-		e.DB, e.Dialect = openSQLite(t, s.driver, s.dsn, s.faults)
+		e.DB, e.Dialect, e.PoolGuard = openSQLite(t, s.driver, s.dsn, s.faults, !s.noGuard)
 	}
 	all := append([]auth.Option{
 		auth.WithDB(e.DB, e.Dialect), auth.WithBaseURL(e.BaseURL), auth.WithClock(e.Clock.Now),
@@ -84,7 +86,7 @@ func New(t testing.TB, opts ...Option) *Env {
 	return e
 }
 ```
-<!-- /ds:block hash=7b9c65 -->
+<!-- /ds:block hash=a4a1da -->
 
 Check: `go test ./...` passes with nothing installed and leaves no file behind. Two tests in one process are two databases.
 
@@ -93,7 +95,7 @@ Check: `go test ./...` passes with nothing installed and leaves no file behind. 
 `e.Browser(handler)` serves your handler on a TLS test server with a cookie jar, sends the app's `Origin` on every `POST`, and does not follow redirects. A body with a password is a plain map: `password.Secret` encodes as `"[redacted]"` on purpose. Request types that carry a link or poll token (`auth.WireToken`) can be posted as they are.
 
 <!-- ds:block id=apptests-flow-6px2vn4t -->
-**TestSignUpVerifyAndProtectedPage** · [`examples/app-tests/main_test.go:46-72`](../../examples/app-tests/main_test.go#L46-L72)
+**TestSignUpVerifyAndProtectedPage** · [`examples/app-tests/main_test.go:47-73`](../../examples/app-tests/main_test.go#L47-L73)
 
 ```go
 func TestSignUpVerifyAndProtectedPage(t *testing.T) {
@@ -177,7 +179,7 @@ Check: `e.Mail.Reset()` then one action, then `len(e.Mail.Sent()) == 1`.
 A test about a settings page should not start with a sign-up. `e.CreateUser` makes a user with verified identities through the real core API, `e.SignIn` makes a session, and the `Browser` takes it with `SetSession`. The clock expires things without sleeping:
 
 <!-- ds:block id=apptests-fixtures-9hn4tw2k -->
-**TestFixturesAndFreshSession** · [`examples/app-tests/main_test.go:80-100`](../../examples/app-tests/main_test.go#L80-L100)
+**TestFixturesAndFreshSession** · [`examples/app-tests/main_test.go:81-101`](../../examples/app-tests/main_test.go#L81-L101)
 
 ```go
 func TestFixturesAndFreshSession(t *testing.T) {
@@ -225,7 +227,7 @@ Check: after `e.Clock.Advance(auth.DefaultFreshWindow + time.Minute)` a fresh-si
 A service, a job or a GraphQL resolver calls the library from Go with a request context. `s.Context(ctx)` is that context for the session, `s.BearerContext` the same as an app without cookies, and `e.Anonymous(ctx)` a signed-out browser; `auth.RequestEffects(ctx)` lists what the call asked the transport to do.
 
 <!-- ds:block id=apptests-context-2zk7mp5q -->
-**TestGoAPIWithASessionContext** · [`examples/app-tests/main_test.go:107-128`](../../examples/app-tests/main_test.go#L107-L128)
+**TestGoAPIWithASessionContext** · [`examples/app-tests/main_test.go:108-129`](../../examples/app-tests/main_test.go#L108-L129)
 
 ```go
 func TestGoAPIWithASessionContext(t *testing.T) {
@@ -257,13 +259,14 @@ Check: after `e.Auth.SignOut(ctx)` the effects hold an `auth.EffectClearSession`
 
 ## Another database
 
-`authtest.WithDB(db, dialect)` runs the same tests on a Postgres or MySQL your suite reset itself, so the engine rules (collation, timestamps) are covered too; `authtest.WithSQLite(driver, dsn)` uses another SQLite driver or a file.
+`authtest.WithDB(db, dialect)` runs the same tests on a Postgres or MySQL your suite reset itself, so the engine rules (collation, timestamps) are covered too; `authtest.WithSQLite(driver, dsn)` uses another SQLite driver or a file. The harness guards only the SQLite it opens; open a `WithDB` pool through `auth.NewPoolGuard` or `auth.OpenGuardedDB` yourself ([Transactions › Step 6](../concepts/transactions.md#step-6--hooks-run-inside-the-transaction)).
 
 ## What can go wrong
 
 - `authtest.New: open sqlite: sql: unknown driver "sqlite"` — the test file does not import the driver. Add `_ "modernc.org/sqlite"`.
 - `WithPlugins is required` — the harness has no sign-in method of its own; pass the app's plugin list.
 - A test passes alone and fails with the suite — two tests share a user name through a package-level `Env`. Build the `Env` inside each test.
+- `authtest: auth: a second pool connection was taken while this request's transaction holds one; …` at the end of a test, with a stack — a function the library calls inside its transaction used an `*sql.DB` of the app's own; the stack names it. Read through `auth.Conn(ctx)`.
 - Password tests are slow — pass `password.Argon2(password.Argon2Params{Memory: 64, Time: 1, Threads: 1})` in the test's plugin list; the test checks behaviour, not cost.
 
 ## Next

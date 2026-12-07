@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/organization"
 	"github.com/ubgo/sqlb"
@@ -95,8 +96,7 @@ func TestDomains_RequestDecidedConcurrently(t *testing.T) {
 	}
 	race := &decideRace{base: authtest.DSNConnector(probe.Driver(), decideRaceDSN)}
 	_ = probe.Close() // only its driver was needed
-	db := sql.OpenDB(race)
-	t.Cleanup(func() { _ = db.Close() })
+	db := guardedDB(t, race)
 
 	w := newWorldWith(t, nil, []authtest.Option{authtest.WithDB(db, sqlb.SQLiteDialect{})}, nil)
 	d := w.addDomain(t, "acme.com", organization.EnrollSuggestion, "")
@@ -125,11 +125,13 @@ func TestDomains_RequestDecidedConcurrently(t *testing.T) {
 // then a deploy that makes admin the creator role. An owner, who no longer
 // holds the creator role, cannot approve someone into it.
 func TestDomains_ApprovalAfterCreatorRoleChanged(t *testing.T) {
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
+	dsn := sqliteDSN(filepath.Join(t.TempDir(), dbFile))
+	probe, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := guardedDB(t, authtest.DSNConnector(probe.Driver(), dsn))
+	_ = probe.Close() // only its driver was needed
 	shared := []authtest.Option{authtest.WithDB(db, sqlb.SQLiteDialect{})}
 
 	before := newWorldWith(t, nil, shared, nil)
@@ -150,4 +152,21 @@ func TestDomains_ApprovalAfterCreatorRoleChanged(t *testing.T) {
 	if _, err := after.org.RoleOf(context.Background(), before.acme.ID, dave.Session.UserID); !errors.Is(err, organization.ErrNotMember) {
 		t.Fatalf("dave joined anyway: %v", err)
 	}
+}
+
+// guardedDB opens a pool of the test's own on c through an auth.PoolGuard
+// and fails the test for every statement that took a second connection
+// while the library's transaction held one, as authtest.New does for the
+// pools it opens itself.
+func guardedDB(t *testing.T, c driver.Connector) *sql.DB {
+	t.Helper()
+	g := auth.NewPoolGuard(c)
+	db := sql.OpenDB(g)
+	t.Cleanup(func() {
+		for _, v := range g.Violations() {
+			t.Errorf("%v\n%s", v, v.Stack)
+		}
+		_ = db.Close()
+	})
+	return db
 }

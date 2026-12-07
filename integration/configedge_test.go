@@ -291,11 +291,7 @@ type edgeEnv struct {
 
 func newEdgeEnv(t *testing.T) *edgeEnv {
 	t.Helper()
-	db, err := sql.Open("sqlite", fmt.Sprintf("file:edge-%d?mode=memory&cache=shared&_pragma=busy_timeout(5000)", edgeDBCount.Add(1)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := openGuarded(t, "sqlite", fmt.Sprintf("file:edge-%d?mode=memory&cache=shared&_pragma=busy_timeout(5000)", edgeDBCount.Add(1)))
 	key := make([]byte, auth.MinSecretSize)
 	_, _ = rand.Read(key)
 	_, sig, err := ed25519.GenerateKey(rand.Reader)
@@ -463,15 +459,16 @@ func edgeProvider(ee *edgeEnv, opts ...oauthprovider.Option) []auth.Plugin {
 // edgeOwnPath are the option types that do not configure auth.New, and how
 // each is checked instead.
 var edgeOwnPath = map[string]string{
-	"authhttp.Option":    "applied to authhttp.Handler, which then serves a sign-up and a session read",
-	"authui.Option":      "applied to authui.Handler, which then serves the sign-in page",
-	"social.Option":      "applied to social.New over an OAuth-only provider, which must refuse naming the option or serve its sign-in page",
-	"authgate.Option":    "applied to authgate.New with a minimal gate, which must refuse naming the option or serve its sign-in route",
-	"agentclient.Option": "applied to agentclient.New, which must not panic; the client has no server side to serve",
-	"authtest.Option":    "skipped: the test harness fails its test on a bad option (authtest/options_nil_test.go pins nil)",
-	"oauthtest.Option":   "skipped: a fake provider for tests; oauthtest/options_nil_test.go pins nil",
-	"oauthdev.Option":    "applied to oauthdev.New after Development(true), which must refuse naming the option or serve its consent page",
-	"auth.KindOption":    "takes no parameters, so it has no edge value",
+	"authhttp.Option":      "applied to authhttp.Handler, which then serves a sign-up and a session read",
+	"authui.Option":        "applied to authui.Handler, which then serves the sign-in page",
+	"social.Option":        "applied to social.New over an OAuth-only provider, which must refuse naming the option or serve its sign-in page",
+	"authgate.Option":      "applied to authgate.New with a minimal gate, which must refuse naming the option or serve its sign-in route",
+	"agentclient.Option":   "applied to agentclient.New, which must not panic; the client has no server side to serve",
+	"authtest.Option":      "skipped: the test harness fails its test on a bad option (authtest/options_nil_test.go pins nil)",
+	"oauthtest.Option":     "skipped: a fake provider for tests; oauthtest/options_nil_test.go pins nil",
+	"oauthdev.Option":      "applied to oauthdev.New after Development(true), which must refuse naming the option or serve its consent page",
+	"auth.KindOption":      "takes no parameters, so it has no edge value",
+	"auth.PoolGuardOption": "applied to auth.OpenGuardedDB over SQLite, which must refuse naming the option or open a pool that answers a statement",
 }
 
 // run applies one option value and returns the case's verdict, "" when
@@ -487,6 +484,19 @@ func (ee *edgeEnv) run(name, result string, opt reflect.Value) (verdict string) 
 	}()
 	named := func(err error) bool { return edgeNames(name, err.Error()) }
 	switch result {
+	case "auth.PoolGuardOption":
+		db, _, err := auth.OpenGuardedDB("sqlite", fmt.Sprintf("file:edge-%d?mode=memory&cache=shared", edgeDBCount.Add(1)), opt.Interface().(auth.PoolGuardOption))
+		if err != nil {
+			if named(err) {
+				return ""
+			}
+			return "refused without naming the option: " + err.Error()
+		}
+		defer db.Close()
+		if _, err := db.ExecContext(context.Background(), "SELECT 1"); err != nil {
+			return "the guarded pool failed a statement: " + err.Error()
+		}
+		return ""
 	case "authhttp.Option", "authui.Option":
 		a, err := ee.newAuth(edgeBase(ee), nil)
 		if err != nil {

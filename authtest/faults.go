@@ -6,6 +6,8 @@ import (
 	"database/sql/driver"
 	"errors"
 	"sync"
+
+	"github.com/ubgo/auth"
 )
 
 // ErrFault is the error an injected database failure returns. A test
@@ -197,15 +199,24 @@ func (t *faultTx) Commit() error {
 //ds:def id=authtest-withfaults-5rm9xc2p owner=@khanakia stability=stable
 func WithFaults(f *Faults) Option { return func(s *settings) { s.faults = f } }
 
-// faultDB opens driverName's driver through f, on dsn.
-func faultDB(driverName, dsn string, f *Faults) (*sql.DB, error) {
+// wrappedDB opens driverName's driver on dsn through f when it is not nil,
+// and through a PoolGuard (returned) when guard is set.
+func wrappedDB(driverName, dsn string, f *Faults, guard bool) (*sql.DB, *auth.PoolGuard, error) {
 	probe, err := sql.Open(driverName, dsn)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	d := probe.Driver()
 	_ = probe.Close() // sql.Open connects lazily; the probe held nothing
-	return sql.OpenDB(f.Connector(DSNConnector(d, dsn))), nil
+	c := DSNConnector(d, dsn)
+	if f != nil {
+		c = f.Connector(c)
+	}
+	if !guard {
+		return sql.OpenDB(c), nil, nil
+	}
+	g := auth.NewPoolGuard(c)
+	return sql.OpenDB(g), g, nil
 }
 
 // SweepT is what SweepFaults needs of a test: *testing.T satisfies it, and

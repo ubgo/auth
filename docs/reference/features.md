@@ -607,6 +607,7 @@ What the operator runs, and how the app is tested.
 | Import organizations and roles | `plugin/organization`, `plugin/admin` | [auth0 › Step 5](../migrating/auth0.md#step-5--organizations-and-roles) | [import-orgs](../../examples/import-orgs/) |
 | Import SAML SSO providers | `plugin/sso` | [supabase › Step 5](../migrating/supabase.md#step-5--sso-providers) | [import-sso](../../examples/import-sso/) |
 | Test harness: SQLite in memory, recorded mail, movable clock | `authtest` | [testing › Step 1](../start/testing.md#step-1--build-the-app-on-the-harness) | [app-tests](../../examples/app-tests/) |
+| Fail a test when a hook takes a second pool connection inside the library's transaction (`PoolGuard`) | `auth`, `authtest` | [transactions › Step 6](../concepts/transactions.md#step-6--hooks-run-inside-the-transaction) | [app-tests](../../examples/app-tests/) |
 | Verification store conformance suite | `verificationtest` | [configuration › Keep verification tokens elsewhere: WithVerificationStore](../concepts/configuration.md#keep-verification-tokens-elsewhere-withverificationstore) | [delivery-outbox](../../examples/delivery-outbox/) |
 
 ## Extending

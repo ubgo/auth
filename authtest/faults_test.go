@@ -158,7 +158,7 @@ func TestFaults_ConnectionsWithoutContextInterfaces(t *testing.T) {
 	if err := broken.PingContext(ctx); err == nil || !strings.Contains(err.Error(), "no database") {
 		t.Fatalf("open failure: %v", err)
 	}
-	if _, err := faultDB("authtest-no-such-driver", "", NewFaults()); err == nil {
+	if _, _, err := wrappedDB("authtest-no-such-driver", "", NewFaults(), false); err == nil {
 		t.Fatal("an unregistered driver opened")
 	}
 }

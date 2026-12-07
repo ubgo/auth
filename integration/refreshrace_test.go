@@ -140,12 +140,7 @@ func eachRaceEngine(t *testing.T, fn func(t *testing.T, e *env)) {
 // openSQLiteDSN is openSQLite with the given URI query.
 func openSQLiteDSN(t *testing.T, query string) (*sql.DB, sqlb.Dialect) {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), "auth.db"), query))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
-	return db, sqlb.SQLiteDialect{}
+	return openGuarded(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), "auth.db"), query)), sqlb.SQLiteDialect{}
 }
 
 // raceRefresh issues a pair, then runs the two refreshes of it on the forced

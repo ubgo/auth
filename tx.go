@@ -45,12 +45,15 @@ func (a *Auth) Tx(ctx context.Context, fn func(ctx context.Context, tx *sql.Tx) 
 	if a.db == nil {
 		return ErrNoDatabase
 	}
-	tx, err := a.db.BeginTx(ctx, nil)
+	// The transaction begins with the context that will carry it, so a
+	// PoolGuard wrapping the pool learns which connection holds it.
+	st := &txState{}
+	txCtx := context.WithValue(ctx, txKey{}, st)
+	tx, err := a.db.BeginTx(txCtx, nil)
 	if err != nil {
 		return fmt.Errorf("auth: begin transaction: %w", err)
 	}
-	st := &txState{tx: tx}
-	txCtx := context.WithValue(ctx, txKey{}, st)
+	st.tx = tx
 	defer st.runAfterEnd(ctx)
 	if err := fn(txCtx, tx); err != nil {
 		_ = tx.Rollback() // the fn error is the one worth reporting

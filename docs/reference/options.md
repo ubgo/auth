@@ -7,7 +7,7 @@ The rules every row follows:
 - The default is the value the library used before the option existed, so leaving an option out changes nothing.
 - For a limit, 0 or an empty value means off or no limit, except where 0 would remove a security protection: there it is refused when the client or `auth.New` starts, with an error naming the option, so an unset setting read as 0 never starts a server without the protection. [Where 0 is refused](#where-0-is-refused) lists those.
 - An option that existed before keeps the meaning its 0 had (for example a zero `oidcclient.Lifetimes` field is the default); a new "no limit" then has its own name, `NoLimit` in Go and `NO_LIMIT` in TypeScript.
-- What is deliberately fixed is listed with its reason: [clients](#fixed-in-the-clients), [provider](#fixed-in-the-provider), [return URLs](#core-return-urls).
+- What is deliberately fixed is listed with its reason: [clients](#fixed-in-the-clients), [provider](#fixed-in-the-provider), [return URLs](#core-return-urls), [the pool guard](#core-the-pool-guard).
 - Changes are backward compatible and ship as patch releases.
 
 ## OIDC clients: oidcclient and @ubgo/auth-client/oidc
@@ -228,6 +228,15 @@ Fixed, with the reason: MySQL and SQLite have no transaction-level lock, so ever
 |---|---|
 | A return target is at most `auth.MaxReturnURLLength` (4096) bytes of valid UTF-8 | A real page address with its query fits well inside it; a setting could only widen what a crafted link may carry |
 | No control character, whitespace, invisible format character, backslash or slash look-alike in any target, and, in a path, none after percent-decoding once and twice; a path starts with exactly one `/`, also after its dot segments are resolved | Browsers and routers read each of these as part of another address; `WithoutOriginCheck` keeps this floor too, since it guards the `Location` header rather than choosing a destination |
+
+## Core: the pool guard
+
+`auth.PoolGuard` (the guide is [Transactions › Step 6](../concepts/transactions.md#step-6--hooks-run-inside-the-transaction)) is off unless an app wraps its pool. Its options: `auth.PoolGuardReportOnly()` (default: a caught statement fails with `auth.ErrSecondPoolConn`) and `auth.PoolGuardOnViolation(fn)` (default: no callback; nil is refused, naming the option); the test harness guards the SQLite it opens by default, and `authtest.WithoutPoolGuard()` turns that off for one test (a `WithDB` pool is the test's own and never wrapped).
+
+| Behaviour | Why it has no option |
+|---|---|
+| A guard keeps at most [`auth.MaxPoolViolations`](ds:block?id=core-maxpoolviolations-5ht7wx3n) violations for `Violations()` | A test fails at the first; a report-only guard left on in staging would otherwise grow without bound, and `PoolGuardOnViolation` already sees every one |
+| A violation holds the call and the stack, never the SQL text or its arguments | Logging a violation must not leak what the statement carried |
 
 ## Where 0 is refused
 

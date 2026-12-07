@@ -19,6 +19,7 @@ The tests need no server and no file: each builds its own in-memory database and
 | `TestSignUpVerifyAndProtectedPage` | Sign-up sets the cookie, `/me` answers, the verify link's token comes out of the recorded mail, sign-out clears, a wrong password answers `password.invalid_credentials` | `Env.Browser`, `Response.Expect`/`Decode`/`ErrorCode`, `Mailbox.LastToken`, `Browser.Cookie` |
 | `TestFixturesAndFreshSession` | A user and a session as fixtures, an SMS code read from the recorder, and a fresh-sign-in refusal after the clock moves past the window | `Env.CreateUser`, `Env.SignIn`, `Browser.SetSession`, `SMSBox.LastCode`, `Clock.Advance` |
 | `TestGoAPIWithASessionContext` | The Go API called as the signed-in user, and the effects it recorded | `Session.Context`, `auth.RequestEffects` |
+| `TestPoolGuardCatchesAHookOnTheAppsOwnPool` | A hook that reads the app's own `*sql.DB` inside the library's transaction fails at once with `auth.ErrSecondPoolConn`, on a pool with connections to spare; the same read through `e.Auth.Conn(ctx)` passes. The harness guards its pool by default and fails any test that leaves a violation; this one provokes it on purpose and clears it | `Env.PoolGuard` (`Violations`, `Reset`) |
 
 ## How the app is shaped for it
 

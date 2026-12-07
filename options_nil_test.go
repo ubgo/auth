@@ -1,6 +1,7 @@
 package auth_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -160,5 +161,19 @@ func TestOptionErrors_RefuseNil(t *testing.T) {
 	o.JoinOptionErr(nil)
 	if !strings.Contains(o.OptionErr().Error(), "x.Each(nil)") {
 		t.Fatalf("OptionErr = %v", o.OptionErr())
+	}
+}
+
+// TestPoolGuard_RefusesNilOnViolation: "auth.PoolGuardOnViolation" given nil
+// is refused, naming the option, by OpenGuardedDB and by the first
+// connection of a pool opened on NewPoolGuard, which has no error path of
+// its own.
+func TestPoolGuard_RefusesNilOnViolation(t *testing.T) {
+	if _, _, err := auth.OpenGuardedDB("any", "", auth.PoolGuardOnViolation(nil)); !errors.Is(err, auth.ErrNilOption) || !strings.Contains(err.Error(), "auth.PoolGuardOnViolation(nil)") {
+		t.Fatalf("OpenGuardedDB = %v, want ErrNilOption naming it", err)
+	}
+	g := auth.NewPoolGuard(nil, auth.PoolGuardOnViolation(nil))
+	if _, err := g.Connect(context.Background()); !errors.Is(err, auth.ErrNilOption) {
+		t.Fatalf("Connect = %v, want ErrNilOption", err)
 	}
 }

@@ -76,6 +76,11 @@ type Env struct {
 	// Faults fails a chosen database call when the Env was built with
 	// WithFaults, and is nil otherwise.
 	Faults *Faults
+	// PoolGuard is the guard on the SQLite pool New opened, and nil when the
+	// Env was built with WithoutPoolGuard or runs on a WithDB pool. A test
+	// that takes a second connection on purpose, to assert the violation,
+	// calls PoolGuard.Reset before it ends.
+	PoolGuard *auth.PoolGuard
 }
 
 // settings is what Options write to before New builds the Env.
@@ -91,6 +96,8 @@ type settings struct {
 	dsn     string
 	baseURL string
 	faults  *Faults
+	// noGuard is set by WithoutPoolGuard; the zero value guards the pool.
+	noGuard bool
 }
 
 // Option configures New.
@@ -149,8 +156,25 @@ func WithSQLite(driver, dsn string) Option {
 // WithBaseURL replaces BaseURL.
 func WithBaseURL(u string) Option { return func(s *settings) { s.baseURL = u } }
 
+// WithoutPoolGuard opens the Env's SQLite without the auth.PoolGuard New
+// puts on it by default, for a test that must take a second connection from
+// the pool inside the library's transaction on purpose. By default the
+// guard fails such a statement with auth.ErrSecondPoolConn and fails the
+// test, when it ends, for every violation it saw: a hook (an OperationHook
+// of a Mutation, oauthprovider.AccessRule, oauth.ValidateProfile, ...) that
+// reads through an *sql.DB of the app's own instead of auth.Conn(ctx), which
+// deadlocks a real pool under load. A test that only asserts one violation
+// keeps the guard and calls Env.PoolGuard.Reset instead. The guard applies
+// to the SQLite New opens (WithSQLite included), never to a WithDB pool,
+// which the test opened itself (wrap it with auth.NewPoolGuard), so this
+// option changes nothing there.
+//
+//ds:def id=authtest-withoutpoolguard-9zm79ah4 owner=@khanakia stability=stable
+func WithoutPoolGuard() Option { return func(s *settings) { s.noGuard = true } }
+
 // New builds the Env: it opens the database (SQLite in memory unless WithDB
-// or WithSQLite), wires the plugins and options over a frozen clock and a
+// or WithSQLite, through an auth.PoolGuard unless WithoutPoolGuard or
+// WithDB), wires the plugins and options over a frozen clock and a
 // memory rate store on that clock, migrates, and registers Close with the
 // test's Cleanup. Any failure fails the test at once; a harness that
 // returned errors would make every test start with four checks.
@@ -173,7 +197,7 @@ func New(t testing.TB, opts ...Option) *Env {
 	if s.db != nil {
 		e.DB, e.Dialect = s.db, s.dialect
 	} else {
-		e.DB, e.Dialect = openSQLite(t, s.driver, s.dsn, s.faults)
+		e.DB, e.Dialect, e.PoolGuard = openSQLite(t, s.driver, s.dsn, s.faults, !s.noGuard)
 	}
 	all := append([]auth.Option{
 		auth.WithDB(e.DB, e.Dialect), auth.WithBaseURL(e.BaseURL), auth.WithClock(e.Clock.Now),
@@ -195,16 +219,17 @@ func New(t testing.TB, opts ...Option) *Env {
 }
 
 // openSQLite opens the in-memory database, or dsn when given, through f
-// when it is not nil.
-func openSQLite(t testing.TB, driver, dsn string, f *Faults) (*sql.DB, sqlb.Dialect) {
+// when it is not nil, and through a PoolGuard when guard is set.
+func openSQLite(t testing.TB, driver, dsn string, f *Faults, guard bool) (*sql.DB, sqlb.Dialect, *auth.PoolGuard) {
 	t.Helper()
 	if dsn == "" {
 		dsn = fmt.Sprintf(sqliteDSN, envCount.Add(1))
 	}
 	var db *sql.DB
+	var g *auth.PoolGuard
 	var err error
-	if f != nil {
-		db, err = faultDB(driver, dsn, f)
+	if f != nil || guard {
+		db, g, err = wrappedDB(driver, dsn, f, guard)
 	} else {
 		db, err = sql.Open(driver, dsn)
 	}
@@ -215,8 +240,15 @@ func openSQLite(t testing.TB, driver, dsn string, f *Faults) (*sql.DB, sqlb.Dial
 	// open; never let the pool close them all between two requests.
 	db.SetConnMaxIdleTime(0)
 	db.SetConnMaxLifetime(0)
-	t.Cleanup(func() { _ = db.Close() })
-	return db, sqlb.SQLiteDialect{}
+	t.Cleanup(func() {
+		if g != nil {
+			for _, v := range g.Violations() {
+				t.Errorf("authtest: %v\n%s", v, v.Stack)
+			}
+		}
+		_ = db.Close()
+	})
+	return db, sqlb.SQLiteDialect{}, g
 }
 
 // Identity is one identifier a test user is created with: a verified,

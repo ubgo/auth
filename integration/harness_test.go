@@ -11,6 +11,7 @@ package integration
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"fmt"
 	"net/url"
 	"os"
@@ -60,7 +61,9 @@ var fastArgon2 = password.Argon2Params{Memory: 64, Time: 1, Threads: 1}
 
 type engine struct {
 	name string
-	open func(t testing.TB) (*sql.DB, sqlb.Dialect)
+	// open opens an empty database on the engine through an
+	// auth.PoolGuard built with opts (guardPool).
+	open func(t testing.TB, opts ...auth.PoolGuardOption) (*sql.DB, sqlb.Dialect)
 }
 
 var skipOnce sync.Map
@@ -70,12 +73,16 @@ func engines(t testing.TB) []engine {
 	t.Helper()
 	out := []engine{{name: auth.EngineSQLite, open: openSQLite}}
 	if dsn := os.Getenv(EnvPostgresDSN); dsn != "" {
-		out = append(out, engine{name: auth.EnginePostgres, open: func(t testing.TB) (*sql.DB, sqlb.Dialect) { return openPostgres(t, dsn) }})
+		out = append(out, engine{name: auth.EnginePostgres, open: func(t testing.TB, opts ...auth.PoolGuardOption) (*sql.DB, sqlb.Dialect) {
+			return openPostgres(t, dsn, opts...)
+		}})
 	} else if _, seen := skipOnce.LoadOrStore(EnvPostgresDSN, true); !seen {
 		fmt.Fprintf(os.Stderr, "SKIP postgres: set %s (task test:engines does)\n", EnvPostgresDSN)
 	}
 	if dsn := os.Getenv(EnvMySQLDSN); dsn != "" {
-		out = append(out, engine{name: auth.EngineMySQL, open: func(t testing.TB) (*sql.DB, sqlb.Dialect) { return openMySQL(t, dsn) }})
+		out = append(out, engine{name: auth.EngineMySQL, open: func(t testing.TB, opts ...auth.PoolGuardOption) (*sql.DB, sqlb.Dialect) {
+			return openMySQL(t, dsn, opts...)
+		}})
 	} else if _, seen := skipOnce.LoadOrStore(EnvMySQLDSN, true); !seen {
 		fmt.Fprintf(os.Stderr, "SKIP mysql: set %s (task test:engines does)\n", EnvMySQLDSN)
 	}
@@ -84,9 +91,15 @@ func engines(t testing.TB) []engine {
 
 // eachEngine runs fn once per engine, each on an empty database.
 func eachEngine(t *testing.T, fn func(t *testing.T, e *env)) {
+	eachEngineGuarded(t, nil, fn)
+}
+
+// eachEngineGuarded is eachEngine with the pool's auth.PoolGuard built with
+// opts, for a test that must run past a violation (knownPoolViolation).
+func eachEngineGuarded(t *testing.T, opts []auth.PoolGuardOption, fn func(t *testing.T, e *env)) {
 	for _, eng := range engines(t) {
 		t.Run(eng.name, func(t *testing.T) {
-			db, d := eng.open(t)
+			db, d := eng.open(t, opts...)
 			fn(t, newEnv(t, eng.name, db, d))
 		})
 	}
@@ -111,16 +124,82 @@ func sqliteDSN(path, query string) string {
 // openSQLite uses a file, not :memory:, so the pool can hold several
 // connections the way a real deployment does, with the pragmas sqlb's SQLite
 // driver sets: WAL and a busy timeout.
-func openSQLite(t testing.TB) (*sql.DB, sqlb.Dialect) {
+func openSQLite(t testing.TB, opts ...auth.PoolGuardOption) (*sql.DB, sqlb.Dialect) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "auth.db")
-	dsn := sqliteDSN(path, sqlitePragmas)
-	db, err := sql.Open("sqlite", dsn)
+	return openGuarded(t, "sqlite", sqliteDSN(path, sqlitePragmas), opts...), sqlb.SQLiteDialect{}
+}
+
+// guards maps every pool the harness opened to its auth.PoolGuard, so a test
+// that provokes a violation on purpose finds the guard of its env's pool
+// (poolGuard) and resets it after checking.
+var guards sync.Map
+
+// poolGuard is the guard of a pool the harness opened.
+func poolGuard(t testing.TB, db *sql.DB) *auth.PoolGuard {
+	t.Helper()
+	g, ok := guards.Load(db)
+	if !ok {
+		t.Fatal("poolGuard: this pool was not opened by the harness")
+	}
+	return g.(*auth.PoolGuard)
+}
+
+// guardPool opens the pool on base through an auth.PoolGuard: every test on
+// a harness pool fails when code takes a second connection from the pool
+// while the library's transaction for the same request holds one (the
+// deadlock of docs/concepts/transactions.md Step 6), not only the tests
+// written for it.
+func guardPool(t testing.TB, base driver.Connector, opts ...auth.PoolGuardOption) *sql.DB {
+	t.Helper()
+	g := auth.NewPoolGuard(base, opts...)
+	db := sql.OpenDB(g)
+	trackGuard(t, db, g)
+	return db
+}
+
+// openGuarded is sql.Open(driverName, dsn) through an auth.PoolGuard; see
+// guardPool.
+func openGuarded(t testing.TB, driverName, dsn string, opts ...auth.PoolGuardOption) *sql.DB {
+	t.Helper()
+	db, g, err := auth.OpenGuardedDB(driverName, dsn, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.Close() })
-	return db, sqlb.SQLiteDialect{}
+	trackGuard(t, db, g)
+	return db
+}
+
+// knownPoolViolation marks a test that takes a second pool connection
+// inside a transaction through a fault fixed elsewhere (why names the fix).
+// Its pool's guard must be report-only (eachEngineGuarded). At the end of
+// the test the violations must still be there, and are then cleared so the
+// harness does not fail the test for them; once the fix lands they are
+// gone and the test fails, asking for this line to be removed, so the
+// exemption cannot outlive the fault.
+func knownPoolViolation(t testing.TB, db *sql.DB, why string) {
+	t.Helper()
+	g := poolGuard(t, db)
+	t.Cleanup(func() {
+		if len(g.Violations()) == 0 {
+			t.Errorf("knownPoolViolation (%s): the guard caught nothing; the fault is fixed, remove this line", why)
+		}
+		g.Reset()
+	})
+}
+
+// trackGuard registers g as db's guard, closes db at the end of the test and
+// fails the test for every violation g caught.
+func trackGuard(t testing.TB, db *sql.DB, g *auth.PoolGuard) {
+	t.Helper()
+	guards.Store(db, g)
+	t.Cleanup(func() {
+		for _, v := range g.Violations() {
+			t.Errorf("%v\n%s", v, v.Stack)
+		}
+		guards.Delete(db)
+		db.Close()
+	})
 }
 
 // testTablePrefixes name the tables a test may create: the library's own
@@ -184,13 +263,9 @@ const (
 	mysqlTablesQuery    = "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()"
 )
 
-func openPostgres(t testing.TB, dsn string) (*sql.DB, sqlb.Dialect) {
+func openPostgres(t testing.TB, dsn string, opts ...auth.PoolGuardOption) (*sql.DB, sqlb.Dialect) {
 	t.Helper()
-	db, err := sql.Open("pgx", dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := openGuarded(t, "pgx", dsn, opts...)
 	for _, tb := range tablesToReset(t, context.Background(), db, postgresTablesQuery) {
 		if _, err := db.Exec("DROP TABLE IF EXISTS " + tb + " CASCADE"); err != nil {
 			t.Fatalf("reset postgres: %v", err)
@@ -202,7 +277,7 @@ func openPostgres(t testing.TB, dsn string) (*sql.DB, sqlb.Dialect) {
 // openMySQL applies the settings sqlb's MySQL driver forces: parseTime, UTC,
 // and clientFoundRows, so RowsAffected counts matched rows as on the other two
 // engines.
-func openMySQL(t testing.TB, dsn string) (*sql.DB, sqlb.Dialect) {
+func openMySQL(t testing.TB, dsn string, opts ...auth.PoolGuardOption) (*sql.DB, sqlb.Dialect) {
 	t.Helper()
 	cfg, err := mysql.ParseDSN(dsn)
 	if err != nil {
@@ -213,8 +288,7 @@ func openMySQL(t testing.TB, dsn string) (*sql.DB, sqlb.Dialect) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	db := sql.OpenDB(conn)
-	t.Cleanup(func() { db.Close() })
+	db := guardPool(t, conn, opts...)
 	c, err := db.Conn(context.Background())
 	if err != nil {
 		t.Fatalf("mysql: %v", err)

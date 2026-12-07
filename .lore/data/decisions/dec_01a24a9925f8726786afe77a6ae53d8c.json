@@ -1,5 +1,5 @@
 {
-  "_hlc": "2026-12-06T09:04:40.602Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_hlc": "2026-12-07T00:15:41.972Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
   "_o": {
     "cmd": "decision add",
     "git": {
@@ -22,9 +22,10 @@
   "id": "dec_01a24a9925f8726786afe77a6ae53d8c",
   "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
   "source_kind": "manual",
-  "status": "accepted",
+  "status": "superseded",
+  "superseded_by_id": "dec_01a24ddb35d479699ec700634d63b7fd",
   "title": "No debug switch for hooks that use the app's own *sql.DB inside a transaction; documented and tested instead",
   "trust_score": 0.5,
-  "updated_at": "2026-12-06T09:04:40.602000000Z",
+  "updated_at": "2026-12-07T00:15:41.972000000Z",
   "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
 }
