@@ -188,6 +188,9 @@ func (p *Plugin) doIDToken(ctx context.Context, c *auth.Call, prov IDTokenVerifi
 	if err != nil {
 		return CallbackResult{}, err
 	}
+	if err := p.recordSessionAccount(ctx, sess, prov.Name(), profile.Subject); err != nil {
+		return CallbackResult{}, err
+	}
 	c.Effects.IssueSessionOf(sess, tok)
 	out.Token, out.SecondFactorRequired = tok, sess.SecondFactorPending
 	return out, nil
@@ -271,8 +274,9 @@ func (p *Plugin) doLogoutAny(ctx context.Context, c *auth.Call, in LogoutRequest
 
 // doLogout ends the session here, through the core's own sign-out, then
 // sends the browser to the provider's end-session endpoint with the stored
-// ID token as id_token_hint (when StoreTokens kept one), the client id and
-// the post-logout redirect URI. The local sign-out happens first and
+// ID token as id_token_hint (when StoreTokens kept one: of the account this
+// session signed in with, logoutTokens), the client id and the post-logout
+// redirect URI. The local sign-out happens first and
 // unconditionally: a provider that is down must not keep this app's session
 // alive.
 func (p *Plugin) doLogout(ctx context.Context, c *auth.Call, prov Logouter, in LogoutRequest) (LogoutResult, error) {
@@ -294,7 +298,7 @@ func (p *Plugin) doLogout(ctx context.Context, c *auth.Call, prov Logouter, in L
 		return LogoutResult{}, ErrLogoutUnsupported
 	}
 	q := url.Values{}
-	_, ts, err := p.loadTokens(ctx, c.User.ID, prov.Name())
+	ts, err := p.logoutTokens(ctx, c, prov.Name())
 	switch {
 	case err == nil && ts.IDToken != "":
 		q.Set(paramIDTokenHint, ts.IDToken.Reveal())

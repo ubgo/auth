@@ -223,6 +223,8 @@ The plugin owns `auth_account` ([`TableNameAccount`](ds:block?id=tablenameaccoun
 
 Constraints: `UNIQUE (provider, subject)`, one provider account belongs to one user. Index `auth_account_user_idx` on `user_id`. Typed columns for queries are exported as `AccountID`, `AccountUserID`, and so on. These columns are not in the core's stable-column contract (`stability_test.go` covers `auth_user`, `auth_identity` and `auth_session` only), so treat them as readable but not frozen across minor versions.
 
+Under `StoreTokens`, a sign-in through the plugin also records which account the new session signed in with, for logout's `id_token_hint`: a row in the core's verification store of purpose [`oauth.session_account`](ds:block?id=oauth-purposesessionaccount-7kw3nq9d), keyed by the session id, holding the provider and the account id, no table of its own. The plugin implements `auth.SessionLifecycle` for it: the record moves to the full session at a second-factor promotion or a completed session task, goes at sign-out or revoke, and otherwise expires with the session's hard stop.
+
 ## Errors
 
 | Variable | Code | HTTP | When |
@@ -303,6 +305,7 @@ Unlinking the last way into an account answers the core's `auth.last_sign_in_met
 | Apple's client secret verifies under the `.p8` key and is renewed before it expires | `TestApple_KeyAndClientSecret` |
 | The id-token route creates, signs in or links under the callback's rules, refuses a wrong token or nonce, and is rate-limited per IP | `TestTokensOAuth_IDTokenSignIn`, `TestTokensOAuth_IDTokenRespectsSignUpAndEmailSwitches`, `TestTokensOAuth_IDTokenRateLimit` |
 | Logout ends the session here before sending the browser to the provider, and a provider that cannot be reached does not keep the session alive | `TestTokensOAuth_Logout` |
+| Logout's `id_token_hint` is the ID token of the account the session signed in with (callback, id-token route, provider-initiated, kept through a second factor), not the first linked account's; a session with no record for the provider gets the first linked account's, one whose account was unlinked gets none | `integration/TestOAuthLogout_HintIsTheSessionsOwnAccount`, `TestOAuthLogout_HintRecordFaults` |
 | A logout's `returnTo` is sent only when trusted, a path becomes absolute against the base URL (refused when there is none), and an untrusted one leaves the session alive | `TestTokensOAuth_LogoutReturnTo`, `TestLogoutReturn_PathNeedsBaseURL` |
 | Every built-in provider shape passes the conformance kit: Google, GitHub, `*OAuth2` with userinfo, with an ID-token profile, as a public client and with a `GetToken` hook, `oauth.OIDC` (also on its `Fallback`) and the Okta, Keycloak, GitLab and Zitadel presets, Discord and Zoom | `TestConformance_*` in [oauthtest](oauthtest/) |
 | A `ValidateProfile` refusal writes nothing, and a failing `OnResolved` rolls the new user back; both hooks run on the id-token route too | `TestTokensOAuth_ProfileHooks` |

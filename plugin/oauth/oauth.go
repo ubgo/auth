@@ -2021,6 +2021,9 @@ func (p *Plugin) doCallback(ctx context.Context, c *auth.Call, prov Provider, in
 	if err != nil {
 		return CallbackResult{}, err
 	}
+	if err := p.recordSessionAccount(ctx, sess, prov.Name(), profile.Subject); err != nil {
+		return CallbackResult{}, err
+	}
 	c.Effects.IssueSessionOf(sess, tok)
 	c.Effects.Redirect(landing)
 	out.Token, out.RedirectTo, out.SecondFactorRequired = tok, landing, sess.SecondFactorPending
