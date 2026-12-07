@@ -1,4 +1,4 @@
-# docsync refs format=2 extract=6 repo=auth commit=24605f5 scanned_at=2026-12-07T08:55:33Z
+# docsync refs format=2 extract=6 repo=auth commit=543b44b scanned_at=2026-12-07T08:55:46Z
 id	repo	doc	line	verb	carrier	acked_hash	seen_hash	sentence_hash	env	args
 defaultsessioncachettl-8knzqpgz	auth	README.md	181	block	link		cce38a4c4ea1c121549f0c91e33aba9d27a751ef86c84fde51749414341e364d	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=defaultsessioncachettl-8knzqpgz
 maxsessioncachettl-2sh2x4n6	auth	README.md	181	block	link		dacb38de707bb81a9c0beb0a097ee7ce0bb5267d7ac576965643fe0b207a19a4	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=maxsessioncachettl-2sh2x4n6
@@ -693,7 +693,7 @@ authhttp-warncookiesweakened-3nq8wk5x	auth	docs/concepts/security.md	222	block	l
 core-hashtoken-4dghp6j6	auth	docs/concepts/security.md	230	block	block		6b89275fd1f9888cd793e32d22f5d2fca14bede1728e5771e55dbfdf9759677e			id=core-hashtoken-4dghp6j6
 testguard-passwordsigninalwayshashesonce-6msnvqty	auth	docs/concepts/security.md	241	block	link		c850882cc08e3adc6e9127a59b23923d864a5a25f6ce6a1a6bdf8198bbf14428	aace6a9ea6fa04d7738a521ba84117eb45870c57b70d4fff2814316aa516c0d8		assert=true id=testguard-passwordsigninalwayshashesonce-6msnvqty
 testpassword-unknownaccountcostsahash-qbmfb3b2	auth	docs/concepts/security.md	241	block	link		5d05af5e72cb83c61e689fb4d29e726754c5c73db9320fb3d03e3b8bff75c323	aace6a9ea6fa04d7738a521ba84117eb45870c57b70d4fff2814316aa516c0d8		assert=true id=testpassword-unknownaccountcostsahash-qbmfb3b2
-defaultcodemaxattempts-qcfgc2jc	auth	docs/concepts/security.md	247	block	link		ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d	a672ff63bafc2fcd1774d4b432907eb75f4f4619e41f298e74e1f5df30214538		id=defaultcodemaxattempts-qcfgc2jc
+defaultcodemaxattempts-qcfgc2jc	auth	docs/concepts/security.md	247	block	link		ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d	f8ff2b6732c464e80d03de66b4b453eb22c51bceef462a5c1c1baddfa9a9d2f1		id=defaultcodemaxattempts-qcfgc2jc
 core-seal-6juxhbp8	auth	docs/concepts/security.md	253	block	block		fb92c9916f05de9040a27a10879f36ddff83d2bdd1c79cc9398aeb77407cebcd			id=core-seal-6juxhbp8
 defaultfreshwindow-5mt8jqw7	auth	docs/concepts/security.md	273	block	link		1cfac6229d4d9a363b0d7a6e6a8b22c1bd356ce336094c13c1df96bb0a91d08e	12ed433c8641d1906bc75b4988558fcd88d54b99bdfb23e239bfe6d44117f7d8		id=defaultfreshwindow-5mt8jqw7
 maximpersonationttl-3f39wbus	auth	docs/concepts/security.md	275	block	link		adaafa47f2227af85b7054931cf3662d6bbd4d93ec659d98224b34b739d554f2	f85a235567f5eb5c24d5bff4ea190e9016b26786f64eed274594c767e9a5179a		id=maximpersonationttl-3f39wbus

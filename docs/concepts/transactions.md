@@ -155,7 +155,7 @@ Check: the 409 for the duplicate workspace carries no `Set-Cookie`, and the sign
 
 ## Step 4 — Work that must survive a failure
 
-Some writes must land even when the call fails: counting a wrong guess, where the failure is the thing to count. `a.AfterTx` runs a function when the transaction ends either way, with a context that has no transaction, so the function writes on the database handle. The core's one-time codes count attempts this way, and `examples/plugin-hooks` counts sign-in attempts with it.
+Some writes must land even when the call fails: counting a wrong guess, where the failure is the thing to count. `a.AfterTx` runs a function when the transaction ends either way, with a context that has no transaction, so the function writes on the database handle. The core's one-time codes count attempts this way (and keep a concurrent guess at the same code from being compared until the count has landed), and `examples/plugin-hooks` counts sign-in attempts with it.
 
 <!-- ds:block id=core-aftertx-4qx8tmhm -->
 **Auth.AfterTx** · [`tx.go:133-142`](../../tx.go#L133-L142)
