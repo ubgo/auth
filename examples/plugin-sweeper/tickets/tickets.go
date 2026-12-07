@@ -124,7 +124,7 @@ var (
 	_ auth.Validator         = (*Plugin)(nil)
 	_ auth.TableOwner        = (*Plugin)(nil)
 	_ auth.UserTableOwner    = (*Plugin)(nil)
-	_ auth.TypedMigrator     = (*Plugin)(nil)
+	_ auth.SchemaDeclarer    = (*Plugin)(nil)
 	_ auth.OperationProvider = (*Plugin)(nil)
 	_ auth.Sweeper           = (*Plugin)(nil)
 	_ auth.RateLimiter       = (*Plugin)(nil)
@@ -167,15 +167,52 @@ func (p *Plugin) UserTables() []auth.UserTable {
 	return []auth.UserTable{{Table: TableTicket, Column: ColUserID}}
 }
 
-// TypedMigrations writes the table. The ticket is stored as its hash
+// Generation numbers the plugin's declared schema (PluginSchema.Generation).
+// Raise it with every change to Schema.
+const Generation = 1
+
+// migrationTickets is the numbered migration the plugin shipped before it
+// declared its table.
+const migrationTickets = "0001_tickets"
+
+// Schema declares the table. The ticket is stored as its hash
 // (auth.HashToken), so a leaked database opens no download; expires_at is
-// indexed because Sweep deletes by it.
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+// indexed because Sweep deletes by it. The index is named by its suffix: the
+// core creates it as <real table name>_expires_idx, so a renamed table
+// renames its index. History is the migration the plugin shipped before, so
+// a database that ran it is adopted unchanged.
+func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, error) {
+	history, err := p.legacyMigrations(engine, t)
+	if err != nil {
+		return auth.PluginSchema{}, err
+	}
+	return auth.PluginSchema{
+		Generation: Generation,
+		Tables: []auth.TableSchema{{
+			Table: TableTicket,
+			ID:    ColID,
+			Columns: []auth.SchemaColumn{
+				{Name: ColUserID, Type: auth.ColumnID},
+				{Name: ColHash, Type: auth.ColumnHash},
+				{Name: ColTarget, Type: auth.ColumnLong},
+				{Name: ColExpiresAt, Type: auth.ColumnTimestamp},
+			},
+			Indexes: []auth.SchemaIndex{{Name: "expires_idx", Columns: []string{ColExpiresAt}}},
+			Uniques: []auth.SchemaUnique{{Columns: []string{ColHash}}},
+		}},
+		History: history,
+	}, nil
+}
+
+// legacyMigrations is the migration the plugin shipped before Schema, FROZEN
+// as it ran: adoption checks the ledger's row against it. Never edit it;
+// change Schema and raise Generation instead.
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}
 	table := p.a.TableName(TableTicket)
-	return []auth.Migration{{Owner: PluginName, Name: "0001_tickets", Statements: []string{
+	return []auth.Migration{{Owner: PluginName, Name: migrationTickets, Statements: []string{
 		"CREATE TABLE IF NOT EXISTS " + table + " (" +
 			ColID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
 			ColUserID + " " + t.ID + " NOT NULL, " +

@@ -466,12 +466,12 @@ func TestWebhooks_InitRefusals(t *testing.T) {
 		t.Errorf("Init without a secret = %v", err)
 	}
 	h := heldWorld(t, nil, nil)
-	if _, err := h.hooks.TypedMigrations("oracle", auth.SQLTypes{}); err == nil {
+	if _, err := h.hooks.Schema("oracle", auth.SQLTypes{}); err == nil {
 		t.Error("an unknown engine was accepted")
 	}
-	ms, err := h.hooks.TypedMigrations(auth.EngineMySQL, auth.TypesFor(auth.EngineMySQL))
-	if err != nil || len(ms) != 1 || len(ms[0].Statements) != 2 || !strings.Contains(ms[0].Statements[1], "INDEX") {
-		t.Fatalf("mysql migrations = %+v, %v", ms, err)
+	s, err := h.hooks.Schema(auth.EngineMySQL, auth.TypesFor(auth.EngineMySQL))
+	if ms := s.History; err != nil || len(s.Tables) != 2 || len(ms) != 1 || len(ms[0].Statements) != 2 || !strings.Contains(ms[0].Statements[1], "INDEX") {
+		t.Fatalf("mysql schema = %+v, %v", s, err)
 	}
 	if webhook.New().SecuritySink().WriteSecurity(context.Background(), []auth.SecurityEvent{{Kind: auth.SecurityLockout}}) != nil {
 		t.Error("a sink of a plugin never wired should do nothing")

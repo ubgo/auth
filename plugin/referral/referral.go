@@ -262,7 +262,7 @@ var (
 	_ auth.Initializer       = (*Plugin)(nil)
 	_ auth.TableOwner        = (*Plugin)(nil)
 	_ auth.UserTableOwner    = (*Plugin)(nil)
-	_ auth.TypedMigrator     = (*Plugin)(nil)
+	_ auth.SchemaDeclarer    = (*Plugin)(nil)
 )
 
 // New builds the plugin.
@@ -326,9 +326,61 @@ func (p *Plugin) UserTables() []auth.UserTable {
 	}
 }
 
-// TypedMigrations creates the three tables. referred_user_id is unique: a user is
-// referred once.
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+// Generation numbers the plugin's declared schema (PluginSchema.Generation).
+// Raise it with every change to Schema.
+const Generation = 1
+
+// Schema declares the three tables as migrationName left them.
+// referred_user_id is unique: a user is referred once.
+func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, error) {
+	history, err := p.legacyMigrations(engine, t)
+	if err != nil {
+		return auth.PluginSchema{}, err
+	}
+	return auth.PluginSchema{
+		Generation: Generation,
+		Tables: []auth.TableSchema{
+			{
+				Table: TableCode,
+				ID:    ColCodeUserID,
+				Columns: []auth.SchemaColumn{
+					{Name: ColCode, Type: auth.ColumnKey},
+					{Name: ColCodeCreatedAt, Type: auth.ColumnTimestamp},
+				},
+				Uniques: []auth.SchemaUnique{{Columns: []string{ColCode}}},
+			},
+			{
+				Table: TableReferral,
+				ID:    ColID,
+				Columns: []auth.SchemaColumn{
+					{Name: ColReferrer, Type: auth.ColumnID},
+					{Name: ColReferred, Type: auth.ColumnID},
+					{Name: ColUsedCode, Type: auth.ColumnKey},
+					{Name: ColStatus, Type: auth.ColumnKey},
+					{Name: ColCompletedAt, Type: auth.ColumnTimestamp, Nullable: true},
+					{Name: ColCreatedAt, Type: auth.ColumnTimestamp},
+				},
+				Uniques: []auth.SchemaUnique{{Columns: []string{ColReferred}}},
+			},
+			{
+				Table:      TableStep,
+				PrimaryKey: []string{ColStepReferral, ColStep},
+				Columns: []auth.SchemaColumn{
+					{Name: ColStepReferral, Type: auth.ColumnID},
+					{Name: ColStep, Type: auth.ColumnKey},
+					{Name: ColStepMeta, Type: auth.ColumnLong},
+					{Name: ColStepAt, Type: auth.ColumnTimestamp},
+				},
+			},
+		},
+		History: history,
+	}, nil
+}
+
+// legacyMigrations is the plugin's one numbered migration, FROZEN as the
+// releases before auto mode ran it: adoption checks the old ledger's row
+// against it. Never edit it; change Schema and raise Generation instead.
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}

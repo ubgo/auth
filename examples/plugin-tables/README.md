@@ -1,6 +1,6 @@
 # Write a plugin: a table of its own
 
-A signed-in user names the devices they trust, lists them and removes them. The rows live in a table the plugin owns, `auth_device`, whose DDL the plugin writes once per engine with the core's type spellings. The plugin lives in [`devices/`](devices/devices.go) and uses only exported API, so a plugin in your own repository can do everything it does. The guide [Tables and migrations](../../docs/extending/05-tables-and-migrations.md) walks through it step by step.
+A signed-in user names the devices they trust, lists them and removes them. The rows live in a table the plugin owns, `auth_device`, which the plugin declares once in portable column types (`Schema`); the core writes each engine's DDL from it. The plugin lives in [`devices/`](devices/devices.go) and uses only exported API, so a plugin in your own repository can do everything it does. The guide [Tables and migrations](../../docs/extending/05-tables-and-migrations.md) walks through it step by step.
 
 ## Run it
 
@@ -9,21 +9,26 @@ cd examples
 go run ./plugin-tables
 ```
 
-It creates `plugin-tables.db` (SQLite), migrates it, and listens on `http://localhost:8081`. `go run ./plugin-tables auth migrate sql` prints the schema and `go run ./plugin-tables auth migrate status` the ledger, through `authcli`. Run the tests with `go test ./plugin-tables/...`.
+It creates `plugin-tables.db` (SQLite), migrates it, and listens on `http://localhost:8081`. `go run ./plugin-tables auth migrate sql` prints the schema and `go run ./plugin-tables auth migrate status` what is still to do, through `authcli`. Run the tests with `go test ./plugin-tables/...`.
 
 ## Walkthrough
 
-At start-up the core applies the plugin's migration after its own and the other plugins':
+At start-up the core creates the plugin's table with its own and the other plugins' (contrib/migrate's auto mode):
 
 ```text
-2026/10/01 09:48:00 migrated core/0001_core_tables
-2026/10/01 09:48:00 migrated core/0003_session_lifetimes
-2026/10/01 09:48:00 migrated email/0000_identity_unique_email_verified
-2026/10/01 09:48:00 migrated email/0000_column_auth_user_primary_email
-2026/10/01 09:48:00 migrated email/0000_column_auth_user_email_verified_at
-2026/10/01 09:48:00 migrated password/0001_password
-2026/10/01 09:48:00 migrated devices/0001_devices
-2026/10/01 09:48:00 listening on http://localhost:8081
+2026/12/06 07:27:11 migrated ubgo/auth: table "auth_code"
+2026/12/06 07:27:11 migrated ubgo/auth: table "auth_delivery_outbox"
+2026/12/06 07:27:11 migrated ubgo/auth: table "auth_identity"
+2026/12/06 07:27:11 migrated ubgo/auth: table "auth_rate_limit"
+2026/12/06 07:27:11 migrated ubgo/auth: table "auth_session"
+2026/12/06 07:27:11 migrated ubgo/auth: table "auth_sweep_run"
+2026/12/06 07:27:11 migrated ubgo/auth: table "auth_user"
+2026/12/06 07:27:11 migrated ubgo/auth: table "auth_verification"
+2026/12/06 07:27:11 migrated ubgo/auth/plugin/devices: table "auth_device"
+2026/12/06 07:27:11 migrated ubgo/auth/plugin/email: table "auth_user" column "primary_email"
+2026/12/06 07:27:11 migrated ubgo/auth/plugin/email: table "auth_user" column "email_verified_at"
+2026/12/06 07:27:11 migrated ubgo/auth/plugin/password: table "auth_password"
+2026/12/06 07:27:11 listening on http://localhost:8081
 ```
 
 Every route needs a session, and the pipeline enforces that before the plugin's code runs:
@@ -67,32 +72,26 @@ curl -s -b cookies.txt localhost:8081/auth/devices/list
 {"devices":[{"id":"dev_iwdi54q5vz7y67h5eepgvege","name":"Phone","createdAt":"2026-10-01T04:18:00.813012Z"}]}
 ```
 
-The schema command prints the plugin's DDL next to the core's, in the engine's own spellings, and the ledger records it as applied:
+The schema command prints the plugin's table next to the core's, rendered from its declaration in the engine's own spellings, and after start-up nothing is pending:
 
 ```sh
-go run ./plugin-tables auth migrate sql | sed -n '/-- devices/,/^$/p'
+go run ./plugin-tables auth migrate sql | grep auth_device
 go run ./plugin-tables auth migrate status
 ```
 
 ```text
--- devices 0001_devices
-CREATE TABLE IF NOT EXISTS auth_device (id TEXT NOT NULL PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL, created_at TIMESTAMP NOT NULL, UNIQUE (user_id, name));
-
-applied  core      0001_core_tables
-applied  core      0003_session_lifetimes
-applied  email     0000_identity_unique_email_verified
-applied  email     0000_column_auth_user_primary_email
-applied  email     0000_column_auth_user_email_verified_at
-applied  password  0001_password
-applied  devices   0001_devices
-0 pending, 0 changed, 7 total
+CREATE TABLE "auth_device" ("id" TEXT NOT NULL, "user_id" TEXT NOT NULL, "name" TEXT NOT NULL, "created_at" TIMESTAMP NOT NULL, PRIMARY KEY ("id"));
+CREATE UNIQUE INDEX "auth_device_user_id_name_key" ON "auth_device" ("user_id", "name");
+0 pending, 0 changed, 0 total
 ```
+
+The plugin shipped a numbered migration, `0001_devices`, before it declared its table; `Schema` hands it back as `History`, frozen, so a database that ran it is adopted unchanged. A new plugin leaves `History` empty.
 
 ## What the tests pin
 
 - The three operations over HTTP, with each refusal's code (`devices.name_invalid`, `devices.name_taken`, `devices.too_many`, `devices.not_found`), and that another user's device id matches nothing.
 - The Go API (`Plugin.Add`) runs the same pipeline: a call with no session is `auth.ErrSignedOut`.
-- `auth migrate sql` includes the table; `auth migrate status` lists the migration as applied.
+- `auth migrate sql` includes the table; `auth migrate status` lists nothing pending after `Migrate`.
 - A device limit of zero is refused by `auth.New`, naming the plugin.
 - Deleting a user deletes their devices: the plugin lists `auth_device.user_id` in `UserTables`, and `a.DeleteUser` removes the rows in Go; there is no foreign key.
 - The plugin names its table through the core (`a.TableName(TableDevice)`), never by concatenating `TableNameDevice`, so an app that renames the tables with `auth.WithTablePrefix` or `auth.RenameTable(devices.TableDevice, …)` keeps working.

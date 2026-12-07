@@ -88,15 +88,19 @@ func TestEntry_Get(t *testing.T) {
 
 func TestMigrations_PerEngine(t *testing.T) {
 	p := newPlugin(t, &countingDirectory{})
-	if _, err := p.TypedMigrations("oracle", auth.TypesFor("oracle")); err == nil {
+	if _, err := schemaHistory(p.Schema("oracle", auth.TypesFor("oracle"))); err == nil {
 		t.Fatal("an unknown engine must be refused")
 	}
-	my, err := p.TypedMigrations(auth.EngineMySQL, auth.TypesFor(auth.EngineMySQL))
+	my, err := schemaHistory(p.Schema(auth.EngineMySQL, auth.TypesFor(auth.EngineMySQL)))
 	if err != nil || len(my) != 1 || len(my[0].Statements) != 1 || !strings.Contains(my[0].Statements[0], "INDEX ") {
 		t.Fatalf("mysql: %+v, %v", my, err)
 	}
-	pg, err := p.TypedMigrations(auth.EnginePostgres, auth.TypesFor(auth.EnginePostgres))
+	pg, err := schemaHistory(p.Schema(auth.EnginePostgres, auth.TypesFor(auth.EnginePostgres)))
 	if err != nil || len(pg) != 1 || len(pg[0].Statements) != 2 || !strings.Contains(pg[0].Statements[0], ldap.ColSubject+" ") {
 		t.Fatalf("postgres: %+v, %v", pg, err)
 	}
 }
+
+// schemaHistory is the frozen numbered migrations a Schema carries, which
+// these tests read as the plugin's SQL for each engine.
+func schemaHistory(s auth.PluginSchema, err error) ([]auth.Migration, error) { return s.History, err }

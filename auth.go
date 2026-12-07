@@ -35,6 +35,7 @@ import (
 	"time"
 
 	"github.com/ubgo/sqlb"
+	"github.com/ubgo/sqlb/contrib/migrate"
 )
 
 // Config is the resolved configuration, visible to plugins in Validate. It is
@@ -248,13 +249,20 @@ type Auth struct {
 	// process decide and run at a time; see sweepdue.go.
 	sweepSchedule bool
 	sweepMu       sync.Mutex
-	// migrationLock and sweepLock are the cross-process locks of Migrate and
-	// SweepIfDue, resolved at New from WithMigrationLock and WithSweepLock;
-	// nil is no lock (LockNone, or SQLite). sweepSkip is LockTimeoutSkip on
-	// the sweep's lock. See lock.go.
-	migrationLock Locker
-	sweepLock     Locker
-	sweepSkip     bool
+	// migrationLock is WithMigrationLock as the ledger lock of Migrate's
+	// auto-mode run (migrationLockConfig). sweepLock is SweepIfDue's
+	// cross-process lock, resolved at New from WithSweepLock; nil is no lock
+	// (LockNone, or SQLite). sweepSkip is LockTimeoutSkip on the sweep's
+	// lock. See lock.go.
+	migrationLock migrate.LockConfig
+	// migrationLockSetting is WithMigrationLock as given, for the lock the
+	// old ledger's adoption takes beside it (legacyLockConfig).
+	migrationLockSetting LockConfig
+	sweepLock            Locker
+	sweepSkip            bool
+	// ledgerTable is the central ledger's real name, WithMigrationLedger or
+	// DefaultLedgerTable under the table prefix; see contribute.go.
+	ledgerTable string
 
 	// tableNames maps every declared table's label to its real name; see
 	// tables.go. tablesRenamed is whether any entry differs, which is when
@@ -431,6 +439,8 @@ type settings struct {
 	// WithTablePrefix and RenameTable.
 	tablePrefix  string
 	tableRenames []tableRename
+	// migrationLedger is WithMigrationLedger, "" for the default.
+	migrationLedger string
 
 	sessions         SessionStore
 	archive          bool
@@ -732,6 +742,9 @@ func New(opts ...Option) (*Auth, error) {
 		return nil, err
 	}
 	if err := a.resolveTableNames(s.tablePrefix, s.tableRenames); err != nil {
+		return nil, err
+	}
+	if err := a.resolveLedgerTable(s.migrationLedger); err != nil {
 		return nil, err
 	}
 	if !slices.ContainsFunc(a.plugins, func(p Plugin) bool { m, ok := p.(SignInMethod); return ok && m.SignsIn() }) {

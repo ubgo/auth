@@ -1,0 +1,33 @@
+func (a *Auth) LegacyLedgers() ([]migrate.LegacyLedger, error) {
+	engine := a.Engine()
+	if err := supported(engine); err != nil {
+		return nil, err
+	}
+	table := a.TableName(TableMigrations)
+	hist, err := a.legacyHistory(engine)
+	if err != nil {
+		return nil, err
+	}
+	owners := make([]string, 0, len(hist))
+	for o := range hist {
+		owners = append(owners, o)
+	}
+	sort.Strings(owners)
+	// Core first, then plugins in name order.
+	sort.SliceStable(owners, func(i, j int) bool { return owners[i] == a.CoreOwnerName() && owners[j] != a.CoreOwnerName() })
+	// Every entry carries the same lock; contrib/migrate takes it once.
+	legacyLock := a.legacyLockConfig()
+	out := make([]migrate.LegacyLedger, 0, len(owners))
+	for _, owner := range owners {
+		h := hist[owner]
+		l := migrate.LegacyLedger{Table: table, Owner: owner, Translate: a.translator(owner, h), Lock: legacyLock}
+		if h.known {
+			for _, m := range h.byName {
+				l.Known = append(l.Known, migrate.Migration{Owner: owner, Name: m.Name, Script: m.script()})
+			}
+			sort.Slice(l.Known, func(i, j int) bool { return l.Known[i].Name < l.Known[j].Name })
+		}
+		out = append(out, l)
+	}
+	return out, nil
+}

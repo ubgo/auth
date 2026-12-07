@@ -546,7 +546,8 @@ var (
 	FirstOwnerAt      = sqlb.Col[time.Time](TableFirstOwner, ColFirstOwnerAt)
 )
 
-// firstOwnerMigration creates the record of first owners.
+// firstOwnerMigration, part of legacyMigrations, is FROZEN. It created the
+// record of first owners.
 func (p *Plugin) firstOwnerMigration(t auth.SQLTypes) auth.Migration {
 	return auth.Migration{Owner: PluginName, Name: migrationFirstOwners, Statements: []string{
 		"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableFirstOwner) + " (" +

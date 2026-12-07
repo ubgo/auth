@@ -214,7 +214,7 @@ curl -s -b bob.txt localhost:8081/me
 The sign-up spends the invite, whatever the method, because a data hook on user creation reads the [`Invite-Token`](ds:block?id=inviteheader-b6pq8rb7) header or the cookie. An OAuth sign-up's callback carries the cookie too. A bad invite refuses the sign-up, so nobody ends up with an account nobody invited. The same hook on session creation lets an existing user who signs in with an invite in the cookie or header use it; there an invalid invite is ignored rather than refusing the sign-in:
 
 <!-- ds:block id=plugin-datahooks-8kkfp2xr -->
-**Plugin.DataHooks** · [`plugin/invite/invite.go:395-418`](../../plugin/invite/invite.go#L395-L418)
+**Plugin.DataHooks** · [`plugin/invite/invite.go:400-423`](../../plugin/invite/invite.go#L400-L423)
 
 ```go
 func (p *Plugin) DataHooks() auth.DataHooks {
@@ -247,7 +247,7 @@ func (p *Plugin) DataHooks() auth.DataHooks {
 Each use is one guarded update: the invite must still be pending, unexpired and have uses left, so two sign-ups racing for the last use cannot both get it, and one user uses one invite once:
 
 <!-- ds:block id=plugin-use-cza5uksu -->
-**Plugin.use** · [`plugin/invite/invite.go:512-548`](../../plugin/invite/invite.go#L512-L548)
+**Plugin.use** · [`plugin/invite/invite.go:517-553`](../../plugin/invite/invite.go#L517-L553)
 
 ```go
 func (p *Plugin) use(ctx context.Context, tok auth.Token, userID string, newAccount bool) error {

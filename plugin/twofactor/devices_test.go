@@ -55,7 +55,7 @@ func TestOperations_DevicesOnlyWithTrust(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, engine := range []string{auth.EngineSQLite, auth.EnginePostgres, auth.EngineMySQL} {
-		m, err := p.TypedMigrations(engine, auth.TypesFor(engine))
+		m, err := p.legacyMigrations(engine, auth.TypesFor(engine))
 		if err != nil || len(m) != 6 || m[2].Name != "0003_two_factor_device" || len(m[3].Statements) != 2 || m[4].Name != "0005_two_factor_recovery_seq" || m[5].Name != "0006_two_factor_method_table" {
 			t.Fatalf("%s migrations = %+v, %v", engine, m, err)
 		}

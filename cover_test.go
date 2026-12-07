@@ -191,151 +191,9 @@ func indexOf(log []string, sub string) int {
 	return slices.IndexFunc(log, func(q string) bool { return strings.Contains(q, sub) })
 }
 
-// TestMigrate_PostgresTakesTheTransactionLockInEveryTransaction pins the
-// default on Postgres: no session lock at all, and every transaction Migrate
-// opens tries pg_try_advisory_xact_lock as its first statement and reads the
-// ledger after it, so every DDL statement runs under the lock of the
-// transaction it is in, and each migration commits with its ledger row.
-func TestMigrate_PostgresTakesTheTransactionLockInEveryTransaction(t *testing.T) {
-	s := &script{}
-	a := newScriptAuth(t, s, sqlb.PostgresDialect{})
-	done, err := a.Migrate(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(done) != 8 {
-		t.Fatalf("applied %v, want the eight core migrations", done)
-	}
-	log := s.statements()
-	if indexOf(log, "pg_try_advisory_lock") >= 0 || indexOf(log, "pg_advisory_lock") >= 0 || indexOf(log, "pg_advisory_unlock") >= 0 {
-		t.Fatalf("the default takes no session lock: %v", log)
-	}
-	begins := 0
-	inTx := false
-	for i, q := range log {
-		switch {
-		case q == scriptBegin:
-			begins++
-			inTx = true
-			if i+1 >= len(log) || log[i+1] != "SELECT pg_try_advisory_xact_lock($1)" {
-				t.Fatalf("statement %d: a transaction must take the lock first: %v", i, log)
-			}
-			if i+2 >= len(log) || !strings.Contains(log[i+2], "auth_migrations") {
-				t.Fatalf("statement %d: a transaction must read the ledger right after the lock: %v", i, log)
-			}
-		case q == scriptCommit:
-			inTx = false
-		case strings.HasPrefix(q, "CREATE") || strings.HasPrefix(q, "ALTER") || strings.HasPrefix(q, "INSERT"):
-			if !inTx {
-				t.Fatalf("statement %d ran outside a locked transaction: %q", i, q)
-			}
-		}
-	}
-	if begins != len(done)+1 {
-		t.Fatalf("%d transactions, want one for the ledger and one per migration (%d)", begins, len(done)+1)
-	}
-}
-
-// TestMigrate_PostgresSessionLockHoldsAnAdvisoryLockAndCommitsEachMigration
-// pins LockSession, the lock of v0.1.11 and earlier: one session lock
-// wrapping the whole run.
-func TestMigrate_PostgresSessionLockHoldsAnAdvisoryLockAndCommitsEachMigration(t *testing.T) {
-	s := &script{}
-	a := newScriptAuth(t, s, sqlb.PostgresDialect{}, WithMigrationLock(LockConfig{Kind: LockSession}))
-	done, err := a.Migrate(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := []string{CorePluginName + "/" + coreTablesMigrationName, CorePluginName + "/" + sessionLifetimesMigrationName, CorePluginName + "/" + sessionRevokedMigrationName, CorePluginName + "/" + sessionDataMigrationName, CorePluginName + "/" + codeSealedMigrationName, CorePluginName + "/" + sessionReauthMigrationName, CorePluginName + "/" + sessionTasksMigrationName, CorePluginName + "/" + sessionPreviousTokenMigrationName}; !slices.Equal(done, want) {
-		t.Fatalf("applied %v, want %v", done, want)
-	}
-	log := s.statements()
-	lock, ddl, unlock := indexOf(log, "pg_try_advisory_lock($1)"), indexOf(log, "CREATE TABLE IF NOT EXISTS "+TableNameUser), indexOf(log, "pg_advisory_unlock($1)")
-	if lock != 0 || ddl < lock || unlock != len(log)-1 {
-		t.Fatalf("the lock must wrap the run: lock at %d, DDL at %d, unlock at %d of %v", lock, ddl, unlock, log)
-	}
-	ins := indexOf(log, "INSERT INTO "+TableNameMigrations)
-	if ins < 0 || !strings.Contains(log[ins], "VALUES ($1, $2, $3, $4)") {
-		t.Fatalf("the ledger row must use Postgres placeholders: %v", log)
-	}
-	if b, c := indexOf(log, scriptBegin), indexOf(log, scriptCommit); b < 0 || b > ddl || c < ins {
-		t.Fatalf("the migration and its ledger row must share one transaction: %v", log)
-	}
-}
-
-func TestMigrate_PostgresLockFailureStopsTheRun(t *testing.T) {
-	for _, tc := range []struct {
-		fail string
-		opts []Option
-	}{
-		{"pg_try_advisory_xact_lock", nil},
-		{"pg_try_advisory_lock", []Option{WithMigrationLock(LockConfig{Kind: LockSession})}},
-	} {
-		s := &script{answers: []scriptAnswer{{match: tc.fail, err: errScript}}}
-		a := newScriptAuth(t, s, sqlb.PostgresDialect{}, tc.opts...)
-		if _, err := a.Migrate(context.Background()); !errors.Is(err, errScript) || !strings.Contains(err.Error(), "take migration lock") {
-			t.Fatalf("%s: err = %v, want the lock failure", tc.fail, err)
-		}
-		if indexOf(s.statements(), "CREATE TABLE") >= 0 {
-			t.Fatalf("%s: no DDL may run without the lock", tc.fail)
-		}
-	}
-}
-
 // mysqlLock answers GET_LOCK with v.
 func mysqlLock(v driver.Value) scriptAnswer {
 	return scriptAnswer{match: "GET_LOCK", cols: []string{"l"}, rows: [][]driver.Value{{v}}}
-}
-
-func TestMigrate_MySQLTakesANamedLockAndRunsDDLOutsideATransaction(t *testing.T) {
-	s := &script{answers: []scriptAnswer{mysqlLock(int64(1))}}
-	a := newScriptAuth(t, s, sqlb.MySQLDialect{})
-	if _, err := a.Migrate(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	log := s.statements()
-	if indexOf(log, scriptBegin) >= 0 {
-		t.Fatalf("MySQL commits every DDL statement itself; no transaction may be opened: %v", log)
-	}
-	ins := indexOf(log, "INSERT INTO "+TableNameMigrations)
-	if ins < 0 || !strings.Contains(log[ins], "VALUES (?, ?, ?, ?)") || ins < indexOf(log, "CREATE TABLE IF NOT EXISTS "+TableNameUser) {
-		t.Fatalf("the ledger row follows the statements, with ? placeholders: %v", log)
-	}
-	if !strings.Contains(log[len(log)-1], "RELEASE_LOCK") {
-		t.Fatalf("the lock must be released last: %v", log)
-	}
-}
-
-func TestMigrate_MySQLRefusesWhenTheLockIsNotGranted(t *testing.T) {
-	for name, ans := range map[string]scriptAnswer{
-		"held by another process": mysqlLock(int64(0)),
-		"lock error (NULL)":       mysqlLock(nil),
-		"query fails":             {match: "GET_LOCK", err: errScript},
-	} {
-		t.Run(name, func(t *testing.T) {
-			s := &script{answers: []scriptAnswer{ans}}
-			a := newScriptAuth(t, s, sqlb.MySQLDialect{})
-			_, err := a.Migrate(context.Background())
-			if err == nil || !strings.Contains(err.Error(), "migration lock") {
-				t.Fatalf("err = %v, want a migration lock error", err)
-			}
-			if indexOf(s.statements(), "CREATE TABLE") >= 0 {
-				t.Fatal("no DDL may run without the lock")
-			}
-		})
-	}
-}
-
-func TestMigrate_MySQLFailedStatementWritesNoLedgerRow(t *testing.T) {
-	s := &script{answers: []scriptAnswer{mysqlLock(int64(1))}, failOn: "CREATE TABLE IF NOT EXISTS " + TableNameIdentity}
-	a := newScriptAuth(t, s, sqlb.MySQLDialect{})
-	done, err := a.Migrate(context.Background())
-	if !errors.Is(err, errScript) || !strings.Contains(err.Error(), CorePluginName+"/0001_core_tables") {
-		t.Fatalf("err = %v, want the failure naming the migration", err)
-	}
-	if len(done) != 0 || indexOf(s.statements(), "INSERT INTO "+TableNameMigrations) >= 0 {
-		t.Fatalf("a failed migration must not be recorded: done %v", done)
-	}
 }
 
 func TestMigrate_LedgerRowsThatDoNotScanAreAnError(t *testing.T) {
@@ -385,7 +243,7 @@ func TestOrphans_ReadsTheCatalogueOfEachServerEngine(t *testing.T) {
 		t.Run(sqlb.DialectName(tc.d), func(t *testing.T) {
 			s := &script{answers: catalogue(
 				[]string{CorePluginName, "gone"},
-				[]string{TableNameUser, "auth_old", "app_orders"},
+				[]string{TableNameUser, "auth_old", "app_orders", TableNameMigrations},
 				append(slices.Clone(CoreUserColumns), "legacy_flag"),
 			)}
 			a := newScriptAuth(t, s, tc.d)
@@ -397,8 +255,8 @@ func TestOrphans_ReadsTheCatalogueOfEachServerEngine(t *testing.T) {
 			if !slices.Equal(got, want) {
 				t.Fatalf("orphans %v, want %v", got, want)
 			}
-			for _, q := range s.statements()[1:] {
-				if !strings.Contains(q, tc.schema) {
+			for _, q := range s.statements() {
+				if !strings.HasPrefix(q, "SELECT DISTINCT owner") && !strings.Contains(q, tc.schema) {
 					t.Fatalf("catalogue query %q must be confined to the current schema with %s", q, tc.schema)
 				}
 			}
@@ -413,7 +271,9 @@ func TestOrphans_CatalogueFailuresNameTheStep(t *testing.T) {
 		"list columns": {match: "information_schema.columns", cols: []string{"c"}, rows: [][]driver.Value{{nil}}},
 	} {
 		t.Run(step, func(t *testing.T) {
-			s := &script{answers: []scriptAnswer{ans}}
+			// The old ledger is read when the catalogue lists it.
+			ledger := scriptAnswer{match: "information_schema.tables", cols: []string{"table_name"}, rows: [][]driver.Value{{TableNameMigrations}}}
+			s := &script{answers: []scriptAnswer{ans, ledger}}
 			a := newScriptAuth(t, s, sqlb.PostgresDialect{})
 			if _, err := a.Orphans(context.Background()); err == nil || !strings.Contains(err.Error(), "auth: "+step) {
 				t.Fatalf("err = %v, want it to name %q", err, step)
@@ -421,7 +281,7 @@ func TestOrphans_CatalogueFailuresNameTheStep(t *testing.T) {
 		})
 	}
 	t.Run("result dropped mid-way", func(t *testing.T) {
-		s := &script{answers: []scriptAnswer{{match: "SELECT DISTINCT owner", cols: []string{"owner"}, nextErr: errScript}}}
+		s := &script{answers: []scriptAnswer{{match: "SELECT DISTINCT owner", cols: []string{"owner"}, nextErr: errScript}, {match: "information_schema.tables", cols: []string{"table_name"}, rows: [][]driver.Value{{TableNameMigrations}}}}}
 		a := newScriptAuth(t, s, sqlb.PostgresDialect{})
 		if _, err := a.Orphans(context.Background()); !errors.Is(err, errScript) {
 			t.Fatalf("err = %v, want the iteration failure", err)
@@ -628,7 +488,7 @@ func TestMigrations_APluginMigrationMustBeItsOwnAndWellFormed(t *testing.T) {
 		m    migrator
 		want string
 	}{
-		"its own failure":      {migrator{err: errScript}, `plugin "mig" migrations`},
+		"its own failure":      {migrator{err: errScript}, `plugin "mig"`},
 		"another owner's name": {migrator{ms: []Migration{{Owner: CorePluginName, Name: "x"}}}, `ships a migration owned by "core"`},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -655,8 +515,8 @@ func TestMigrations_IntAndUniqueColumns(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"ALTER TABLE auth_user ADD COLUMN cols_score BIGINT NOT NULL DEFAULT 0",
-		"CREATE UNIQUE INDEX auth_user_cols_score_key ON auth_user (cols_score)",
+		`ALTER TABLE "auth_user" ADD COLUMN "cols_score" BIGINT NOT NULL DEFAULT 0`,
+		`CREATE UNIQUE INDEX "auth_user_cols_score_key" ON "auth_user" ("cols_score")`,
 	} {
 		if !strings.Contains(sql, want) {
 			t.Fatalf("migration SQL lacks %q:\n%s", want, sql)
@@ -692,7 +552,7 @@ func TestKindName_LongestAllowedFitsEveryGeneratedIdentifier(t *testing.T) {
 	kind := IdentifierKind{Name: IdentifierKindName(strings.Repeat("k", maxKindNameLength)), Unique: true, UniqueOnlyVerified: true, ScopedByTenant: true}
 	ident := regexp.MustCompile(`[a-z_]{20,}`)
 	for _, e := range []string{EnginePostgres, EngineMySQL} {
-		for _, st := range (&Auth{}).identityIndexMigration(e, "p", kind).Statements {
+		for _, st := range (&Auth{}).legacyIdentityIndexMigration(e, "p", kind).Statements {
 			for _, id := range ident.FindAllString(st, -1) {
 				if len(id) > maxIdentifierLength {
 					t.Errorf("%s: identifier %q is %d long, over %d", e, id, len(id), maxIdentifierLength)

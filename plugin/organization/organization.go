@@ -31,6 +31,7 @@ import (
 	"github.com/ubgo/auth/plugin/access"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/sqlb"
+	"github.com/ubgo/sqlb/contrib/migrate"
 )
 
 // PluginName is the stable identity of this plugin.
@@ -1017,7 +1018,7 @@ type InviteMail struct {
 
 var (
 	_ auth.OperationProvider = (*Plugin)(nil)
-	_ auth.TypedMigrator     = (*Plugin)(nil)
+	_ auth.SchemaDeclarer    = (*Plugin)(nil)
 	_ auth.TableOwner        = (*Plugin)(nil)
 	_ auth.UserTableOwner    = (*Plugin)(nil)
 	_ auth.Dependent         = (*Plugin)(nil)
@@ -1279,15 +1280,176 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 	return rules
 }
 
-// TypedMigrations creates the tables for engine, or fails for an engine the core
-// does not support. 0001 is the shipped schema; 0002 adds the organization's
+// Generation numbers the plugin's declared schema (PluginSchema.Generation).
+// Raise it with every change to Schema.
+const Generation = 1
+
+// Names of the plugin's data steps (migrate.Once), each the data work of the
+// numbered migration it is recorded as (IsMigration).
+const (
+	// statementAcceptedStatus marks invitations accepted before the status
+	// existed as accepted: the UPDATE of migrationFields.
+	statementAcceptedStatus = "invite_status_accepted"
+	// statementIdentifier fills the identifier of invitations made before
+	// InviteBy, all addressed by email: the UPDATE of migrationIdentifier.
+	statementIdentifier = "invite_identifier_from_email"
+)
+
+// Schema declares the plugin's tables as its numbered migrations left them
+// for this configuration: the organizations, members, invitations and
+// active selections always; teams, dynamic roles, domains, first owners and
+// former slugs only when their option is on, as their migrations were listed
+// only then; and each WithFields field as a column of its table. Its two
+// data steps are the UPDATEs of migrationFields and migrationIdentifier, so
+// a database that ran them records them without running them again; on a
+// fresh database they find no row.
+func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, error) {
+	history, err := p.legacyMigrations(engine, t)
+	if err != nil {
+		return auth.PluginSchema{}, err
+	}
+	col := func(name string, ct auth.ColumnType) auth.SchemaColumn {
+		return auth.SchemaColumn{Name: name, Type: ct}
+	}
+	null := func(name string, ct auth.ColumnType) auth.SchemaColumn {
+		return auth.SchemaColumn{Name: name, Type: ct, Nullable: true}
+	}
+	// fields is the WithFields columns of table, after its own.
+	fields := func(table sqlb.Table) []auth.SchemaColumn {
+		var out []auth.SchemaColumn
+		for _, s := range p.fieldSets() {
+			if s.table != table {
+				continue
+			}
+			for _, f := range s.fields {
+				out = append(out, auth.SchemaColumn{Name: f.Name, Type: f.Type, Nullable: f.Nullable, Default: f.Default})
+			}
+		}
+		return out
+	}
+	tables := []auth.TableSchema{
+		{
+			Table: TableOrg,
+			ID:    ColOrgID,
+			Columns: append([]auth.SchemaColumn{
+				col(ColOrgSlug, auth.ColumnKey), col(ColOrgName, auth.ColumnShortText), col(ColOrgCreatedAt, auth.ColumnTimestamp),
+				null(ColOrgLogo, auth.ColumnLong), null(ColOrgMetadata, auth.ColumnDoc),
+			}, fields(TableOrg)...),
+			Uniques: []auth.SchemaUnique{{Columns: []string{ColOrgSlug}}},
+		},
+		{
+			Table:      TableMember,
+			PrimaryKey: []string{ColMemberOrgID, ColMemberUserID},
+			Columns: append([]auth.SchemaColumn{
+				col(ColMemberOrgID, auth.ColumnID), col(ColMemberUserID, auth.ColumnID), col(ColMemberRole, auth.ColumnKey),
+				col(ColMemberJoinedAt, auth.ColumnTimestamp),
+			}, fields(TableMember)...),
+		},
+		{
+			Table: TableInvite,
+			ID:    ColInviteID,
+			Columns: append([]auth.SchemaColumn{
+				col(ColInviteOrgID, auth.ColumnID), col(ColInviteEmail, auth.ColumnText), col(ColInviteRole, auth.ColumnKey),
+				col(ColInviteInvitedBy, auth.ColumnID), col(ColInviteExpiresAt, auth.ColumnTimestamp), null(ColInviteAccepted, auth.ColumnTimestamp),
+				col(ColInviteCreatedAt, auth.ColumnTimestamp),
+				{Name: ColInviteStatus, Type: auth.ColumnKey, Default: "'" + string(StatusPending) + "'"},
+				null(ColInviteTeamID, auth.ColumnID),
+				{Name: ColInviteKind, Type: auth.ColumnKey, Default: "'" + string(email.KindEmail) + "'"},
+				{Name: ColInviteIdentifier, Type: auth.ColumnText, Default: "''"},
+			}, fields(TableInvite)...),
+		},
+		{
+			Table: TableActive,
+			ID:    ColActiveSessionID,
+			Columns: []auth.SchemaColumn{
+				col(ColActiveUserID, auth.ColumnID), null(ColActiveOrgID, auth.ColumnID), null(ColActiveTeamID, auth.ColumnID),
+				col(ColActiveExpiresAt, auth.ColumnTimestamp),
+			},
+			Indexes: []auth.SchemaIndex{{Name: strings.TrimPrefix(indexUserSuffix, "_"), Columns: []string{ColActiveUserID}}},
+		},
+	}
+	if p.teams != nil {
+		tables = append(tables,
+			auth.TableSchema{
+				Table: TableTeam,
+				ID:    ColTeamID,
+				Columns: append([]auth.SchemaColumn{
+					col(ColTeamOrgID, auth.ColumnID), col(ColTeamName, auth.ColumnShortText),
+					col(ColTeamCreatedAt, auth.ColumnTimestamp), col(ColTeamUpdatedAt, auth.ColumnTimestamp),
+				}, fields(TableTeam)...),
+			},
+			auth.TableSchema{
+				Table:      TableTeamMember,
+				PrimaryKey: []string{ColTeamMemberTeamID, ColTeamMemberUserID},
+				Columns: []auth.SchemaColumn{
+					col(ColTeamMemberTeamID, auth.ColumnID), col(ColTeamMemberUserID, auth.ColumnID), col(ColTeamMemberCreatedAt, auth.ColumnTimestamp),
+				},
+			})
+	}
+	if p.dynamic != nil {
+		tables = append(tables, auth.TableSchema{
+			Table: TableRole,
+			ID:    ColRoleID,
+			Columns: append([]auth.SchemaColumn{
+				col(ColRoleOrgID, auth.ColumnID), col(ColRoleName, auth.ColumnKey), col(ColRolePermission, auth.ColumnDoc),
+				col(ColRoleCreatedAt, auth.ColumnTimestamp), col(ColRoleUpdatedAt, auth.ColumnTimestamp),
+			}, fields(TableRole)...),
+			Uniques: []auth.SchemaUnique{{Columns: []string{ColRoleOrgID, ColRoleName}}},
+		})
+	}
+	if p.domains != nil {
+		tables = append(tables, p.domainTables()...)
+	}
+	if p.firstOwners {
+		tables = append(tables, auth.TableSchema{
+			Table:      TableFirstOwner,
+			PrimaryKey: []string{ColFirstOwnerAddress},
+			Columns: []auth.SchemaColumn{
+				col(ColFirstOwnerAddress, auth.ColumnText), col(ColFirstOwnerUserID, auth.ColumnID), col(ColFirstOwnerAt, auth.ColumnTimestamp),
+			},
+		})
+	}
+	if p.formerSlugs {
+		tables = append(tables, auth.TableSchema{
+			Table:      TableFormerSlug,
+			PrimaryKey: []string{ColFormerSlugSlug},
+			Columns: []auth.SchemaColumn{
+				col(ColFormerSlugSlug, auth.ColumnKey), col(ColFormerSlugOrgID, auth.ColumnID), col(ColFormerSlugRetiredAt, auth.ColumnTimestamp),
+			},
+			Indexes: []auth.SchemaIndex{{Name: strings.TrimPrefix(formerSlugOrgIndexSuffix, "_"), Columns: []string{ColFormerSlugOrgID}}},
+		})
+	}
+	d := p.core.Dialect()
+	invite := sqlb.Table{Name: TableNameInvite}
+	status, identifier := sqlb.Col[string](invite, ColInviteStatus), sqlb.Col[string](invite, ColInviteIdentifier)
+	accepted := sqlb.NewUpdate(d).Table(invite).Set(sqlb.Set(status, string(StatusAccepted))).
+		Where(sqlb.IsNotNull(sqlb.Col[*time.Time](invite, ColInviteAccepted)))
+	fill := sqlb.NewUpdate(d).Table(invite).Set(sqlb.SetExpr(identifier, sqlb.Col[string](invite, ColInviteEmail))).All()
+	return auth.PluginSchema{
+		Generation: Generation,
+		Tables:     tables,
+		Statements: []migrate.Statement{
+			migrate.Once(statementAcceptedStatus, migrate.Write(accepted)).IsMigration(migrationFields),
+			migrate.Once(statementIdentifier, migrate.Write(fill)).IsMigration(migrationIdentifier),
+		},
+		History: history,
+	}, nil
+}
+
+// legacyMigrations is the plugin's numbered migrations for this
+// configuration, FROZEN as the releases before auto mode ran them (with
+// domainMigration, firstOwnerMigration, formerSlugMigration and
+// fieldMigrations, frozen with it): adoption checks the old ledger's rows
+// against them. Never edit them; change Schema and raise Generation
+// instead. It fails for an engine the core does not support. 0001 is the
+// shipped schema; 0002 adds the organization's
 // logo and metadata and the invitation's status and team; 0003 the active
 // selection; 0004 and 0005 the team and role tables when their option is on;
 // 0006 the invitation's identifier kind and value (InviteBy); 0007 the
 // domain tables when Domains is on; 0008 the record of first owners when
 // FirstOwners is on; 0009 the record of former slugs when KeepFormerSlugs
 // is on.
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}

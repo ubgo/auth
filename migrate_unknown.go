@@ -2,124 +2,64 @@ package auth
 
 import (
 	"context"
-	"database/sql"
-	"fmt"
 	"sort"
-	"strings"
+	"strconv"
+
+	"github.com/ubgo/sqlb/contrib/migrate"
 )
 
 // Migration names derived from configuration rather than from a release:
 // an identity index per unique identifier kind and mode, and a column per
-// column extension. Which ones a ledger holds depends on how the app was
-// configured when it migrated, not on which release did it, so
-// UnknownMigrations never judges them.
+// column extension. Which ones the old ledger holds depends on how the app
+// was configured when it migrated, not on which release did it, so adoption
+// leaves a row of a former configuration unadopted rather than judging it.
 const (
+	// unknownGenerationPrefix starts the name UnknownMigrations gives a
+	// newer generation: "owner/generation N".
+	unknownGenerationPrefix = "generation "
+
 	identityIndexMigrationPrefix = "0000_identity_unique_"
 	columnMigrationPrefix        = "0000_column_"
 )
 
-// UnknownMigrations returns the ledger rows a newer release of this library,
-// or of a configured plugin, wrote and this release does not know, as
-// "owner/name", sorted. It changes nothing: no lock, and a missing ledger
-// table is an empty list, not a table created.
+// UnknownMigrations returns what a newer release of this library, or of a
+// configured plugin, recorded and this release does not know, as
+// "owner/name", sorted: for each owner of this configuration, every
+// migration a ledger records that this release does not list (a numbered
+// migration in the old ledger that the frozen history does not name, a
+// hand-written migration of a plugin still on Migrator), and
+// "owner/generation N" when the central ledger records generation N, above
+// this release's (contrib/migrate's Inspect). Rows of a configuration the app
+// no longer has (an identity index of a mode it changed, a plugin it removed)
+// are not a newer release's and are never listed. It changes nothing: no
+// lock, no ledger created.
 //
-// Why it exists: Migrate skips rows it was not given and says nothing, so a
-// service rolled back after an upgrade cannot tell that the database holds
-// changes its code was never written for. A caller that runs its older
-// release on a newer database on purpose (because every change only adds)
-// needs to know that this is the case and what was added, to log and report
-// it, and to choose not to apply anything to such a ledger.
-//
-// What counts as unknown, so that a change of configuration is never taken
-// for a newer release:
-//   - only rows of the core and of the plugins configured now are judged; a
-//     plugin taken out of the configuration is not a newer release;
-//   - the core's optional migrations (the database rate limit store, the
-//     delivery outbox, the sweep schedule) are known whether or not they are switched on;
-//   - migrations derived from configuration (identity indexes, column
-//     extensions) are never judged;
-//   - every other row of a judged owner whose name the current
-//     configuration does not produce is unknown.
+// Why it exists: a service rolled back after an upgrade must be able to
+// tell that the database holds changes its code was never written for, to
+// log and report it. Migrate itself refuses an unknown migration with
+// contrib/migrate's ErrUnknownMigration, and for a newer generation changes
+// nothing for the owner and starts when every newer change is additive (its
+// NewerPolicy).
 //
 //ds:def id=core-unknownmigrations-fd9xwjf6 owner=@khanakia stability=api
 func (a *Auth) UnknownMigrations(ctx context.Context) ([]string, error) {
-	if a.db == nil {
-		return nil, ErrNoDatabase
-	}
-	ms, err := a.Migrations()
+	cfg, cs, err := a.autoArgs()
 	if err != nil {
 		return nil, err
 	}
-	known := map[string]bool{
-		CorePluginName + "/" + rateLimitMigrationName: true,
-		CorePluginName + "/" + outboxMigrationName:    true,
-		CorePluginName + "/" + sweepRunMigrationName:  true,
-	}
-	owners := map[string]bool{CorePluginName: true}
-	for _, p := range a.plugins {
-		owners[p.Name()] = true
-	}
-	for _, m := range ms {
-		known[m.Owner+"/"+m.Name] = true
-		owners[m.Owner] = true
-	}
-	conn, err := a.db.Conn(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer conn.Close()
-	recorded, err := readLedgerReadOnly(ctx, conn, a.Engine(), a.TableName(TableMigrations))
+	sts, err := migrate.Inspect(ctx, a.db, cfg, cs...)
 	if err != nil {
 		return nil, err
 	}
 	out := []string{}
-	for _, r := range recorded {
-		if !owners[r[0]] || known[r[0]+"/"+r[1]] {
-			continue
+	for _, st := range sts {
+		for _, m := range st.Unknown {
+			out = append(out, st.Owner+"/"+m.Name)
 		}
-		if strings.HasPrefix(r[1], identityIndexMigrationPrefix) || strings.HasPrefix(r[1], columnMigrationPrefix) {
-			continue
+		if st.Recorded > int64(st.Generation) {
+			out = append(out, st.Owner+"/"+unknownGenerationPrefix+strconv.FormatInt(st.Recorded, 10))
 		}
-		out = append(out, r[0]+"/"+r[1])
 	}
 	sort.Strings(out)
 	return out, nil
-}
-
-// readLedgerReadOnly returns every ledger row as (owner, name), without
-// creating the ledger: a database nobody migrated has none, and that is an
-// empty list. The table's existence is read from the engine's catalogue,
-// so a failure that is not a missing table is still returned. ledger is the
-// ledger table's real name.
-func readLedgerReadOnly(ctx context.Context, conn *sql.Conn, engine, ledger string) ([][2]string, error) {
-	var found bool
-	var err error
-	switch engine {
-	case EnginePostgres:
-		err = conn.QueryRowContext(ctx, "SELECT to_regclass($1) IS NOT NULL", ledger).Scan(&found)
-	case EngineMySQL:
-		err = conn.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?)", ledger).Scan(&found)
-	default:
-		err = conn.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?)", ledger).Scan(&found)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("auth: does the ledger %s exist: %w", ledger, err)
-	}
-	if !found {
-		return nil, nil
-	}
-	rows, err := conn.QueryContext(ctx, "SELECT owner, name FROM "+ledger)
-	if err != nil {
-		return nil, fmt.Errorf("auth: read ledger: %w", err)
-	}
-	defer rows.Close()
-	var out [][2]string
-	for rows.Next() {
-		var owner, name string
-		if err := rows.Scan(&owner, &name); err != nil {
-			return nil, err
-		}
-		out = append(out, [2]string{owner, name})
-	}
-	return out, rows.Err()
 }

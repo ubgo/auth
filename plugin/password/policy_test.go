@@ -86,7 +86,7 @@ func TestHistory_DeclaresItsTableOnlyWhenOn(t *testing.T) {
 	if len(off.Tables()) != 1 || len(off.UserTables()) != 1 {
 		t.Fatalf("without History: tables %v, user tables %v", off.Tables(), off.UserTables())
 	}
-	if m, _ := off.TypedMigrations(auth.EngineSQLite, auth.TypesFor(auth.EngineSQLite)); len(m) != 1 {
+	if m, _ := off.legacyMigrations(auth.EngineSQLite, auth.TypesFor(auth.EngineSQLite)); len(m) != 1 {
 		t.Fatalf("without History: %d migrations", len(m))
 	}
 	on := New(Argon2(fast), History(5))
@@ -95,7 +95,7 @@ func TestHistory_DeclaresItsTableOnlyWhenOn(t *testing.T) {
 		t.Fatalf("with History: tables %v, user tables %v", on.Tables(), on.UserTables())
 	}
 	for _, engine := range []string{auth.EngineSQLite, auth.EnginePostgres, auth.EngineMySQL} {
-		m, err := on.TypedMigrations(engine, auth.TypesFor(engine))
+		m, err := on.legacyMigrations(engine, auth.TypesFor(engine))
 		if err != nil || len(m) != 2 || m[1].Name != migrationHistory {
 			t.Fatalf("%s: %+v, %v", engine, m, err)
 		}

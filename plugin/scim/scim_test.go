@@ -83,12 +83,15 @@ func TestPlugin_DeclaresItsSurface(t *testing.T) {
 		t.Fatal("surface")
 	}
 	for _, eng := range []string{auth.EnginePostgres, auth.EngineMySQL, auth.EngineSQLite} {
-		m, err := p.TypedMigrations(eng, auth.TypesFor(eng))
+		m, err := p.legacyMigrations(eng, auth.TypesFor(eng))
 		if err != nil || len(m[0].Statements) != 8 || strings.Contains(strings.ToUpper(strings.Join(m[0].Statements, ";")), "REFERENCES") {
 			t.Fatalf("%s: %v %v", eng, m, err)
 		}
+		if s, err := p.Schema(eng, auth.TypesFor(eng)); err != nil || len(s.Tables) != 8 || len(s.History) != 1 {
+			t.Fatalf("%s schema: %+v %v", eng, s, err)
+		}
 	}
-	if _, err := p.TypedMigrations("oracle", auth.TypesFor("oracle")); !errors.Is(err, auth.ErrEngineNotSupported) {
+	if _, err := p.Schema("oracle", auth.TypesFor("oracle")); !errors.Is(err, auth.ErrEngineNotSupported) {
 		t.Fatalf("oracle: %v", err)
 	}
 }

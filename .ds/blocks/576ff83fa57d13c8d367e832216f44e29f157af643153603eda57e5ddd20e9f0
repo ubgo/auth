@@ -1,0 +1,22 @@
+func migrateAll(ctx context.Context, db *sql.DB, a *auth.Auth) error {
+	authCfg, err := a.MigrateConfig()
+	if err != nil {
+		return err
+	}
+	authOwners, err := a.Contributions()
+	if err != nil {
+		return err
+	}
+	cfg := migrate.Config{
+		Dialect: sqlb.SQLiteDialect{},
+		Ledger:  migrate.LedgerConfig{Table: appLedger, Lock: migrate.LockConfig{Name: appLock}},
+		Legacy:  authCfg.Legacy,
+	}
+	res, err := migrate.Auto(ctx, db, cfg, append([]migrate.Contribution{shopContribution()}, authOwners...)...)
+	for _, c := range res.Applied {
+		if c.Script != nil {
+			log.Printf("migrated %s: %s", c.Owner, c.Object)
+		}
+	}
+	return err
+}

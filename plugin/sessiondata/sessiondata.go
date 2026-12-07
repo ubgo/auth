@@ -117,7 +117,7 @@ var (
 	_ auth.Initializer      = (*Plugin)(nil)
 	_ auth.TableOwner       = (*Plugin)(nil)
 	_ auth.UserTableOwner   = (*Plugin)(nil)
-	_ auth.TypedMigrator    = (*Plugin)(nil)
+	_ auth.SchemaDeclarer   = (*Plugin)(nil)
 	_ auth.SessionLifecycle = (*Plugin)(nil)
 	_ auth.Sweeper          = (*Plugin)(nil)
 	_ auth.DataHooker       = (*Plugin)(nil)
@@ -151,10 +151,15 @@ func (p *Plugin) UserTables() []auth.UserTable {
 	return []auth.UserTable{{Table: TableData, Column: ColUserID}}
 }
 
-// TypedMigrations creates the table for engine, and refuses an engine the core
+// legacyMigrations is the plugin's numbered migrations, FROZEN as the
+// releases before auto mode ran them: adoption checks the old ledger's rows
+// against these statements. Never edit one; change Schema and raise
+// Generation instead.
+//
+// It creates the table for engine, and refuses an engine the core
 // cannot write for. MySQL has no CREATE INDEX IF NOT EXISTS, so there the
 // index is declared inside the CREATE TABLE.
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}

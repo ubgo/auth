@@ -16,12 +16,17 @@ It creates `concepts-tenancy.db` (SQLite), migrates it, and listens on `http://l
 The unique index for the email kind is the scoped one:
 
 ```text
-2026/10/01 10:27:29 migrated core/0001_core_tables
-2026/10/01 10:27:29 migrated core/0003_session_lifetimes
-2026/10/01 10:27:29 migrated email/0000_identity_unique_email_verified_scoped
-2026/10/01 10:27:29 migrated email/0000_column_auth_user_primary_email
-2026/10/01 10:27:29 migrated email/0000_column_auth_user_email_verified_at
-2026/10/01 10:27:29 migrated password/0001_password
+2026/12/06 08:29:40 migrated ubgo/auth: table "auth_code"
+2026/12/06 08:29:40 migrated ubgo/auth: table "auth_delivery_outbox"
+2026/12/06 08:29:40 migrated ubgo/auth: table "auth_identity"
+2026/12/06 08:29:40 migrated ubgo/auth: table "auth_rate_limit"
+2026/12/06 08:29:40 migrated ubgo/auth: table "auth_session"
+2026/12/06 08:29:40 migrated ubgo/auth: table "auth_sweep_run"
+2026/12/06 08:29:40 migrated ubgo/auth: table "auth_user"
+2026/12/06 08:29:40 migrated ubgo/auth: table "auth_verification"
+2026/12/06 08:29:40 migrated ubgo/auth/plugin/email: table "auth_user" column "primary_email"
+2026/12/06 08:29:40 migrated ubgo/auth/plugin/email: table "auth_user" column "email_verified_at"
+2026/12/06 08:29:40 migrated ubgo/auth/plugin/password: table "auth_password"
 ```
 
 The same address signs up at two tenants and gets two users, each visible under its own tenant:

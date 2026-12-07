@@ -230,7 +230,7 @@ func (p *Plugin) DataHooks() auth.DataHooks {
 A hook that must write to `auth_user` uses `auth.SetUserColumn` with the `ctx` it was given, which carries the transaction; it refuses a column the plugin did not add. The `referral` plugin in `examples/custom-plugin` fills its column in `User.AfterCreate` this way, so a user never exists without a code.
 
 <!-- ds:block id=core-setusercolumn-27hrnywb -->
-**SetUserColumn** · [`columns.go:143-151`](../../columns.go#L143-L151)
+**SetUserColumn** · [`columns.go:160-168`](../../columns.go#L160-L168)
 
 ```go
 func SetUserColumn[T any](ctx context.Context, a *Auth, plugin, userID string, col sqlb.Expr[T], v T) error {
@@ -296,7 +296,7 @@ Check: in the example's test, one wrong password, one right one and one refused 
 A hook often needs a flag of its own on the user: when something happened, a setting. Add a column to `auth_user` with `ColumnExtender`; the core writes its migration for each engine, the column is an ordinary flat field of the app's user struct, and only the plugin that added it may write it.
 
 <!-- ds:block id=core-columnextension-awxhnyvt -->
-**ColumnExtension** · [`columns.go:37-52`](../../columns.go#L37-L52)
+**ColumnExtension** · [`columns.go:54-69`](../../columns.go#L54-L69)
 
 ```go
 type ColumnExtension struct {

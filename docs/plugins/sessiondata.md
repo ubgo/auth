@@ -106,7 +106,7 @@ Check: a second sign-in from another browser gets a row of its own; the first se
 `p.Set(ctx, v)` replaces the request's session's row; `nil` deletes it. The value is encoded as JSON and refused over [`auth.MaxSessionDataSize`](ds:block?id=maxsessiondatasize-9wk3rq2d) with `auth.ErrSessionDataTooLarge`, as the inline shape is. Sign-out removes the row in the same transaction, before the store is told; "sign out everywhere" removes every row of the user; a second-factor promotion moves the pending session's row to the full session; deleting the user removes the user's rows; and `a.Sweep` removes the rows of sessions past their hard stop. No foreign key does any of it: the core tells the plugin through `auth.SessionLifecycle`.
 
 <!-- ds:block id=sessiondata-set-9rk3wq6t -->
-**Plugin.Set** · [`plugin/sessiondata/sessiondata.go:242-251`](../../plugin/sessiondata/sessiondata.go#L242-L251)
+**Plugin.Set** · [`plugin/sessiondata/sessiondata.go:247-256`](../../plugin/sessiondata/sessiondata.go#L247-L256)
 
 ```go
 func (p *Plugin) Set(ctx context.Context, v any) error {

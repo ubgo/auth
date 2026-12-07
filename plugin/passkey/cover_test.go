@@ -36,14 +36,14 @@ func TestMigrations_PerEngine(t *testing.T) {
 		t.Fatal(err)
 	}
 	indexUser := TableNamePasskey + indexUserSuffix
-	if _, err := p.TypedMigrations("oracle", auth.TypesFor("oracle")); err == nil {
+	if _, err := p.legacyMigrations("oracle", auth.TypesFor("oracle")); err == nil {
 		t.Fatal("an unknown engine must be refused")
 	}
-	my, err := p.TypedMigrations(auth.EngineMySQL, auth.TypesFor(auth.EngineMySQL))
+	my, err := p.legacyMigrations(auth.EngineMySQL, auth.TypesFor(auth.EngineMySQL))
 	if err != nil || len(my) != 2 || len(my[0].Statements) != 1 || !strings.Contains(my[0].Statements[0], "INDEX "+indexUser+" (") || len(my[1].Statements) != 1 {
 		t.Fatalf("mysql declares the index inside CREATE TABLE: %+v, %v", my, err)
 	}
-	pg, err := p.TypedMigrations(auth.EnginePostgres, auth.TypesFor(auth.EnginePostgres))
+	pg, err := p.legacyMigrations(auth.EnginePostgres, auth.TypesFor(auth.EnginePostgres))
 	if err != nil || len(pg) != 2 || len(pg[0].Statements) != 2 || !strings.HasPrefix(pg[0].Statements[1], "CREATE INDEX IF NOT EXISTS "+indexUser) || len(pg[1].Statements) != 2 {
 		t.Fatalf("postgres creates the index separately: %+v, %v", pg, err)
 	}

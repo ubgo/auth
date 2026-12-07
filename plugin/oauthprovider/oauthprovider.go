@@ -547,7 +547,7 @@ func MCP() Option {
 
 var (
 	_ auth.OperationProvider = (*Plugin)(nil)
-	_ auth.TypedMigrator     = (*Plugin)(nil)
+	_ auth.SchemaDeclarer    = (*Plugin)(nil)
 	_ auth.TableOwner        = (*Plugin)(nil)
 	_ auth.UserTableOwner    = (*Plugin)(nil)
 	_ auth.Validator         = (*Plugin)(nil)

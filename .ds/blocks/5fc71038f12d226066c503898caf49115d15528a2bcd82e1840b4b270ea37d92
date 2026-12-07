@@ -1,0 +1,20 @@
+func (a *Auth) Migrate(ctx context.Context) ([]string, error) {
+	cfg, cs, err := a.autoArgs()
+	if err != nil {
+		return nil, err
+	}
+	res, err := migrate.Auto(ctx, a.db, cfg, cs...)
+	done := make([]string, 0, len(res.Applied))
+	for _, c := range res.Applied {
+		done = append(done, c.Owner+": "+c.Object)
+	}
+	switch {
+	case errors.Is(err, migrate.ErrLocked):
+		// The lock not got in time is auth's ErrLocked too, as it was
+		// before auto mode, so a caller that tests for it keeps working.
+		return done, fmt.Errorf("auth: migrate: %w: %w", ErrLocked, err)
+	case err != nil:
+		return done, fmt.Errorf("auth: migrate: %w", err)
+	}
+	return done, nil
+}

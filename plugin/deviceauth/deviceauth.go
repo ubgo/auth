@@ -371,7 +371,7 @@ var (
 	_ auth.Initializer       = (*Plugin)(nil)
 	_ auth.TableOwner        = (*Plugin)(nil)
 	_ auth.UserTableOwner    = (*Plugin)(nil)
-	_ auth.TypedMigrator     = (*Plugin)(nil)
+	_ auth.SchemaDeclarer    = (*Plugin)(nil)
 	_ auth.Sweeper           = (*Plugin)(nil)
 )
 
@@ -443,8 +443,13 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 	return []auth.RateRule{{Match: EndpointVerify, Key: auth.ByIP, Limit: p.verifyIP.n, Window: p.verifyIP.window}}
 }
 
-// TypedMigrations creates the device code table.
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+// legacyMigrations is the plugin's numbered migrations, FROZEN as the
+// releases before auto mode ran them: adoption checks the old ledger's rows
+// against these statements. Never edit one; change Schema and raise
+// Generation instead.
+//
+// It creates the device code table.
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}

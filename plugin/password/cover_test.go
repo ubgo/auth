@@ -57,10 +57,10 @@ func TestMigrations_RefuseAnUnknownEngine(t *testing.T) {
 	if _, err := auth.New(auth.WithBaseURL("https://app.example.com"), auth.WithPlugins(loginKind{recover: true}, p)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.TypedMigrations("oracle", auth.TypesFor("oracle")); err == nil {
+	if _, err := p.legacyMigrations("oracle", auth.TypesFor("oracle")); err == nil {
 		t.Fatal("an unknown engine must be refused")
 	}
-	m, err := p.TypedMigrations(auth.EngineSQLite, auth.TypesFor(auth.EngineSQLite))
+	m, err := p.legacyMigrations(auth.EngineSQLite, auth.TypesFor(auth.EngineSQLite))
 	if err != nil || len(m) != 1 || m[0].Owner != PluginName || len(m[0].Statements) != 1 {
 		t.Fatalf("sqlite migrations = %+v, %v", m, err)
 	}

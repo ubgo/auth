@@ -79,19 +79,25 @@ exit 2
 
 ## Step 2 — Preview, then apply the migrations
 
-`auth migrate --dry-run` lists what would be applied and changes nothing; `auth migrate` applies it. A second run has nothing to do, so the command is safe in every deploy.
+`auth migrate --dry-run` lists what would be made and changes nothing; `auth migrate` makes it (`a.Migrate`, `sqlb/contrib/migrate`'s auto mode over every declared table). A second run has nothing to do, so the command is safe in every deploy.
 
 ```sh
 ./myapp auth migrate --dry-run
 ```
 
 ```text
-pending  core      0001_core_tables
-pending  email     0000_identity_unique_email_verified
-pending  email     0000_column_auth_user_primary_email
-pending  email     0000_column_auth_user_email_verified_at
-pending  password  0001_password
-5 pending, 0 changed, 5 total
+pending  ubgo/auth                  table "auth_code"
+pending  ubgo/auth                  table "auth_delivery_outbox"
+pending  ubgo/auth                  table "auth_identity"
+pending  ubgo/auth                  table "auth_rate_limit"
+pending  ubgo/auth                  table "auth_session"
+pending  ubgo/auth                  table "auth_sweep_run"
+pending  ubgo/auth                  table "auth_user"
+pending  ubgo/auth                  table "auth_verification"
+pending  ubgo/auth/plugin/email     table "auth_user" column "primary_email"
+pending  ubgo/auth/plugin/email     table "auth_user" column "email_verified_at"
+pending  ubgo/auth/plugin/password  table "auth_password"
+11 pending, 0 changed, 11 total
 ```
 
 ```sh
@@ -100,32 +106,33 @@ pending  password  0001_password
 ```
 
 ```text
-applied core/0001_core_tables
-applied email/0000_identity_unique_email_verified
-applied email/0000_column_auth_user_primary_email
-applied email/0000_column_auth_user_email_verified_at
-applied password/0001_password
+applied ubgo/auth: table "auth_code"
+applied ubgo/auth: table "auth_delivery_outbox"
+applied ubgo/auth: table "auth_identity"
+applied ubgo/auth: table "auth_rate_limit"
+applied ubgo/auth: table "auth_session"
+applied ubgo/auth: table "auth_sweep_run"
+applied ubgo/auth: table "auth_user"
+applied ubgo/auth: table "auth_verification"
+applied ubgo/auth/plugin/email: table "auth_user" column "primary_email"
+applied ubgo/auth/plugin/email: table "auth_user" column "email_verified_at"
+applied ubgo/auth/plugin/password: table "auth_password"
 nothing to apply
 ```
 
-Check: `auth migrate status` shows every migration as `applied`, `pending` or `CHANGED`. A migration whose statements changed after it was applied is `CHANGED`, and both `status` and `--dry-run` then exit 1 (`auth.ErrChecksumMismatch`), because `migrate` would refuse to run:
+Check: `auth migrate status` lists what is still to do and prints `0 pending, 0 changed, 0 total` on a current database. A hand-written migration of a plugin still on `auth.Migrator` whose statements changed after it ran is `CHANGED`, and both `status` and `--dry-run` then exit 1 (`auth.ErrChecksumMismatch`): `migrate` leaves it as it ran, which an operator must look at.
 
 ```sh
 ./myapp auth migrate status
 ```
 
 ```text
-applied  core      0001_core_tables
-applied  email     0000_identity_unique_email_verified
-applied  email     0000_column_auth_user_primary_email
-applied  email     0000_column_auth_user_email_verified_at
-applied  password  0001_password
-0 pending, 0 changed, 5 total
+0 pending, 0 changed, 0 total
 ```
 
 ## Step 3 — Refuse to serve a schema that is behind
 
-With several instances, the deploy job migrates once and the servers must not race it. The example's server checks the ledger instead of migrating by itself, so an instance started against an old schema fails at once, naming the command to run, rather than at its first query.
+With several instances, the deploy job migrates once and the servers must not race it. The example's server checks the database against its declarations instead of migrating by itself, so an instance started against an old schema fails at once, naming the command to run, rather than at its first query.
 
 <!-- ds:block id=requiremigrated-nmbrfr8y -->
 **requireMigrated** · [`examples/cli/main.go:131-142`](../../examples/cli/main.go#L131-L142)

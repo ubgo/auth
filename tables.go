@@ -234,19 +234,19 @@ func (a *Auth) checkDerivedIdentifiers() error {
 // checkTableLabelCollisions refuses, under renaming, a column or an alias
 // named exactly like a table label. QuoteIdent cannot tell a column from a
 // table, so such a column would be renamed with the table. It reads the
-// columns from the migrations, as CheckSchema does, so a plugin's own table
-// is covered with no declaration beyond its migration. Without renaming the
+// columns from the declarations, as CheckSchema does, so a plugin's own
+// table is covered. Without renaming the
 // map is the identity and nothing can collide, so the check is skipped: it
 // would otherwise refuse a dialect the migrations do not support.
 func (a *Auth) checkTableLabelCollisions() error {
 	if !a.tablesRenamed {
 		return nil
 	}
-	ms, err := a.Migrations()
+	expected, err := a.expectedTables()
 	if err != nil {
 		return err
 	}
-	for table, cols := range expectedSchema(ms) {
+	for table, cols := range expected {
 		for _, c := range cols {
 			if _, isLabel := a.tableNames[c]; isLabel {
 				return fmt.Errorf("%w: column %s.%s is named like a table, so renaming would rename it too", ErrTableNameConflict, table, c)
@@ -333,6 +333,13 @@ func (d renamingDialect) SupportsUnrestrictedAddColumn() bool {
 func (d renamingDialect) SupportsInsertAlias() bool {
 	r, ok := d.inner.(render.InsertAliasing)
 	return ok && r.SupportsInsertAlias()
+}
+
+// DefaultNeedsExpression forwards render.ExpressionDefaults: MySQL writes a
+// literal default of a TEXT or BLOB column in parentheses.
+func (d renamingDialect) DefaultNeedsExpression(typeSpelling string) bool {
+	r, ok := d.inner.(render.ExpressionDefaults)
+	return ok && r.DefaultNeedsExpression(typeSpelling)
 }
 
 // QuoteLiteral forwards to the inner dialect; the value is `any` because that

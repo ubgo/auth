@@ -87,9 +87,9 @@ const usage = `usage: auth sweep [--retention 168h] delete expired sessions, tok
        auth maintain [--dry-run]   run the plugins' scheduled jobs (mail to dormant accounts,
                                      deletion of the ones that never answered);
                                      --dry-run counts them and changes nothing
-       auth migrate [--dry-run]    apply pending migrations
-       auth migrate sql              print every migration as SQL, change nothing
-       auth migrate status           list migrations and whether each is applied
+       auth migrate [--dry-run]    bring the database to the declared tables (--dry-run lists the changes)
+       auth migrate sql              print the script that creates every table, change nothing
+       auth migrate status           list the pending changes and any changed migration
        auth migrate orphans          list tables, columns and owners no plugin claims now
        auth migrate check            fail unless the database holds every table, column and migration the code needs
        auth generate                 the same as auth migrate sql
@@ -259,7 +259,7 @@ const (
 	stateApplied = "applied"
 	statePending = "pending"
 	// stateChanged is upper case so a changed migration stands out in a long
-	// list: it blocks Migrate until an operator looks at it.
+	// list: Migrate leaves it as it ran, so an operator decides what to do.
 	stateChanged = "CHANGED"
 )
 
@@ -271,8 +271,9 @@ const (
 	tablePadding  = 2
 )
 
-// status prints the ledger comparison; pendingOnly is the dry run. A changed
-// migration is an error in both, because Migrate would refuse to run.
+// status prints MigrationStatus; pendingOnly is the dry run. A changed
+// migration is an error in both: Migrate leaves it as it ran, which an
+// operator must look at.
 func status(ctx context.Context, a *auth.Auth, w io.Writer, pendingOnly bool) error {
 	states, err := a.MigrationStatus(ctx)
 	if err != nil {

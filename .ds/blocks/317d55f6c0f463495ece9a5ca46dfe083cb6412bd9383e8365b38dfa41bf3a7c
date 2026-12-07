@@ -1,0 +1,27 @@
+func (a *Auth) MigrationSQL() (string, error) {
+	cs, err := a.Contributions()
+	if err != nil {
+		return "", err
+	}
+	script, err := migrate.Install(cs...)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	for _, st := range script {
+		b.WriteString(st.SQL)
+		b.WriteString(";\n")
+	}
+	// A plugin still on Migrator has hand-written migrations, which Install
+	// does not render; auto mode runs them as they are.
+	for _, c := range cs {
+		for _, m := range c.Migrations {
+			fmt.Fprintf(&b, "\n-- %s %s\n", c.Owner, m.Name)
+			for _, st := range m.Script {
+				b.WriteString(st.SQL)
+				b.WriteString(";\n")
+			}
+		}
+	}
+	return b.String(), nil
+}

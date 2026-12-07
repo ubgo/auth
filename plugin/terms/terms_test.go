@@ -49,9 +49,14 @@ func TestHistory_Wiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, engine := range []string{auth.EnginePostgres, auth.EngineMySQL, auth.EngineSQLite} {
-		ms, err := p.TypedMigrations(engine, auth.TypesFor(engine))
-		if err != nil || len(ms) != 1 || len(ms[0].Statements) != 2 {
-			t.Fatalf("%s migrations = %+v, %v", engine, ms, err)
+		s, err := p.Schema(engine, auth.TypesFor(engine))
+		if err != nil || len(s.Tables) != 1 || s.Tables[0].Table != terms.TableAcceptance || len(s.Tables[0].PrimaryKey) != 3 || len(s.Statements) != 1 {
+			t.Fatalf("%s schema = %+v, %v", engine, s, err)
+		}
+		// The frozen history: the one numbered migration as releases ran it.
+		ms := s.History
+		if len(ms) != 1 || len(ms[0].Statements) != 2 {
+			t.Fatalf("%s history = %+v", engine, ms)
 		}
 		create, backfill := ms[0].Statements[0], ms[0].Statements[1]
 		if !strings.Contains(create, terms.TableNameAcceptance) || !strings.Contains(create, "PRIMARY KEY") {
@@ -61,7 +66,7 @@ func TestHistory_Wiring(t *testing.T) {
 			t.Fatalf("%s backfill = %s", engine, backfill)
 		}
 	}
-	if _, err := p.TypedMigrations("oracle", auth.TypesFor("oracle")); !errors.Is(err, auth.ErrEngineNotSupported) {
+	if _, err := p.Schema("oracle", auth.TypesFor("oracle")); !errors.Is(err, auth.ErrEngineNotSupported) {
 		t.Fatalf("unknown engine = %v", err)
 	}
 }

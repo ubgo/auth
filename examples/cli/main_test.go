@@ -8,6 +8,7 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -42,7 +43,7 @@ func TestCLI_MigrateThenServe(t *testing.T) {
 	}
 
 	out := run(t, a, authcli.ExitOK, "migrate", "--dry-run")
-	if !strings.Contains(out, "pending  core") || strings.Contains(out, "applied") {
+	if !strings.Contains(out, "pending  "+a.CoreOwnerName()) || strings.Contains(out, "applied") {
 		t.Fatalf("dry run:\n%s", out)
 	}
 	if err := requireMigrated(ctx, a); !errors.Is(err, errPending) {
@@ -50,7 +51,7 @@ func TestCLI_MigrateThenServe(t *testing.T) {
 	}
 
 	out = run(t, a, authcli.ExitOK, "migrate")
-	if !strings.Contains(out, "applied core/0001_core_tables") {
+	if !strings.Contains(out, "applied "+a.CoreOwnerName()+`: table "auth_user"`) {
 		t.Fatalf("migrate:\n%s", out)
 	}
 	if out := run(t, a, authcli.ExitOK, "migrate"); !strings.Contains(out, "nothing to apply") {
@@ -68,7 +69,7 @@ func TestCLI_MigrateThenServe(t *testing.T) {
 // usage error, exit code 2, which a script can tell from a failure.
 func TestCLI_SQLAndUsage(t *testing.T) {
 	a := newTestAuth(t, openTestDB(t))
-	if out := run(t, a, authcli.ExitOK, "migrate", "sql"); !strings.Contains(out, "CREATE TABLE IF NOT EXISTS auth_user") {
+	if out := run(t, a, authcli.ExitOK, "migrate", "sql"); !strings.Contains(out, `CREATE TABLE "auth_user" (`) {
 		t.Fatalf("sql:\n%s", out)
 	}
 	if err := requireMigrated(context.Background(), a); !errors.Is(err, errPending) {
@@ -102,10 +103,10 @@ func TestCLI_SweepDeletesExpiredSessions(t *testing.T) {
 }
 
 // TestCLI_ReportsMigrationsOfANewerRelease plays a rollback: the database
-// was migrated by a newer release, which wrote one ledger row more for the
-// core, and this release starts on it. The schema is not behind, so the
-// server may start; reportNewerSchema names the row this release does not
-// know, and changes nothing.
+// was migrated by a newer release, which recorded a higher generation of the
+// core's tables, and this release starts on it. The schema is not behind, so
+// the server may start; reportNewerSchema names the generation this release
+// does not know, and changes nothing.
 func TestCLI_ReportsMigrationsOfANewerRelease(t *testing.T) {
 	ctx := context.Background()
 	db := openTestDB(t)
@@ -115,16 +116,20 @@ func TestCLI_ReportsMigrationsOfANewerRelease(t *testing.T) {
 		t.Fatalf("a database this release migrated: %v %v", newer, err)
 	}
 
-	const future = "0099_future"
-	ins := "INSERT INTO " + auth.TableNameMigrations + " (owner, name, checksum, applied_at) VALUES (?, ?, 'x', '2027-01-01 00:00:00')"
-	if _, err := db.ExecContext(ctx, ins, auth.CorePluginName, future); err != nil {
+	const future = 99
+	cfg, err := a.MigrateConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	upd := "UPDATE " + cfg.Ledger.Table + " SET generation = ? WHERE owner = ?"
+	if _, err := db.ExecContext(ctx, upd, future, a.CoreOwnerName()); err != nil {
 		t.Fatal(err)
 	}
 	if err := requireMigrated(ctx, a); err != nil {
 		t.Fatalf("a newer schema is not a schema that is behind: %v", err)
 	}
 	newer, err := reportNewerSchema(ctx, a)
-	if want := []string{auth.CorePluginName + "/" + future}; err != nil || !slices.Equal(newer, want) {
+	if want := []string{a.CoreOwnerName() + "/generation " + strconv.Itoa(future)}; err != nil || !slices.Equal(newer, want) {
 		t.Fatalf("newer = %v %v, want %v", newer, err, want)
 	}
 	if out := run(t, a, authcli.ExitOK, "migrate"); !strings.Contains(out, "nothing to apply") {

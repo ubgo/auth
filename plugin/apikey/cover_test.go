@@ -41,14 +41,14 @@ func TestMigrations_PerEngine(t *testing.T) {
 		t.Fatal(err)
 	}
 	keyUserIndex := TableNameKey + keyUserIndexSuffix
-	if _, err := p.TypedMigrations("oracle", auth.TypesFor("oracle")); err == nil {
+	if _, err := p.legacyMigrations("oracle", auth.TypesFor("oracle")); err == nil {
 		t.Fatal("an unknown engine must be refused")
 	}
-	my, err := p.TypedMigrations(auth.EngineMySQL, auth.TypesFor(auth.EngineMySQL))
+	my, err := p.legacyMigrations(auth.EngineMySQL, auth.TypesFor(auth.EngineMySQL))
 	if err != nil || len(my[0].Statements) != 1 || !strings.Contains(my[0].Statements[0], "INDEX "+keyUserIndex) {
 		t.Fatalf("mysql = %+v %v", my, err)
 	}
-	pg, err := p.TypedMigrations(auth.EnginePostgres, auth.TypesFor(auth.EnginePostgres))
+	pg, err := p.legacyMigrations(auth.EnginePostgres, auth.TypesFor(auth.EnginePostgres))
 	if err != nil || len(pg[0].Statements) != 2 || !strings.HasPrefix(pg[0].Statements[1], "CREATE INDEX IF NOT EXISTS "+keyUserIndex) {
 		t.Fatalf("postgres = %+v %v", pg, err)
 	}

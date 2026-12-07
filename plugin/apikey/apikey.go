@@ -315,7 +315,7 @@ func Generate(fn func() string) Option {
 var (
 	_ auth.TokenResolver     = (*Plugin)(nil)
 	_ auth.OperationProvider = (*Plugin)(nil)
-	_ auth.TypedMigrator     = (*Plugin)(nil)
+	_ auth.SchemaDeclarer    = (*Plugin)(nil)
 	_ auth.TableOwner        = (*Plugin)(nil)
 	_ auth.UserTableOwner    = (*Plugin)(nil)
 	_ auth.Validator         = (*Plugin)(nil)
@@ -398,9 +398,14 @@ func (p *Plugin) Init(a *auth.Auth) error {
 	return nil
 }
 
-// TypedMigrations creates auth_api_key and its per-user index for engine. The
+// legacyMigrations is the plugin's numbered migrations, FROZEN as the
+// releases before auto mode ran them: adoption checks the old ledger's rows
+// against these statements. Never edit one; change Schema and raise
+// Generation instead.
+//
+// It creates auth_api_key and its per-user index for engine. The
 // key hash is UNIQUE: a lookup by hash must find at most one key.
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}

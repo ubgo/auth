@@ -22,7 +22,8 @@ require (
 	github.com/ubgo/auth/plugin/passkey v0.1.0
 	github.com/ubgo/auth/plugin/password v0.1.0
 	github.com/ubgo/auth/plugin/scim v0.1.0
-	github.com/ubgo/sqlb v0.1.1
+	github.com/ubgo/sqlb v0.1.10
+	github.com/ubgo/sqlb/contrib/migrate v0.1.17
 	modernc.org/sqlite v1.58.0
 )
 

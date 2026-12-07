@@ -291,10 +291,16 @@ func corePromoteOp() *auth.Op[struct{}, auth.Session] {
 
 func TestCoreFaults_MaintenanceAndColumns(t *testing.T) {
 	t.Run("migrate", func(t *testing.T) {
-		sweepFaults(t, func(t *testing.T, e *faultEnv) func(context.Context) error {
+		// contrib/migrate's SQLite lock retries its first two calls (creating
+		// the lock table, inserting the lock row) and the unlock, its last
+		// call, through contention, because SQLite refuses a write while
+		// another connection writes: one failed attempt there is retried
+		// and the run succeeds, which is the lock's documented behaviour.
+		migrate := func(t *testing.T, e *faultEnv) func(context.Context) error {
 			a := coreFreshAuth(t, e)
 			return func(ctx context.Context) error { _, err := a.Migrate(ctx); return err }
-		})
+		}
+		sweepFaults(t, migrate, 1, 2, callsOf(t, migrate))
 	})
 	t.Run("migration status", func(t *testing.T) {
 		sweepFaults(t, func(t *testing.T, e *faultEnv) func(context.Context) error {
@@ -360,6 +366,27 @@ func coreFreshAuth(t *testing.T, e *faultEnv) *auth.Auth {
 		t.Fatal(err)
 	}
 	return a
+}
+
+// callsOf is how many database calls op makes on a fresh faultEnv: the
+// highest call a fault armed at is reached by (faults stop the run, so
+// reaching call k means making at least k calls).
+func callsOf(t *testing.T, setup func(t *testing.T, e *faultEnv) func(context.Context) error) int {
+	t.Helper()
+	lo, hi := 1, maxFaultSteps
+	for lo < hi {
+		mid := (lo + hi) / 2
+		e := newFaultEnv(t)
+		op := setup(t, e)
+		e.f.arm(mid)
+		_ = op(context.Background())
+		if e.f.disarm() {
+			lo = mid + 1
+		} else {
+			hi = mid
+		}
+	}
+	return lo - 1
 }
 
 // coreFlagColumn is the stub's column on auth_user.
@@ -888,10 +915,12 @@ func TestSweep_DeletesRateWindowsWithoutTheOption(t *testing.T) {
 		t.Fatalf("Sweep = %v %v, want the finished window deleted", res, err)
 	}
 
+	// The table is declared whatever the option, so a plain Auth sweeps it
+	// too, finding nothing to delete.
 	plain := coreAuth(t, newFaultEnv(t).env, nil)
 	res, err = plain.Sweep(context.Background(), time.Hour)
-	if _, touched := res[key]; err != nil || touched {
-		t.Fatalf("Sweep = %v %v; with no rate table there is nothing to sweep", res, err)
+	if n, touched := res[key]; err != nil || !touched || n != 0 {
+		t.Fatalf("Sweep = %v %v; want the empty rate table swept", res, err)
 	}
 }
 

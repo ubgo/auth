@@ -70,7 +70,7 @@ func TestValidate_RefusesUndeliverableInvitations(t *testing.T) {
 // TestMigrations_RefusesAnUnknownEngine: DDL for an engine the core does not
 // support would be guessed, so it is refused.
 func TestMigrations_RefusesAnUnknownEngine(t *testing.T) {
-	if _, err := wireNoDB(t).TypedMigrations("oracle", auth.TypesFor("oracle")); err == nil {
+	if _, err := wireNoDB(t).legacyMigrations("oracle", auth.TypesFor("oracle")); err == nil {
 		t.Fatal("an unknown engine must be refused")
 	}
 }

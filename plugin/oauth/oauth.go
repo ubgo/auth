@@ -1067,7 +1067,7 @@ func AllowUnlinkingAll() Option { return func(p *Plugin) { p.unlinkAll = true } 
 var (
 	_ auth.SignInMethod      = (*Plugin)(nil)
 	_ auth.OperationProvider = (*Plugin)(nil)
-	_ auth.TypedMigrator     = (*Plugin)(nil)
+	_ auth.SchemaDeclarer    = (*Plugin)(nil)
 	_ auth.TableOwner        = (*Plugin)(nil)
 	_ auth.UserTableOwner    = (*Plugin)(nil)
 	_ auth.CredentialCounter = (*Plugin)(nil)
@@ -1381,9 +1381,14 @@ func (p *Plugin) live() []Provider {
 	return out
 }
 
-// TypedMigrations creates auth_account for engine. (provider, subject) is
+// legacyMigrations is the plugin's numbered migrations, FROZEN as the
+// releases before auto mode ran them: adoption checks the old ledger's rows
+// against these statements. Never edit one; change Schema and raise
+// Generation instead.
+//
+// It creates auth_account for engine. (provider, subject) is
 // UNIQUE: one provider account belongs to one user.
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}

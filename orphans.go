@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -69,20 +70,52 @@ func (a *Auth) Orphans(ctx context.Context) ([]Orphan, error) {
 	}
 	var out []Orphan
 
-	ledger, err := a.listNames(ctx, "read ledger", "SELECT DISTINCT owner FROM "+a.TableName(TableMigrations))
+	names, err := a.listNames(ctx, "list tables", a.tablesQuery())
 	if err != nil {
 		return nil, err
 	}
-	for _, o := range ledger {
+	// An owner is a plugin name: from the central ledger auto mode keeps
+	// (ubgo/auth/plugin/<name>, under this instance), and from the old ledger
+	// every earlier release kept, while it is there.
+	ownersSeen := map[string]bool{}
+	cfg, err := a.MigrateConfig()
+	if err != nil {
+		return nil, err
+	}
+	if slices.Contains(names, cfg.Ledger.Table) {
+		rows, err := a.listNames(ctx, "read ledger", "SELECT DISTINCT owner FROM "+cfg.Ledger.Table)
+		if err != nil {
+			return nil, err
+		}
+		for _, o := range rows {
+			name, ok := strings.CutPrefix(o, PluginOwnerPrefix)
+			if !ok || !strings.HasSuffix(name, a.instance()) {
+				continue
+			}
+			name = strings.TrimSuffix(name, a.instance())
+			if a.instance() == "" && strings.Contains(name, "@") {
+				continue
+			}
+			ownersSeen[name] = true
+		}
+	}
+	if old := a.TableName(TableMigrations); slices.Contains(names, old) {
+		rows, err := a.listNames(ctx, "read ledger", "SELECT DISTINCT owner FROM "+old)
+		if err != nil {
+			return nil, err
+		}
+		for _, o := range rows {
+			if o != AppName {
+				ownersSeen[o] = true
+			}
+		}
+	}
+	for _, o := range slices.Sorted(maps.Keys(ownersSeen)) {
 		if !owners[o] {
 			out = append(out, Orphan{Kind: OrphanOwner, Name: o})
 		}
 	}
 
-	names, err := a.listNames(ctx, "list tables", a.tablesQuery())
-	if err != nil {
-		return nil, err
-	}
 	// A removed plugin's table carries the library prefix under this Auth's
 	// table prefix, as every table did while the plugin was registered. A
 	// table that plugin had renamed with RenameTable cannot be told apart
