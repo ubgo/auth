@@ -886,7 +886,7 @@ Whoever holds a user's session, a stolen cookie or a laptop left open, can add a
 
 | What was added | When the notice goes | Plugin |
 |---|---|---|
-| An email address | when it is verified, by link or code (`email.verify`, `email.verify-code`) | email |
+| An email address | when it is verified, by link or code (`email.verify`, `email.verify-code`); a link for an address already verified tells nobody again | email |
 | A phone number | when it is verified (`phone.verify`) | phone |
 | A provider account | when it is linked to an existing account, asked for or by a matching verified address | oauth |
 | An SSO (OIDC or SAML) account | when it is linked to an existing account, by a `WithResolveUser` decision or by a trusted provider's matching verified address | sso |
@@ -896,7 +896,7 @@ It goes to every verified identity of a kind that signs in or recovers and has a
 
 [`auth.WithoutSignInMethodNotices()`](ds:block?id=opt-withoutsigninmethodnotices-2kq8wn5v) turns it off, for an app that tells its users itself or adds identities in bulk from server-side code. A plugin of the app's own that adds a way in calls [`a.NotifySignInMethodAdded(ctx, userID, newIdentityID, data)`](ds:block?id=core-notifysigninmethodadded-9vw3kq7n) in its operation's transaction.
 
-Check: `TestMethodNotice_AddressAndNumber`, `TestMethodNotice_ProviderLink`, `TestMethodNotice_SSOLink`, `TestMethodNotice_LDAPLink`, `TestMethodNotice_Off`, `TestMethodNotice_Faults` and `TestMethodNotice_LDAPLinkFaults` in `integration/` on every engine.
+Check: `TestMethodNotice_AddressAndNumber`, `TestMethodNotice_EmailOnce`, `TestMethodNotice_ProviderLink`, `TestMethodNotice_SSOLink`, `TestMethodNotice_LDAPLink`, `TestMethodNotice_Off`, `TestMethodNotice_Faults` and `TestMethodNotice_LDAPLinkFaults` in `integration/` on every engine.
 
 ### Refuse a sign-in from an impossible place: WithImpossibleTravel
 

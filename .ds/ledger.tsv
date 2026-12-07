@@ -1,4 +1,4 @@
-# docsync ledger format=2 extract=6 repo=auth commit=9990f72 scanned_at=2026-12-07T13:00:14Z
+# docsync ledger format=2 extract=6 repo=auth commit=3076afa scanned_at=2026-12-07T13:10:25Z
 id	repo	kind	file	symbol	lines	hash	owner	stability	env	args
 accesstokeniplimit-x4wn8kqt	auth	const	plugin/oauth/clientaccess.go	accessTokenIPLimit	98	624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4	@khanakia	stable		id=accesstokeniplimit-x4wn8kqt owner=@khanakia stability=stable
 accesstokenipwindow-m7qk2xwn	auth	const	plugin/oauth/clientaccess.go	accessTokenIPWindow	100	9a24c52b7c6f8eb74643956369aba5ed0c892980a341c700ccb98ca61a12c23e	@khanakia	stable		id=accesstokenipwindow-m7qk2xwn owner=@khanakia stability=stable
@@ -300,7 +300,7 @@ codeiplimit-398tymcc	auth	const	plugin/twofactor/twofactor.go	codeIPLimit	248	62
 codelengthbounds-7xq2mt5r	auth	const	code.go	MinCodeLength	56	4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a	@khanakia	stable		id=codelengthbounds-7xq2mt5r owner=@khanakia stability=stable
 codesendlimit-qfj4z5qd	auth	const	plugin/email/email.go	codeSendLimit	132	4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce	@khanakia	stable		id=codesendlimit-qfj4z5qd owner=@khanakia stability=stable
 codesendwindow-dcte2wg4	auth	const	plugin/email/email.go	codeSendWindow	134	85764fb14065719828eb73e422fef91cd25bc8aa18595614bdb8c9dc316450e8	@khanakia	stable		id=codesendwindow-dcte2wg4 owner=@khanakia stability=stable
-codesigninresult-w7mbekyk	auth	type	plugin/email/email.go	CodeSignInResult	2129-2134	f3cb9a3a3e08fc8f2b800f1a090a832b212fa2b4df4bfb9209c3fa26b0eeaf79		stable		id=codesigninresult-w7mbekyk
+codesigninresult-w7mbekyk	auth	type	plugin/email/email.go	CodeSignInResult	2142-2147	f3cb9a3a3e08fc8f2b800f1a090a832b212fa2b4df4bfb9209c3fa26b0eeaf79		stable		id=codesigninresult-w7mbekyk
 codetrylimit-g634sbgs	auth	const	plugin/email/email.go	codeTryLimit	138	4a44dc15364204a80fe80e9039455cc1608281820fe2b24f1e5233ade6af1dd5	@khanakia	stable		id=codetrylimit-g634sbgs owner=@khanakia stability=stable
 codetrywindow-s4j4v4rp	auth	const	plugin/email/email.go	codeTryWindow	140	42efa339519e6f9a76a41490c07c4056c7ce03183e70f652a98b6444d0b80f93	@khanakia	stable		id=codetrywindow-s4j4v4rp owner=@khanakia stability=stable
 cognito-b9wq3xkt	auth	func	plugin/oauth/providers.go	Cognito	192-194	a6af2a70181f71651b3d4b41f79d92849348c52e95601c5354408e12c2efda06	@khanakia	stable		id=cognito-b9wq3xkt owner=@khanakia stability=stable
@@ -1865,7 +1865,7 @@ plugin-revokeadmin-q5t8mz3c	auth	func	plugin/admin/operator.go	Plugin.RevokeAdmi
 plugin-revokefor-6q2nw8kt	auth	func	plugin/apikey/apikey.go	Plugin.RevokeFor	679-681	20a2d268af9e7d8923871f1d5801dc3385c8f5183ba4376cd719416b989d333b	@khanakia	stable		id=plugin-revokefor-6q2nw8kt owner=@khanakia stability=stable
 plugin-revokerefused-yjtjf6s4	auth	func	plugin/oauthprovider/revokerefused.go	Plugin.RevokeRefused	128-193	4809c2ccc867f6587380b31ebfc3e146197d6edee333780c8bc7be03faded96c	@khanakia	stable		id=plugin-revokerefused-yjtjf6s4 owner=@khanakia stability=stable
 plugin-send-hhu67e5t	auth	func	plugin/magiclink/magiclink.go	Plugin.Send	410-413	a988f36485a9abd870164c3120969bbc53313d6d40e2d938efbe1d229e2a3a31		stable		id=plugin-send-hhu67e5t
-plugin-sendcode-fym6bpqv	auth	func	plugin/email/email.go	Plugin.SendCode	2140-2143	b27884749e463a8c13085a51b119e712c8db07075760a7c3a843bdb960a5110b		stable		id=plugin-sendcode-fym6bpqv
+plugin-sendcode-fym6bpqv	auth	func	plugin/email/email.go	Plugin.SendCode	2153-2156	b27884749e463a8c13085a51b119e712c8db07075760a7c3a843bdb960a5110b		stable		id=plugin-sendcode-fym6bpqv
 plugin-sendcode-n472t7sc	auth	func	plugin/phone/phone.go	Plugin.SendCode	812-815	f6c44a977d5f7ca51849f3c837c991568da28afa45cd7f56932a903d172e247f		stable		id=plugin-sendcode-n472t7sc
 plugin-sessionpredicates-smtxeyuk	auth	func	plugin/admin/admin.go	Plugin.SessionPredicates	658-660	82df5f25beca677b8cec3e18bf5aaa77afa4545dee820526e9c993015b4181a8	@khanakia	stable		id=plugin-sessionpredicates-smtxeyuk owner=@khanakia stability=stable
 plugin-set-chbnx53c	auth	func	plugin/username/username.go	Plugin.Set	442-444	7e8a4fd8aff4de29f2b9c75571044975475b17f2a9b410a4ae1a2f467670ee6d		stable		id=plugin-set-chbnx53c
@@ -1877,7 +1877,7 @@ plugin-signin-25e2758f	auth	func	plugin/password/password.go	Plugin.SignIn	903-9
 plugin-signin-5g4s8hte	auth	func	plugin/magiclink/magiclink.go	Plugin.SignIn	440-442	83a61e56639e050e666275e3695ebfa338f3395a8427780779118f38a2f7aad9		stable		id=plugin-signin-5g4s8hte
 plugin-signin-6t3hk9ua	auth	func	plugin/anonymous/anonymous.go	Plugin.SignIn	338-340	0ec594746763186000ec611280e55ec1f3019f336358c2c0b5b10ff09215ae35	@khanakia	stable		id=plugin-signin-6t3hk9ua owner=@khanakia stability=stable
 plugin-signin-fx9zwjak	auth	func	plugin/phone/phone.go	Plugin.SignIn	821-823	6084f7e45eb873d24fbfad6af474e964847e8f168ba3d4697340434616aa3dc9		stable		id=plugin-signin-fx9zwjak
-plugin-signincode-huj2ynaq	auth	func	plugin/email/email.go	Plugin.SignInCode	2155-2157	4cbf554e70db0fb1f150dd19ff4027c59e4c0776e7769588a8ec54c0595de8ab		stable		id=plugin-signincode-huj2ynaq
+plugin-signincode-huj2ynaq	auth	func	plugin/email/email.go	Plugin.SignInCode	2168-2170	4cbf554e70db0fb1f150dd19ff4027c59e4c0776e7769588a8ec54c0595de8ab		stable		id=plugin-signincode-huj2ynaq
 plugin-start-q7nw3kxd	auth	func	plugin/oauth/oauth.go	Plugin.Start	2728-2730	84fd00416b233d00ef79e5849dfc425267fc09e37324ed297b9a512258731f74	@khanakia	stable		id=plugin-start-q7nw3kxd owner=@khanakia stability=stable
 plugin-sweep-3qf5nypp	auth	func	plugin/organization/organization.go	Plugin.Sweep	3043-3052	2e436f6db30a4d46114f42877981b35be5cd19aa138c25d03139a10fdc213259	@khanakia	stable		id=plugin-sweep-3qf5nypp owner=@khanakia stability=stable
 plugin-templatetoken-g6rn4wvz	auth	func	plugin/jwt/template.go	Plugin.TemplateToken	187-189	31273e7bbf8fce86a5d92bf6df38097f4e55b4e2d525131ec8d6de2bcc0fd368	@khanakia	stable		id=plugin-templatetoken-g6rn4wvz owner=@khanakia stability=stable
