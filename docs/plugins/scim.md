@@ -48,7 +48,7 @@ func newHandler(a *auth.Auth, sp *scim.Plugin) http.Handler {
 SCIM is a REST protocol with its own media type, verbs and error schema, so it is served by its own handler rather than as library operations:
 
 <!-- ds:block id=scim-handler-2m6xv8qn -->
-**Plugin.Handler** · [`plugin/scim/scim.go:659`](../../plugin/scim/scim.go#L659-L659)
+**Plugin.Handler** · [`plugin/scim/scim.go:701`](../../plugin/scim/scim.go#L701-L701)
 
 ```go
 func (p *Plugin) Handler() http.Handler { return http.HandlerFunc(p.serve) }
@@ -118,7 +118,7 @@ Each new SCIM user gets a new library user with its primary email as an unverifi
 When the IdP sets `active` to `false` (Entra sends `"False"`, which is accepted), and every SCIM user linked to that library user is inactive, the user's sessions end and every later session lookup refuses them:
 
 <!-- ds:block id=scim-sessionpredicates-5w9kq3nt -->
-**Plugin.SessionPredicates** · [`plugin/scim/scim.go:489-491`](../../plugin/scim/scim.go#L489-L491)
+**Plugin.SessionPredicates** · [`plugin/scim/scim.go:531-533`](../../plugin/scim/scim.go#L531-L533)
 
 ```go
 func (p *Plugin) SessionPredicates() []sqlb.Predicate {
@@ -153,7 +153,7 @@ Check: `TestSCIM_JoinerAndLeaver` in `examples/scim`.
 SCIM groups are stored per connection, but the core has no groups. Give the plugin a `GroupMapper` and it tells you, inside the same transaction, every group's full membership as library user ids after each change:
 
 <!-- ds:block id=scim-groupmapper-7q4wn8kx -->
-**GroupMapper** · [`plugin/scim/scim.go:360-363`](../../plugin/scim/scim.go#L360-L363)
+**GroupMapper** · [`plugin/scim/scim.go:402-405`](../../plugin/scim/scim.go#L402-L405)
 
 ```go
 type GroupMapper interface {
@@ -367,7 +367,9 @@ Check: `TestConnections_DecommissionEndsAccess` signs the provisioned user in fi
 
 | Option | When |
 |---|---|
-| `scim.TrustEmails()` | The IdP verifies addresses in domains the customer owns, and provisioned users should sign in by email or receive recovery mail without verifying first. |
+| `scim.TrustEmails()` | The IdP of a static connection verifies addresses in domains the customer owns, and provisioned users should sign in by email or receive recovery mail without verifying first. It never applies to a managed connection (a tenant's own credential), which could otherwise mint verified addresses in any domain. |
+| `scim.Connection{TrustEmailDomains: []string{"acme.example"}}` | Trust a static connection's addresses only in the domains its customer owns (subdomains included); other addresses stay unverified. |
+| `scim.TrustEmail(fn)` | Decide per connection and address, for managed connections whose domains the app keeps; replaces the two above. |
 | `scim.ResolveUser(fn)` | Attach a new SCIM user to an existing account (an invited user who signed up already), on evidence you trust. |
 | `scim.DeleteUsers()` | A SCIM delete should delete the account, not only deactivate it. |
 | `scim.VerifyBearerToken(fn)` | Tokens live in your database, one per customer. |

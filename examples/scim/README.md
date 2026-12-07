@@ -109,7 +109,7 @@ The mapper was told the group again at each change of a member's state, so an ap
 
 ## The code
 
-One connection with one token. `TrustEmails` creates provisioned addresses verified, which is what lets Ada use the forgot flow; pass it only when the IdP manages addresses in domains the customer owns, since an IdP can assert any address. Without it the address is unverified and the user proves it first, or signs in through SSO:
+One connection with one token. `TrustEmails` creates provisioned addresses verified, which is what lets Ada use the forgot flow; pass it only when the IdP manages addresses in domains the customer owns, since an IdP can assert any address (`Connection.TrustEmailDomains` narrows it to those domains; it never applies to managed, tenant-owned connections). Without it the address is unverified and the user proves it first, or signs in through SSO:
 
 <!-- ds:block id=scim-example-newscim-5r2wk8qp -->
 **newSCIM** · [`examples/scim/main.go:113-119`](main.go#L113-L119)

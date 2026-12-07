@@ -254,6 +254,13 @@ Use case. acme rewards referrals (`AfterCompleted`) and lets anyone create an or
 - **[breaking] [security]** plugin/referral: a referral is recorded only for a self sign-up: a request with no session or key (`auth.RequestCredential` is `CredentialNone`) and no signed-in user. What an app that credited other creations must set: `referral.AttributeWhen(fn)`. Test: `TestReferral_OnlySelfSignUpsAreAttributed`.
 - plugin/referral: an unknown code from the remembered cookie is ignored instead of refusing the creation; an unknown code typed in the `Referral-Code` header still refuses the sign-up.
 - Guide: [referral](docs/plugins/referral.md), the referral README. No schema or migration change.
+### Changed (plugin/scim, not yet tagged)
+
+Use case. acme sells to many tenants and gives each a managed SCIM credential; it turned on `TrustEmails` because its own static connection's IdP verifies addresses in acme's domain. The option was plugin-wide, so a tenant's connection that provisioned `cfo@globex.example` (a domain the tenant does not own) got that address verified: organization's verified-domain enrollment joined the user to globex's organization, the real owner could no longer register the address, and the tenant controlled the user.
+
+- **[breaking] [security]** plugin/scim: `TrustEmails` applies only to static connections (`Connections`); a managed connection's addresses are stored unverified unless `scim.TrustEmail(fn)` decides otherwise. What an app that trusted managed connections' addresses must set: `scim.TrustEmail(fn)`, returning true for the domains each tenant owns.
+- plugin/scim: `Connection.TrustEmailDomains` limits trust to the domains a static connection's customer owns (subdomains included), whatever `TrustEmails` says; `TrustEmail(fn)` decides per connection and address and replaces both. Test: `TestSCIM_EmailTrustPerConnection`.
+- Guide: [scim](docs/plugins/scim.md), the scim README and example README. No schema or migration change.
 
 ### Fixed (core, not yet tagged)
 
