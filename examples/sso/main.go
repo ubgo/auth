@@ -141,7 +141,12 @@ func newAuth(db *sql.DB, secret []byte, m email.Mailer, providers []sso.Provider
 		auth.WithPlugins(
 			email.New(email.Login(), email.Recover(), email.WithMailer(m)),
 			password.New(),
-			sso.New(append([]sso.Option{sso.WithDefaultProviders(providers...)}, opts...)...),
+			// ProvidersLimit opens self-service registration (off by
+			// default), and RouteUnverifiedDomains lets a work email reach
+			// a registered provider whose domain nobody proved. Both keep
+			// this demo short; in production pair registration with
+			// sso.WithDomainVerification instead, as examples/sso-domains does.
+			sso.New(append([]sso.Option{sso.WithDefaultProviders(providers...), sso.ProvidersLimit(5), sso.RouteUnverifiedDomains()}, opts...)...),
 		),
 	)
 }

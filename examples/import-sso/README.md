@@ -44,7 +44,7 @@ A provider keeps its Supabase `resource_id` as its id when it has one (`example-
 Each row is registered by the owner. `RegisterProvider` is an operation of a signed-in user, so the import holds a session of the owner while it runs and deletes it afterwards:
 
 <!-- ds:block id=importproviders-4c7mx2ra -->
-**importProviders** · [`examples/import-sso/main.go:137-157`](main.go#L137-L157)
+**importProviders** · [`examples/import-sso/main.go:144-164`](main.go#L144-L164)
 
 ```go
 func importProviders(ctx context.Context, a *auth.Auth, p *sso.Plugin, owner, spEntityID string, rows []samlRow) ([]result, error) {
@@ -74,7 +74,7 @@ func importProviders(ctx context.Context, a *auth.Auth, p *sso.Plugin, owner, sp
 Supabase's attribute mapping (`{"keys": {"email": {"name": "mail"}}}`) becomes the plugin's `SAMLMapping`:
 
 <!-- ds:block id=samlmapping-9t3pv6hd -->
-**samlMapping** · [`examples/import-sso/main.go:203-240`](main.go#L203-L240)
+**samlMapping** · [`examples/import-sso/main.go:210-247`](main.go#L210-L247)
 
 ```go
 func samlMapping(raw string) (sso.SAMLMapping, []string, error) {

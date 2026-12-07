@@ -432,7 +432,7 @@ func TestR31_AssignByVerifiedDomain(t *testing.T) {
 func TestR31_RenamedTableAndGoAPI(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		idp := ssotest.NewOIDC(t)
-		p := sso.New(sso.WithTrustedOrigins(idp.URL), sso.RequireTrustedOrigins())
+		p := sso.New(sso.WithTrustedOrigins(idp.URL), sso.RequireTrustedOrigins(), sso.ProvidersLimit(10))
 		a := e.newAuth(t, []auth.Option{auth.WithSecret(r31Secret), auth.RenameTable(sso.TableProvider, tablePrefix()+"app_sso_providers")}, e.emailPlugin(), p)
 		ctx := context.Background()
 		u, _ := a.CreateUser(ctx, auth.NewUser{Name: "admin"})

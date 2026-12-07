@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto"
+	"crypto/sha256"
 	"crypto/subtle"
 	"crypto/x509"
 	"encoding/base64"
@@ -67,7 +68,10 @@ type SAMLConfig struct {
 	DecryptionCertificate string      `json:"decryptionCertificate,omitempty"`
 	Mapping               SAMLMapping `json:"mapping,omitempty"`
 	// AllowIdPInitiated accepts an unsolicited response for this provider
-	// even when SAMLOptions.AllowIdPInitiated is off.
+	// even when SAMLOptions.AllowIdPInitiated is off. Only a provider in
+	// WithDefaultProviders may set it, unless AllowSelfServiceIdPInitiated:
+	// register and update refuse it, and a stored provider's flag is
+	// ignored.
 	AllowIdPInitiated bool `json:"allowIdpInitiated,omitempty"`
 }
 
@@ -1031,7 +1035,16 @@ func normalizeAlg(a string) string {
 // checkShape, which already refused a config whose IdP settings do not read.
 func (p *Plugin) prepareSAML(pr *Provider) error {
 	idp, _ := pr.SAML.IdP(p.saml.MaxMetadataSize) // checked by checkShape
-	return p.checkURL(idp.SSOURL)
+	if err := p.checkURL(idp.SSOURL); err != nil {
+		return err
+	}
+	// The SLO URL is where idpLogout redirects the browser: held to the
+	// same rule, or a registered provider would make the endpoint an open
+	// redirect to any host.
+	if idp.SLOURL != "" {
+		return p.checkURL(idp.SLOURL)
+	}
+	return nil
 }
 
 // spSettings builds this app's SAML settings for pr.
@@ -1073,6 +1086,17 @@ func (p *Plugin) spSettings(pr Provider) (SPSettings, error) {
 	return sp, nil
 }
 
+// samlBindCookie is the plugin cookie that binds an SP-initiated SAML
+// sign-in to the browser that started it (SAMLUnboundFlows turns it off).
+const samlBindCookie = "sso_saml"
+
+// samlBinding is the bind cookie's value for relay: its SHA-256, so the
+// cookie never holds the relay itself.
+func samlBinding(relay auth.Token) string {
+	sum := sha256.Sum256([]byte(relay.Reveal()))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
 // startSAML stores the request and relay rows and returns the IdP URL, or
 // for the POST binding the form to post.
 func (p *Plugin) startSAML(ctx context.Context, c *auth.Call, pr Provider, meta flowMeta) (string, *PostForm, error) {
@@ -1092,6 +1116,14 @@ func (p *Plugin) startSAML(ctx context.Context, c *auth.Call, pr Provider, meta 
 	relay, err := c.Auth.IssueVerification(ctx, PurposeSAMLRelay, pr.ProviderID, p.saml.RequestTTL, meta.encode())
 	if err != nil {
 		return "", nil, err
+	}
+	// Bind the flow to this browser: the IdP's POST to the ACS is
+	// cross-site, so the binding rides a cross-site cookie (the flow
+	// cookie, SameSite=Lax, would not), holding only a hash of the relay.
+	if !p.unboundSAML {
+		if err := c.Effects.SetCrossSiteCookie(samlBindCookie, samlBinding(relay), c.Auth.Now().Add(p.saml.RequestTTL)); err != nil {
+			return "", nil, err
+		}
 	}
 	if sp.POSTBinding {
 		form, err := p.engine.AuthnRequestPOST(sp, idp, meta.RequestID, relay.Reveal())
@@ -1166,6 +1198,16 @@ func (p *Plugin) acsTarget(ctx context.Context, c *auth.Call, relay, urlProvider
 			if urlProvider != "" && urlProvider != meta.Provider {
 				return flowMeta{}, Provider{}, ErrStateInvalid
 			}
+			// Only the browser that started the sign-in may finish it.
+			if !p.unboundSAML {
+				bound, ok := c.Cookie(samlBindCookie)
+				if !ok || subtle.ConstantTimeCompare([]byte(bound), []byte(samlBinding(auth.Token(relay)))) != 1 {
+					return flowMeta{}, Provider{}, ErrStateInvalid
+				}
+				if err := c.Effects.SetCrossSiteCookie(samlBindCookie, "", time.Time{}); err != nil {
+					return flowMeta{}, Provider{}, err
+				}
+			}
 			return meta, pr, nil
 		case !errors.Is(err, auth.ErrTokenInvalid):
 			return flowMeta{}, Provider{}, err
@@ -1179,7 +1221,10 @@ func (p *Plugin) acsTarget(ctx context.Context, c *auth.Call, relay, urlProvider
 	if err != nil || pr.SAML == nil {
 		return flowMeta{}, Provider{}, samlErr(SAMLUnsolicited, "relay state names no SAML provider")
 	}
-	if !p.saml.AllowIdPInitiated && !pr.SAML.AllowIdPInitiated {
+	// A provider's own allowIdpInitiated counts for an operator's provider,
+	// or under AllowSelfServiceIdPInitiated: a stored one was set by
+	// whoever registered it.
+	if !p.saml.AllowIdPInitiated && !(pr.SAML.AllowIdPInitiated && (pr.Default || p.selfIdPInitiated)) {
 		return flowMeta{}, Provider{}, samlErr(SAMLUnsolicited, "IdP-initiated sign-in is not allowed for %q", pr.ProviderID)
 	}
 	if p.domain != nil && !pr.Default && !pr.DomainVerified {

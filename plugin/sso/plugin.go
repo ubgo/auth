@@ -56,6 +56,12 @@ type Plugin struct {
 	fields   []ProviderField
 	// onlyTrusted is RequireTrustedOrigins.
 	onlyTrusted bool
+	// unboundSAML is SAMLUnboundFlows; selfIdPInitiated is
+	// AllowSelfServiceIdPInitiated; routeUnverified is
+	// RouteUnverifiedDomains.
+	unboundSAML      bool
+	selfIdPInitiated bool
+	routeUnverified  bool
 	// providerPaths is PerProviderPaths.
 	providerPaths bool
 
@@ -97,9 +103,37 @@ func WithDefaultProviders(ps ...Provider) Option {
 	}
 }
 
+// SAMLUnboundFlows turns off the browser binding of SP-initiated SAML
+// sign-in. By default startSAML sets a cross-site plugin cookie holding a
+// hash of the RelayState, and the ACS accepts that RelayState only from the
+// browser holding it, so an IdP response an attacker obtained for their
+// own account cannot be posted into a victim's browser to sign the victim
+// in as the attacker (login CSRF). Turn it off only for a client that
+// cannot keep cookies across the IdP round trip.
+func SAMLUnboundFlows() Option { return func(p *Plugin) { p.unboundSAML = true } }
+
+// AllowSelfServiceIdPInitiated lets register and update set a SAML
+// provider's allowIdpInitiated. By default only the operator decides it
+// (SAMLOptions.AllowIdPInitiated, or a provider in WithDefaultProviders):
+// an unsolicited response is bound to no browser, so a user who may
+// register a provider could otherwise mint login-CSRF forms at will.
+func AllowSelfServiceIdPInitiated() Option { return func(p *Plugin) { p.selfIdPInitiated = true } }
+
+// RouteUnverifiedDomains lets email-domain routing (sign-in by email or
+// domain, ProviderForDomain) pick a registered provider whose domain was
+// never verified. By default a registered provider is picked by domain
+// only once WithDomainVerification has verified it: without proof, the
+// first account holder to register a provider for acme.example would
+// receive every acme.example sign-in. A provider in WithDefaultProviders
+// is always routed. Sign-in by providerId is unaffected. Under
+// WithDomainVerification it changes nothing: an unverified provider there
+// answers ErrDomainUnverified.
+func RouteUnverifiedDomains() Option { return func(p *Plugin) { p.routeUnverified = true } }
+
 // ProvidersLimit caps how many providers one user may register; 0 turns
 // registration off (ErrRegistrationOff). The default is
-// DefaultProvidersLimit.
+// DefaultProvidersLimit, 0: registration is off until this or
+// WithProvidersLimit turns it on.
 func ProvidersLimit(n int) Option {
 	return func(p *Plugin) { p.limit = func(context.Context, auth.User) int { return n } }
 }
