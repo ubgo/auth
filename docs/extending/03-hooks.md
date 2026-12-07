@@ -252,7 +252,7 @@ Check: a sign-up from a blocked domain answers `400` with `guard.domain_blocked`
 Some work must wait until the data it refers to is committed: a message about an account that does not yet exist is wrong, and so is a counter for a sign-in that was rolled back. `AfterCommit` runs its function after the outermost transaction in `ctx` commits, at once when there is none, and never after a rollback. Effects (cookies, redirects) already work this way, so a hook needs it only for side effects of its own.
 
 <!-- ds:block id=core-aftercommit-s8ap3vuj -->
-**Auth.AfterCommit** · [`tx.go:112-121`](../../tx.go#L112-L121)
+**Auth.AfterCommit** · [`tx.go:115-124`](../../tx.go#L115-L124)
 
 ```go
 func (a *Auth) AfterCommit(ctx context.Context, fn func(context.Context)) {
@@ -271,7 +271,7 @@ func (a *Auth) AfterCommit(ctx context.Context, fn func(context.Context)) {
 Other work must survive a failure: counting a wrong guess, where the failure is the thing to count, and the operation's own transaction is rolled back by that failure. `AfterTx` runs when the transaction ends either way. Its function gets a context with no transaction, so it writes on the database handle; the core's one-time codes count attempts this way.
 
 <!-- ds:block id=core-aftertx-4qx8tmhm -->
-**Auth.AfterTx** · [`tx.go:130-139`](../../tx.go#L130-L139)
+**Auth.AfterTx** · [`tx.go:133-142`](../../tx.go#L133-L142)
 
 ```go
 func (a *Auth) AfterTx(ctx context.Context, fn func(context.Context)) {

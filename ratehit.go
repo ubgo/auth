@@ -3,7 +3,6 @@ package auth
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -143,20 +142,19 @@ func (s *memoryStore) Peek(_ context.Context, key string, _ time.Duration) (int,
 }
 
 // Peek implements RatePeeker for the database store: the same slot hash
-// Hit writes, read without the upsert.
+// Hit writes, read without the upsert. Inside a transaction it reads through
+// that transaction, never a second pool connection (see dbRateStore), and
+// adds the hits the transaction has made that wait for it to end.
 func (s *dbRateStore) Peek(ctx context.Context, key string, window time.Duration) (int, error) {
-	slot := s.a.now().UnixNano() / int64(window)
-	sum := sha256.Sum256([]byte(key + "|" + strconv.FormatInt(slot, 10)))
-	var n int
-	sel := placeholders(s.a.Engine(), "SELECT "+colRateHits+" FROM "+s.a.TableName(TableRateLimit)+" WHERE "+colRateKeyHash+" = ?")
-	err := s.a.db.QueryRowContext(ctx, sel, sum[:]).Scan(&n)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
+	hash, _ := s.rateSlot(key, window)
+	if st := txFrom(ctx); st != nil {
+		n, err := s.read(ctx, st.tx, hash)
+		if err != nil {
+			return 0, err
+		}
+		return n + st.pendingHit(string(hash)), nil
 	}
-	if err != nil {
-		return 0, fmt.Errorf("auth: rate read: %w", err)
-	}
-	return n, nil
+	return s.read(ctx, s.a.db, hash)
 }
 
 // Peek implements RatePeeker for the storage store: Increment keeps the

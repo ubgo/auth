@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-06T11:34:22.712Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "oauthprovider-rate-guard-own-conn",
+      "commit": "3ede16026d3a618d197d9d394ab473eae498465d",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "Context: the oauthprovider failed-client-authentication guard (PR 46) peeked and hit its counter through the pool while the token request's library transaction held a connection; with auth.WithDBRateStore, N concurrent token requests on a pool of N hung, and on a pool of one a single refresh hung. The password stuffing guard, pow's replay marker and per-operation rules inside an app's own a.Tx had the same fault. Chosen: fix it in the core store. Inside a transaction, Peek reads through the transaction plus the transaction's own pending hits; Hit reads the count the same way and writes the hit once the transaction ends (commit or rollback), on a context that the request's cancellation does not end. Plugin guards (oauthprovider, password) also count failures from auth.AfterTx, so they take no connection inside the transaction whatever the store, and the count they get back is exact. Alternatives rejected: writing the hit on the transaction (a rollback erases the failure it counts, so guessing is never limited); a reserved connection for counters (a pool of one has none to spare); fixing only the oauthprovider guard (the same deadlock stays in password, pow and the pipeline under an app's a.Tx). Cost accepted: counted inside a transaction, requests in flight at the same moment see each other's hits only after their transactions end, so a limit can be passed by at most the number of such requests; pow's marker on the database store inside a transaction lands after the transaction, and a use that waited on the challenge's single-use read can pass if the first rolled back before the marker landed. A deadlocked pool is a full outage; that bound is not.",
+  "created_at": "2026-12-06T11:34:22.712000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a24b22345d7b8db6bec77ebf0901df",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "The database rate store never takes a second pool connection inside a transaction",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-06T11:34:22.712000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

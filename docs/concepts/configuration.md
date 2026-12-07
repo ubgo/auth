@@ -666,7 +666,7 @@ Check: `TestMapVerificationStore_Contract` runs `verificationtest.Run`; removing
 | `auth.WithIPv6Prefix(bits)` | `ByIP` rules count an IPv6 address by its first `bits`, so one subscriber's allocation is one counter. IPv4 is unaffected. Addresses are canonicalized in every case. [128](ds:block?id=core-ipv6prefixbits-5hz8nqkv) or 0 counts each whole address; outside 0..128 is refused. | a /64 ([`DefaultIPv6Prefix`](ds:block?id=core-defaultipv6prefix-7mw3kq9t)) | separate people share a /64 (128), or one client owns a whole /56 or /48 |
 
 <!-- ds:block id=core-rateexemptfunc-9wk2tn5x -->
-**RateExemptFunc** · [`ratelimit.go:161`](../../ratelimit.go#L161-L161)
+**RateExemptFunc** · [`ratelimit.go:169`](../../ratelimit.go#L169-L169)
 
 ```go
 type RateExemptFunc func(ctx context.Context, c *Call) bool
@@ -689,7 +689,7 @@ func WithRateStore(r RateStore) Option {
 <!-- /ds:block hash=dd3888 -->
 
 <!-- ds:block id=opt-withratelimit-6kq2mz4d -->
-**WithRateLimit** · [`ratelimit.go:149-151`](../../ratelimit.go#L149-L151)
+**WithRateLimit** · [`ratelimit.go:157-159`](../../ratelimit.go#L157-L159)
 
 ```go
 func WithRateLimit(limit int, window time.Duration) Option {
@@ -699,7 +699,7 @@ func WithRateLimit(limit int, window time.Duration) Option {
 <!-- /ds:block hash=e851cc -->
 
 <!-- ds:block id=opt-withraterules-3pxw7hgf -->
-**WithRateRules** · [`ratelimit.go:137-139`](../../ratelimit.go#L137-L139)
+**WithRateRules** · [`ratelimit.go:145-147`](../../ratelimit.go#L145-L147)
 
 ```go
 func WithRateRules(rules ...RateRule) Option {
@@ -709,7 +709,7 @@ func WithRateRules(rules ...RateRule) Option {
 <!-- /ds:block hash=5698af -->
 
 <!-- ds:block id=opt-withipv6prefix-8cfh3b2a -->
-**WithIPv6Prefix** · [`ratelimit.go:211-213`](../../ratelimit.go#L211-L213)
+**WithIPv6Prefix** · [`ratelimit.go:219-221`](../../ratelimit.go#L219-L221)
 
 ```go
 func WithIPv6Prefix(bits int) Option {
@@ -719,7 +719,7 @@ func WithIPv6Prefix(bits int) Option {
 <!-- /ds:block hash=f56026 -->
 
 <!-- ds:block id=opt-withdbratestore-9gffdmh4 -->
-**WithDBRateStore** · [`ratestore_db.go:32`](../../ratestore_db.go#L32-L32)
+**WithDBRateStore** · [`ratestore_db.go:34`](../../ratestore_db.go#L34-L34)
 
 ```go
 func WithDBRateStore() Option { return func(s *settings) { s.dbRateStore = true } }

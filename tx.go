@@ -18,6 +18,9 @@ type txState struct {
 	mu          sync.Mutex
 	afterCommit []func(context.Context)
 	afterEnd    []func(context.Context)
+	// pendingHits counts, per database rate counter, the hits made inside
+	// this transaction that are written once it ends (dbRateStore).
+	pendingHits map[string]int
 }
 
 type txKey struct{}

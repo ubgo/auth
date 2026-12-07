@@ -79,7 +79,9 @@ func clientAuthFailureAddr(ctx context.Context) (string, bool) {
 // checkClientAuthFailures refuses, before any credential is checked, an
 // address that has used up its failures, so the answer to a right guess
 // past the limit is the same refusal as to a wrong one. A store failure
-// fails the request, as a rate rule's does.
+// fails the request, as a rate rule's does. It runs inside the request's
+// transaction; the database rate store reads the count through it, never
+// through a second pool connection.
 func (p *Plugin) checkClientAuthFailures(ctx context.Context, key string) error {
 	n, err := p.core.RatePeek(ctx, key, p.authFailWindow)
 	if err != nil {
@@ -91,17 +93,24 @@ func (p *Plugin) checkClientAuthFailures(ctx context.Context, key string) error 
 	return nil
 }
 
-// countClientAuthFailure counts one failed client authentication. The rate
-// store writes outside the request's transaction, so the refusal's rollback
-// keeps the count; a store failure is logged, since the answer is already
-// invalid_client.
+// countClientAuthFailure counts one failed client authentication once the
+// request's transaction has ended (auth.AfterTx): the refusal rolls the
+// transaction back, and the count must survive it. Counting after the end
+// also keeps the write off a pool whose connection the transaction still
+// holds, whatever the rate store; counting inside it took a second
+// connection, so N requests on a pool of N waited for each other forever.
+// The count does not end with the request's context, so a client that hangs
+// up once its guess failed does not take the count with it. A store failure
+// is logged, since the answer is already invalid_client.
 func (p *Plugin) countClientAuthFailure(ctx context.Context, key string) {
-	n, err := p.core.RateHit(ctx, key, p.authFailWindow)
-	if err != nil {
-		p.core.Logger().Error("oauthprovider: count a failed client authentication", "error", err)
-		return
-	}
-	if n == p.authFailLimit {
-		p.core.Logger().Warn("oauthprovider: one address used up its failed client authentications", "failures", n, "window", p.authFailWindow)
-	}
+	p.core.AfterTx(ctx, func(after context.Context) {
+		n, err := p.core.RateHit(context.WithoutCancel(after), key, p.authFailWindow)
+		if err != nil {
+			p.core.Logger().Error("oauthprovider: count a failed client authentication", "error", err)
+			return
+		}
+		if n == p.authFailLimit {
+			p.core.Logger().Warn("oauthprovider: one address used up its failed client authentications", "failures", n, "window", p.authFailWindow)
+		}
+	})
 }
