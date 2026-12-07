@@ -839,8 +839,11 @@ func TestC2_OIDCSignInParameters(t *testing.T) {
 func TestC2_OIDCRuntimeDiscoveryAndEndpoints(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		idp := ssotest.NewOIDC(t)
-		dead := httptest.NewServer(http.NotFoundHandler())
-		dead.Close()
+		// A dead issuer: every connection is dropped without an answer. It
+		// stays open: a closed test server's port can be given to another
+		// test's server in the same run, which then answers the discovery.
+		dead := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
+		t.Cleanup(dead.Close)
 		w := c2Build(t, e, sso.WithTrustedOrigins(idp.URL, dead.URL), sso.WithDefaultProviders(
 			sso.Provider{ProviderID: "corp", Issuer: idp.Issuer(), Domain: "corp.test", OIDC: &sso.OIDCConfig{ClientID: idp.ClientID, ClientSecret: idp.ClientSecret}},
 			sso.Provider{ProviderID: "gone", Issuer: dead.URL, Domain: "gone.test", OIDC: &sso.OIDCConfig{ClientID: "c", ClientSecret: "s"}},

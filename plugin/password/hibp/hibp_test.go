@@ -62,9 +62,12 @@ func TestBreached_BadBaseURLIsAnError(t *testing.T) {
 // TestBreached_TransportErrorFailsClosed: a server that is gone is an error by
 // default, not a silent pass.
 func TestBreached_TransportErrorFailsClosed(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	// Every connection is dropped without an answer. The server stays open:
+	// a closed one's port can be given to another test's server, which would
+	// then answer.
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
+	defer srv.Close()
 	url, hc := srv.URL+"/", srv.Client()
-	srv.Close()
 	if bad, err := New(WithBaseURL(url), WithHTTPClient(hc)).Breached(context.Background(), "x"); err == nil || bad {
 		t.Fatalf("Breached = %v, %v; want an error", bad, err)
 	}
