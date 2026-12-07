@@ -579,6 +579,8 @@ func TestMemoryStore_Conforms(t *testing.T) {
 ```
 <!-- /ds:block hash=fe67a7 -->
 
+A store may also have the optional [`LiveTokenLister`](ds:block?id=livetokenlister-g9wcmgas) method (one page of live tokens ordered by id), which `RevokeRefused` walks; it is apart from `Store` so a store written before it keeps compiling, and `RevokeRefused` answers `ErrLiveTokensUnsupported` on a store without it. `storetest.Run` checks it on a store that has it.
+
 What a store outside the database gives up is the transaction. When a request that redeemed a code or rotated a refresh token then fails, the SQL rollback puts the grant back; with another store the provider puts it back itself once the request's transaction ends without a commit (`RestoreCode`, `RestoreRefresh`), so a refused refresh for a scope the grant lacks still leaves the token to the client. Until then a second request presenting the same grant sees it spent, where the database would have made it wait. A token written by an issuance that then fails stays, unreachable because nobody received it, until `Sweep`; `RevokeUserForClient` and `RevokeUserFamily` are not all-or-nothing across the store and the database. `auth.DeleteUser` reaches the store through the plugin's data hook and removes the user's rows there too.
 
 ## Step 13 — Error codes, and the opt-ins that relax a default
@@ -719,6 +721,8 @@ func (a *app) deny(ctx context.Context, address, resource string) (int64, error)
 Check: `TestAccessRule_EachPersonReachesOnlyTheirServers` (Alice's docs token is refused at billing, and asking for billing, or for both, ends on the no-access page; Bob's one token reaches both), `TestAccessRule_DenyOneServerLeavesTheOther` and `TestAccessRule_RefusalsNameTheClientTheResourceAndThePerson` in the example.
 
 When the MCP servers run in their own processes and check tokens by signature alone, a removed person keeps an access token they already hold until it expires: [Protect MCP servers › Removing a person](../integrations/mcp-servers.md#removing-a-person) weighs a shorter lifetime per resource against introspecting every call.
+
+When the app does not know whom a change affects (lists edited on an admin page, a ban, a connector turned off), [`op.RevokeRefused(ctx, oauthprovider.RevokeRefusedRequest{Resource, ClientID, UserID})`](ds:block?id=plugin-revokerefused-yjtjf6s4) asks `ClientAccess` and `AccessRule` again (`AccessStageTokenCheck`) about every live token it selects and revokes the refused ones with their refresh tokens, in batches of their own transaction, returning counts per resource and client and the people and clients that lost a grant. Run it every minute as a revoke loop, and for one person right before any change that lets them back in, so a token a racing refresh issued while they were refused cannot come back to life with the change: [Protect MCP servers › The revoke loop and the stale-token guard](../integrations/mcp-servers.md#the-revoke-loop-and-the-stale-token-guard).
 
 ### Check what registers itself, and tell the server who it is
 

@@ -8,7 +8,8 @@
 // single-use codes and refresh tokens (with racing callers), reuse visible
 // to the loser of a rotation race, family revocation counted once, the
 // empty filter refused, updates that write only the fields named, consent
-// replaced and never merged, sweeps that keep what can still be refreshed.
+// replaced and never merged, sweeps that keep what can still be refreshed,
+// and, for a store with LiveTokenLister, live tokens paged without a repeat.
 //
 // It imports only the standard library and the provider, so a store's own
 // tests can use it whatever else they depend on.
@@ -788,6 +789,66 @@ var cases = map[string]func(t T, s oauthprovider.Store){
 		}
 		if got := ids(oauthprovider.TokenFilter{UserID: UserA, AnySession: true, OnlyUnrevoked: true}); got != "tok_s1" {
 			t.Fatalf("Tokens(unrevoked) = %s, want tok_s1", got)
+		}
+	},
+	"token: live tokens by page, in id order, unrevoked and unexpired only": func(t T, s oauthprovider.Store) {
+		lister, ok := s.(oauthprovider.LiveTokenLister)
+		if !ok {
+			return // LiveTokenLister is optional
+		}
+		ctx := context.Background()
+		accessGone := func(tk oauthprovider.TokenRecord) oauthprovider.TokenRecord {
+			tk.AccessExpiresAt = now.Add(-time.Minute)
+			return tk
+		}
+		refreshGone := accessGone(token("tok_5", "fam_5", UserB, ClientA, ""))
+		refreshGone.RefreshExpiresAt = at(-time.Minute)
+		noRefresh := accessGone(token("tok_6", "fam_6", UserB, ClientA, ""))
+		noRefresh.RefreshHash, noRefresh.RefreshExpiresAt = nil, nil
+		for _, tk := range []oauthprovider.TokenRecord{
+			token("tok_7", "fam_7", UserA, ClientB, ""), token("tok_2", "fam_2", UserB, ClientA, ""), token("tok_3", "fam_3", UserA, ClientA, ""),
+			accessGone(token("tok_4", "fam_4", UserA, ClientA, "")), refreshGone, noRefresh, token("tok_1", "fam_1", UserA, ClientA, ""),
+		} {
+			must(t, s.InsertToken(ctx, tk))
+		}
+		if _, err := s.RevokeTokens(ctx, oauthprovider.TokenFilter{ID: "tok_3"}, now); err != nil {
+			t.Fatal(err)
+		}
+		walk := func(q oauthprovider.LiveTokenQuery) string {
+			var out []string
+			// Bounded, so a store that repeats a page fails instead of
+			// looping.
+			for range 10 {
+				page, err := lister.LiveTokens(ctx, q)
+				must(t, err)
+				if len(page) > q.Limit {
+					t.Fatalf("LiveTokens(%+v) = %d tokens, over the limit", q, len(page))
+				}
+				for _, tk := range page {
+					out = append(out, tk.ID)
+				}
+				if len(page) < q.Limit {
+					break
+				}
+				q.After = page[len(page)-1].ID
+			}
+			return strings.Join(out, ",")
+		}
+		for _, c := range []struct {
+			q    oauthprovider.LiveTokenQuery
+			want string
+		}{
+			{oauthprovider.LiveTokenQuery{Limit: 2}, "tok_1,tok_2,tok_4,tok_7"},
+			{oauthprovider.LiveTokenQuery{Limit: 10}, "tok_1,tok_2,tok_4,tok_7"},
+			{oauthprovider.LiveTokenQuery{Limit: 1, ClientID: ClientA}, "tok_1,tok_2,tok_4"},
+			{oauthprovider.LiveTokenQuery{Limit: 2, UserID: UserA}, "tok_1,tok_4,tok_7"},
+			{oauthprovider.LiveTokenQuery{Limit: 2, UserID: UserA, ClientID: ClientB}, "tok_7"},
+			{oauthprovider.LiveTokenQuery{Limit: 2, After: "tok_2"}, "tok_4,tok_7"},
+		} {
+			c.q.Now = now
+			if got := walk(c.q); got != c.want {
+				t.Fatalf("LiveTokens walk %+v = %s, want %s", c.q, got, c.want)
+			}
 		}
 	},
 	"token: ending and moving a session": func(t T, s oauthprovider.Store) {

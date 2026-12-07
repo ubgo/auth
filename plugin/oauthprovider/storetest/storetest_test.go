@@ -82,6 +82,7 @@ var flawCases = []flawCase{
 	{flawSweepsRefreshable, "sweep deletes refreshable tokens", "sweep: removes what is spent and keeps what can still be refreshed"},
 	{flawDeleteUserTooBroad, "deleting a user deletes others' rows", "user: deleting a user removes their clients, codes, tokens and consents only"},
 	{flawRestoreRevoked, "a failed request revives a revoked family", "token: a failed request's rotation is put back, never a revoked one"},
+	{flawLiveTokensKeepAfter, "a page of live tokens repeats the last one", "token: live tokens by page, in id order, unrevoked and unexpired only"},
 }
 
 func TestSuite_CatchesEveryFlaw(t *testing.T) {
@@ -109,7 +110,7 @@ func TestSuite_EveryFlawIsChecked(t *testing.T) {
 	if got := failures(flawNone); len(got) != 0 {
 		t.Fatalf("the reference store fails: %v", got)
 	}
-	for f := flawNone + 1; f <= flawRestoreRevoked; f++ {
+	for f := flawNone + 1; f <= flawLiveTokensKeepAfter; f++ {
 		if !slices.ContainsFunc(flawCases, func(c flawCase) bool { return c.flaw == f }) {
 			t.Errorf("flaw %d has no row in flawCases", f)
 		}

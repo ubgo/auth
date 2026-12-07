@@ -49,4 +49,7 @@ const (
 	flawDeleteUserTooBroad
 	// flawRestoreRevoked puts back the rotation of a revoked refresh token.
 	flawRestoreRevoked
+	// flawLiveTokensKeepAfter repeats the previous page's last token, so a
+	// walk by pages never ends.
+	flawLiveTokensKeepAfter
 )

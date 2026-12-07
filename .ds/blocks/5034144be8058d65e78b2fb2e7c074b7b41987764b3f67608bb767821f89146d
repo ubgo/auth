@@ -1,0 +1,10 @@
+type LiveTokenLister interface {
+	// LiveTokens returns, ordered by ID, at most q.Limit tokens with an ID
+	// greater than q.After whose RevokedAt is unset and whose access token
+	// or refresh token expires after q.Now, narrowed to q.ClientID and
+	// q.UserID when set. A page shorter than q.Limit is the last one. It
+	// may return a row whose access token is revoked on its own or whose
+	// refresh token is spent, as long as one of the two expires after
+	// q.Now; the caller tells those apart.
+	LiveTokens(ctx context.Context, q LiveTokenQuery) ([]TokenRecord, error)
+}

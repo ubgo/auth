@@ -1,0 +1,66 @@
+func (p *Plugin) RevokeRefused(ctx context.Context, in RevokeRefusedRequest) (RevokeRefusedResult, error) {
+	res := RevokeRefusedResult{ByResource: map[string]int64{}, ByClient: map[string]int64{}}
+	if !p.gated() {
+		return res, ErrNoAccessDecision
+	}
+	lister, ok := p.store.(LiveTokenLister)
+	if !ok {
+		return res, ErrLiveTokensUnsupported
+	}
+	size := in.BatchSize
+	if size <= 0 {
+		size = DefaultRevokeRefusedBatch
+	}
+	pass := newRefusedPass()
+	after := ""
+	for {
+		if err := ctx.Err(); err != nil {
+			return res, err
+		}
+		var batch refusedBatch
+		var last string
+		var full bool
+		err := p.core.Tx(ctx, func(ctx context.Context, _ *sql.Tx) error {
+			batch = refusedBatch{}
+			now := p.core.Now()
+			page, err := lister.LiveTokens(ctx, LiveTokenQuery{ClientID: in.ClientID, UserID: in.UserID, After: after, Limit: size, Now: now})
+			if err != nil {
+				return err
+			}
+			full = len(page) == size
+			if len(page) > 0 {
+				last = page[len(page)-1].ID
+			}
+			for _, t := range page {
+				if !liveRow(t, now) || deref(t.UserID) == "" ||
+					(in.Resource != "" && !slices.Contains(splitResources(deref(t.Resource)), in.Resource)) {
+					continue
+				}
+				batch.checked++
+				refused, err := p.refusedNow(ctx, pass, t)
+				if err != nil {
+					return err
+				}
+				if !refused {
+					continue
+				}
+				n, err := p.revokeRow(ctx, t)
+				if err != nil {
+					return err
+				}
+				if n > 0 {
+					batch.revoked = append(batch.revoked, t)
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return res, err
+		}
+		res.add(batch)
+		if !full {
+			return res, nil
+		}
+		after = last
+	}
+}

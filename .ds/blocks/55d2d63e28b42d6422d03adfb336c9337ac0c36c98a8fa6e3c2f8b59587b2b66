@@ -1,0 +1,15 @@
+type RevokeRefusedResult struct {
+	// Checked is the number of live tokens the decision was asked about.
+	Checked int64 `json:"checked"`
+	// Revoked is the number of token rows revoked. One row is one issuance:
+	// an access token and, with offline_access, its refresh token.
+	Revoked int64 `json:"revoked"`
+	// ByResource counts the revoked rows per resource identifier; a token
+	// for several resources counts under each, one for none under "".
+	ByResource map[string]int64 `json:"by_resource,omitempty"`
+	// ByClient counts the revoked rows per client id.
+	ByClient map[string]int64 `json:"by_client,omitempty"`
+	// Grants lists each person and client with a token revoked, in the
+	// order first met: who lost what, for an audit row per person.
+	Grants []RevokedGrant `json:"grants,omitempty"`
+}

@@ -243,6 +243,28 @@ A per-resource lifetime is usually the right balance: refreshes are cheap, and t
 
 Change the rule first, then revoke: a token issued between the two would otherwise outlive the revoke. `RevokeUserForClient` ends what one person holds at one client, and `DeleteClient` removes a client with its codes, tokens and consents; an MCP server that checks signatures alone sees either only when the access token expires.
 
+### The revoke loop and the stale-token guard
+
+`RevokeUserForResource` needs the operator to name the person and the server. When the lists live in the app's own tables (edited on an admin page, a ban, a whole connector turned off), the app often does not know whom a change affects. [`RevokeRefused`](ds:block?id=plugin-revokerefused-yjtjf6s4) asks the access decision again about every live token and revokes the ones it now refuses:
+
+```go
+res, err := op.RevokeRefused(ctx, oauthprovider.RevokeRefusedRequest{Resource: "https://docs.example.com/mcp"})
+// res.Checked, res.Revoked, res.ByResource, res.ByClient, res.Grants (who lost what, per person and client)
+```
+
+- The decision is the one a refresh of the token would get: `ClientAccess`, then `AccessRule`, asked with `AccessStageTokenCheck`, the token's client, person, resources and scopes, inside the library's transaction (so a rule reads through `auth.Conn(ctx)`, as everywhere). It is asked once per client, person, resources and scopes in one call. A token that acts for no person (`client_credentials`) is never asked about.
+- A refused token is revoked as `RevokeUserForResource` revokes it: the access token and its refresh token, so the connector's next refresh is `invalid_grant` and its family is over. Each revoke is a `TokenEventRevoked` (`RevokeReasonAdmin`).
+- [`RevokeRefusedRequest`](ds:block?id=revokerefusedrequest-u4nzxb9q) narrows the walk by `Resource`, `ClientID` and `UserID` (all optional). The tokens are read in pages of `BatchSize` ([500](ds:block?id=defaultrevokerefusedbatch-j63zvmb8) by default), each page decided and revoked in a transaction of its own, so a large token table never holds one long transaction. On an error the call stops and the [result](ds:block?id=revokerefusedresult-udzykv39) counts the pages already committed ([`TestOAuthProvider_RevokeRefusedFaults`](ds:block?id=testoauthprovider-revokerefusedfaults-kxpucrr3&assert=true) fails every database call in turn).
+- It needs `ClientAccess` or `AccessRule` (`ErrNoAccessDecision` without either) and, with `WithStore`, a store that has the optional [`LiveTokenLister`](ds:block?id=livetokenlister-g9wcmgas) method (`ErrLiveTokensUnsupported` otherwise; the SQL store and `storetest.NewMemoryStore` have it).
+
+Three uses:
+
+1. **A revoke loop.** Run it every minute (`RevokeRefusedRequest{}`, or one per MCP server). A person taken off a server's list, banned, or refused at a client loses their refresh within the minute and their access token at its expiry, without the operator naming them; with a short `AccessTTL` on the resource that is minutes. [`TestOAuthProvider_RevokeRefusedLoop`](ds:block?id=testoauthprovider-revokerefusedloop-x3naja5e&assert=true) takes Alice off docs and Bob off billing: Alice's three docs rows are revoked with one decision, Bob's docs tokens stay, and letting Alice back on docs does not bring her revoked tokens back.
+2. **The stale-token guard.** A token the rule refuses is inactive at every check only while the rule refuses its person. A refresh that was decided a moment before the person was removed and stored its row after the revoke ran leaves a live token behind, and when the person is let in again (an allow list entry added back, an unblock, a connector turned on again, an unban), that token comes back to life. Call `RevokeRefused` for the person (`RevokeRefusedRequest{UserID: id}`), while the rule still refuses them, right before the change that lets them in. [`TestOAuthProvider_RevokeRefusedStaleGuard`](ds:block?id=testoauthprovider-revokerefusedstaleguard-pwxx6nqh&assert=true) reproduces the race (the operator removes Alice and runs the loop between an issuance's decision and its row): without the guard the token works again after the re-allow, with it the token and its refresh stay refused.
+3. **Rules keyed by client.** An app whose rule is `ClientAccess` (a list per client) calls `RevokeRefusedRequest{ClientID: id}` after changing a client's list: `res.Grants` names each person who still held a grant there, and their tokens are revoked. [`TestOAuthProvider_RevokeRefusedClientAccess`](ds:block?id=testoauthprovider-revokerefusedclientaccess-x2qbpd5m&assert=true) takes Bob off one client and leaves his grant at another alone.
+
+A token issued while a pass runs may be missed by that pass; the next one sees it. Codes and consents are left alone: an unredeemed code is refused at its exchange while the rule refuses its person.
+
 ## Consent
 
 Each connector is a new client, so each person approves it once on your consent page. The page gets a signed copy of the authorization request; with `auth.WithSecret` it is also bound to the session that saw it, so a consent URL copied out of one browser cannot be approved in another ([oauthprovider › Step 3](../plugins/oauthprovider.md#step-3--build-the-login-and-consent-pages)). The page may grant fewer scopes than asked, never more, and a denial sends the client `error=access_denied`.
