@@ -12,7 +12,7 @@ Your app often needs to write its own rows in the same transaction as a sign-up:
 A verify mail must go out only after the data it refers to is committed, and an operation's cookie must reach the client only if its session exists. If the app began and committed its own `*sql.Tx` and handed it to the library, the library could not know when to send, and an app that forgot one extra call would silently never send a verify link. So the library opens the transaction, and the careless path is the correct one: every library call made with the `ctx` the callback receives joins it, the app writes its own rows with the `tx` it receives, and messages go out after the commit.
 
 <!-- ds:block id=core-tx-7y49gnwg -->
-**Auth.Tx** · [`tx.go:38-66`](../../tx.go#L38-L66)
+**Auth.Tx** · [`tx.go:41-69`](../../tx.go#L41-L69)
 
 ```go
 func (a *Auth) Tx(ctx context.Context, fn func(ctx context.Context, tx *sql.Tx) error) error {
@@ -101,7 +101,7 @@ ws_caqrskty6q4wjjioioogfzjp|Acme|usr_ke4yfxv4xvpuqzzjdy5zcfmo
 An operation records effects (issue a session, clear it, redirect) rather than writing headers. The transport applies them after the call, but only once the data they describe is committed: a call inside your `a.Tx` hands its effects to the request when your transaction commits, and never when it rolls back. Without this, a rolled-back sign-up would still set a cookie naming a session that does not exist, replacing the browser's valid one. Messages behave the same way through `a.AfterCommit`.
 
 <!-- ds:block id=core-aftercommit-s8ap3vuj -->
-**Auth.AfterCommit** · [`tx.go:112-121`](../../tx.go#L112-L121)
+**Auth.AfterCommit** · [`tx.go:115-124`](../../tx.go#L115-L124)
 
 ```go
 func (a *Auth) AfterCommit(ctx context.Context, fn func(context.Context)) {
@@ -158,7 +158,7 @@ Check: the 409 for the duplicate workspace carries no `Set-Cookie`, and the sign
 Some writes must land even when the call fails: counting a wrong guess, where the failure is the thing to count. `a.AfterTx` runs a function when the transaction ends either way, with a context that has no transaction, so the function writes on the database handle. The core's one-time codes count attempts this way, and `examples/plugin-hooks` counts sign-in attempts with it.
 
 <!-- ds:block id=core-aftertx-4qx8tmhm -->
-**Auth.AfterTx** · [`tx.go:130-139`](../../tx.go#L130-L139)
+**Auth.AfterTx** · [`tx.go:133-142`](../../tx.go#L133-L142)
 
 ```go
 func (a *Auth) AfterTx(ctx context.Context, fn func(context.Context)) {
@@ -206,6 +206,7 @@ Two more points for code inside a hook:
 
 - A cache that stores what a hook read must not store a read made on an open transaction as if it were committed: the transaction may still roll back. Read through `a.Conn(ctx)`, and cache only reads made with no transaction open.
 - A write that must stay even when the call fails (an audit row for a refusal) goes in `a.AfterTx` (Step 4) or an `OperationHook.Finally`, which run after the transaction ended.
+- The library's own database rate store (`auth.WithDBRateStore`) keeps the rule: a guard that reads or counts inside an operation (the provider's failed client authentications, the password plugin's credential-stuffing guard, an app's `a.Tx` around a counted call) reads through the transaction and writes its count once the transaction ends ([Rate limits](rate-limits.md)).
 
 The library has no switch that catches a hook using the wrong handle: the hook's own database calls go straight to `database/sql`, which the core never sees, and Go gives no way to tie a pool acquire to the transaction open on the same request. The check that does catch it is a test: give the app a pool of N connections (`db.SetMaxOpenConns(N)`), send N concurrent requests that run your hooks (token refreshes on a cold cache, say), and fail when they do not all finish within a timeout.
 

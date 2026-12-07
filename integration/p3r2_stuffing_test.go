@@ -104,7 +104,7 @@ func TestP3R2Stuffing_Global(t *testing.T) {
 
 // TestP3R2Stuffing_DatabaseStoreKeepsCountsOverRollback: on the database rate
 // store a failure is still counted although the refusal rolls the sign-in's
-// transaction back, because the store writes through its own connection.
+// transaction back, because the guard counts it once the transaction ends.
 func TestP3R2Stuffing_DatabaseStoreKeepsCountsOverRollback(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		pw := e.passwordPlugin(password.GuardCredentialStuffing(password.StuffingPolicy{PasswordFailures: 2}))

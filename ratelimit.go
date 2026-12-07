@@ -104,6 +104,14 @@ type Identified interface {
 // an external limiter's verdict) also implements RateDecider; Hit then serves
 // only RateHit, a plugin's own counter.
 //
+// Hit and a RatePeeker's Peek can be called inside the library's transaction:
+// a plugin's guard counts from its operation, and an app's a.Tx can wrap a
+// call. A store that keeps its counters in the app's own database must not
+// take a second pool connection there, which N such requests on a pool of N
+// wait for forever; it does what WithDBRateStore does: it reads through
+// Conn(ctx) and writes once the transaction ends (AfterTx), so the count
+// also survives a rollback.
+//
 //ds:def id=core-ratestore-fwswxsb9 owner=@khanakia stability=stable
 type RateStore interface {
 	Hit(ctx context.Context, key string, window time.Duration) (int, error)

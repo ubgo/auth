@@ -140,7 +140,9 @@ func (g *stuffingGuard) passwordKey(pw Secret) string {
 // check refuses a sign-in while its password, or every sign-in, is over its
 // limit. It reads the counts without adding to them, so a correct password
 // is never counted, and it runs before the password is checked, for known
-// and unknown accounts alike.
+// and unknown accounts alike. It runs inside the sign-in's transaction; the
+// database rate store reads the counts through it, never through a second
+// pool connection.
 func (g *stuffingGuard) check(ctx context.Context, pw Secret) error {
 	n, err := g.core.RatePeek(ctx, g.passwordKey(pw), g.pol.Window)
 	if err != nil {
@@ -162,12 +164,21 @@ func (g *stuffingGuard) check(ctx context.Context, pw Secret) error {
 	return nil
 }
 
-// failed counts one failed sign-in. The rate stores write outside the
-// sign-in's transaction (the database store through its own connection), so
-// the refusal's rollback does not take the count with it. Crossing a limit
-// logs a warning once per window; a store failure is logged, since the answer
-// is already ErrInvalidCredentials.
+// failed counts one failed sign-in once the sign-in's transaction has ended
+// (auth.AfterTx): the refusal rolls that transaction back, and the count must
+// survive it. Counting after the end also keeps the write off a pool whose
+// connection the transaction still holds, whatever the rate store; counting
+// inside it took a second connection, so N sign-ins on a pool of N waited for
+// each other forever. The count does not end with the request's context, so a
+// client that hangs up once its guess failed does not take the count with it.
+// Crossing a limit logs a warning once per window; a store failure is logged,
+// since the answer is already ErrInvalidCredentials.
 func (g *stuffingGuard) failed(ctx context.Context, pw Secret) {
+	g.core.AfterTx(ctx, func(after context.Context) { g.count(context.WithoutCancel(after), pw) })
+}
+
+// count is failed's write, outside any transaction.
+func (g *stuffingGuard) count(ctx context.Context, pw Secret) {
 	n, err := g.core.RateHit(ctx, g.passwordKey(pw), g.pol.Window)
 	if err != nil {
 		g.core.Logger().Error("password: count a failed sign-in", "error", err)
