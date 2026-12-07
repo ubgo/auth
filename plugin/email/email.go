@@ -1491,7 +1491,14 @@ func (p *Plugin) doVerify(ctx context.Context, c *auth.Call, in TokenRequest) (V
 	if err != nil {
 		return VerifyResult{}, err
 	}
-	idn, err := c.Auth.VerifyIdentity(ctx, v.Identifier)
+	// Read before verifying: an address verified already (by an earlier
+	// link, or by an admin's SetFor) is no new way in, so this link verifies
+	// it again without a second notice.
+	before, err := c.Auth.IdentityByID(ctx, v.Identifier)
+	var idn auth.Identity
+	if err == nil {
+		idn, err = c.Auth.VerifyIdentity(ctx, before.ID)
+	}
 	if errors.Is(err, auth.ErrIdentityNotFound) {
 		// The address was removed after the link was sent.
 		return VerifyResult{}, auth.ErrTokenInvalid
@@ -1499,17 +1506,21 @@ func (p *Plugin) doVerify(ctx context.Context, c *auth.Call, in TokenRequest) (V
 	if err != nil {
 		return VerifyResult{}, err
 	}
-	return p.verified(ctx, c, idn)
+	return p.verified(ctx, c, idn, !before.Verified())
 }
 
 // verified builds the answer of a verification, starting a session when
-// SignInOnVerify asks for one; verify and verify-code share it. The address
-// is now a way to sign in, so the user's other verified identities are told
-// (auth.NotifySignInMethodAdded; nobody at sign-up, when there are none).
-func (p *Plugin) verified(ctx context.Context, c *auth.Call, idn auth.Identity) (VerifyResult, error) {
-	added := auth.SignInMethodAddedData{Method: PluginName, Value: idn.Value, IP: c.Client.IP, UserAgent: c.Client.UserAgent}
-	if err := c.Auth.NotifySignInMethodAdded(ctx, idn.UserID, idn.ID, added); err != nil {
-		return VerifyResult{}, err
+// SignInOnVerify asks for one; verify and verify-code share it. When this
+// verification made the address verified (added), it is now a way to sign
+// in, so the user's other verified identities are told
+// (auth.NotifySignInMethodAdded; nobody at sign-up, when there are none). An
+// address that was verified already tells nobody again.
+func (p *Plugin) verified(ctx context.Context, c *auth.Call, idn auth.Identity, added bool) (VerifyResult, error) {
+	if added {
+		d := auth.SignInMethodAddedData{Method: PluginName, Value: idn.Value, IP: c.Client.IP, UserAgent: c.Client.UserAgent}
+		if err := c.Auth.NotifySignInMethodAdded(ctx, idn.UserID, idn.ID, d); err != nil {
+			return VerifyResult{}, err
+		}
 	}
 	out := VerifyResult{Email: idn.Value}
 	if p.signInOnVerify {
@@ -1602,11 +1613,13 @@ func (p *Plugin) doVerifyCode(ctx context.Context, c *auth.Call, in AddressCodeR
 	if err := c.Auth.CheckCode(ctx, PurposeVerifyCode, idn.ID, in.Code, p.codeTries); err != nil {
 		return VerifyResult{}, err
 	}
+	// codeAddress refuses a verified row, so this code verifies it now.
+	wasVerified := idn.Verified()
 	idn, err = c.Auth.VerifyIdentity(ctx, idn.ID)
 	if err != nil {
 		return VerifyResult{}, err
 	}
-	return p.verified(ctx, c, idn)
+	return p.verified(ctx, c, idn, !wasVerified)
 }
 
 // doResend always succeeds. It sends only when the address has no verified
