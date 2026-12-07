@@ -32,13 +32,13 @@ The client is never trusted for who the person is (the login server decides), an
 
 ## Step 1 — Configure the login server
 
-The login server is an ordinary `oauthprovider` setup, as in [oauthprovider › Step 1](../plugins/oauthprovider.md#step-1--wire-the-provider), with four MCP choices:
+The login server is an ordinary `oauthprovider` setup, as in [oauthprovider › Step 1](../plugins/oauthprovider.md#step-1--wire-the-provider), with five MCP choices:
 
 <!-- ds:block id=mcpremote-newprovider-9wd4kz7m -->
-**app.newProvider** · [`examples/mcp-remote-server/main.go:294-305`](../../examples/mcp-remote-server/main.go#L294-L305)
+**app.newProvider** · [`examples/mcp-remote-server/main.go:327-339`](../../examples/mcp-remote-server/main.go#L327-L339)
 
 ```go
-func (a *app) newProvider(jw *jwt.Plugin) *oauthprovider.Plugin {
+func (a *app) newProvider(jw *jwt.Plugin, registration oauthprovider.RegistrationPolicyFunc) *oauthprovider.Plugin {
 	return oauthprovider.New(jw,
 		oauthprovider.Issuer(baseURL),
 		oauthprovider.LoginPage(loginPath),
@@ -47,19 +47,21 @@ func (a *app) newProvider(jw *jwt.Plugin) *oauthprovider.Plugin {
 		oauthprovider.Scopes(append(slices.Clone(oauthprovider.DefaultScopes), scopeMCPTools)...),
 		oauthprovider.RegistrationDefaultResources(docs.url, billing.url),
 		oauthprovider.MCP(),
+		oauthprovider.RegistrationPolicy(registration),
 		oauthprovider.AccessRule(oauthprovider.ResourceAllowList(a.allowList)),
 	)
 }
 ```
-<!-- /ds:block hash=77a503 -->
+<!-- /ds:block hash=24088d -->
 
 - `MCP()` opens registration to callers with no session, which is how MCP clients register, and sets a refresh reuse window of [30 seconds](ds:block?id=mcprefreshreuseinterval-qctadmdh), since a tool often refreshes from several processes at once.
+- `RegistrationPolicy(registration)` holds what anyone may register to what a connector needs: callbacks only on the AI tools' hosts or the person's machine, a public client, an honest name ([a ready-made policy for connectors](#a-ready-made-policy-for-connectors)).
 - `RegistrationDefaultResources(docs, billing)` links every new client to both MCP servers. A client may only ask for a resource it is linked to; without the link authorize answers `invalid_target`.
 - `AccessRule(ResourceAllowList(lookup))` decides per person and MCP server, whatever client the person comes through ([who may reach which server](#who-may-reach-which-server)).
 - The MCP servers are not declared with `ProtectedResource`. That option also makes the login server's handler serve the server's metadata document from the login server's own host, which is right for an MCP server in the same process and wrong for one on another host (RFC 9728 puts the document on the resource's host, and two MCP servers that both answer at `/mcp` would share one path there). The login server knows them as resources in its registry instead, written at start-up, with their token lifetime:
 
 <!-- ds:block id=mcpremote-migrate-4hx9mq2t -->
-**app.migrate** · [`examples/mcp-remote-server/main.go:312-324`](../../examples/mcp-remote-server/main.go#L312-L324)
+**app.migrate** · [`examples/mcp-remote-server/main.go:346-358`](../../examples/mcp-remote-server/main.go#L346-L358)
 
 ```go
 func (a *app) migrate(ctx context.Context) error {
@@ -87,7 +89,7 @@ The resource's identifier is the MCP server's canonical URL, exactly as the clie
 The MCP server is a separate program with no database and no provider. It knows the login server's URL, its own URL and its scope, and it fetches the login server's public keys:
 
 <!-- ds:block id=mcpremote-mcpserver-3vn8qk2x -->
-**mcpServer** · [`examples/mcp-remote-server/main.go:210-231`](../../examples/mcp-remote-server/main.go#L210-L231)
+**mcpServer** · [`examples/mcp-remote-server/main.go:216-237`](../../examples/mcp-remote-server/main.go#L216-L237)
 
 ```go
 func mcpServer(s mcpSite, keys func(kid string) (crypto.PublicKey, bool), now func() time.Time) (http.Handler, error) {
@@ -141,7 +143,7 @@ Every MCP server trusts the same key, so the signature alone says only that the 
 So each MCP server checks for its own URL, never a shared audience for all of them, and the login server puts in the audience exactly the resources the client asked for and the access rule allowed. Bob may use both servers, and still the token his tool got for docs is refused by billing with billing's own challenge, so his tool asks for a billing token instead:
 
 <!-- ds:block id=testmcpremote-tokenforoneserverisrefusedatanother-9nrsw29y -->
-**TestMCPRemote_TokenForOneServerIsRefusedAtAnother** · [`examples/mcp-remote-server/main_test.go:290-304`](../../examples/mcp-remote-server/main_test.go#L290-L304)
+**TestMCPRemote_TokenForOneServerIsRefusedAtAnother** · [`examples/mcp-remote-server/main_test.go:296-310`](../../examples/mcp-remote-server/main_test.go#L296-L310)
 
 ```go
 func TestMCPRemote_TokenForOneServerIsRefusedAtAnother(t *testing.T) {
@@ -175,7 +177,7 @@ The rule is asked at authorize, after a gate's page, at consent, before a code i
 Taking a person off an MCP server's list has two parts: the rule stops their next code, refresh and token check at once, and `RevokeUserForResource` revokes the tokens already issued for that server at every client, with their refresh tokens, leaving their tokens for other servers alone:
 
 <!-- ds:block id=mcpremote-removeaccess-6tm3vx8q -->
-**app.removeAccess** · [`examples/mcp-remote-server/main.go:341-346`](../../examples/mcp-remote-server/main.go#L341-L346)
+**app.removeAccess** · [`examples/mcp-remote-server/main.go:375-380`](../../examples/mcp-remote-server/main.go#L375-L380)
 
 ```go
 func (a *app) removeAccess(ctx context.Context, userID, address, resource string) (int64, error) {
@@ -215,9 +217,50 @@ Registration with no session is what lets any AI tool connect, and it is also op
 - Redirect URIs are matched exactly at authorize, never by prefix. A web client needs https; a `native` one may also use http on `localhost`, `127.0.0.1` or `[::1]` (on an IP literal, any port at authorize, RFC 8252 section 7.3) or a private-use scheme.
 - A registration may ask for any scope the provider supports, unless `RegistrationDefaultScopes` (what it gets when it names none) and `RegistrationAllowedScopes` (what it may ask for beyond those) narrow it; it may ask for the default resources plus `RegistrationAllowedResources`.
 - `/oauth2/register` takes [5 calls a minute per address](ds:block?id=oauthprovider-defaultratelimits-q7v3mx2k) by default (`RateLimit(oauthprovider.EndpointRegister, n, window)`).
-- `RegistrationPolicy(fn)` sees every dynamic registration before the provider's own rules and may refuse it or rewrite its metadata: allow only the redirect hosts of the AI tools you support, force a public client, drop a logo or home page you do not want shown.
+- `RegistrationPolicy(fn)` sees every dynamic registration before the provider's own rules and may refuse it or rewrite its metadata: allow only the redirect hosts of the AI tools you support, force a public client, drop a logo or home page you do not want shown. [`ConnectorRegistrationPolicy`](#a-ready-made-policy-for-connectors) builds one for connectors.
 
-A client ID metadata document replaces registration: the `client_id` is the https URL of a document the tool hosts. `ClientIDMetadataDocuments(CIMDProfileMCP())` accepts them and requires `client_name` and `redirect_uris` as the MCP specification does. The login server then fetches URLs a caller chooses, from public addresses only, with no redirects, within [5 seconds](ds:block?id=oauthprovider-defaultcimdfetchtimeout-nbbp2ekj) and [5 KB](ds:block?id=oauthprovider-defaultcimdmaxdocumentbytes-yhuej2dr), and fetches each again after [an hour](ds:block?id=oauthprovider-defaultcimdrevalidate-h3w8kq5n); `CIMDAllow(fn)` admits only the document hosts you trust, before any fetch ([oauthprovider › Step 10](../plugins/oauthprovider.md#step-10--let-clients-describe-themselves-cimd)).
+### A ready-made policy for connectors
+
+`oauthprovider.ConnectorRegistrationPolicy(cfg)` builds that policy from a [`ConnectorRegistration`](ds:block?id=connectorregistration-ueutcydt): the AI tools' callbacks, whether connectors on the person's own machine are welcome, the names they may not take and the scopes they may ask for. The example's rules:
+
+<!-- ds:block id=mcpremote-connectorrules-8mx3qv5k -->
+**connectorRules** · [`examples/mcp-remote-server/main.go:307-316`](../../examples/mcp-remote-server/main.go#L307-L316)
+
+```go
+var connectorRules = oauthprovider.ConnectorRegistration{
+	RedirectHosts: []string{toolHost},
+	AllowLoopback: true,
+	ReservedNames: []string{appName},
+	// Look-alike spellings of the reserved name, and names mixing Latin
+	// with Cyrillic, Greek or Armenian letters, are refused too.
+	FoldConfusables:    true,
+	RefuseMixedScripts: true,
+	Scopes:             append(slices.Clone(oauthprovider.DefaultScopes), scopeMCPTools),
+}
+```
+<!-- /ds:block hash=913b4a -->
+
+Build it once at start and pass it to `RegistrationPolicy`, as `newProvider` above does. A configuration that allows no redirect at all, or an entry its field does not take (a host with a scheme or a path, an uppercase or trailing-dot host, an http URI on a public host), is [`ErrBadConnectorRegistration`](ds:block?id=errbadconnectorregistration-bttzgvm9) at construction, so a setting typed wrong stops the start instead of opening registration to every callback.
+
+| Field | Default | What it does |
+|---|---|---|
+| `RedirectURIs` | none | Exact redirect URIs a connector may register (a web tool's one callback) |
+| `RedirectHosts` | none | https hosts on which any callback is accepted: `tool.example`, or `tool.example:8443` for another port; the host is compared without case and with its port as written, so `tool.example.evil.test`, `tool.example:443`, `tool.example.`, a user-information prefix and an http downgrade are all refused |
+| `AllowLoopback` | off | http callbacks on `127.0.0.1`, `[::1]` and `localhost` at any port (RFC 8252), for desktop tools; such a client is registered as native, which the provider's redirect rules need |
+| `NameMaxRunes` | [40](ds:block?id=oauthprovider-defaultconnectornamerunes-4wq8zn2v) | The longest name kept, after cleaning; at most the provider's own 100 |
+| `AllowEmptyName` | off | A name empty after cleaning is refused unless this is set |
+| `ReservedNames` | none | A name whose letters and digits, lowercased, contain those of a reserved name is refused: "Acme", "ACME connector" and "a.c.m.e" all match `Acme`. A reserved name of fewer than [3](ds:block?id=oauthprovider-mincontainedreserved-5jw2qk7d) letters and digits ("AI") refuses only a name that is exactly it, so "Mail tool" is not refused for containing "ai" |
+| `ReservedNamesFunc` | none | `func(ctx) ([]string, error)`, asked at every registration, for names that change while the app runs (your own clients' names, the connectors an admin added, a brand changed in settings); compared exactly as `ReservedNames`. It runs in the registration's transaction, so read through `auth.Conn(ctx)` or the library's Go API with `ctx`; an error refuses the registration as a server error |
+| `FoldConfusables` | off | Compares by skeleton: fullwidth and mathematical letters and digits as ASCII, Cyrillic, Greek and Armenian look-alikes as the Latin letters they pass for, Latin letters without diacritics, 1/i/l as one letter and 0/o as one. "Ａｃｍｅ" (fullwidth) and "Асме" (all Cyrillic) match `Acme`, and "W1dgets" matches `Widgets`. Letter pairs that pass for one letter ("rn" for "m") are not folded |
+| `RefuseMixedScripts` | off | Refuses a name whose letters mix Latin, Cyrillic, Greek or Armenian ("Аcme" with a Cyrillic А), whatever the reserved names; other scripts, digits and symbols do not count |
+| `NameAllowed` | none | Your own check of the cleaned name, run last (a rule the options above do not cover) |
+| `KeepDisplayURIs` | off | Keeps `client_uri`, `logo_uri`, `tos_uri` and `policy_uri` |
+| `Scopes` | no cap | A registration naming no scope gets these; one naming some keeps those among them; one with none of them is `invalid_scope` |
+| `Then` | none | Your own policy, run last on what these rules left |
+
+Every registration it lets through has only allowed callbacks (any URI with a fragment, user information, a backslash, white space, a control or a non-ASCII character is refused with `invalid_redirect_uri`), is a public client (`token_endpoint_auth_method` `none` whatever it asked, so no secret and PKCE required) with the provider's default grants and response type, has its name trimmed, stripped of control, bidirectional, zero-width and private-use characters, its spaces collapsed and capped, and checked against the name rules above, and carries none of `contacts`, `jwks`, `jwks_uri`, the post-logout and back-channel logout URIs, `software_statement`, `dpop_bound_access_tokens` or members the provider does not define. A refused registration stores nothing. [`TestConnectorRegistration_RedirectURIs`](ds:block?id=testconnectorregistration-redirecturis-3kx8wq5n&assert=true), [`TestConnectorRegistration_Names`](ds:block?id=testconnectorregistration-names-8vt4kq2m&assert=true), [`TestConnectorRegistration_ReservedNamesFunc`](ds:block?id=testconnectorregistration-reservednamesfunc-4hq8mv2t&assert=true), [`TestConnectorRegistration_ShortReservedNames`](ds:block?id=testconnectorregistration-shortreservednames-7wn3kx5p&assert=true), [`TestConnectorRegistration_FoldConfusables`](ds:block?id=testconnectorregistration-foldconfusables-2kp7wd9m&assert=true), [`TestConnectorRegistration_RefuseMixedScripts`](ds:block?id=testconnectorregistration-refusemixedscripts-9sx4ph6b&assert=true), [`TestOAuthProvider_ConnectorRegistrationRunTimeNames`](ds:block?id=testoauthprovider-connectorregistrationruntimenames-3fw8kd2q&assert=true), [`TestConnectorRegistration_ForcesAPublicClientAndStripsFields`](ds:block?id=testconnectorregistration-forcespublicclientandstripsfields-2wm9kx4t&assert=true) and [`TestOAuthProvider_ConnectorRegistration`](ds:block?id=testoauthprovider-connectorregistration-5vk2qm8w&assert=true) pin each rule.
+
+A client ID metadata document replaces registration: the `client_id` is the https URL of a document the tool hosts. `ClientIDMetadataDocuments(CIMDProfileMCP())` accepts them and requires `client_name` and `redirect_uris` as the MCP specification does. The login server then fetches URLs a caller chooses, from public addresses only, with no redirects, within [5 seconds](ds:block?id=oauthprovider-defaultcimdfetchtimeout-nbbp2ekj) and [5 KB](ds:block?id=oauthprovider-defaultcimdmaxdocumentbytes-yhuej2dr), and fetches each again after [an hour](ds:block?id=oauthprovider-defaultcimdrevalidate-h3w8kq5n); `CIMDAllow(fn)` admits only the document hosts you trust, before any fetch ([oauthprovider › Step 10](../plugins/oauthprovider.md#step-10--let-clients-describe-themselves-cimd)). [`CIMDAllowOrigins("https://tool.example")`](ds:block?id=cimdalloworigins-kzr7zcr3) is that gate for a list of origins: a `client_id` is admitted only when its scheme is https, it has no user information, and its host, with the port as written, is a listed one; it is checked at every use, a stored document included, so an origin taken off the list stops at once, and it applies on top of `CIMDAllow` ([`TestCIMDAllowOrigins`](ds:block?id=testcimdalloworigins-8qn5wk3z&assert=true)). The connector policy above does not run for documents (they have `CIMDPolicy`): a document may not use a shared secret by the CIMD rules, and what you vouch for is the origin that hosts it.
 
 ## Every option on the way
 
@@ -231,6 +274,7 @@ The login server (`oauthprovider.New`):
 | `RegistrationAllowedResources(urls...)` | none | Extra resources a registration may ask for in `resources` |
 | `EnforcePerClientResources(on)` | true | `false` lets any client ask for any resource |
 | `RegistrationPolicy(fn)` | none | Checks and rewrites each dynamic registration |
+| `ConnectorRegistrationPolicy(cfg)` | none | Builds that policy for connectors ([above](#a-ready-made-policy-for-connectors)) |
 | `RegistrationRequirePKCE(on)` | true | Confidential dynamically registered clients need PKCE; public ones always do |
 | `RegistrationDefaultScopes`, `RegistrationAllowedScopes` | none: every scope the provider supports | What a registration gets when it names none, and may ask for beyond that |
 | `AccessRule(fn)`, `ResourceAllowList(lookup)` | none | Who may reach which resource, asked at every stage |
@@ -242,7 +286,7 @@ The login server (`oauthprovider.New`):
 | `ConsentTTL(d)` | [0](ds:block?id=oauthprovider-consentttl-2dhamaaw), never expires | A stored consent expires `d` after the last approval |
 | `AccessTokenEmail()` | off | Puts the person's verified primary address in the access token, for an MCP server that decides by address |
 | `AccessTokenClaims(fn)` | none | Adds your own claims to JWT access tokens |
-| `ClientIDMetadataDocuments(...)` with `CIMDProfileMCP()`, `CIMDAllow(fn)`, `CIMDRevalidate(d)` | off | Client ID metadata documents |
+| `ClientIDMetadataDocuments(...)` with `CIMDProfileMCP()`, `CIMDAllow(fn)`, `CIMDAllowOrigins(origins...)`, `CIMDRevalidate(d)` | off | Client ID metadata documents |
 | `RateLimit(endpoint, n, window)` | [per endpoint and address](ds:block?id=oauthprovider-defaultratelimits-q7v3mx2k) | Per-address limits, register and token included |
 | `CacheResources(ttl)` | off | Keeps resource policies in memory instead of reading them at every issuance |
 
@@ -272,6 +316,7 @@ The MCP server ([`ResourceGuard`](ds:block?id=resourceguard-up4s3xy5)):
 - **A removed person still reaches the MCP server.** Expected, until their access token expires; see [removing a person](#removing-a-person) for the three choices.
 - **The login server serves an MCP server's metadata from its own host.** That resource was declared with `ProtectedResource`; for an MCP server on another host, register it in the registry and let the MCP server serve its own document.
 - **A new signing key and the MCP server refuses tokens for a minute.** The key set is fetched again at most once a minute; publish a new key before signing with it.
+- **A desktop connector is refused with `invalid_redirect_uri`.** It registered a loopback callback without `application_type: native`, and the provider takes loopback http from native clients only. `ConnectorRegistration.AllowLoopback` registers such a client as native.
 - **Registration is flooded.** Each anonymous registration is a row; the default limit of five a minute per address holds a single source, and a `RegistrationPolicy` can refuse what you do not expect.
 
 ## Try it

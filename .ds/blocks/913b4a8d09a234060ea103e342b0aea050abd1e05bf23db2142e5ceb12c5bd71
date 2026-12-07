@@ -1,0 +1,10 @@
+var connectorRules = oauthprovider.ConnectorRegistration{
+	RedirectHosts: []string{toolHost},
+	AllowLoopback: true,
+	ReservedNames: []string{appName},
+	// Look-alike spellings of the reserved name, and names mixing Latin
+	// with Cyrillic, Greek or Armenian letters, are refused too.
+	FoldConfusables:    true,
+	RefuseMixedScripts: true,
+	Scopes:        append(slices.Clone(oauthprovider.DefaultScopes), scopeMCPTools),
+}

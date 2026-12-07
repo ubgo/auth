@@ -1,0 +1,49 @@
+func TestConnectorRegistration_ScopesAndThen(t *testing.T) {
+	var seen []ClientMetadata
+	refuse := errors.New("the app's own refusal")
+	cfg := ConnectorRegistration{RedirectHosts: []string{connectorTool}, Scopes: []string{"openid", "offline_access", "mcp:tools"},
+		Then: func(_ context.Context, _ *auth.Call, m *ClientMetadata) error {
+			seen = append(seen, *m)
+			if m.Name == "Refused" {
+				return refuse
+			}
+			m.SoftwareID = "set by Then"
+			return nil
+		}}
+	fn := connectorPolicy(t, cfg)
+	cfg.RedirectHosts[0], cfg.Scopes[0] = "evil.test", "admin"
+	scope := func(s string) (string, error) {
+		m, err := runPolicy(fn, ClientMetadata{Name: "Tool", RedirectURIs: []string{"https://tool.example/cb"}, Scope: s})
+		return m.Scope, err
+	}
+	for in, want := range map[string]string{
+		"":                       "openid offline_access mcp:tools",
+		"mcp:tools":              "mcp:tools",
+		"openid admin mcp:tools": "openid mcp:tools",
+	} {
+		if got, err := scope(in); err != nil || got != want {
+			t.Errorf("scope %q = %q, %v; want %q", in, got, err, want)
+		}
+	}
+	if _, err := scope("admin billing:write"); !errors.Is(err, ErrInvalidScope) {
+		t.Errorf("every scope outside the cap: %v", err)
+	}
+	if _, err := runPolicy(fn, ClientMetadata{Name: "Tool", RedirectURIs: []string{"https://evil.test/cb"}}); !errors.Is(err, ErrInvalidRedirectURI) {
+		t.Errorf("a host added to the configuration after construction: %v", err)
+	}
+	seen = nil
+	m, err := runPolicy(fn, ClientMetadata{Name: " T\u200Bool ", RedirectURIs: []string{"https://tool.example/cb"}, AuthMethod: AuthMethodBasic, LogoURI: "https://evil.test/l"})
+	if err != nil || m.SoftwareID != "set by Then" || len(seen) != 1 || seen[0].Name != "Tool" || seen[0].AuthMethod != AuthMethodNone || seen[0].LogoURI != "" {
+		t.Fatalf("Then saw %+v, result %+v %v", seen, m, err)
+	}
+	if _, err := runPolicy(fn, ClientMetadata{Name: "Refused", RedirectURIs: []string{"https://tool.example/cb"}}); !errors.Is(err, refuse) {
+		t.Errorf("Then's refusal: %v", err)
+	}
+	seen = nil
+	if _, err := runPolicy(fn, ClientMetadata{Name: "Tool", RedirectURIs: []string{"https://evil.test/cb"}}); err == nil || len(seen) != 0 {
+		t.Errorf("Then was asked about a refused registration: %v %d", err, len(seen))
+	}
+	if m, _ := runPolicy(connectorPolicy(t, ConnectorRegistration{AllowLoopback: true}), ClientMetadata{Name: "Tool", RedirectURIs: []string{"http://127.0.0.1/cb"}, Scope: "anything"}); m.Scope != "anything" {
+		t.Errorf("no cap changed the scope: %q", m.Scope)
+	}
+}

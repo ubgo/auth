@@ -1,0 +1,72 @@
+func TestConnectorRegistration_RedirectURIs(t *testing.T) {
+	fn := connectorPolicy(t, ConnectorRegistration{RedirectHosts: []string{connectorTool}, RedirectURIs: []string{connectorCallback}, AllowLoopback: true})
+	meta := func(uris ...string) ClientMetadata { return ClientMetadata{Name: "Tool", RedirectURIs: uris} }
+	for _, ok := range []string{
+		"https://tool.example/callback",
+		"https://tool.example/a/b?x=1",
+		"https://TOOL.Example/callback", // a host is compared without case, as DNS does
+		connectorCallback,
+		"http://127.0.0.1:33418/callback",
+		"http://127.0.0.1/callback",
+		"http://[::1]:5000/callback",
+		"http://localhost:8080/callback",
+	} {
+		if _, err := runPolicy(fn, meta(ok)); err != nil {
+			t.Errorf("%s refused: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{
+		"https://tool.example.evil.test/callback",
+		"https://eviltool.example/callback",
+		"https://evil.test/tool.example/callback",
+		"https://evil.test/?r=https://tool.example/",
+		"https://tool.example@evil.test/callback",
+		"https://evil.test@tool.example/callback",
+		"https://tool.example:x@evil.test/callback",
+		"https://tool.example%40evil.test/callback",
+		"https://tool.example\\@evil.test/callback",
+		"http://tool.example/callback",
+		"https://tool.example./callback",
+		"https://tool.example:443/callback",
+		"https://tool.example:8443/callback",
+		"https://t\u043E\u043El.example/callback", // Cyrillic o (U+043E)
+		"https://xn--tl-6kca.example/callback",
+		"https://tool.example/callback#frag",
+		"https://tool.example/call back",
+		" https://tool.example/callback",
+		"https://tool.example/callback\n",
+		"//tool.example/callback",
+		"tool.example/callback",
+		"com.widgets.app:/callback",
+		"javascript:alert(1)",
+		"https://127.0.0.1/callback",
+		"http://127.0.0.2/callback",
+		"http://LOCALHOST:8080/callback",
+		"http://localhost.evil.test/callback",
+		"http://127.0.0.1.evil.test/callback",
+		"http://localhost:/callback",
+		connectorCallback + "/extra",
+		connectorCallback + "?x=1",
+		strings.Replace(connectorCallback, "https", "http", 1),
+	} {
+		if _, err := runPolicy(fn, meta(bad)); !errors.Is(err, ErrInvalidRedirectURI) {
+			t.Errorf("%q: %v, want ErrInvalidRedirectURI", bad, err)
+		}
+	}
+	if _, err := runPolicy(fn, meta("https://tool.example/callback", "https://evil.test/callback")); !errors.Is(err, ErrInvalidRedirectURI) {
+		t.Errorf("one bad URI among good ones: %v", err)
+	}
+	// Without AllowLoopback a loopback URI is refused like any other.
+	https := connectorPolicy(t, ConnectorRegistration{RedirectHosts: []string{connectorTool}})
+	if _, err := runPolicy(https, meta("http://127.0.0.1:33418/callback")); !errors.Is(err, ErrInvalidRedirectURI) {
+		t.Errorf("loopback without AllowLoopback: %v", err)
+	}
+	// A loopback URI makes the client native, so the provider's own rules
+	// accept it; an https-only one keeps the type it asked for.
+	if m, _ := runPolicy(fn, meta("http://127.0.0.1:33418/callback")); m.ApplicationType != ApplicationTypeNative {
+		t.Errorf("loopback client type = %q", m.ApplicationType)
+	}
+	if m, _ := runPolicy(fn, meta("https://tool.example/callback")); m.ApplicationType != "" {
+		t.Errorf("https client type = %q", m.ApplicationType)
+	}
+}

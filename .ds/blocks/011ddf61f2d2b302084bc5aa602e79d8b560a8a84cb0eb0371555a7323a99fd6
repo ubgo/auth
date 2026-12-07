@@ -1,0 +1,47 @@
+func TestConnectorRegistration_Names(t *testing.T) {
+	fn := connectorPolicy(t, ConnectorRegistration{AllowLoopback: true, ReservedNames: []string{"Acme Docs"},
+		NameAllowed: func(n string) bool { return !strings.Contains(n, "admin") }})
+	name := func(fn RegistrationPolicyFunc, n string) (string, error) {
+		m, err := runPolicy(fn, ClientMetadata{Name: n, RedirectURIs: []string{"http://127.0.0.1/cb"}})
+		return m.Name, err
+	}
+	for in, want := range map[string]string{
+		"  Tool  ":                         "Tool",
+		"Tool\u202Egnp.exe":                "Toolgnp.exe", // right-to-left override
+		"Tool\u2066\u2067\u2068x\u2069":    "Toolx",       // isolates
+		"T\u200Bo\u200Co\u200Dl\uFEFF":     "Tool",        // zero-width
+		"Tool\x00\x07\x1b[31m":             "Tool[31m",    // control characters
+		"Tool\t\n\r\u00A0\u2028\u3000Desk": "Tool Desk",   // every kind of space is one
+		"Tool\uE000\U000F0000":             "Tool",        // private use
+		"Tool \uFFFD":                      "Tool",        // invalid bytes, decoded
+		"Werkzeug f\u00FCr \u00C4rzte":     "Werkzeug f\u00FCr \u00C4rzte",
+		strings.Repeat("ab ", 30):          strings.Repeat("ab ", 13) + "a", // capped at 40 runes
+	} {
+		got, err := name(fn, in)
+		if err != nil || got != want {
+			t.Errorf("%q = %q, %v; want %q", in, got, err, want)
+		}
+	}
+	if got, _ := name(fn, strings.Repeat("\u00E9", 60)); got != strings.Repeat("\u00E9", DefaultConnectorNameRunes) {
+		t.Errorf("cap counts runes, not bytes: %d runes", len([]rune(got)))
+	}
+	for _, bad := range []string{
+		"", "   ", "\u202E\u200B", // nothing left
+		"Acme Docs", "acme-docs", "ACME   DOCS (official)", "My Acme\u200BDocs", "a.c.m.e d.o.c.s", // reserved, in any spelling
+		"Tool admin", // the app's check
+	} {
+		if _, err := name(fn, bad); !errors.Is(err, ErrInvalidClientMetadata) {
+			t.Errorf("%q: %v, want ErrInvalidClientMetadata", bad, err)
+		}
+	}
+	if got, err := name(fn, "Acme Doc"); err != nil || got != "Acme Doc" {
+		t.Errorf("a name that is not reserved: %q %v", got, err)
+	}
+	lax := connectorPolicy(t, ConnectorRegistration{AllowLoopback: true, AllowEmptyName: true, NameMaxRunes: 4})
+	if got, err := name(lax, "\u200B "); err != nil || got != "" {
+		t.Errorf("AllowEmptyName: %q %v", got, err)
+	}
+	if got, _ := name(lax, "Toolbox"); got != "Tool" {
+		t.Errorf("NameMaxRunes 4: %q", got)
+	}
+}

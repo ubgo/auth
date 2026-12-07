@@ -1,0 +1,13 @@
+func (a *app) newProvider(jw *jwt.Plugin, registration oauthprovider.RegistrationPolicyFunc) *oauthprovider.Plugin {
+	return oauthprovider.New(jw,
+		oauthprovider.Issuer(baseURL),
+		oauthprovider.LoginPage(loginPath),
+		oauthprovider.ConsentPage(consentPath),
+		oauthprovider.NoAccessPage(noAccessPath),
+		oauthprovider.Scopes(append(slices.Clone(oauthprovider.DefaultScopes), scopeMCPTools)...),
+		oauthprovider.RegistrationDefaultResources(docs.url, billing.url),
+		oauthprovider.MCP(),
+		oauthprovider.RegistrationPolicy(registration),
+		oauthprovider.AccessRule(oauthprovider.ResourceAllowList(a.allowList)),
+	)
+}

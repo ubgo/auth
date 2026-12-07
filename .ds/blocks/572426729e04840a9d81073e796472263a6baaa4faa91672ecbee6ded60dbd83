@@ -1,0 +1,42 @@
+func TestCIMDAllowOrigins(t *testing.T) {
+	c := &cimdConfig{}
+	CIMDAllowOrigins("https://tool.example", "https://docs.widgets.example:8443")(c)
+	if err := c.optErrs.OptionErr(); err != nil {
+		t.Fatal(err)
+	}
+	for _, ok := range []string{"https://tool.example/client.json", "https://TOOL.example/c/m.json", "https://docs.widgets.example:8443/client.json"} {
+		if !c.cimdOriginAllowed(ok) {
+			t.Errorf("%s refused", ok)
+		}
+	}
+	for _, bad := range []string{
+		"https://tool.example.evil.test/client.json", "https://evil.test/tool.example/client.json", "https://tool.example@evil.test/client.json",
+		"https://evil.test@tool.example/client.json", "http://tool.example/client.json", "https://tool.example./client.json",
+		"https://tool.example:443/client.json", "https://docs.widgets.example/client.json", "https://t\u043E\u043El.example/client.json", "not a url",
+	} {
+		if c.cimdOriginAllowed(bad) {
+			t.Errorf("%s admitted", bad)
+		}
+	}
+	if !(&cimdConfig{}).cimdOriginAllowed("https://anything.example/c.json") {
+		t.Error("without CIMDAllowOrigins every origin is admitted, as before")
+	}
+	for _, origins := range [][]string{nil, {"tool.example"}, {"https://tool.example/"}, {"https://Tool.example"}, {"http://tool.example"}, {"https://u@tool.example"}} {
+		bad := &cimdConfig{}
+		CIMDAllowOrigins(origins...)(bad)
+		if !errors.Is(bad.optErrs.OptionErr(), ErrBadConnectorRegistration) {
+			t.Errorf("%q: %v", origins, bad.optErrs.OptionErr())
+		}
+	}
+	if err := build(t, func(j *jwt.Plugin) []auth.Plugin {
+		return []auth.Plugin{j, New(j, Issuer(testIssuer), LoginPage("/login"), ClientIDMetadataDocuments(CIMDAllowOrigins()))}
+	}); !errors.Is(err, ErrBadConnectorRegistration) {
+		t.Errorf("auth.New with no origin: %v", err)
+	}
+	// A stored, still fresh document of an origin no longer listed.
+	fresh := time.Now().Add(time.Hour)
+	p := &Plugin{cimd: c}
+	if _, err := p.cimdClient(context.Background(), "https://old-tool.example/client.json", &clientRow{cimdExpires: &fresh}); !errors.Is(err, ErrClientNotFound) {
+		t.Errorf("a stored document of an unlisted origin: %v", err)
+	}
+}
