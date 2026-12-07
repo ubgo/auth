@@ -211,14 +211,38 @@ func TestIDToken_Rejections(t *testing.T) {
 	if _, err := none.verify(ctx, e.hc, parts[0]+"."+parts[1]+"."+parts[2], ""); !errors.Is(err, ErrIDTokenUnsupported) {
 		t.Fatalf("unconfigured: %v", err)
 	}
-	// aud as an array, with the native audience, is accepted.
-	many := e.keys.sign(t, algES256, kidEC, e.claims(map[string]any{"aud": []string{"other", "ios.bundle"}}))
+	// aud as an array, with the native audience, is accepted when azp
+	// names an audience of this client; without azp, or with another
+	// client's, it is refused (TestIDToken_MultiAudienceNeedsAzp).
+	many := e.keys.sign(t, algES256, kidEC, e.claims(map[string]any{"aud": []string{"other", "ios.bundle"}, "azp": "ios.bundle"}))
 	if _, err := e.v.verify(ctx, e.hc, many, ""); err != nil {
 		t.Fatalf("array audience: %v", err)
 	}
 	notString := e.keys.sign(t, algES256, kidEC, e.claims(map[string]any{"aud": 42}))
 	if _, err := e.v.verify(ctx, e.hc, notString, ""); !errors.Is(err, ErrIDTokenInvalid) {
 		t.Fatalf("numeric audience: %v", err)
+	}
+}
+
+// TestIDToken_MultiAudienceNeedsAzp: a token whose aud lists several
+// clients is this client's only when azp names this client (or a configured
+// audience): another client of the same issuer, whose tokens also list ours,
+// cannot post its users' tokens here. A single-audience token needs no azp,
+// as Google's native tokens show (azp the app's own client id).
+func TestIDToken_MultiAudienceNeedsAzp(t *testing.T) {
+	e := newIDTokenEnv(t)
+	ctx := context.Background()
+	for name, extra := range map[string]map[string]any{
+		"several audiences, no azp":        {"aud": []string{"other", "ios.bundle"}},
+		"several audiences, another's azp": {"aud": []string{"other", "ios.bundle"}, "azp": "other"},
+	} {
+		if _, err := e.v.verify(ctx, e.hc, e.keys.sign(t, algRS256, kidRSA, e.claims(extra)), ""); !errors.Is(err, ErrIDTokenInvalid) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	single := e.keys.sign(t, algRS256, kidRSA, e.claims(map[string]any{"azp": "android.client"}))
+	if _, err := e.v.verify(ctx, e.hc, single, ""); err != nil {
+		t.Fatalf("one audience with a foreign azp: %v", err)
 	}
 }
 

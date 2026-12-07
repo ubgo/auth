@@ -498,6 +498,13 @@ type providerOp struct {
 	op       auth.Operation
 }
 
+// acceptsIDTokens reports whether provider has the ID-token routes (native
+// sign-in and ID-token re-authentication), the only places a posted ID token
+// is accepted.
+func (p *Plugin) acceptsIDTokens(provider string) bool {
+	return slices.ContainsFunc(p.idTokens, func(o providerOp) bool { return o.provider == provider })
+}
+
 // Option configures the plugin; pass options to New.
 type Option func(*Plugin)
 
@@ -1942,6 +1949,16 @@ func (p *Plugin) doCallback(ctx context.Context, c *auth.Call, prov Provider, in
 	}
 	if pp, ok := prov.(PostedProfile); ok {
 		pp.ApplyPosted(in.User, &profile)
+	}
+	// The ID token the exchange returned is spent here, in the replay guard
+	// the native route checks: it reaches the browser later as logout's
+	// id_token_hint, and whoever reads that URL must not post it to the
+	// native route and sign in with it. A provider with no ID-token route
+	// accepts no posted token, so there is nothing to spend.
+	if tok := profile.Tokens.IDToken; tok != "" && p.acceptsIDTokens(prov.Name()) {
+		if err := p.claimIDToken(ctx, c, prov.Name(), tok.Reveal(), profile); err != nil {
+			return CallbackResult{}, err
+		}
 	}
 	if meta.Reauth != "" {
 		return p.reauthCallback(ctx, c, prov.Name(), profile, meta)
