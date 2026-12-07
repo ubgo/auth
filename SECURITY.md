@@ -13,6 +13,10 @@ Please include a description of the vulnerability and its impact, steps to repro
 
 We will acknowledge your report within a few days and keep you updated on the fix. Please give us a reasonable window to release a fix before any public disclosure; we are happy to credit you in the advisory. Every fixed vulnerability is listed in [CHANGELOG.md](CHANGELOG.md) under a **[security]** tag.
 
+## Audits
+
+Every minor release of the core or of a module is preceded by a full security audit, and every security-relevant change comes with adversarial tests that were seen to fail with the protection removed. [CONTRIBUTING.md](CONTRIBUTING.md#releases) says what the audit covers and where its results go.
+
 ## Supported versions
 
 | Version | Supported |

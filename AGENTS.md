@@ -16,9 +16,17 @@ Read [README.md](./README.md) for the surface, [examples/](./examples/) for runn
 
 If it is not green, the change is not done.
 
+## Releases
+
+Every module is tagged on its own (`vX.Y.Z` for the core, `<folder>/vX.Y.Z` for a module), on main's squashed commit after a green test.yml run on it; across modules the core is tagged first and each module then requires that tag in its own PR. Changes ship as patch releases; a minor release is the maintainers' decision.
+
+**A full security audit before each minor release; a patch release does not need one.** It covers every route, operation, option and hook added or changed since the last minor release against the [security checklist](docs/extending/12-security-checklist.md), the escape hatches (opt-in, named, logged, listed), the security tests added since then break-verified again, `task fuzz FUZZTIME=10m` and `govulncheck ./...` in every module, the CHANGELOG's **[security]** and **[breaking]** entries, and the open advisories. A maintainer and a reviewer who wrote none of the changes do it; an agent may do the legwork, a maintainer signs off. Results go in a "Security audit for vX.Y.0" tracking issue linked from the release notes; a vulnerability goes in a private security advisory as SECURITY.md says, never in that issue, and is fixed before the tag. Never tag or release without the owner.
+
 ## Rules that override your defaults
 
 **Never suppress a diagnostic to make a gate pass.** No `//nolint`, no deleted assertion, no skipped test, no loosened type. Fix the cause.
+
+**A security-relevant change comes with adversarial tests, each break-verified.** Security-relevant: it touches who a caller is, what a session, token or key may do, a limit, an origin or a redirect, a fetch of an address a caller chose, a secret, or code inside the library's transaction. Test the real attack, not the happy path: a stale session (clock moved past the fresh window), an impersonation session, concurrency (one token, code or refresh spent by two requests at once; N requests on a pool of N, on a real database), a token for the wrong audience, plus another tenant and a replay where they apply. Break-verify each: break the code on purpose, run the named test and see it fail for the reason it names, restore by undoing that one edit by hand (never `git checkout`). The PR lists each test and what was broken. The [security checklist](docs/extending/12-security-checklist.md) names the test each property needs.
 
 **The core module depends only on the standard library and `github.com/ubgo/sqlb` (with sqlb's own `contrib/migrate`, which requires nothing but sqlb).** `deps_test.go` enforces it. A package that needs another module is its own module (like `plugin/password`, `plugin/passkey`, `authui`, `contrib/*`) listed in the root `go.work`, and so is a feature that is not authentication (`plugin/organization`; permissions and ACL later), even with no dependency, and is added to the `contrib` task in `Taskfile.yml`. No `go.mod` carries a `replace` to a local path: the committed `go.work` joins the modules for development, and each `go.mod` requires the others at a tagged version.
 

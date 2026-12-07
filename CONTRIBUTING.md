@@ -14,9 +14,32 @@ While you work, run the touched packages' tests (`go test ./plugin/<name>/...`, 
 
 **Changes land through a PR, squash-merged, one commit per change on main; release tags go on the squashed commit after a green test.yml on it.** The order: a green run on the branch head, the squash merge, a green run on main at the squashed commit, then the tag. Nothing on main is rewritten.
 
+## Releases
+
+Every module is tagged on its own: the core as `vX.Y.Z`, a module in a subfolder as `<folder>/vX.Y.Z` (`plugin/sso/v0.1.4`). A tag goes on main's squashed commit after a green test.yml run on that commit. When a change spans modules, the core is tagged first, then each module that needs the change requires that core tag in its own `go.mod` (one small PR), and is tested and tagged in turn. Changes stay backward compatible and ship as patch releases (`v0.1.16` to `v0.1.17`); a minor release (`v0.1.x` to `v0.2.0`) is the maintainers' decision, for a set of changes worth marking.
+
+### A full security audit before each minor release
+
+A minor version of the core or of any module is tagged only after a full security audit of the commit to be tagged. A patch release does not need one: it ships reviewed changes one pull request at a time, and every security-relevant change already carries its adversarial, break-verified tests.
+
+What the audit covers:
+
+- Every route, operation, option and hook added or changed since the last minor release, item by item against the [security checklist](docs/extending/12-security-checklist.md).
+- The escape hatches: every switch that weakens a default is still opt-in, named for what it removes, logged at every start while it is on, and listed in the [security guide](docs/concepts/security.md#escape-hatches-and-what-each-one-opens).
+- The security tests added since the last minor release, break-verified again on the candidate (each one, or a sample the auditors name when there are many), so a refactor has not turned one into a test of something else.
+- `task fuzz FUZZTIME=10m` (every fuzz target, ten minutes each), and `govulncheck ./...` in every module for the third-party code it requires.
+- `CHANGELOG.md` since the last minor release: every **[security]** and **[breaking]** entry says what changed and what an app that relied on the old behaviour must set.
+- The open security advisories and issues.
+
+Who: a maintainer, together with a reviewer who wrote none of the changes under review (another maintainer, or someone the maintainers name). An agent may do the legwork; a maintainer signs off.
+
+Where the results go: a tracking issue, "Security audit for vX.Y.0", opened when the audit starts and closed when the tag is cut, holds the scope, the auditors, what was checked and every finding that is not a vulnerability with its follow-up issue; the release notes of the minor release link it. A vulnerability the audit finds is handled as [SECURITY.md](SECURITY.md) says, in a private security advisory, never in the tracking issue; it is fixed before the tag and listed in `CHANGELOG.md` under **[security]**.
+
 ## The rules a change is reviewed against
 
 **Auth code is held to a higher bar.** A broken checkout produces a support ticket in an hour; a timing leak on a login endpoint produces nothing for years and then a breach. Every comparison of a secret is constant-time, every error path is enumeration-safe in message and timing, and no feature ships without the test that would catch its absence.
+
+**A security-relevant change comes with adversarial tests, each break-verified.** A change is security-relevant when it touches who a caller is, what a session, token or key may do, a limit, an origin or a redirect, a fetch of an address a caller chose, a secret, or code that runs inside the library's transaction. Its tests play the attacker, not only the happy path, with the real attack rather than a stand-in: a stale session (the test clock moved past the fresh window), an impersonation session (started through the admin plugin), concurrency (the same token, code or refresh spent by two requests at once, and N requests on a pool of N connections, on a real database), and a token for the wrong audience (issued for another client or resource), plus another tenant and a replay where they apply. Each such test is break-verified: break the code on purpose (remove the check, widen the comparison, drop the limit), run the named test and see it fail for the reason it names, then restore the code by undoing that one edit. The pull request lists each test and what was broken to see it fail. A security test that still passes with the protection removed proves nothing, however many assertions it has. The [security checklist](docs/extending/12-security-checklist.md) names the test each property needs.
 
 **The core module depends only on the standard library and sqlb** (`github.com/ubgo/sqlb` and sqlb's own `contrib/migrate`, which requires nothing but sqlb). `deps_test.go` fails otherwise. A package that needs a third-party module is its own module, listed in the root `go.work` for development (never a `replace` to a local path in its `go.mod`; it requires the core at a tagged version), added to the `contrib` task's list and the `cover` task's lists (its `for:` loop and `PKGS`, or its statements are never measured). So is a feature that is not authentication (organizations today; roles, permissions and other grouping later), even with no dependency, so an app that does not use it never carries it.
 
