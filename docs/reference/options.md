@@ -99,7 +99,8 @@ Options go to `oauthprovider.New`; the CIMD options go to `ClientIDMetadataDocum
 | `DPoPClockSkew(d)` | [5 seconds](ds:block?id=oauthprovider-defaultdpopclockskew-rattkq5w) | no skew | How far ahead a DPoP proof's `iat` may be |
 | `DPoPProofMaxAge(d)` | 300 seconds | refused | How old a DPoP proof may be |
 | `RegistrationSecretExpiration(d)`, `RegistrationSecretExpiresAt(t)` | never | never expires | When secrets of dynamically registered clients end; a time already past is refused |
-| `ResourceGuard{Issuer, Audience}` | required | a guard missing either refuses every token (401 `invalid_token`), since an empty value would skip that check | Which issuer and audience a token checked by the remote resource guard must name |
+| `ResourceGuard{Issuer, Audience}` | required | a guard missing either refuses every request (500, the reason logged once through `Logger`), since an empty value would skip that check; [`Validate()`](ds:block?id=resourceguard-validate-6kq2wn8v) reports it at start | Which issuer and audience a token checked by the remote resource guard must name |
+| `ResourceGuard{Logger}` | `slog.Default()` | `slog.Default()` | Where a guard that cannot serve logs why, once per `Middleware` |
 | `ResourceGuard{Leeway}` | 30 seconds | 30 seconds (the `jwt.Verifier` convention; the smallest positive value allows practically none) | Clock skew on a JWT's `exp` and `nbf` in the remote resource guard |
 
 ### Sizes, fetches, caches and rate limits
