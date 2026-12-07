@@ -71,6 +71,12 @@ func sqliteDSN(path string) string {
 // ambiguous the day handles appear in URLs.
 var reservedHandles = []string{"pricing", "docs", "status"}
 
+// renamesPerDay is how often a user may rename their handle (RenameLimit):
+// handles can change any time and the old one is free for anyone at once, so
+// the limit is what keeps one user from cycling through names. The first
+// handle, setting the current one again and a change of case are free.
+const renamesPerDay = 1
+
 func main() {
 	db, err := sql.Open("sqlite", sqliteDSN(dbFile))
 	if err != nil {
@@ -94,8 +100,9 @@ func main() {
 
 // newAuth wires email, password and handles. Both the address and the handle
 // can sign in (Login on each), so one password field accepts either; the
-// address alone recovers the account, because a handle receives no mail. The
-// test builds the app with the same function.
+// address alone recovers the account, because a handle receives no mail. A
+// user renames their handle at most renamesPerDay times a day. The test
+// builds the app with the same function.
 //
 //ds:def id=newauth-x4adkhau
 func newAuth(db *sql.DB, m email.Mailer) (*auth.Auth, error) {
@@ -104,7 +111,7 @@ func newAuth(db *sql.DB, m email.Mailer) (*auth.Auth, error) {
 		auth.WithBaseURL(baseURL),
 		auth.WithPlugins(
 			email.New(email.Login(), email.Recover(), email.WithMailer(m)),
-			username.New(username.Login(), username.Reserved(reservedHandles...)),
+			username.New(username.Login(), username.Reserved(reservedHandles...), username.RenameLimit(renamesPerDay, 24*time.Hour)),
 			password.New(),
 		),
 	)

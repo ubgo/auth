@@ -448,6 +448,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `twofactor.trust_needs_session` | 400 | A device can only be remembered when signing in. | twofactor |
 | `username.display_invalid` | 400 | This display username is not valid for the username. | username |
 | `username.immutable` | 409 | Your username cannot be changed. | username |
+| `username.rename_limited` | 429 | You have changed your username too often. Try again later. | username |
 | `username.reserved` | 409 | This username is not available. | username |
 | `webhook.bad_description` | 400 | The webhook description is too long. | webhook |
 | `webhook.bad_event_type` | 400 | The event type or filter is not valid. | webhook |

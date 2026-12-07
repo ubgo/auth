@@ -1,6 +1,6 @@
 # Usernames
 
-You will have handles in your app: a signed-in user claims one, anyone can ask whether a handle is free, names such as `admin` and your own route names can never be claimed, and the handle signs in with the user's password.
+You will have handles in your app: a signed-in user claims one and can rename it any time, anyone can ask whether a handle is free, names such as `admin` and your own route names can never be claimed, and the handle signs in with the user's password.
 
 Use this plugin when people are shown to each other, or appear in URLs, and need a name that is not their email address. A handle is an identifier like an address or a number, so it lives in the same `auth_identity` table and follows the same rules, but it has no verification flow and cannot receive a message: it can sign in, never recover an account.
 
@@ -12,7 +12,7 @@ Use this plugin when people are shown to each other, or appear in URLs, and need
 
 ## Step 1 — Add the plugin
 
-Pass `username.New` beside email and password. `username.Login()` lets the handle sign in; without it a handle is a display name the app can look up, and nothing more. `username.Reserved` adds your own route names to the built-in list, so a user can never claim `/pricing`.
+Pass `username.New` beside email and password. `username.Login()` lets the handle sign in; without it a handle is a display name the app can look up, and nothing more. `username.Reserved` adds your own route names to the built-in list, so a user can never claim `/pricing`. `username.RenameLimit` lets a user rename once a day: handles can change any time and the old one is free for anyone at once, and the limit keeps one user from cycling through names.
 
 <!-- ds:block id=newauth-x4adkhau -->
 **newAuth** · [`examples/username/main.go:101-111`](../../examples/username/main.go#L101-L111)
@@ -145,7 +145,7 @@ Check: the user id is Ada's, and `curl -s -b ada2.txt localhost:8081/me` answers
 
 ## Step 4 — Rename, and see what is refused
 
-Reserved names, malformed handles and handles another user holds are refused, each with its own code. A rename frees the old handle at once.
+Reserved names, malformed handles and handles another user holds are refused, each with its own code, by the same rules as at sign-up. A rename frees the old handle at once, for anyone; the user's id, sessions and password do not change.
 
 ```sh
 curl -s 'localhost:8081/auth/username/available?username=pricing'
@@ -175,7 +175,25 @@ curl -s 'localhost:8081/auth/username/available?username=ada_lovelace'
 {"available":true}
 ```
 
-`set` claims the new handle first and deletes the old one after, inside one transaction, so a taken handle fails before anything is released. The reserved message says "not available" rather than "reserved" on purpose: it gives away nothing about the list.
+`set` claims the new handle first and deletes the old one after, inside one transaction, so a taken handle fails before anything is released and a failure after the claim releases nothing. The user's row is locked while it runs, so a double-submitted form leaves one handle, the later one; two people claiming one freed handle at once get it once, and the other gets `auth.identity_taken`. The reserved message says "not available" rather than "reserved" on purpose: it gives away nothing about the list.
+
+Setting the handle you already have succeeds and changes nothing, so a settings form can submit it unchanged. The same handle in another case, `{"username":"Ada"}` for `ada`, keeps the handle and changes only how it is shown (`display`), in the same row: the handle is never free in between.
+
+A freed handle can be taken by someone else at once. Where your app records who did something (history, mentions, an audit trail), store the user id and look the handle up when you show it, so a rename shows everywhere and an old line never points at the next owner of the name. To bound users who cycle through names, add `username.RenameLimit(n, window)`: past `n` renames in the window, `set` answers `username.rename_limited` (429). Only renames count, never the first handle, a case change or a refused try. To tell another system about a rename, see [React to a rename](../../plugin/username/README.md#react-to-a-rename) in the reference.
+
+Bob takes the freed handle, Ada changes only the case of hers, and a second rename the same day is refused by the example's `username.RenameLimit(renamesPerDay, 24*time.Hour)`:
+
+```sh
+curl -s -b bob.txt -X POST localhost:8081/auth/username/set -H "$O" -d '{"username":"ada_lovelace"}'
+curl -s -b ada.txt -X POST localhost:8081/auth/username/set -H "$O" -d '{"username":"Ada"}'
+curl -s -b ada.txt -X POST localhost:8081/auth/username/set -H "$O" -d '{"username":"lovelace"}'
+```
+
+```json
+{"username":"ada_lovelace"}
+{"username":"ada"}
+{"error":{"code":"username.rename_limited","message":"You have changed your username too often. Try again later."}}
+```
 
 Check the rows. One handle per user, as `is_primary`, with the display spelling in `value_raw`:
 
@@ -186,7 +204,8 @@ sqlite3 username.db "select kind, value, value_raw, is_primary from auth_identit
 ```text
 email|ada@example.com|ada@example.com|0
 email|bob@example.com|bob@example.com|0
-username|ada|ada|1
+username|ada|Ada|1
+username|ada_lovelace|ada_lovelace|1
 ```
 
 ## Step 5 — Read the handle in your own queries
@@ -259,7 +278,7 @@ func ByHandleQuery(a *auth.Auth, rawHandle string, dst *auth.User) (sqlb.Query, 
 ```
 <!-- /ds:block hash=858f59 -->
 
-Check: `curl -s -b ada.txt localhost:8081/me` after the rename answers `{"id":"usr_onk5awmdb3rucs3y4spihacn","handle":"ada","display":"ada"}`.
+Check: `curl -s -b ada.txt localhost:8081/me` after the case change answers `{"id":"usr_onk5awmdb3rucs3y4spihacn","handle":"ada","display":"Ada"}`.
 
 ## Options you may want
 
@@ -271,7 +290,8 @@ Check: `curl -s -b ada.txt localhost:8081/me` after the rename answers `{"id":"u
 | `username.Length(min, max)` | Other length bounds. `auth.New` refuses bounds nobody could satisfy. |
 | `username.WithValidator(fn)` | Your own character rule for the normalized handle, in place of `ValidateChars`; the length bounds still apply. Keep `@` and a leading `+` out, or the sign-in field can no longer tell a handle from an address or a number. |
 | `username.WithNormalizer(fn)` | Your own normal form, for an app that folds look-alike characters. The reserved list still matches the lowercased form. |
-| `username.Immutable()` | A handle is set once; `set` of another answers `username.immutable`. For handles that appear in URLs other people have saved. |
+| `username.Immutable()` | A handle is set once; `set` of another answers `username.immutable`. For handles that appear in URLs other people have saved. Without it (the default) a user renames any time. |
+| `username.RenameLimit(n, window)` | Users may rename, but not cycle through names: at most `n` renames per user per `window`, then `username.rename_limited` (429). Counted on your rate store, so use a shared one (`auth.WithDBRateStore()`) for a window of days. `Claim`, your own code's call, is not held by it. |
 | `username.WithoutAvailability()` | No public `available` route, when you would rather nobody probed which handles exist. |
 | `username.WithAvailableLimit(n, window)` | Replaces the `available` route's own limit, [30](ds:block?id=username-availablelimit-6tq2nw8k) checks per IP per [minute](ds:block?id=username-availablewindow-3hv7mc5p) by default, counted apart from every other route. Raise it for a form that checks on every keystroke. |
 | `username.DisplayValidator(fn)`, `username.DisplayNormalizer(fn)`, `username.ValidateDisplayAfterNormalization()` | Clients send a `displayUsername` beside `username` (on `set`, or on a password sign-up) and you want a rule for it or a rewrite of it. Whatever the rule, the display form must normalize to the handle, so `AdaLovelace` can be shown for `adalovelace` but `admin` cannot be shown for `joe`; anything else answers `username.display_invalid`. |
@@ -345,14 +365,14 @@ export async function signUpWithHandle(address: string, secret: string, handle: 
 ```
 <!-- /ds:block hash=4fd811 -->
 
-The codes a frontend handles, explained in [What can go wrong](#what-can-go-wrong): `auth.identity_taken` and `username.reserved` (show one "not available" message for both), `auth.identifier_invalid` (show the length and character rule), `username.display_invalid`, `username.immutable` under `Immutable()`, `auth.rate_limited` from `available`, and `password.no_usernames` when sign-up sends a `username` to a server without this plugin.
+The codes a frontend handles, explained in [What can go wrong](#what-can-go-wrong): `auth.identity_taken` and `username.reserved` (show one "not available" message for both), `auth.identifier_invalid` (show the length and character rule), `username.display_invalid`, `username.immutable` under `Immutable()`, `username.rename_limited` under `RenameLimit`, `auth.rate_limited` from `available`, and `password.no_usernames` when sign-up sends a `username` to a server without this plugin.
 
 There is no runnable TypeScript example for usernames yet; the blocks above are type-checked by `task ts:check`, and Step 2's curl transcript shows the answers.
 
 Pitfalls:
 
 - **"Available" is a hint, not a reservation.** Another user can claim the handle between the check and the submit; `set` or the sign-up can still answer `auth.identity_taken`, and the form has to handle it.
-- **Setting the handle you already have answers `auth.identity_taken`**, because the check is "held by any user"; compare with the current handle before calling `set`.
+- **The answer is the handle, not what the user typed.** `set` of `Ada` answers `ada`; read `display` from your own user query to show the spelling.
 
 Every method with its route and types: [TypeScript client reference › username](../reference/ts-client.md#username).
 
@@ -362,9 +382,10 @@ Every method with its route and types: [TypeScript client reference › username
 |---|---|---|
 | `username.reserved` (409, "This username is not available.") | The handle is on the built-in list or in `Reserved`. Refused on every path, through a data hook, so a handle created by other code is refused too. | Pick another handle. |
 | `auth.identifier_invalid` (400, "This does not look right. Check it and try again.") | Wrong length, a digit or symbol first, or a character outside letters, digits, `-` and `_`. | Show the rule in the form. |
-| `auth.identity_taken` (409, "This is already in use by another account.") | Another user holds the handle, whatever its case. A user setting their own current handle again gets this too. | Ask for another handle; check `available` first. |
+| `auth.identity_taken` (409, "This is already in use by another account.") | Another user holds the handle, whatever its case. Never for the user's own current handle: setting it again succeeds. | Ask for another handle; check `available` first. |
 | `username.display_invalid` (400, "This display username is not valid for the username.") | A `displayUsername` your `DisplayValidator` refused, or one that names another handle. | Send a display form of the same handle, or none. |
-| `username.immutable` (409, "Your username cannot be changed.") | `set` of another handle under `Immutable()`. | Expected; the first handle is the one that stays. |
+| `username.immutable` (409, "Your username cannot be changed.") | `set` of another handle, or another case of it, under `Immutable()`. | Expected; the first handle is the one that stays. |
+| `username.rename_limited` (429, "You have changed your username too often. Try again later.") | A rename past `RenameLimit`'s budget for the window. | Show when renames are allowed again from your own setting; the first handle and case changes are never refused for it. |
 | `username: Length needs 1 <= min <= max` from `auth.New` | `Length` with impossible bounds. | Fix the numbers. |
 | `auth.signed_out` (401, "Sign in to continue.") | `set` without a session. | Send the session cookie, or the bearer token. |
 | `password: no identifier can recover an account; …` from `auth.New` | Username and password without an identifier that can receive mail. | Keep `email.New(email.Recover(), …)` in the list, or pass `password.WithoutRecovery()`. |
