@@ -2,6 +2,16 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## Unreleased
+
+### Changed (examples): mcp-remote-server answers MCP and runs behind any login server
+
+Use case. Someone reads the [MCP servers guide](docs/integrations/mcp-servers.md) and wants to try the example's MCP server with a real AI tool, behind the login server of an app of theirs at `https://login.example.com`. It could not be done: the issuer and every URL were fixed `http://localhost` values, and `/mcp` checked the token and then answered every call with who was calling, not the MCP protocol, so a real client failed at its first call (`initialize`). They had to write their own server around the example's guard.
+
+- examples/mcp-remote-server: the login server's issuer, the listen address, each MCP server's public URL (its resource identifier, its audience and the path it serves), the keys' URL and the required scopes come from `ISSUER`, `LISTEN`, `DOCS_URL`, `BILLING_URL`, `JWKS_URL` and `SCOPES`, and on an MCP server from `-issuer`, `-listen`, `-url`, `-jwks` and `-scopes`, which win. The defaults are the old localhost values. A URL that is not absolute http or https, an MCP URL without a path and an empty scope list stop the program at start (no scope would let the server accept any token issued for it).
+- examples/mcp-remote-server: behind the same `ResourceGuard`, each MCP server answers minimal MCP over Streamable HTTP with JSON answers: `initialize`, notifications (202), `ping`, `tools/list` and `tools/call` for two harmless tools, `whoami` (who is calling, from the verified token) and `echo`. No new dependency.
+- Docs: [Protect MCP servers › What the MCP server answers](docs/integrations/mcp-servers.md#what-the-mcp-server-answers) and [› Run an MCP server behind another login server](docs/integrations/mcp-servers.md#run-an-mcp-server-behind-another-login-server) (the settings, what the login server must do, adding the connector in an AI tool), and the example's README (the settings table, the MCP calls in the walkthrough). Tests: `TestMCPRemote_AnswersMCP`, `TestMCPRemote_MCPNeedsAToken` (every MCP call, `initialize` first, without a token is 401 with the challenge, none answered), `TestMCPRemote_ServesBehindAnotherIssuer` (another issuer and a public URL with its own path: metadata, challenge, that issuer's token served, the example's own issuer's refused) and `TestMCPRemote_ConfigFromTheEnvironment`; `TestMCPRemote_ConnectorEndToEnd` now ends with a `whoami` call.
+
 ## plugin/oauthprovider v0.1.15, 2026-12-07
 
 `plugin/oauthprovider` moves to v0.1.15 and still requires core v0.1.18; every other module is unchanged.
