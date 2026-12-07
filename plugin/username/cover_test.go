@@ -1,6 +1,7 @@
 package username_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -207,5 +208,39 @@ func TestAvailableLimit(t *testing.T) {
 		if !errors.Is(err, username.ErrBadAvailableLimit) {
 			t.Fatalf("WithAvailableLimit(%d, %v) = %v", c.n, c.w, err)
 		}
+	}
+}
+
+// hitOnlyStore is a rate store that can count but not read a count back
+// (not an auth.RatePeeker).
+type hitOnlyStore struct{}
+
+func (hitOnlyStore) Hit(context.Context, string, time.Duration) (int, error) { return 1, nil }
+
+// TestRenameLimit_Config: auth.New refuses a RenameLimit that could not
+// count, and one on a rate store that cannot read a count without adding to
+// it; a valid one on the default store starts, and declares no rate rule of
+// its own (it counts renames, not calls).
+func TestRenameLimit_Config(t *testing.T) {
+	for _, c := range []struct {
+		n int
+		w time.Duration
+	}{{0, time.Hour}, {-1, time.Hour}, {1, 0}, {1, -time.Hour}} {
+		_, err := auth.New(auth.WithPlugins(signIn{}, username.New(username.RenameLimit(c.n, c.w))))
+		if !errors.Is(err, username.ErrBadRenameLimit) {
+			t.Fatalf("RenameLimit(%d, %v) = %v", c.n, c.w, err)
+		}
+	}
+	_, err := auth.New(auth.WithRateStore(hitOnlyStore{}), auth.WithPlugins(signIn{}, username.New(username.RenameLimit(2, time.Hour))))
+	if !errors.Is(err, username.ErrRenameLimitStore) {
+		t.Fatalf("RenameLimit on a store that cannot peek = %v", err)
+	}
+	if _, err := auth.New(auth.WithRateStore(hitOnlyStore{}), auth.WithPlugins(signIn{}, username.New())); err != nil {
+		t.Fatalf("no RenameLimit needs no peeking store: %v", err)
+	}
+	p := username.New(username.RenameLimit(2, 14*24*time.Hour))
+	wire(t, p)
+	if got := p.RateLimits(); len(got) != 1 || got[0].Match != username.EndpointAvailable {
+		t.Fatalf("RenameLimit must not add a rate rule, got %+v", got)
 	}
 }

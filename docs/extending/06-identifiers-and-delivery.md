@@ -164,7 +164,7 @@ Check: with `chat.Recover()` and the email plugin set to `email.Login()` only, `
 A plugin that can also send a fresh verification for one of its unverified identities on request implements `VerificationSender`; another plugin asks for one through `a.SendVerification(ctx, identity)`, the way the password plugin does when a sign-in with the right password is refused because the address is not verified yet. A kind whose plugin lacks the capability is `auth.ErrNoVerificationSender`.
 
 <!-- ds:block id=core-sendverification-8kd3rq7v -->
-**Auth.SendVerification** · [`store.go:606-612`](../../store.go#L606-L612)
+**Auth.SendVerification** · [`store.go:677-683`](../../store.go#L677-L683)
 
 ```go
 func (a *Auth) SendVerification(ctx context.Context, to Identity) error {
@@ -178,7 +178,7 @@ func (a *Auth) SendVerification(ctx context.Context, to Identity) error {
 <!-- /ds:block hash=e0620d -->
 
 <!-- ds:block id=core-verificationsender-5tq8mz3c -->
-**VerificationSender** · [`store.go:595-597`](../../store.go#L595-L597)
+**VerificationSender** · [`store.go:666-668`](../../store.go#L666-L668)
 
 ```go
 type VerificationSender interface {
@@ -236,7 +236,7 @@ func (p *Plugin) doAdd(ctx context.Context, c *auth.Call, in HandleRequest) (aut
 ```
 <!-- /ds:block hash=018473 -->
 
-Verifying spends the code and marks the identity verified. `CheckCode` counts wrong guesses and spends the code after `maxAttempts`; a code works once even under concurrent requests, and concurrent guesses cannot pass `maxAttempts`: while one guess is being compared and counted, another guess at the same code in the same process is refused as a wrong code without a comparison. A transaction may check the same code twice (`PeekCode`, then `CheckCode`). `VerifyIdentity` refuses with `auth.ErrIdentityTaken` when another account verified the same value in the meantime, and `SetPrimaryIdentity` makes the verified handle the one messages go to.
+Verifying spends the code and marks the identity verified. `CheckCode` counts wrong guesses and spends the code after `maxAttempts`; a code works once even under concurrent requests, and concurrent guesses cannot pass `maxAttempts`: while one guess is being compared and counted, another guess at the same code in the same process is refused as a wrong code without a comparison. A transaction may check the same code twice (`PeekCode`, then `CheckCode`). `VerifyIdentity` refuses with `auth.ErrIdentityTaken` when another account verified the same value in the meantime, and `SetPrimaryIdentity` makes the verified handle the one messages go to. [`SetIdentityRaw`](ds:block?id=core-setidentityraw-5qk8wv2n) changes only the spelling kept for display (`value_raw`), for a value that stays the same; a new value is a new identity, created before the old one is deleted, as the username plugin's rename does.
 
 <!-- ds:block id=plugin-doverify-29u2jhtd -->
 **Plugin.doVerify** · [`examples/plugin-delivery/chat/chat.go:282-300`](../../examples/plugin-delivery/chat/chat.go#L282-L300)

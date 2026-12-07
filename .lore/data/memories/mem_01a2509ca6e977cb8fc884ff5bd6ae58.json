@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-07T13:06:13.504Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "memory add",
+    "git": {
+      "branch": "handles/rename",
+      "commit": "ff49bf86986b1d2c618895cff9f5e25bd30c7bbd",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "memories",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "MySQL trap (InnoDB, REPEATABLE READ): an UPDATE or SELECT ... FOR UPDATE that scans a range of a secondary index (for example WHERE user_id = ? AND kind = ? on auth_identity_user_idx) takes next-key and gap locks even when it matches no row; two transactions for two users whose ids fall in one gap each hold the gap the other's INSERT needs, and one dies with Error 1213 deadlock. Lock a row by primary key instead (the user row via LockedRead), read the range with a plain read, and update by id. Found 2026-12-07 (PR #124): clearPrimary in CreateIdentity deadlocked two concurrent handle claims; TestUsernameRename_RaceForAFreedHandle pins it.",
+  "created_at": "2026-12-07T13:06:13.504000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "mem_01a2509ca6e977cb8fc884ff5bd6ae58",
+  "kind": "procedural",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "trust_score": 0.5,
+  "tx_at": "2026-12-07T13:06:13.351951501Z",
+  "updated_at": "2026-12-07T13:06:13.504000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

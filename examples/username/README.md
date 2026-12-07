@@ -1,6 +1,6 @@
 # Usernames: handles beside email and password
 
-Ada signs up with her address, claims the handle `Ada_Lovelace`, and from then on signs in with either. Anyone can ask whether a handle is free; `admin`, `pricing` and the rest of the reserved list can never be claimed; a rename frees the old handle at once.
+Ada signs up with her address, claims the handle `Ada_Lovelace`, and from then on signs in with either. Anyone can ask whether a handle is free; `admin`, `pricing` and the rest of the reserved list can never be claimed; a rename frees the old handle at once, for anyone, and a user may rename once a day.
 
 ## Run it
 
@@ -74,6 +74,22 @@ curl -s -b ada.txt localhost:8081/me
 {"id":"usr_onk5awmdb3rucs3y4spihacn","handle":"ada","display":"ada"}
 ```
 
+The old handle is anyone's now, and Bob takes it. Ada changes only the case of hers, which keeps the handle and changes how it is shown; a second rename the same day is refused, because the example allows one a day (`username.RenameLimit(renamesPerDay, 24*time.Hour)`):
+
+```sh
+curl -s -b bob.txt -X POST localhost:8081/auth/username/set -H "$O" -d '{"username":"ada_lovelace"}'
+curl -s -b ada.txt -X POST localhost:8081/auth/username/set -H "$O" -d '{"username":"Ada"}'
+curl -s -b ada.txt -X POST localhost:8081/auth/username/set -H "$O" -d '{"username":"lovelace"}'
+curl -s -b ada.txt localhost:8081/me
+```
+
+```json
+{"username":"ada_lovelace"}
+{"username":"ada"}
+{"error":{"code":"username.rename_limited","message":"You have changed your username too often. Try again later."}}
+{"id":"usr_onk5awmdb3rucs3y4spihacn","handle":"ada","display":"Ada"}
+```
+
 The rows afterwards. A handle is a row of `auth_identity` like an address, stored verified and primary, with the typed spelling in `value_raw`:
 
 ```sh
@@ -83,7 +99,8 @@ sqlite3 username.db "select kind, value, value_raw, is_primary from auth_identit
 ```text
 email|ada@example.com|ada@example.com|0
 email|bob@example.com|bob@example.com|0
-username|ada|ada|1
+username|ada|Ada|1
+username|ada_lovelace|ada_lovelace|1
 ```
 
 ## The code
@@ -91,10 +108,10 @@ username|ada|ada|1
 The plugin line, with the app's own route names reserved on top of `username.DefaultReserved`:
 
 ```go
-username.New(username.Login(), username.Reserved(reservedHandles...))
+username.New(username.Login(), username.Reserved(reservedHandles...), username.RenameLimit(renamesPerDay, 24*time.Hour))
 ```
 
-`Login()` is what lets the handle sign in; the password plugin's identifier field then takes an address or a handle, and the core tells them apart by shape. A handle cannot receive mail, so email with `Recover()` stays in the list: username and password alone fail in `auth.New` with `password: no identifier can recover an account; …`.
+`RenameLimit` lets a user rename once a day; the first handle and a change of case are never counted. `Login()` is what lets the handle sign in; the password plugin's identifier field then takes an address or a handle, and the core tells them apart by shape. A handle cannot receive mail, so email with `Recover()` stays in the list: username and password alone fail in `auth.New` with `password: no identifier can recover an account; …`.
 
 The handle lives in `auth_identity`, so the app's user struct has it as a nested field filled by a join in the same statement:
 
@@ -111,10 +128,10 @@ func (u *appUser) Bindings() []sqlb.Binding {
 func (u *appUser) Joins() []sqlb.Join { return []sqlb.Join{username.UserJoin()} }
 ```
 
-`a.LoadUser(ctx, id, &u)` fills both. `main_test.go` runs the same `newAuth` and `newHandler` behind an `httptest` TLS server: claim, show, sign in by handle, rename, and the three refusals.
+`a.LoadUser(ctx, id, &u)` fills both. `main_test.go` runs the same `newAuth` and `newHandler` behind an `httptest` TLS server: claim, show, sign in by handle, rename, the freed handle taken by another user, a case change, the rename limit, and the three refusals.
 
 ## What this used
 
-- [`plugin/username`](https://pkg.go.dev/github.com/ubgo/auth/plugin/username): `Login`, `Reserved`, `UserJoin`, `UserBindings`, `Data`
+- [`plugin/username`](https://pkg.go.dev/github.com/ubgo/auth/plugin/username): `Login`, `Reserved`, `RenameLimit`, `UserJoin`, `UserBindings`, `Data`
 - [`plugin/email`](https://pkg.go.dev/github.com/ubgo/auth/plugin/email), [`plugin/password`](https://pkg.go.dev/github.com/ubgo/auth/plugin/password), [`authhttp`](https://pkg.go.dev/github.com/ubgo/auth/authhttp)
 - Guide: [docs/plugins/username.md](../../docs/plugins/username.md). Related: [quickstart](../quickstart) is the app without handles.
