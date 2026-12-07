@@ -1,0 +1,25 @@
+func mcpServer(s mcpSite, keys func(kid string) (crypto.PublicKey, bool), now func() time.Time) (http.Handler, error) {
+	meta, err := oauthprovider.ProtectedResourceMetadata(s.url, []string{s.issuer}, s.scopes)
+	if err != nil {
+		return nil, err
+	}
+	guard := oauthprovider.ResourceGuard{
+		Issuer:              s.issuer,
+		Audience:            s.url,
+		Keys:                keys,
+		Scopes:              s.scopes,
+		ResourceMetadataURL: s.metadataURL(),
+		JSONRPC:             true,
+		Now:                 now,
+	}
+	if err := guard.Validate(); err != nil {
+		return nil, err // an empty Issuer or Audience fails here, at start
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET "+s.metadataPath(), func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(meta) // a client that hung up cannot be told
+	})
+	mux.Handle(s.path(), guard.Middleware(mcpHandler(s)))
+	return mux, nil
+}

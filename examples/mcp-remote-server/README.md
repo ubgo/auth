@@ -1,6 +1,6 @@
 # MCP servers in their own processes
 
-A login server and two MCP servers, docs and billing, each started as a program of its own, the way they are deployed. The login server is the app with `oauthprovider`: users, clients that register themselves, consent, tokens. Each MCP server has no database and no provider: it knows the login server's address and its own URL, serves its own protected-resource metadata (RFC 9728), and guards its endpoint with `oauthprovider.ResourceGuard` over the keys `jwt.NewRemoteKeys` fetches from the login server. A token is accepted only when the login server signed it, for this server's URL, unexpired, with the `mcp:tools` scope; a token for docs is refused by billing even for Bob, who may use both.
+A login server and two MCP servers, docs and billing, each started as a program of its own, the way they are deployed. The login server is the app with `oauthprovider`: users, clients that register themselves, consent, tokens. Each MCP server has no database and no provider: it knows the login server's address and its own URL, serves its own protected-resource metadata (RFC 9728), and guards its endpoint with `oauthprovider.ResourceGuard` over the keys `jwt.NewRemoteKeys` fetches from the login server. A token is accepted only when the login server signed it, for this server's URL, unexpired, with the `mcp:tools` scope; a token for docs is refused by billing even for Bob, who may use both. Behind the guard each MCP server answers the MCP protocol (Streamable HTTP, JSON answers) with two harmless tools, `whoami` and `echo`, so an AI tool can add it as a connector and call it. An MCP server also runs on its own behind any other login server that issues JWT access tokens for it ([below](#behind-public-names-or-another-login-server)).
 
 The guide is [Protect MCP servers with oauthprovider](../../docs/integrations/mcp-servers.md): the flow, the four parties, why the audience check matters, removing a person, consent, registration and every option. The lists of who may reach which server live in memory here (Alice docs; Bob docs and billing); [mcp-access-rules](../mcp-access-rules) keeps them in a table of the app's own.
 
@@ -16,6 +16,32 @@ go run ./mcp-remote-server billing   # third terminal: the billing MCP server on
 ```
 
 The login server creates `mcp-remote-server.db` (SQLite) and registers both MCP servers as resources with a five-minute token lifetime. Mail is printed to the log instead of sent. Run the tests with `go test ./mcp-remote-server`.
+
+### Behind public names, or another login server
+
+Every address defaults to this machine. Environment variables move them, and an MCP server also takes flags, which win over the environment ([`loadConfig`](ds:block?id=loadconfig-9zjzm27j)):
+
+| Variable | Flag (MCP server) | What it is | Default |
+|---|---|---|---|
+| `ISSUER` | `-issuer` | The login server's public URL: the issuer every token names and every MCP server checks | `http://localhost:$PORT` |
+| `LISTEN` | `-listen` | Where the program that runs listens | `localhost:$PORT`, `localhost:$DOCS_PORT` or `localhost:$BILLING_PORT` |
+| `DOCS_URL`, `BILLING_URL` | `-url` | An MCP server's public URL: the `resource` a client asks a token for, the audience the server checks, and the path it serves | `http://localhost:$DOCS_PORT/mcp`, `http://localhost:$BILLING_PORT/mcp` |
+| `JWKS_URL` | `-jwks` | Where an MCP server fetches the login server's public keys | `$ISSUER/oauth2/jwks` |
+| `SCOPES` | `-scopes` | The scopes, space-separated, an MCP server requires on every call | `mcp:tools` |
+
+A URL that is not absolute http or https, an MCP URL without a path and an empty scope list stop the program at start: with no scope the server would take any token issued for it. The login server reads the environment only, and needs `DOCS_URL` and `BILLING_URL` too when the MCP servers have public names, since it registers them as resources.
+
+An MCP server needs no login server of this example. Behind any login server that issues JWT access tokens (`typ` `at+jwt`, RFC 9068) with its URL as the audience (the `resource` parameter, RFC 8707) and publishes its keys, for example another app with `oauthprovider` that has the MCP server in its resource registry:
+
+```sh
+go run ./mcp-remote-server docs -issuer https://login.example.com -url https://docs.example.com/mcp -listen 127.0.0.1:8082
+```
+
+```text
+Docs MCP server https://docs.example.com/mcp on 127.0.0.1:8082; issuer https://login.example.com, keys from https://login.example.com/oauth2/jwks
+```
+
+Put it behind your https proxy at `docs.example.com`; it serves `/mcp` and `/.well-known/oauth-protected-resource/mcp`. To add it in an AI tool, add a custom connector with the URL `https://docs.example.com/mcp` (in Claude: Settings, Connectors, Add custom connector). The tool reads the metadata, finds the login server, registers itself, sends you to sign in and approve, and then lists `whoami` and `echo`. The login server must let the tool register (dynamic registration, or client ID metadata documents) with its callback host, and grant `mcp:tools` for this resource; ResourceGuard checks no DPoP proofs, so it must issue Bearer tokens for it ([the guide](../../docs/integrations/mcp-servers.md#run-an-mcp-server-behind-another-login-server)).
 
 ## Walkthrough
 
@@ -83,15 +109,23 @@ echo "$TOKEN" | cut -d. -f2 | basenc --base64url -d 2>/dev/null | jq -c '{iss, a
 {"iss":"http://localhost:8081","aud":["http://localhost:8082/mcp","http://localhost:8081/oauth2/userinfo"],"scope":"openid offline_access mcp:tools","client_id":"oac_5ipcnppv7dm2yjbi5kwab2v2"}
 ```
 
-The docs server accepts it from the keys alone. The billing server refuses it, although Bob may use billing too: the token's audience is docs.
+The docs server accepts it from the keys alone and speaks MCP: the client initializes, says it is initialized (202, no body), lists the tools and calls `whoami`, which answers from the verified token. The billing server refuses the same call, although Bob may use billing too: the token's audience is docs.
 
 ```sh
-curl -s -X POST localhost:8082/mcp -H "Authorization: Bearer $TOKEN"
-curl -si -X POST localhost:8083/mcp -H "Authorization: Bearer $TOKEN"
+MCP=(-H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream')
+curl -s -X POST localhost:8082/mcp "${MCP[@]}" -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'
+curl -s -o /dev/null -w '%{http_code}\n' -X POST localhost:8082/mcp "${MCP[@]}" -d '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+curl -s -X POST localhost:8082/mcp "${MCP[@]}" -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | jq -c '.result.tools[] | {name, inputSchema}'
+curl -s -X POST localhost:8082/mcp "${MCP[@]}" -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"whoami","arguments":{}}}'
+curl -si -X POST localhost:8083/mcp "${MCP[@]}" -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"whoami","arguments":{}}}'
 ```
 
 ```text
-{"server":"Docs","sub":"usr_r5sk66cpky4ecrlcdemjgykg","client_id":"oac_5ipcnppv7dm2yjbi5kwab2v2"}
+{"id":1,"jsonrpc":"2.0","result":{"capabilities":{"tools":{"listChanged":false}},"protocolVersion":"2025-06-18","serverInfo":{"name":"acme-docs","version":"0.1.0"}}}
+202
+{"name":"whoami","inputSchema":{"properties":{},"type":"object"}}
+{"name":"echo","inputSchema":{"properties":{"text":{"description":"The text to send back","type":"string"}},"required":["text"],"type":"object"}}
+{"id":3,"jsonrpc":"2.0","result":{"content":[{"text":"{\"server\":\"Docs\",\"sub\":\"usr_r5sk66cpky4ecrlcdemjgykg\",\"client_id\":\"oac_5ipcnppv7dm2yjbi5kwab2v2\",\"scopes\":[\"openid\",\"offline_access\",\"mcp:tools\"]}","type":"text"}]}}
 HTTP/1.1 401 Unauthorized
 Content-Type: application/json
 Www-Authenticate: Bearer error="invalid_token", scope="mcp:tools", resource_metadata="http://localhost:8083/.well-known/oauth-protected-resource/mcp"
@@ -101,7 +135,9 @@ Www-Authenticate: Bearer error="invalid_token", scope="mcp:tools", resource_meta
 
 ## How it works
 
-- `mcpServer` is the whole MCP server side: `oauthprovider.ProtectedResourceMetadata` builds its RFC 9728 document, served at `/.well-known/oauth-protected-resource/mcp` on its own host, and `oauthprovider.ResourceGuard{Issuer, Audience, Keys, Scopes, ResourceMetadataURL, JSONRPC}` guards `/mcp`; `guard.Validate()` runs first, so a server built without its `Issuer` or `Audience` fails at start instead of answering 500 to every call. `main` passes `jwt.NewRemoteKeys(<login>/oauth2/jwks, nil).Lookup` as the keys: fetched on first use and again for a key id it does not know, at most once a minute.
+- `loadConfig` reads the issuer, the listen address, each MCP server's public URL, the keys' URL and the scopes from the environment and, for an MCP server, its flags, and refuses a bad one at start.
+- `mcpServer` is the whole MCP server side: `oauthprovider.ProtectedResourceMetadata` builds its RFC 9728 document, served at `/.well-known/oauth-protected-resource/mcp` on its own host, and `oauthprovider.ResourceGuard{Issuer, Audience, Keys, Scopes, ResourceMetadataURL, JSONRPC}` guards `/mcp`; `guard.Validate()` runs first, so a server built without its `Issuer` or `Audience` fails at start instead of answering 500 to every call. The path it serves is its URL's. `main` passes `jwt.NewRemoteKeys(<JWKS_URL>, nil).Lookup` as the keys: fetched on first use and again for a key id it does not know, at most once a minute.
+- `mcpHandler`, behind the guard, answers MCP over Streamable HTTP: each POST is one JSON-RPC message, answered with plain JSON (no event stream, no session id); `initialize` agrees a protocol version, a notification is 202 with no body, `ping`, `tools/list`, and `tools/call` for `whoami` (who is calling, from the verified token: the user id, the client id, the scopes, and the address when the login server puts `email` in the token) and `echo`. A tool's failure is a result with `isError`; GET and DELETE are 405.
 - The login server does not declare the MCP servers with `ProtectedResource`, which would also serve their metadata from its own host. `migrate` registers them as resources (`SeedResources` with `SeedMerge`), each with an `AccessTTL` of five minutes instead of the provider's hour.
 - `MCP()` opens registration with no session, and `RegistrationPolicy(ConnectorRegistrationPolicy(connectorRules))` narrows it to what a connector needs: callbacks on the web tool's host (`tool.example`) or on the person's machine, a public client with PKCE, no name containing the app's own (`Acme`), only the scopes the MCP servers serve, and none of the display URLs, contacts, keys or unknown members a registration may carry. `RegistrationDefaultResources` links every new client to both servers; `AccessRule(ResourceAllowList(a.allowList))` decides per person and server.
 - `removeAccess` takes a person off one server: the rule refuses their next code, refresh and token check at once, and `RevokeUserForResource` revokes the stored tokens for that server. The MCP server asks the login server nothing, so an access token it already holds works until it expires, five minutes at most.
@@ -112,7 +148,11 @@ Www-Authenticate: Bearer error="invalid_token", scope="mcp:tools", resource_meta
 | Test | What it checks |
 |---|---|
 | `TestMCPRemote_NoTokenNamesTheMetadata` | A call with no token is 401 with a challenge naming the server's own metadata, in the JSON-RPC envelope; the document names the login server and the scope |
-| `TestMCPRemote_ConnectorEndToEnd` | Metadata, discovery, registration with no session, the code flow with PKCE and the resource, consent, a five-minute Bearer token, and a call the docs server serves for Alice's client |
+| `TestMCPRemote_ConnectorEndToEnd` | Metadata, discovery, registration with no session, the code flow with PKCE and the resource, consent, a five-minute Bearer token, and a `whoami` call the docs server answers for Alice's client |
+| `TestMCPRemote_AnswersMCP` | With a valid token: `initialize` agrees the asked version (the latest for an unknown one), the initialized notification is 202 with no body, `ping`, `tools/list` names both tools, `whoami` answers from the token, `echo` its text, a tool's failure is `isError`, an unknown method and a body that is not JSON-RPC are JSON-RPC errors, GET is 405 |
+| `TestMCPRemote_MCPNeedsAToken` | `initialize`, `tools/list`, `tools/call` and a notification without a token are 401 with the challenge naming the metadata and a JSON-RPC error; none is answered |
+| `TestMCPRemote_ServesBehindAnotherIssuer` | An MCP server set to another issuer and a public URL with its own path serves its metadata there naming that issuer, names its public metadata URL in the challenge and answers that issuer's token; a token from the example's own issuer or for the default docs URL is 401 |
+| `TestMCPRemote_ConfigFromTheEnvironment` | The defaults, the environment, flags over the environment, and a start refused for a URL that is not absolute, an MCP URL without a path or with a query, a keys URL with a user, no scope, an unknown server, a flag on the login server or an extra argument |
 | `TestMCPRemote_TokenForOneServerIsRefusedAtAnother` | Bob's docs token is refused by billing with 401 `invalid_token` and billing's challenge, although Bob may use billing; his billing token works there |
 | `TestMCPRemote_WrongIssuerIsRefused` | A token signed with the same key, for docs, with the scope, from another issuer, is 401; the same from this issuer passes |
 | `TestMCPRemote_ExpiredTokenIsRefused` | A docs token past its lifetime and the leeway is 401 |

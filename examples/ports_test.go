@@ -18,6 +18,11 @@ var listenMarkers = []string{"http.Server{", "ListenAndServe", "net.Listen", ".L
 // such as the SPA dev server's "http://localhost:5173", are not listen ports.
 var fixedPort = regexp.MustCompile(`"(?:https?://)?(?:localhost|127\.0\.0\.1):80[0-9]{2}"`)
 
+// portFromEnv matches the port read from $PORT with the default 8081,
+// through os.Getenv or a getenv function the example passes it (as
+// mcp-remote-server's loadConfig does, so its test can set the environment).
+var portFromEnv = regexp.MustCompile(`port :?= cmp\.Or\((?:os\.G|g)etenv\("PORT"\), "8081"\)`)
+
 // TestExamples_PortsComeFromTheEnvironment pins that every example server reads
 // its port from the environment with the documented default, so two examples,
 // or a transcript capture and a test run, can listen side by side: PORT moves
@@ -38,7 +43,7 @@ func TestExamples_PortsComeFromTheEnvironment(t *testing.T) {
 			continue
 		}
 		servers++
-		if !strings.Contains(code, `port = cmp.Or(os.Getenv("PORT"), "8081")`) {
+		if !portFromEnv.MatchString(code) {
 			t.Errorf("%s: serves but does not read its port from $PORT with the default 8081", path)
 		}
 		if m := fixedPort.FindString(code); m != "" {

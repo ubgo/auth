@@ -4,7 +4,7 @@ You will have a login server, your app with [`plugin/oauthprovider`](../plugins/
 
 Use this guide when the MCP servers live on other hosts or in other processes than the login server, which is how they are usually deployed. An MCP server inside the login server's own process is simpler, `op.RequireToken` in [oauthprovider › Step 6](../plugins/oauthprovider.md#step-6--guard-an-mcp-server).
 
-The example this guide is built from is [`examples/mcp-remote-server`](../../examples/mcp-remote-server/): a login server and two MCP servers, docs and billing, each started as its own program. Alice may use docs; Bob may use docs and billing. Its `main_test.go` runs the three as separate HTTP servers and plays the AI tool through every step below.
+The example this guide is built from is [`examples/mcp-remote-server`](../../examples/mcp-remote-server/): a login server and two MCP servers, docs and billing, each started as its own program. Alice may use docs; Bob may use docs and billing. Each MCP server answers the MCP protocol with two harmless tools, so a real AI tool can add it as a connector, and runs behind any login server that issues JWT access tokens for it ([run an MCP server behind another login server](#run-an-mcp-server-behind-another-login-server)). Its `main_test.go` runs the three as separate HTTP servers and plays the AI tool through every step below.
 
 ## The four parties
 
@@ -35,7 +35,7 @@ The client is never trusted for who the person is (the login server decides), an
 The login server is an ordinary `oauthprovider` setup, as in [oauthprovider › Step 1](../plugins/oauthprovider.md#step-1--wire-the-provider), with six MCP choices:
 
 <!-- ds:block id=mcpremote-newprovider-9wd4kz7m -->
-**app.newProvider** · [`examples/mcp-remote-server/main.go:330-345`](../../examples/mcp-remote-server/main.go#L330-L345)
+**app.newProvider** · [`examples/mcp-remote-server/main.go:625-640`](../../examples/mcp-remote-server/main.go#L625-L640)
 
 ```go
 func (a *app) newProvider(jw *jwt.Plugin, registration oauthprovider.RegistrationPolicyFunc) *oauthprovider.Plugin {
@@ -65,7 +65,7 @@ func (a *app) newProvider(jw *jwt.Plugin, registration oauthprovider.Registratio
 - The MCP servers are not declared with `ProtectedResource`. That option also makes the login server's handler serve the server's metadata document from the login server's own host, which is right for an MCP server in the same process and wrong for one on another host (RFC 9728 puts the document on the resource's host, and two MCP servers that both answer at `/mcp` would share one path there). The login server knows them as resources in its registry instead, written at start-up, with their token lifetime:
 
 <!-- ds:block id=mcpremote-migrate-4hx9mq2t -->
-**app.migrate** · [`examples/mcp-remote-server/main.go:352-364`](../../examples/mcp-remote-server/main.go#L352-L364)
+**app.migrate** · [`examples/mcp-remote-server/main.go:647-659`](../../examples/mcp-remote-server/main.go#L647-L659)
 
 ```go
 func (a *app) migrate(ctx context.Context) error {
@@ -93,19 +93,19 @@ The resource's identifier is the MCP server's canonical URL, exactly as the clie
 The MCP server is a separate program with no database and no provider. It knows the login server's URL, its own URL and its scope, and it fetches the login server's public keys:
 
 <!-- ds:block id=mcpremote-mcpserver-3vn8qk2x -->
-**mcpServer** · [`examples/mcp-remote-server/main.go:216-240`](../../examples/mcp-remote-server/main.go#L216-L240)
+**mcpServer** · [`examples/mcp-remote-server/main.go:343-367`](../../examples/mcp-remote-server/main.go#L343-L367)
 
 ```go
 func mcpServer(s mcpSite, keys func(kid string) (crypto.PublicKey, bool), now func() time.Time) (http.Handler, error) {
-	meta, err := oauthprovider.ProtectedResourceMetadata(s.url, []string{baseURL}, []string{scopeMCPTools})
+	meta, err := oauthprovider.ProtectedResourceMetadata(s.url, []string{s.issuer}, s.scopes)
 	if err != nil {
 		return nil, err
 	}
 	guard := oauthprovider.ResourceGuard{
-		Issuer:              baseURL,
+		Issuer:              s.issuer,
 		Audience:            s.url,
 		Keys:                keys,
-		Scopes:              []string{scopeMCPTools},
+		Scopes:              s.scopes,
 		ResourceMetadataURL: s.metadataURL(),
 		JSONRPC:             true,
 		Now:                 now,
@@ -118,13 +118,13 @@ func mcpServer(s mcpSite, keys func(kid string) (crypto.PublicKey, bool), now fu
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(meta) // a client that hung up cannot be told
 	})
-	mux.Handle(mcpPath, guard.Middleware(tools(s)))
+	mux.Handle(s.path(), guard.Middleware(mcpHandler(s)))
 	return mux, nil
 }
 ```
-<!-- /ds:block hash=7acb4c -->
+<!-- /ds:block hash=c0e359 -->
 
-`main` builds it with `jwt.NewRemoteKeys(jwksURL, nil).Lookup` as the keys: the set is fetched on first use, fetched again when a token names a key id it does not know (at most once a [minute](ds:block?id=remoteminrefresh-c6vw2kzp), so forged key ids cannot make it hammer the login server) and when it is older than [a day](ds:block?id=remotemaxage-t9hr4nxb), each fetch bounded by [10 seconds](ds:block?id=defaultremotetimeout-w3jq8mdf). A key the login server rotates in is picked up at the first token that uses it.
+The site `s` carries the login server's issuer, the MCP server's public URL (its resource identifier, its audience and the path it serves) and the scopes, all read at start from the environment or the MCP server's flags ([run an MCP server behind another login server](#run-an-mcp-server-behind-another-login-server)). `main` builds it with `jwt.NewRemoteKeys(c.jwks, nil).Lookup` as the keys, the URL from `JWKS_URL` or `-jwks`, by default the issuer followed by `/oauth2/jwks`: the set is fetched on first use, fetched again when a token names a key id it does not know (at most once a [minute](ds:block?id=remoteminrefresh-c6vw2kzp), so forged key ids cannot make it hammer the login server) and when it is older than [a day](ds:block?id=remotemaxage-t9hr4nxb), each fetch bounded by [10 seconds](ds:block?id=defaultremotetimeout-w3jq8mdf). A key the login server rotates in is picked up at the first token that uses it.
 
 [`ResourceGuard`](ds:block?id=resourceguard-up4s3xy5) checks, for a JWT access token:
 
@@ -142,6 +142,10 @@ func mcpServer(s mcpSite, keys func(kid string) (crypto.PublicKey, bool), now fu
 Call [`guard.Validate()`](ds:block?id=resourceguard-validate-6kq2wn8v) where the guard is built and stop on its error, as the example does: it reports an empty `Issuer` or `Audience`, neither `Keys` nor `IntrospectURL`, and `Force` without `IntrospectURL`, each wrapping `oauthprovider.ErrBadResourceGuard`. A guard served without `Issuer` or `Audience` does not skip those checks: it answers every request with 500, the handler never runs, and it logs the reason once at ERROR (`Logger`, by default `slog.Default()`), since an empty value would make the verifier skip that check and accept a token for another server.
 
 Every refusal names the metadata document (`ResourceMetadataURL`) and, for a 401, the scopes to ask for (`ChallengeScopes`, by default `Scopes`); `JSONRPC` puts the body in the JSON-RPC error envelope. Behind the guard, `oauthprovider.GuardedTokenFrom(ctx)` hands the handler the subject, the client id, the scopes and every claim. A token for the docs server that also carries `openid` names the login server's userinfo endpoint as a second audience; the guard needs only its own to be there.
+
+### What the MCP server answers
+
+Behind the guard, [`mcpHandler`](ds:block?id=mcphandler-brq7jd86) answers MCP over Streamable HTTP in its smallest form: each POST carries one JSON-RPC message and gets plain JSON back, never a server-sent event stream, and no session id is issued. `initialize` agrees the protocol version the client asks for (the latest it knows for another), a notification such as `notifications/initialized` is 202 with no body, then `ping`, `tools/list` and `tools/call` for two tools that read and change nothing: `whoami` answers, as JSON, who is calling from the verified token (the user id, the client id, the scopes, and the address when the login server puts `email` in the token), and `echo` answers its text. A tool's failure is a result with `isError`, which the model reads; an unknown method is a JSON-RPC error. GET and DELETE are 405, which the protocol allows for a server without a stream or sessions. The guard runs before all of it, `initialize` included: [`TestMCPRemote_MCPNeedsAToken`](ds:block?id=testmcpremote-mcpneedsatoken-n836masq&assert=true) sends each call without a token and gets the challenge, and [`TestMCPRemote_AnswersMCP`](ds:block?id=testmcpremote-answersmcp-c49aw9hz&assert=true) runs the session a client runs. A real MCP server replaces the two tools with its own, and may use an MCP library for the protocol; the guard in front stays the same.
 
 ### DPoP and MCP servers that check tokens themselves
 
@@ -176,7 +180,7 @@ Every MCP server trusts the same key, so the signature alone says only that the 
 So each MCP server checks for its own URL, never a shared audience for all of them, and the login server puts in the audience exactly the resources the client asked for and the access rule allowed. Bob may use both servers, and still the token his tool got for docs is refused by billing with billing's own challenge, so his tool asks for a billing token instead:
 
 <!-- ds:block id=testmcpremote-tokenforoneserverisrefusedatanother-9nrsw29y -->
-**TestMCPRemote_TokenForOneServerIsRefusedAtAnother** · [`examples/mcp-remote-server/main_test.go:296-310`](../../examples/mcp-remote-server/main_test.go#L296-L310)
+**TestMCPRemote_TokenForOneServerIsRefusedAtAnother** · [`examples/mcp-remote-server/main_test.go:298-312`](../../examples/mcp-remote-server/main_test.go#L298-L312)
 
 ```go
 func TestMCPRemote_TokenForOneServerIsRefusedAtAnother(t *testing.T) {
@@ -228,7 +232,7 @@ For connectors, `ResourceScopePolicy(ResourceScopeRules{Unserved: ScopeDrop, Fal
 Taking a person off an MCP server's list has two parts: the rule stops their next code, refresh and token check at once, and `RevokeUserForResource` revokes the tokens already issued for that server at every client, with their refresh tokens, leaving their tokens for other servers alone:
 
 <!-- ds:block id=mcpremote-removeaccess-6tm3vx8q -->
-**app.removeAccess** · [`examples/mcp-remote-server/main.go:381-386`](../../examples/mcp-remote-server/main.go#L381-L386)
+**app.removeAccess** · [`examples/mcp-remote-server/main.go:676-681`](../../examples/mcp-remote-server/main.go#L676-L681)
 
 ```go
 func (a *app) removeAccess(ctx context.Context, userID, address, resource string) (int64, error) {
@@ -300,7 +304,7 @@ Registration with no session is what lets any AI tool connect, and it is also op
 `oauthprovider.ConnectorRegistrationPolicy(cfg)` builds that policy from a [`ConnectorRegistration`](ds:block?id=connectorregistration-ueutcydt): the AI tools' callbacks, whether connectors on the person's own machine are welcome, the names they may not take and the scopes they may ask for. The example's rules:
 
 <!-- ds:block id=mcpremote-connectorrules-8mx3qv5k -->
-**connectorRules** · [`examples/mcp-remote-server/main.go:310-319`](../../examples/mcp-remote-server/main.go#L310-L319)
+**connectorRules** · [`examples/mcp-remote-server/main.go:605-614`](../../examples/mcp-remote-server/main.go#L605-L614)
 
 ```go
 var connectorRules = oauthprovider.ConnectorRegistration{
@@ -430,6 +434,32 @@ The [example's README](../../examples/mcp-remote-server/README.md) has the reque
 ```sh
 go test ./mcp-remote-server/
 ```
+
+## Run an MCP server behind another login server
+
+The example's MCP server is not tied to its login server. [`loadConfig`](ds:block?id=loadconfig-9zjzm27j) reads where everything is from the environment, and an MCP server's flags win over it:
+
+| Variable | Flag | What it is | Default |
+|---|---|---|---|
+| `ISSUER` | `-issuer` | The login server's issuer, exactly as its tokens name it | `http://localhost:$PORT` |
+| `DOCS_URL`, `BILLING_URL` | `-url` | The MCP server's public URL: the `resource` a client asks a token for, the audience the guard checks, and the path the server serves; its metadata is served at the well-known prefix before that path | `http://localhost:$DOCS_PORT/mcp`, `http://localhost:$BILLING_PORT/mcp` |
+| `LISTEN` | `-listen` | Where the program listens | `localhost:$PORT`, `$DOCS_PORT` or `$BILLING_PORT` |
+| `JWKS_URL` | `-jwks` | Where the login server publishes its keys | `$ISSUER/oauth2/jwks` |
+| `SCOPES` | `-scopes` | The scopes every call needs, space-separated | `mcp:tools` |
+
+A URL that is not absolute http or https, one with a query, fragment or user, an MCP URL without a path, and an empty scope list stop the program at start; with no scope the server would accept any token issued for it. [`TestMCPRemote_ConfigFromTheEnvironment`](ds:block?id=testmcpremote-configfromtheenvironment-ym34bb4p&assert=true) checks the defaults, the environment, the flags and each refusal.
+
+To protect a tool server with another app's login server:
+
+```sh
+go run ./mcp-remote-server docs -issuer https://login.example.com -url https://docs.example.com/mcp -listen 127.0.0.1:8082
+```
+
+1. Put it behind your https proxy at `docs.example.com`. It serves `/mcp` and `/.well-known/oauth-protected-resource/mcp`, and its 401 challenge names `https://docs.example.com/.well-known/oauth-protected-resource/mcp`, which names `https://login.example.com`.
+2. On the login server, make `https://docs.example.com/mcp` a resource a connector may ask for (with `oauthprovider`: a registry resource linked to new clients, as in [Step 1](#step-1--configure-the-login-server)), grant `mcp:tools` for it, issue Bearer tokens for it (the guard checks no DPoP proofs), and let the AI tool register itself with its callback host (`MCP()` and the [connector policy](#a-ready-made-policy-for-connectors), or [client ID metadata documents](#registration-and-client-id-metadata-documents)).
+3. In the AI tool, add a custom connector with the URL `https://docs.example.com/mcp` (in Claude: Settings, Connectors, Add custom connector). The tool reads the metadata, registers itself, sends you to sign in and approve, and lists `whoami` and `echo`; `whoami` shows the user id and client id the login server issued the token to.
+
+Any authorization server works that issues JWT access tokens with the `at+jwt` type (RFC 9068), puts the MCP server's URL in their audience from the `resource` parameter (RFC 8707), and publishes its signing keys as a JWK set. [`TestMCPRemote_ServesBehindAnotherIssuer`](ds:block?id=testmcpremote-servesbehindanotherissuer-3qqfekb2&assert=true) configures an MCP server this way, with a path of its own, and checks its metadata, its challenge, a token from that issuer, and the refusal of one from the example's own login server or for another URL.
 
 ## Next
 
