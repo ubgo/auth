@@ -24,12 +24,14 @@ The guide is [Test your app](../docs/start/testing.md); the recipe is [examples/
 
 | Piece | What it does |
 |---|---|
-| `authtest.New(t, opts...)` | Opens SQLite in memory (one shared-cache database per `Env`), wires the plugins and options over a frozen clock and a memory rate store, migrates, and closes everything in `t.Cleanup`. Any failure fails the test |
+| `authtest.New(t, opts...)` | Opens SQLite in memory (one shared-cache database per `Env`) through an `auth.PoolGuard`, wires the plugins and options over a frozen clock and a memory rate store, migrates, and closes everything in `t.Cleanup`. Any failure fails the test, and so does, when the test ends, every statement that took a second pool connection while the library's transaction for the same request held one (a hook reading an `*sql.DB` of the app's own instead of `auth.Conn(ctx)`; [Transactions › Step 6](../docs/concepts/transactions.md#step-6--hooks-run-inside-the-transaction)) |
 | `authtest.WithPlugins(fn)` | The plugin list, as a function of the `Env` so the plugins take `e.Mail` and `e.SMS`. Required |
 | `authtest.WithOptions(opts...)` | More `auth.Option`s, after the harness's own |
 | `authtest.WithDB(db, dialect)` | Run on an open Postgres or MySQL instead of SQLite |
 | `authtest.WithSQLite(driver, dsn)` | Another SQLite driver or a file |
 | `authtest.WithBaseURL(u)` | Replace `authtest.BaseURL` (`https://app.example.test`) |
+| [`authtest.WithoutPoolGuard()`](ds:block?id=authtest-withoutpoolguard-9zm79ah4) | Open the SQLite without the guard, for a test that takes a second connection inside the library's transaction on purpose. A `WithDB` pool is never guarded by the harness: wrap it with `auth.NewPoolGuard` |
+| `e.PoolGuard` | The guard (nil under `WithoutPoolGuard` or `WithDB`): `Violations()`, and `Reset()` for a test that provokes a violation on purpose and asserts it |
 | `e.CreateUser(name, ids...)` | A user with verified, primary identities, through the real core API |
 | `e.NewUser(name, ids...)` | A [`UserFixture`](ds:block?id=authtest-userfixture-9kd2wq7m) built in memory and not saved: its final id from the `Auth`'s generator, [`DefaultUserName`](ds:block?id=authtest-defaultusername-4hq8zn2w) when `name` is empty, the `Env` clock as `CreatedAt`, and the identities. Edit it, refer to its id, then save it. Nothing is checked until then |
 | `e.SaveUser(f)` | Writes a fixture through the real core API (`CreateUser` with its id, then each identity as verified and primary), so every hook and uniqueness rule runs; returns the stored `auth.User` |

@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-07T04:20:13.637Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "core-second-conn-guard",
+      "commit": "0bd257a1b1fc2a29544cde475f71960ac034c264",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "authtest.New opens its SQLite through auth.PoolGuard by default (owner decision 2026-12-07, pull request 100). Reason: authtest is test-only, the second-connection fault shows nowhere before production load, and an opt-in check is the one nobody turns on. authtest.WithPoolGuard (never released) is removed rather than kept as a no-op; authtest.WithoutPoolGuard() opts out for a test that must take a second connection on purpose, and a test that provokes one violation to assert it calls Env.PoolGuard.Reset. A WithDB pool is the test's own and the harness never wraps it (wrap it with auth.NewPoolGuard). Apps' production pools stay unguarded unless the app wraps them.",
+  "created_at": "2026-12-07T04:20:13.637000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a24ebb163575119c2d2c41e11eb540",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "authtest guards its pool by default",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-07T04:20:13.637000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

@@ -593,6 +593,7 @@ var areas = []area{
 			{Feature: "Import organizations and roles", Package: "plugin/organization, plugin/admin", Guide: "migrating/auth0.md|Step 5", Example: "import-orgs", Uses: `organization\.`},
 			{Feature: "Import SAML SSO providers", Package: "plugin/sso", Guide: "migrating/supabase.md|Step 5", Example: "import-sso", Uses: `RegisterProvider`},
 			{Feature: "Test harness: SQLite in memory, recorded mail, movable clock", Package: "authtest", Guide: "start/testing.md|Step 1", Example: "app-tests", Uses: `authtest\.`},
+			{Feature: "Fail a test when a hook takes a second pool connection inside the library's transaction (`PoolGuard`)", Package: "auth, authtest", Guide: "concepts/transactions.md|Step 6", Example: "app-tests", Uses: `PoolGuard\.Violations\(`},
 			{Feature: "Verification store conformance suite", Package: "verificationtest", Guide: "concepts/configuration.md|Keep verification tokens elsewhere", Example: "delivery-outbox", Uses: `verificationtest\.`},
 		},
 	},
