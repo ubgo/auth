@@ -19,6 +19,12 @@ SQLite always runs. Postgres and MySQL run when their DSN is set, and a run with
 | `AUTH_TEST_PG_DSN` | Postgres | the host Postgres, database `auth_test`, created by `task engines:pg` |
 | `AUTH_TEST_MYSQL_DSN` | MySQL 8 | compose.yml's throwaway `mysql` profile on 127.0.0.1:33070, started by `task engines:mysql` and removed after `task test:engines` |
 
+`scripts/test-shard.sh <i> <n> [go test flags]` runs shard i of n of this package's tests (names listed at run time, dealt out round-robin, so every test is in exactly one shard). GitHub Actions runs the race suite as four shards per pass; to replay one failing shard locally, from this folder:
+
+```sh
+AUTH_TEST_PG_DSN=... AUTH_TEST_MYSQL_DSN=... ../scripts/test-shard.sh 2 4 -race -count=1 -timeout 30m
+```
+
 Each test starts from empty tables. Two runs against the same Postgres or MySQL database at once drop each other's tables, so give a parallel run its own database.
 
 ## Write a test

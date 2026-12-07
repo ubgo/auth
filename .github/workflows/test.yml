@@ -1,7 +1,8 @@
 # The full and release gate: `task check` (every module, the SQLite
 # integration suite plain and with every table prefixed, the doc and type
-# gates), then the integration suite on SQLite, Postgres and MySQL, plain and
-# with every table prefixed. It runs on the exact commit being merged or
+# gates), then the integration suite on SQLite, Postgres and MySQL with the
+# race detector, plain and with every table prefixed, each pass split into four
+# shards that run at once (scripts/test-shard.sh). It runs on the exact commit being merged or
 # tagged; a developer machine runs per-package tests only.
 #
 # Manual only: start it with `task ci REF=<branch>` or the "Run workflow"
@@ -54,9 +55,24 @@ jobs:
       - name: task check (every module, SQLite integration suite, gqlgen example, type and dependency gates)
         run: task check
 
+  # The race suite took about 45 minutes per pass on one runner, so the old
+  # single job (plain pass, then prefixed pass, each under a 45m go test
+  # timeout) took 90 minutes and hit the timeout with no failing test. Each
+  # pass is now its own job, split into four shards by test name
+  # (scripts/test-shard.sh deals the names out round-robin at run time, so a
+  # new test needs no list). A shard takes about 12 minutes; -timeout 30m
+  # leaves room for a slow runner, and the job limit stops a hung shard.
   engines:
-    name: integration on Postgres 17 and MySQL 8
+    name: integration ${{ matrix.pass }} ${{ matrix.shard }}/4 on SQLite, Postgres 17 and MySQL 8, race
     runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      # Every shard runs to the end, so one run shows every failing test.
+      fail-fast: false
+      matrix:
+        pass: [plain, prefixed]
+        # Keep in step with SHARDS below.
+        shard: [1, 2, 3, 4]
     services:
       postgres:
         image: postgres:17
@@ -72,22 +88,22 @@ jobs:
           MYSQL_DATABASE: auth_test
         ports: ["3306:3306"]
         options: --health-cmd "mysqladmin ping -pauth" --health-interval 5s --health-retries 30
+    env:
+      SHARDS: 4
+      AUTH_TEST_PG_DSN: postgres://postgres:root@localhost:5432/auth_test?sslmode=disable
+      AUTH_TEST_MYSQL_DSN: root:auth@tcp(127.0.0.1:3306)/auth_test
+      # The prefixed pass renames every table (auth.WithTablePrefix "t_").
+      AUTH_TEST_TABLE_PREFIX: ${{ matrix.pass == 'prefixed' && 't_' || '' }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.work
           cache: true
-      - name: integration suite on SQLite, Postgres and MySQL, race detector on
+      - name: integration suite, shard ${{ matrix.shard }} of 4, race detector on
         working-directory: integration
-        env:
-          AUTH_TEST_PG_DSN: postgres://postgres:root@localhost:5432/auth_test?sslmode=disable
-          AUTH_TEST_MYSQL_DSN: root:auth@tcp(127.0.0.1:3306)/auth_test
-        run: go test -race -count=1 -p 1 -timeout 45m ./...
-      - name: the same with every table prefixed (auth.WithTablePrefix "t_")
+        run: ../scripts/test-shard.sh ${{ matrix.shard }} "$SHARDS" -race -count=1 -timeout 30m
+      - name: the integration module's tools (cmd/...), once per pass
+        if: matrix.shard == 1
         working-directory: integration
-        env:
-          AUTH_TEST_PG_DSN: postgres://postgres:root@localhost:5432/auth_test?sslmode=disable
-          AUTH_TEST_MYSQL_DSN: root:auth@tcp(127.0.0.1:3306)/auth_test
-          AUTH_TEST_TABLE_PREFIX: t_
-        run: go test -race -count=1 -p 1 -timeout 45m ./...
+        run: go test -race -count=1 ./cmd/...
