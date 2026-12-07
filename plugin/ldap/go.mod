@@ -6,7 +6,7 @@ go 1.25.0
 
 require (
 	github.com/go-ldap/ldap/v3 v3.4.13
-	github.com/ubgo/auth v0.1.17
+	github.com/ubgo/auth v0.1.18
 	github.com/ubgo/sqlb v0.1.10
 )
 
