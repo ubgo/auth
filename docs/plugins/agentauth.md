@@ -140,9 +140,11 @@ Check: `TestAgentAuth_HostAgentApprovalAndCapabilities` creates the host over HT
 
 If your app should accept hosts nobody created first, such as public MCP clients, pass `AllowDynamicHostRegistration()`: an unknown host then registers by putting its key in its token, and its agents wait for a user's approval. It is off by default because it lets anyone with a key ask your users for access.
 
+A host that already exists without an owner (one that registered dynamically, or an autonomous agent's host nobody claimed) is linked by `create-host` only with proof of its key: send `host_jwt`, a `host+jwt` that key signed (`iss` the host id, `aud` your issuer, a fresh `jti`). A public key is no secret, so without that proof anybody who saw it could take the host and every agent its runtime registers next; the key alone is answered `host_already_linked`, like a host another user owns. Check: `TestAgentAuth_CreateHostNeedsProofForAnUnownedHost`.
+
 ## Step 3 — The agent registers and is approved
 
-The host posts to `/agent/register` with a host JWT (`typ: host+jwt`, `iss` the host id, `aud` your issuer, a fresh `iat`, `exp` and `jti`) whose `agent_public_key` claim is the new agent's key. Capabilities inside the host's budget are granted at once. Anything else waits, and the answer carries an approval: a `user_code`, a `verification_uri` and an expiry of five minutes. The agent shows them to the user and polls `/agent/status` with its host JWT.
+The host posts to `/agent/register` with a host JWT (`typ: host+jwt`, `iss` the host id, `aud` your issuer, a fresh `iat`, `exp` and `jti`) whose `agent_public_key` claim is the new agent's key. Capabilities inside the host's budget are granted at once. The budget is what the host's owner chose for their own agents: an agent that another user approved (through a device code the host showed them) acts for that user, and the host's budget never grants it anything at execution, at `request-capability` or at reactivation; every capability beyond what that user approved goes back to them (`TestAgentAuth_BudgetOnlyForTheHostOwnersAgents`). Anything else waits, and the answer carries an approval: a `user_code`, a `verification_uri` and an expiry of five minutes. The agent shows them to the user and polls `/agent/status` with its host JWT.
 
 Your approval page (by default `/device/capabilities`; `DeviceAuthorizationPage` moves it) shows the request to the signed-in user and posts their answer to `approve_capability` with `agent_id`, `user_code` and `action` (`approve` or `deny`). Approving activates the agent for that user, or adds the capabilities to an agent that is already active. `approve-capability` needs a fresh sign-in, and a code that does not match is refused with 403 `agentauth.invalid_user_code`:
 
@@ -245,7 +247,7 @@ api("pending-approvals").then(({requests}) => requests.forEach((r) => {
 ```
 <!-- /ds:block hash=e7b504 -->
 
-A host can also start a CIBA request itself with `POST /agent/ciba/authorize` (`login_hint`, `agent_id`; `agentclient`'s `CIBAAuthorize`). An address with no account gets the same answer as one with an account, and no event is emitted for it, so the endpoint does not reveal who signs in. `ApprovalMethods(agentauth.MethodDeviceAuthorization)` turns CIBA off, and `ResolveApprovalMethod` chooses the method per request.
+A host can also start a CIBA request itself with `POST /agent/ciba/authorize` (`login_hint`, `agent_id`; `agentclient`'s `CIBAAuthorize`). The request reaches only the host's owner or the user the agent already acts for: a hint naming anybody else is recorded like an address with no account. An address with no account gets the same answer as one with an account, and no event is emitted for it, so the endpoint does not reveal who signs in (`TestAgentAuth_CIBAOnlyToTheHostOwner`). `CIBAToAnyUser()` lets a host address any user, for an app where hosts legitimately ask users they do not belong to; each `pendingApprovals` entry carries `host_id`, `host_name` and `from_own_host`, so the approval page can say the request comes from somebody else's host. `ApprovalMethods(agentauth.MethodDeviceAuthorization)` turns CIBA off, and `ResolveApprovalMethod` chooses the method per request.
 
 ### With a passkey: proof of presence
 
@@ -280,7 +282,7 @@ Each call carries a fresh agent JWT in `Authorization: Bearer`, with `sub` the a
 
 An agent asks for more with `/agent/request-capability`, proposing constraints such as `{"name": "transfer_money", "constraints": {"amount": {"max": 1000}, "currency": {"in": ["USD"]}}}`. The user approves it the same way, and a call whose arguments break a constraint is refused with `constraint_violated`.
 
-A capability served by your own route rather than `OnExecute` names that route as its `Location`. The route calls `ag.VerifyAgentRequest(r)`, checks `session.HasGrant(name)`, and validates the grant's constraints with `Constraints.Validate`.
+A capability served by your own route rather than `OnExecute` names that route as its `Location`. The route calls `ag.VerifyAgentRequest(r)`, checks `session.HasGrant(name)`, and validates the grant's constraints with `Constraints.Validate`. A missing argument, and an argument that is an object or a list, breaks every rule on it, `not_in` included, so leaving `account` out or sending `["prod"]` never passes `{"account": {"not_in": ["prod"]}}`.
 
 ## Wrap an existing API: OpenAPI
 
@@ -434,7 +436,7 @@ If your hosts or agents publish their keys at a JWKS URL, pass `AllowJWKSURLs()`
 
 ## Claim an autonomous agent
 
-An autonomous agent (`Modes(ModeDelegated, ModeAutonomous)`) works for nobody until someone claims it. A host posts `{"agent_id": ...}` to `/agent/claim` with its JWT and gets a device-authorization approval back: a `user_code` and a `verification_uri`. The user who enters that code on your approval page (the same `approve_capability` call as any approval) becomes the owner of the agent and of its host, if nobody owned the host. The claimed agent stops authenticating, and the `agent.claimed` event is where your app moves what the agent made (a site, a project) to the user. Only the claim's own code claims, and an agent whose host already has an owner cannot be claimed.
+An autonomous agent (`Modes(ModeDelegated, ModeAutonomous)`) works for nobody until someone claims it. A host posts `{"agent_id": ...}` to `/agent/claim` with its JWT and gets a device-authorization approval back: a `user_code` and a `verification_uri`. Only the agent's own host may start its claim (another host is answered `agent_not_found`, like an unknown id): an agent id is visible on what the agent made, and whoever approves a claim takes the agent and what your app hands over on `agent.claimed`. `ClaimByAnyHost()` lets any host start it, for an app whose claims start from a third party that does not hold the agent's host key. The user who enters that code on your approval page (the same `approve_capability` call as any approval) becomes the owner of the agent and of its host, if nobody owned the host. The claimed agent stops authenticating, and the `agent.claimed` event is where your app moves what the agent made (a site, a project) to the user. Only the claim's own code claims, and an agent whose host already has an owner cannot be claimed.
 
 ## Try it
 
@@ -468,6 +470,8 @@ ok  	github.com/ubgo/auth/examples/agent-auth	0.607s
 | A grant should end by itself | `Capability{GrantTTL: d}`, or `ttl` in the approval | The grant expires |
 | A capability needs a person, not a browser-driving agent | `Capability{ApprovalStrength: StrengthWebAuthn}` with `ProofOfPresence(pk)` | Approval needs a user-verified passkey assertion |
 | Only codes, or only CIBA | `ApprovalMethods(...)`, `ResolveApprovalMethod(fn)` | Which approval methods the provider offers, per request |
+| A host may send CIBA requests to users it does not belong to | `CIBAToAnyUser()` | `ciba/authorize` reaches any user its `login_hint` names, not only the host's owner |
+| A third party starts the claim of an autonomous agent | `ClaimByAnyHost()` | `/agent/claim` accepts any host's JWT, not only the agent's own host |
 | Agents should live longer or shorter | `AgentSessionTTL(d)`, `AgentMaxLifetime(d)` | Idle and absolute lifetimes, one hour and 24 hours by default |
 | Too many agents per user | `MaxAgentsPerUser(n)` | Registration beyond it is refused |
 | Agents work with nobody's account until claimed | `Modes(ModeDelegated, ModeAutonomous)`, `AutonomousUser(fn)` | Autonomous agents, claimed with `/agent/claim` |

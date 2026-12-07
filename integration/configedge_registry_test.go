@@ -87,6 +87,8 @@ var edgeRegistry = map[string]any{
 	"agentauth.AgentMaxLifetime":                     agentauth.AgentMaxLifetime,
 	"agentauth.AgentSessionTTL":                      agentauth.AgentSessionTTL,
 	"agentauth.AllowDynamicHostRegistration":         agentauth.AllowDynamicHostRegistration,
+	"agentauth.CIBAToAnyUser":                        agentauth.CIBAToAnyUser,
+	"agentauth.ClaimByAnyHost":                       agentauth.ClaimByAnyHost,
 	"agentauth.AllowJWKSURLs":                        agentauth.AllowJWKSURLs,
 	"agentauth.AllowedKeyAlgorithms":                 agentauth.AllowedKeyAlgorithms,
 	"agentauth.ApprovalMethods":                      agentauth.ApprovalMethods,

@@ -391,6 +391,10 @@ type Plugin struct {
 	presence        PresenceVerifier
 	requireAuthList bool
 	autonomousUser  AutonomousUserFunc
+	// cibaAnyUser is CIBAToAnyUser.
+	cibaAnyUser bool
+	// claimAnyHost is ClaimByAnyHost.
+	claimAnyHost bool
 	// onEvent is OnEvent.
 	onEvent EventFunc
 	// jwksAllowed is AllowJWKSURLs, jwksClient JWKSClient (the guarded
@@ -576,6 +580,30 @@ func AutonomousUser(fn AutonomousUserFunc) Option {
 		p.autonomousUser = fn
 	}
 }
+
+// CIBAToAnyUser lets a host address a CIBA request (POST
+// /agent/ciba/authorize) to any user its login hint names. By default a
+// request reaches only the user the agent already acts for or the host's
+// owner, as the protocol's CIBA flow describes: a request addressed to
+// anybody else is recorded like one for an unknown address, so it reaches
+// no inbox and the answer does not reveal whether the address has an
+// account. Without that rule any signed-in user could create a host and
+// put an approval request in another user's inbox, and the agent the
+// other user approved would then act as them under the requesting host.
+// Turn it on only when a host may legitimately ask users it does not
+// belong to, and show the requesting host on the approval page
+// (PendingApproval.HostName, FromOwnHost).
+func CIBAToAnyUser() Option { return func(p *Plugin) { p.cibaAnyUser = true } }
+
+// ClaimByAnyHost lets any host start a claim of an autonomous agent
+// (POST /agent/claim) by the agent's id. By default only the agent's own
+// host may start it, the protocol's model where the agent shows its user a
+// code: an agent id is visible on what the agent made, and a claim makes
+// whoever approves it the agent's and its host's owner, so without the
+// rule anybody who learned the id could take the agent and what the app
+// hands over on agent.claimed. Turn it on only when claims in your app
+// start from a third party that may not hold the agent's host key.
+func ClaimByAnyHost() Option { return func(p *Plugin) { p.claimAnyHost = true } }
 
 var (
 	_ auth.OperationProvider = (*Plugin)(nil)
