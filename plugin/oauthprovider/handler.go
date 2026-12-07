@@ -242,7 +242,7 @@ type Metadata struct {
 	ACRValuesSupported                         []string `json:"acr_values_supported,omitempty"`
 	RequestParameterSupported                  bool     `json:"request_parameter_supported"`
 	RequestURIParameterSupported               bool     `json:"request_uri_parameter_supported"`
-	DPoPSigningAlgValuesSupported              []string `json:"dpop_signing_alg_values_supported"`
+	DPoPSigningAlgValuesSupported              []string `json:"dpop_signing_alg_values_supported,omitempty"`
 }
 
 // Metadata builds the discovery document.
@@ -266,7 +266,7 @@ func (p *Plugin) Metadata() Metadata {
 	if extra := p.extensionMetadata(); len(extra) > 0 {
 		m.Extra = extra
 	}
-	m.DPoPSigningAlgValuesSupported = slices.Clone(p.dpopAlgs)
+	m.DPoPSigningAlgValuesSupported = p.advertisedDPoPAlgs()
 	for _, a := range jwt.AlgValues {
 		m.TokenAuthSigningAlgValuesSupported = append(m.TokenAuthSigningAlgValuesSupported, string(a))
 	}

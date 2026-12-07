@@ -32,10 +32,10 @@ The client is never trusted for who the person is (the login server decides), an
 
 ## Step 1 — Configure the login server
 
-The login server is an ordinary `oauthprovider` setup, as in [oauthprovider › Step 1](../plugins/oauthprovider.md#step-1--wire-the-provider), with five MCP choices:
+The login server is an ordinary `oauthprovider` setup, as in [oauthprovider › Step 1](../plugins/oauthprovider.md#step-1--wire-the-provider), with six MCP choices:
 
 <!-- ds:block id=mcpremote-newprovider-9wd4kz7m -->
-**app.newProvider** · [`examples/mcp-remote-server/main.go:327-339`](../../examples/mcp-remote-server/main.go#L327-L339)
+**app.newProvider** · [`examples/mcp-remote-server/main.go:327-342`](../../examples/mcp-remote-server/main.go#L327-L342)
 
 ```go
 func (a *app) newProvider(jw *jwt.Plugin, registration oauthprovider.RegistrationPolicyFunc) *oauthprovider.Plugin {
@@ -47,21 +47,25 @@ func (a *app) newProvider(jw *jwt.Plugin, registration oauthprovider.Registratio
 		oauthprovider.Scopes(append(slices.Clone(oauthprovider.DefaultScopes), scopeMCPTools)...),
 		oauthprovider.RegistrationDefaultResources(docs.url, billing.url),
 		oauthprovider.MCP(),
+		// Both MCP servers check tokens with ResourceGuard, which checks no
+		// DPoP proofs, so the login server issues Bearer tokens only.
+		oauthprovider.DisableDPoP(),
 		oauthprovider.RegistrationPolicy(registration),
 		oauthprovider.AccessRule(oauthprovider.ResourceAllowList(a.allowList)),
 	)
 }
 ```
-<!-- /ds:block hash=24088d -->
+<!-- /ds:block hash=cc7493 -->
 
 - `MCP()` opens registration to callers with no session, which is how MCP clients register, and sets a refresh reuse window of [30 seconds](ds:block?id=mcprefreshreuseinterval-qctadmdh), since a tool often refreshes from several processes at once.
 - `RegistrationPolicy(registration)` holds what anyone may register to what a connector needs: callbacks only on the AI tools' hosts or the person's machine, a public client, an honest name ([a ready-made policy for connectors](#a-ready-made-policy-for-connectors)).
 - `RegistrationDefaultResources(docs, billing)` links every new client to both MCP servers. A client may only ask for a resource it is linked to; without the link authorize answers `invalid_target`.
 - `AccessRule(ResourceAllowList(lookup))` decides per person and MCP server, whatever client the person comes through ([who may reach which server](#who-may-reach-which-server)).
+- `DisableDPoP()` keeps every token a plain Bearer token: both MCP servers check tokens with `ResourceGuard`, which checks no DPoP proofs, so a DPoP-bound token would be refused there ([DPoP](#dpop-and-mcp-servers-that-check-tokens-themselves)).
 - The MCP servers are not declared with `ProtectedResource`. That option also makes the login server's handler serve the server's metadata document from the login server's own host, which is right for an MCP server in the same process and wrong for one on another host (RFC 9728 puts the document on the resource's host, and two MCP servers that both answer at `/mcp` would share one path there). The login server knows them as resources in its registry instead, written at start-up, with their token lifetime:
 
 <!-- ds:block id=mcpremote-migrate-4hx9mq2t -->
-**app.migrate** · [`examples/mcp-remote-server/main.go:346-358`](../../examples/mcp-remote-server/main.go#L346-L358)
+**app.migrate** · [`examples/mcp-remote-server/main.go:349-361`](../../examples/mcp-remote-server/main.go#L349-L361)
 
 ```go
 func (a *app) migrate(ctx context.Context) error {
@@ -134,6 +138,30 @@ func mcpServer(s mcpSite, keys func(kid string) (crypto.PublicKey, bool), now fu
 
 Every refusal names the metadata document (`ResourceMetadataURL`) and, for a 401, the scopes to ask for (`ChallengeScopes`, by default `Scopes`); `JSONRPC` puts the body in the JSON-RPC error envelope. Behind the guard, `oauthprovider.GuardedTokenFrom(ctx)` hands the handler the subject, the client id, the scopes and every claim. A token for the docs server that also carries `openid` names the login server's userinfo endpoint as a second audience; the guard needs only its own to be there.
 
+### DPoP and MCP servers that check tokens themselves
+
+`ResourceGuard` checks no DPoP proofs, so it refuses every DPoP-bound token. The provider supports DPoP by default and advertises it in discovery and in its protected-resource documents, and a client that sends a DPoP proof at the token endpoint gets a bound token (`token_type` `DPoP`) that such an MCP server then refuses. When your MCP servers use `ResourceGuard`, turn DPoP off on the login server with [`DisableDPoP()`](ds:block?id=oauthprovider-disabledpop-4nk8vq2x):
+
+- discovery and the protected-resource documents leave out `dpop_signing_alg_values_supported`;
+- a DPoP proof at the token endpoint and `dpop_jkt` at authorize are ignored, and a Bearer token is issued, as RFC 9449 says a server without DPoP does (the client reads `token_type`);
+- a registration asking for `dpop_bound_access_tokens` is registered without it, from every path, as RFC 7591 lets a server replace a value: the answer shows the client what it got, so it can go on, where a refusal would leave it unable to connect at all;
+- a resource cannot be written with `DPoPRequired` ([`ErrDPoPDisabled`](ds:block?id=oauthprovider-errdpopdisabled-6tq3wn8x)), and one stored with it before gets no tokens (`invalid_target`, with a log line), since the provider cannot give it what it requires;
+- a code or refresh token already bound to a key is refused (`invalid_grant`) rather than traded for an unbound token, and its family is not revoked; the client authorizes again.
+
+It is off by default, and `auth.New` logs a warning at every start while it is on: without DPoP a stolen token works for whoever holds it until it expires.
+
+`DisableDPoP()` is for the whole provider. When the same login server also has its own clients that use DPoP (a mobile app whose refresh tokens are bound to its key), turn DPoP off only for the MCP servers instead: [`DisableDPoPForResources(ids...)`](ds:block?id=oauthprovider-disabledpopforresources-7mz2kq4w) names them, and [`DisableDPoPWhen(func(ctx, resource) (bool, error))`](ds:block?id=oauthprovider-disabledpopwhen-3hw9tn6c) decides per resource at request time, for MCP servers added to the registry while the app runs (at authorize and the token endpoint the rule runs in the request's transaction, so it reads the app's tables through `auth.Conn(ctx)`; an error fails the request). What happens for one token request:
+
+| The request names | DPoP |
+|---|---|
+| only resources that are off | off for this request, as under `DisableDPoP()`: a proof and `dpop_jkt` ignored, Bearer issued, the client's `dpop_bound_access_tokens` not honoured, a bound code or refresh token `invalid_grant`, a `DPoPRequired` resource `invalid_target`, `IssueTokens` with a DPoP key `ErrDPoPDisabled` |
+| an off resource and one where DPoP is on | on: a proof binds the token, since dropping the binding would strip the protection from the server that checks it; the off server then refuses that token, so a connector asks for its server alone |
+| no resource (an opaque token for userinfo or the app's own API) | on; the rule is never asked about an empty resource |
+
+Discovery keeps advertising DPoP (other clients use it); an off resource's own protected-resource document leaves `dpop_signing_alg_values_supported` out. Registrations keep `dpop_bound_access_tokens`, which still holds for the other resources. Writing an off resource with `DPoPRequired` is `ErrDPoPDisabled`. `auth.New` logs a warning at every start while either is set.
+
+[`TestOAuthProvider_DisableDPoP`](ds:block?id=testoauthprovider-disabledpop-8kq3wv5n&assert=true) runs a client that sends a proof and a `dpop_jkt` and gets Bearer tokens a `ResourceGuard` server accepts; [`TestOAuthProvider_DisableDPoPOverBoundState`](ds:block?id=testoauthprovider-disabledpopoverboundstate-3vn7kq2w&assert=true) turns DPoP off over a bound refresh token, a flagged client and a resource that requires DPoP. [`TestOAuthProvider_DisableDPoPForResources`](ds:block?id=testoauthprovider-disabledpopforresources-5rk2mw8t&assert=true) keeps DPoP for the app's own API, for a token with no resource and for a request naming both, while the MCP server's tokens are Bearer, and turns a registry resource off at run time; [`TestOAuthProvider_DisableDPoPForResourcesOverBoundState`](ds:block?id=testoauthprovider-disabledpopforresourcesoverboundstate-9pd4ks2h&assert=true) shows the own API's bound refresh token still refreshing after the switch.
+
 Check: [`TestMCPRemote_WrongIssuerIsRefused`](ds:block?id=testmcpremote-wrongissuerisrefused-f2m75unp&assert=true) signs the same token with the same key under another issuer, [`TestMCPRemote_ExpiredTokenIsRefused`](ds:block?id=testmcpremote-expiredtokenisrefused-5tkpsrqf&assert=true) moves the clock past the resource's lifetime, and [`TestMCPRemote_MissingScopeIs403`](ds:block?id=testmcpremote-missingscopeis403-yhawk8et&assert=true) presents a docs token granted without `mcp:tools`.
 
 ## Why the audience check matters
@@ -177,7 +205,7 @@ The rule is asked at authorize, after a gate's page, at consent, before a code i
 Taking a person off an MCP server's list has two parts: the rule stops their next code, refresh and token check at once, and `RevokeUserForResource` revokes the tokens already issued for that server at every client, with their refresh tokens, leaving their tokens for other servers alone:
 
 <!-- ds:block id=mcpremote-removeaccess-6tm3vx8q -->
-**app.removeAccess** · [`examples/mcp-remote-server/main.go:375-380`](../../examples/mcp-remote-server/main.go#L375-L380)
+**app.removeAccess** · [`examples/mcp-remote-server/main.go:378-383`](../../examples/mcp-remote-server/main.go#L378-L383)
 
 ```go
 func (a *app) removeAccess(ctx context.Context, userID, address, resource string) (int64, error) {
@@ -283,6 +311,8 @@ The login server (`oauthprovider.New`):
 | `AccessTokenTTL(d)` | [1 hour](ds:block?id=oauthprovider-defaultaccessttl-h4k9zt3p) | Every access token's lifetime; a resource's `AccessTTL` is used when shorter |
 | `RefreshTokenTTL(d)` | [30 days](ds:block?id=oauthprovider-defaultrefreshttl-b8x3nq6v) | The refresh token's lifetime; `MaxAuthAge(d)` caps it by the sign-in's age |
 | `RefreshReuseInterval(d)` | [0](ds:block?id=oauthprovider-refreshreuseinterval-y84nezrp), strict rotation; `MCP()` sets 30 s | A just-rotated refresh token works again inside the window |
+| `DisableDPoP()` | off: DPoP supported | The provider does not support DPoP, so every token is a Bearer token a `ResourceGuard` server accepts ([DPoP](#dpop-and-mcp-servers-that-check-tokens-themselves)) |
+| `DisableDPoPForResources(ids...)`, `DisableDPoPWhen(rule)` | none: DPoP on for every resource | DPoP off only for token requests whose resources are all named, so the app's own clients keep it ([DPoP](#dpop-and-mcp-servers-that-check-tokens-themselves)) |
 | `ConsentTTL(d)` | [0](ds:block?id=oauthprovider-consentttl-2dhamaaw), never expires | A stored consent expires `d` after the last approval |
 | `AccessTokenEmail()` | off | Puts the person's verified primary address in the access token, for an MCP server that decides by address |
 | `AccessTokenClaims(fn)` | none | Adds your own claims to JWT access tokens |
@@ -290,7 +320,7 @@ The login server (`oauthprovider.New`):
 | `RateLimit(endpoint, n, window)` | [per endpoint and address](ds:block?id=oauthprovider-defaultratelimits-q7v3mx2k) | Per-address limits, register and token included |
 | `CacheResources(ttl)` | off | Keeps resource policies in memory instead of reading them at every issuance |
 
-A resource in the registry (`CreateResource`, `SeedResources`, `PatchResource`): `AccessTTL` and `RefreshTTL` (nil: the provider's), `AllowedScopes` (nil: any; a list keeps only those scopes in the token, so leave `openid` and `offline_access` in it when the tool needs an ID token or a refresh token), `CustomClaims`, `DPoPRequired` (see [what can go wrong](#what-can-go-wrong)), `Disabled` (no new tokens; issued ones keep working until they expire).
+A resource in the registry (`CreateResource`, `SeedResources`, `PatchResource`): `AccessTTL` and `RefreshTTL` (nil: the provider's), `AllowedScopes` (nil: any; a list keeps only those scopes in the token, so leave `openid` and `offline_access` in it when the tool needs an ID token or a refresh token), `CustomClaims`, `DPoPRequired` (refused under `DisableDPoP` and for a resource DPoP is off for; see [DPoP](#dpop-and-mcp-servers-that-check-tokens-themselves)), `Disabled` (no new tokens; issued ones keep working until they expire).
 
 The MCP server ([`ResourceGuard`](ds:block?id=resourceguard-up4s3xy5)):
 
@@ -311,7 +341,7 @@ The MCP server ([`ResourceGuard`](ds:block?id=resourceguard-up4s3xy5)):
 - **Every call is 401 `invalid_token` with a fresh token.** The audience does not match: the URL the client sent as `resource`, the resource's identifier at the login server and the guard's `Audience` must be the same string (`http` and `https`, a port, a trailing slash all count). Or the clocks are further apart than the leeway, or `Issuer` has a trailing slash the tokens do not.
 - **The token is opaque (`uboa_…`) and the MCP server refuses it.** The client sent no `resource`, so the token was issued for no resource and has no audience. MCP clients send it; a hand-written client must, at authorize and at the token endpoint.
 - **Authorize answers `invalid_target`.** The client is not linked to the resource (`RegistrationDefaultResources` or `RegistrationAllowedResources` does not name it), the resource is not in the registry, or it is disabled.
-- **The tool used DPoP and the MCP server refuses its token.** The login server advertises DPoP (`dpop_signing_alg_values_supported`), and a client that sends a DPoP proof at the token endpoint gets a DPoP-bound token (`token_type` `DPoP`). `ResourceGuard` checks no proofs, so it refuses every bound token. Do not set `DPoPRequired` on a resource whose MCP server uses `ResourceGuard`.
+- **The tool used DPoP and the MCP server refuses its token.** The login server advertises DPoP (`dpop_signing_alg_values_supported`), and a client that sends a DPoP proof at the token endpoint gets a DPoP-bound token (`token_type` `DPoP`). `ResourceGuard` checks no proofs, so it refuses every bound token. Set `DisableDPoP()` on the login server, or `DisableDPoPForResources` for the MCP servers only when its own clients use DPoP ([DPoP](#dpop-and-mcp-servers-that-check-tokens-themselves)), and do not set `DPoPRequired` on a resource whose MCP server uses `ResourceGuard`.
 - **No refresh token.** The client did not ask for `offline_access`, or the resource's `AllowedScopes` left it out.
 - **A removed person still reaches the MCP server.** Expected, until their access token expires; see [removing a person](#removing-a-person) for the three choices.
 - **The login server serves an MCP server's metadata from its own host.** That resource was declared with `ProtectedResource`; for an MCP server on another host, register it in the registry and let the MCP server serve its own document.

@@ -1,0 +1,1 @@
+var ErrDPoPDisabled = errors.New("oauthprovider: DisableDPoP is set, so nothing may require or bind DPoP")
