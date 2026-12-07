@@ -477,6 +477,8 @@ var edgeRegistry = map[string]any{
 	"oauthprovider.AccessTokenClaims":                oauthprovider.AccessTokenClaims,
 	"oauthprovider.AccessTokenEmail":                 oauthprovider.AccessTokenEmail,
 	"oauthprovider.AllowPrivateBackchannel":          oauthprovider.AllowPrivateBackchannel,
+	"oauthprovider.AccessTokenEmailForResources":     oauthprovider.AccessTokenEmailForResources,
+	"oauthprovider.AccessTokenEmailWhen":             oauthprovider.AccessTokenEmailWhen,
 	"oauthprovider.AccessTokenTTL":                   oauthprovider.AccessTokenTTL,
 	"oauthprovider.AdvertisedClaims":                 oauthprovider.AdvertisedClaims,
 	"oauthprovider.AdvertisedScopes":                 oauthprovider.AdvertisedScopes,
