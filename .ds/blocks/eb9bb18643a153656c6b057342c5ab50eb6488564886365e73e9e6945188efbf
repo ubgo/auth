@@ -1,0 +1,24 @@
+type ReferenceOptions struct {
+	// ScriptURL is the viewer script; empty means DefaultReferenceScript,
+	// which the page loads with DefaultReferenceScriptIntegrity.
+	ScriptURL string
+	// ScriptIntegrity is the Subresource Integrity value of ScriptURL
+	// ("sha384-..."; several, space-separated, are allowed), written as the
+	// script's integrity attribute with crossorigin="anonymous", so a script
+	// served from another origin runs only as the file the app pinned. Set
+	// it whenever ScriptURL is on a host the app does not control. Empty
+	// leaves the attribute out, for a script the app serves itself.
+	// Reference panics at start-up when it is set without ScriptURL (the
+	// default script has its own) or does not start with sha256-, sha384-
+	// or sha512-.
+	ScriptIntegrity string
+	// Nonce, when set, is called per request and its answer becomes the
+	// nonce attribute of both script tags, for an app whose
+	// Content-Security-Policy allows scripts by nonce. The app's own
+	// middleware sets the policy header; the page only carries the nonce.
+	Nonce func(r *http.Request) string
+	// Theme is the viewer's colour theme; empty keeps the viewer's own
+	// default. Reference panics at start-up on a value outside
+	// ReferenceThemeValues, as it does for every misconfiguration it can see.
+	Theme ReferenceTheme
+}

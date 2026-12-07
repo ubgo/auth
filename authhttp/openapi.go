@@ -86,6 +86,24 @@ const ReferencePath = "/reference"
 //ds:def id=authhttp-defaultreferencescript-9vt2px6r owner=@khanakia stability=stable
 const DefaultReferenceScript = "https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.72.4/dist/browser/standalone.js"
 
+// DefaultReferenceScriptIntegrity is the Subresource Integrity hash of the
+// file at DefaultReferenceScript. The default page carries it, with
+// crossorigin="anonymous", so a browser refuses to run the viewer if the CDN
+// ever serves that path altered: the page lives on the auth origin, beside
+// the session cookie, where a changed script could make signed-in calls.
+// It changes only together with DefaultReferenceScript; recompute it from
+// the file itself:
+//
+//	curl -sL <DefaultReferenceScript> | openssl dgst -sha384 -binary | openssl base64 -A
+//
+//ds:def id=authhttp-defaultreferencescriptintegrity-4hq8vn2x owner=@khanakia stability=stable
+const DefaultReferenceScriptIntegrity = "sha384-omTRdD9MbjA1vm12DqRUVvqJlr3VzSixvAdF1Jruu9AJOiJKyTKraIB6DyX+m10M"
+
+// sriAlgorithms are the hash prefixes a ReferenceOptions.ScriptIntegrity
+// value may start with: the ones the Subresource Integrity specification
+// defines.
+var sriAlgorithms = []string{"sha256-", "sha384-", "sha512-"}
+
 // defaultReferenceTitle is the page title when OpenAPIInfo has none.
 const defaultReferenceTitle = "API reference"
 
@@ -93,8 +111,19 @@ const defaultReferenceTitle = "API reference"
 //
 //ds:def id=authhttp-referenceoptions-5wq8mn2k owner=@khanakia stability=stable
 type ReferenceOptions struct {
-	// ScriptURL is the viewer script; empty means DefaultReferenceScript.
+	// ScriptURL is the viewer script; empty means DefaultReferenceScript,
+	// which the page loads with DefaultReferenceScriptIntegrity.
 	ScriptURL string
+	// ScriptIntegrity is the Subresource Integrity value of ScriptURL
+	// ("sha384-..."; several, space-separated, are allowed), written as the
+	// script's integrity attribute with crossorigin="anonymous", so a script
+	// served from another origin runs only as the file the app pinned. Set
+	// it whenever ScriptURL is on a host the app does not control. Empty
+	// leaves the attribute out, for a script the app serves itself.
+	// Reference panics at start-up when it is set without ScriptURL (the
+	// default script has its own) or does not start with sha256-, sha384-
+	// or sha512-.
+	ScriptIntegrity string
 	// Nonce, when set, is called per request and its answer becomes the
 	// nonce attribute of both script tags, for an app whose
 	// Content-Security-Policy allows scripts by nonce. The app's own
@@ -148,16 +177,28 @@ func Reference(opts ReferenceOptions) Option {
 	if opts.Theme != "" && !slices.Contains(ReferenceThemeValues, opts.Theme) {
 		panic("authhttp: Reference: " + strconv.Quote(string(opts.Theme)) + " is not a ReferenceTheme")
 	}
+	if opts.ScriptIntegrity != "" {
+		if opts.ScriptURL == "" {
+			panic("authhttp: Reference: ScriptIntegrity needs ScriptURL; the default script carries DefaultReferenceScriptIntegrity")
+		}
+		for _, v := range strings.Fields(opts.ScriptIntegrity) {
+			if !slices.ContainsFunc(sriAlgorithms, func(alg string) bool { return strings.HasPrefix(v, alg) && len(v) > len(alg) }) {
+				panic("authhttp: Reference: ScriptIntegrity " + strconv.Quote(v) + " is not a sha256-, sha384- or sha512- value")
+			}
+		}
+	}
 	return func(c *config) { c.reference = &opts }
 }
 
 // referencePage is the whole page: the viewer reads the document URL from the
 // first script tag's data attribute (Scalar's documented embedding). The
 // values are attribute-escaped by html/template, so a prefix or a nonce with
-// a quote cannot break out of the attribute.
+// a quote cannot break out of the attribute. The viewer script carries an
+// integrity attribute (and crossorigin, which a cross-origin integrity check
+// needs) whenever one is known.
 var referencePage = template.Must(template.New("reference").Parse(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{.Title}}</title></head>
-<body><script id="api-reference" data-url="{{.DocumentURL}}"{{if .Configuration}} data-configuration="{{.Configuration}}"{{end}}{{if .Nonce}} nonce="{{.Nonce}}"{{end}}></script><script src="{{.ScriptURL}}"{{if .Nonce}} nonce="{{.Nonce}}"{{end}}></script></body></html>
+<body><script id="api-reference" data-url="{{.DocumentURL}}"{{if .Configuration}} data-configuration="{{.Configuration}}"{{end}}{{if .Nonce}} nonce="{{.Nonce}}"{{end}}></script><script src="{{.ScriptURL}}"{{if .Integrity}} integrity="{{.Integrity}}" crossorigin="anonymous"{{end}}{{if .Nonce}} nonce="{{.Nonce}}"{{end}}></script></body></html>
 `))
 
 // referenceData fills referencePage.
@@ -165,7 +206,9 @@ type referenceData struct {
 	Title       string
 	DocumentURL string
 	ScriptURL   string
-	Nonce       string
+	// Integrity is the script's Subresource Integrity value, or "".
+	Integrity string
+	Nonce     string
 	// Configuration is the viewer's data-configuration JSON, or "".
 	Configuration string
 }
@@ -173,9 +216,9 @@ type referenceData struct {
 // serveReference renders the page per request, because the nonce may differ
 // per request; everything else is fixed at Handler time.
 func serveReference(cfg config) http.Handler {
-	script := cfg.reference.ScriptURL
+	script, integrity := cfg.reference.ScriptURL, cfg.reference.ScriptIntegrity
 	if script == "" {
-		script = DefaultReferenceScript
+		script, integrity = DefaultReferenceScript, DefaultReferenceScriptIntegrity
 	}
 	title := cfg.openapi.Title
 	if title == "" {
@@ -188,7 +231,7 @@ func serveReference(cfg config) http.Handler {
 		configuration = `{"theme":"` + string(cfg.reference.Theme) + `"}`
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		data := referenceData{Title: title, DocumentURL: cfg.prefix + OpenAPIPath, ScriptURL: script, Configuration: configuration}
+		data := referenceData{Title: title, DocumentURL: cfg.prefix + OpenAPIPath, ScriptURL: script, Integrity: integrity, Configuration: configuration}
 		if cfg.reference.Nonce != nil {
 			data.Nonce = cfg.reference.Nonce(r)
 		}

@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-06T11:45:17.634Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "html-pages-hardening",
+      "commit": "3ede16026d3a618d197d9d394ab473eae498465d",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "Context: phase 2c audit C5. authhttp.Reference loads Scalar's standalone bundle from jsDelivr on the auth origin, beside the session cookie. Chosen: DefaultReferenceScriptIntegrity, the sha384 of the pinned file computed from the file itself (jsDelivr and unpkg served identical bytes), written as integrity plus crossorigin=anonymous; a test pins the URL-to-hash pair so a version bump without a new hash fails. ReferenceOptions.ScriptIntegrity for a custom ScriptURL; set without ScriptURL or not a sha256-/sha384-/sha512- value, Reference panics at start-up like its other misconfigurations. Not chosen: a network test that downloads the file in CI (the gate runs offline-safe); requiring a hash for every custom script (a self-served script needs none and the page cannot tell same-origin at start-up).",
+  "created_at": "2026-12-06T11:45:17.634000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a24b2c32ae7088982dd34ee9fba92d",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "The default reference viewer is loaded with a pinned SRI hash; ReferenceOptions.ScriptIntegrity for a custom script",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-06T11:45:17.634000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}
