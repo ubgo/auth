@@ -2031,6 +2031,33 @@
         ],
         "type": "object"
       },
+      "oauth.IDTokenNonce": {
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "nonce": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "nonce",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
+      "oauth.IDTokenNonceRequest": {
+        "properties": {
+          "provider": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "type": "object"
+      },
       "oauth.IDTokenRequest": {
         "properties": {
           "accessToken": {
@@ -10223,6 +10250,48 @@
           }
         },
         "summary": "oauth.google-start (public)",
+        "tags": [
+          "oauth"
+        ]
+      }
+    },
+    "/auth/oauth/id-token-nonce": {
+      "post": {
+        "description": "Runs for anyone, signed in or not.",
+        "operationId": "oauth.id-token-nonce",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/oauth.IDTokenNonceRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/oauth.IDTokenNonce"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused or failed; the status is the code's own."
+          }
+        },
+        "summary": "oauth.id-token-nonce (public)",
         "tags": [
           "oauth"
         ]

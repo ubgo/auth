@@ -41,8 +41,11 @@ func (o *OAuth2) EndSession(context.Context, *http.Client) (string, error) {
 type IDTokenRequest struct {
 	// IDToken is the provider's ID token, a compact JWS.
 	IDToken string `json:"idToken"`
-	// Nonce is the value the app sent to the provider, when it sent one;
-	// the token's nonce claim must be it or its SHA-256 hex.
+	// Nonce is the value the app passed to the provider's SDK; the token's
+	// nonce claim must be it or its SHA-256 hex. It must be a nonce
+	// EndpointIDTokenNonce issued for this provider (single use), unless
+	// AllowClientNonces names the provider, when it is the app's own value
+	// or empty.
 	Nonce string `json:"nonce,omitempty"`
 	// SignUp says the person meant to sign up, which ExplicitSignUp
 	// requires before a user is created.
@@ -195,8 +198,8 @@ func (p *Plugin) doIDToken(ctx context.Context, c *auth.Call, prov IDTokenVerifi
 // alike, so the two can never drift: the provider's checks (signature from
 // the key set, issuer, audience, lifetime, the nonce rule), then the access
 // token when one is sent, which only an at_hash binding admits, then the
-// replay guard's claim (ErrIDTokenReplayed for a token already accepted). A
-// key-set fetch failure is ErrProviderFailed; a token that must not be
+// replay guard's claim (ErrIDTokenReplayed for a token already accepted),
+// then the server nonce, spent (spendNonce). A key-set fetch failure is ErrProviderFailed; a token that must not be
 // trusted is ErrIDTokenInvalid, one answer for every reason.
 func (p *Plugin) verifyNative(ctx context.Context, c *auth.Call, prov IDTokenVerifier, idToken, nonce, accessToken string) (Profile, error) {
 	if idToken == "" {
@@ -225,10 +228,20 @@ func (p *Plugin) verifyNative(ctx context.Context, c *auth.Call, prov IDTokenVer
 			return Profile{}, ErrIDTokenInvalid
 		}
 	}
-	// Last, once everything about the token is proven and before anything
+	// Once everything about the token itself is proven and before anything
 	// is created, linked or refreshed: a token is accepted once
-	// (replay.go), so a refused one above never spends it.
+	// (replay.go), so a refused one above never spends it. The claim comes
+	// before the nonce so that a token posted again is reported as a
+	// replay, whatever its nonce.
 	if err := p.claimIDToken(ctx, c, prov.Name(), idToken, profile); err != nil {
+		return Profile{}, err
+	}
+	// Last, the nonce must be one this server issued for the provider
+	// (nonce.go), unless AllowClientNonces names it; accepting the token
+	// spends it. A refusal here fails the operation, whose transaction
+	// takes the claim above back with it (under the default guard).
+	if err := p.spendNonce(ctx, c, prov.Name(), nonce, profile); err != nil {
+		c.Auth.Logger().Info("oauth: id token nonce refused", "provider", prov.Name(), "error", err)
 		return Profile{}, err
 	}
 	return profile, nil

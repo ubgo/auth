@@ -830,6 +830,17 @@ export interface OauthCallbackResult {
   reauthentication?: AuthReauthentication | null;
 }
 
+/** The JSON of Go type oauth.IDTokenNonce. */
+export interface OauthIDTokenNonce {
+  nonce: string;
+  expiresAt: string;
+}
+
+/** The JSON of Go type oauth.IDTokenNonceRequest. */
+export interface OauthIDTokenNonceRequest {
+  provider: string;
+}
+
 /** The JSON of Go type oauth.IDTokenRequest. */
 export interface OauthIDTokenRequest {
   idToken: string;
@@ -2439,6 +2450,8 @@ export type OauthOps = {
   readonly googleLogout: Op<OauthLogoutRequest, OauthLogoutResult>;
   /** `GET /oauth/google/start` (oauth.google-start), requires public. */
   readonly googleStart: Op<OauthStartRequest, OauthStartResult>;
+  /** `POST /oauth/id-token-nonce` (oauth.id-token-nonce), requires public. */
+  readonly idTokenNonce: Op<OauthIDTokenNonceRequest, OauthIDTokenNonce>;
   /** `POST /oauth/logout` (oauth.logout), requires signed_in. */
   readonly logout: Op<OauthLogoutRequest, OauthLogoutResult>;
   /** `GET /oauth/providers` (oauth.providers), requires public. */
@@ -2464,6 +2477,7 @@ export function oauth(): Plugin<"oauth", OauthOps> {
     googleIdToken: { id: "oauth.google-id-token", method: "POST", path: "/oauth/google/id-token", signIn: true },
     googleLogout: { id: "oauth.google-logout", method: "POST", path: "/oauth/google/logout" },
     googleStart: { id: "oauth.google-start", method: "GET", path: "/oauth/google/start" },
+    idTokenNonce: { id: "oauth.id-token-nonce", method: "POST", path: "/oauth/id-token-nonce" },
     logout: { id: "oauth.logout", method: "POST", path: "/oauth/logout" },
     providers: { id: "oauth.providers", method: "GET", path: "/oauth/providers" },
     reauthenticate: { id: "oauth.reauthenticate", method: "POST", path: "/oauth/reauthenticate" },

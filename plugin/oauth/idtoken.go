@@ -47,8 +47,8 @@ type IDTokenConfig struct {
 	// challenge, which AuthCodeURL sends as the nonce parameter.
 	ProfileFromToken bool
 	// RequireNonce refuses an ID token that carries no nonce claim
-	// (ErrNonceRequired), for an app whose clients always send one: a token
-	// replayed from another app's sign-in then has no way in.
+	// (ErrNonceRequired). It matters only for a provider AllowClientNonces
+	// names: every other one already needs a nonce this server issued.
 	RequireNonce bool
 	// HostedDomain refuses a token whose hd claim is not this Google
 	// Workspace domain (ErrIDTokenInvalid), the native counterpart of
@@ -67,8 +67,11 @@ func (c IDTokenConfig) Enabled() bool { return c.JWKSURL != "" }
 type IDTokenVerifier interface {
 	Provider
 	// VerifyIDToken checks the token's signature, issuer, audience and
-	// lifetime, and its nonce against nonce when the token carries one. A
-	// token that must not be trusted is ErrIDTokenInvalid; a provider not
+	// lifetime, and its nonce against nonce: when nonce is not empty the
+	// token must carry a nonce claim equal to it or its SHA-256 hex, and
+	// when the token carries one it must match nonce. Profile.Claims should
+	// hold the token's claims (the plugin then checks the nonce once more).
+	// A token that must not be trusted is ErrIDTokenInvalid; a provider not
 	// configured for ID tokens is ErrIDTokenUnsupported.
 	VerifyIDToken(ctx context.Context, hc *http.Client, token, nonce string) (Profile, error)
 }
@@ -133,8 +136,9 @@ var (
 	// IDTokenConfig (an *OAuth2 without one, an OIDC issuer whose discovery
 	// document has no jwks_uri).
 	ErrIDTokenUnsupported = auth.NewError("oauth.id_token_unsupported", http.StatusBadRequest, "This provider does not accept sign-in tokens.")
-	// ErrNonceRequired is an ID token without a nonce claim while
-	// RequireIDTokenNonce is set.
+	// ErrNonceRequired is an ID-token request without a nonce, where the
+	// provider needs a server-issued one (the default), or a token without a
+	// nonce claim while IDTokenConfig.RequireNonce is set.
 	ErrNonceRequired = auth.NewError("oauth.nonce_required", http.StatusUnauthorized, "The sign-in token carries no nonce.")
 	// ErrJWKSFailed is a key-set fetch or parse failure; the user sees
 	// ErrProviderFailed and the log the reason.

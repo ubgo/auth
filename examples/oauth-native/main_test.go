@@ -23,15 +23,21 @@ import (
 // TestIDToken_NativeAppSignsInWithoutABrowser: the "phone" gets an ID token
 // from the provider's SDK (the issuer's /mint stands in for it) and posts it
 // to the app in bearer mode; the app verifies it against the issuer's keys
-// and answers a session token. A wrong nonce, a forged token and a token for
-// another audience are refused with one code.
+// and answers a session token. The nonce the SDK gets is one the app asked
+// the server for first (oauth.id-token-nonce), single use. A wrong nonce, a
+// forged token and a token for another audience are refused with one code;
+// a nonce the phone made up itself with oauth.nonce_invalid.
 func TestIDToken_NativeAppSignsInWithoutABrowser(t *testing.T) {
 	idp, a, _ := newTestApp(t)
 	phone := newBrowser(t, newHandler(a))
 	phone.bearer = true
+	nonce := func() string {
+		return post[oauth.IDTokenNonce](t, phone, "/auth/oauth/id-token-nonce", fields{"provider": "corp"}, http.StatusOK).Nonce
+	}
 
-	tok := idp.mint(t, issuerNativeClientID, "nonce-1")
-	res, headers := phone.postRaw(t, "/auth/oauth/corp/id-token", fields{"idToken": tok, "nonce": "nonce-1"}, http.StatusOK)
+	n1 := nonce()
+	tok := idp.mint(t, issuerNativeClientID, n1)
+	res, headers := phone.postRaw(t, "/auth/oauth/corp/id-token", fields{"idToken": tok, "nonce": n1}, http.StatusOK)
 	var out oauth.CallbackResult
 	if err := json.Unmarshal(res, &out); err != nil || !out.Created || out.User.Name != issuerName {
 		t.Fatalf("id-token sign-in = %s %v", res, err)
@@ -50,20 +56,25 @@ func TestIDToken_NativeAppSignsInWithoutABrowser(t *testing.T) {
 	_ = resp.Body.Close()
 
 	// Signing in again is the same user, not a second account.
-	again := post[oauth.CallbackResult](t, phone, "/auth/oauth/corp/id-token", fields{"idToken": idp.mint(t, issuerNativeClientID, "n2"), "nonce": "n2"}, http.StatusOK)
+	n2 := nonce()
+	again := post[oauth.CallbackResult](t, phone, "/auth/oauth/corp/id-token", fields{"idToken": idp.mint(t, issuerNativeClientID, n2), "nonce": n2}, http.StatusOK)
 	if again.Created || again.User.ID != out.User.ID {
 		t.Fatalf("second sign-in = %+v", again)
 	}
 
 	for name, body := range map[string]fields{
-		"wrong nonce":    {"idToken": idp.mint(t, issuerNativeClientID, "n3"), "nonce": "other"},
-		"forged":         {"idToken": tok[:len(tok)-4] + "AAAA", "nonce": "nonce-1"},
+		"wrong nonce":    {"idToken": idp.mint(t, issuerNativeClientID, nonce()), "nonce": "other"},
+		"forged":         {"idToken": tok[:len(tok)-4] + "AAAA", "nonce": n1},
 		"other audience": {"idToken": idp.mint(t, "someone-else", ""), "nonce": ""},
 		"empty":          {"idToken": ""},
 	} {
 		if e := post[errorAnswer](t, phone, "/auth/oauth/corp/id-token", body, http.StatusUnauthorized); e.Error.Code != oauth.ErrIDTokenInvalid.Code {
 			t.Errorf("%s: %+v", name, e.Error)
 		}
+	}
+	own := post[errorAnswer](t, phone, "/auth/oauth/corp/id-token", fields{"idToken": idp.mint(t, issuerNativeClientID, "made-up"), "nonce": "made-up"}, http.StatusUnauthorized)
+	if own.Error.Code != oauth.ErrNonceInvalid.Code {
+		t.Errorf("a nonce the phone made up: %+v", own.Error)
 	}
 }
 

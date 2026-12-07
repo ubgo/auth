@@ -95,6 +95,7 @@ Every mutation is a `POST` with a JSON body; every query is a `GET` with its inp
 | `POST` | `/auth/oauth/google/id-token` | `public` | `oauth.google-id-token` | [oauth](../plugins/oauth.md) |
 | `POST` | `/auth/oauth/google/logout` | `signed_in` | `oauth.google-logout` | [oauth](../plugins/oauth.md) |
 | `GET` | `/auth/oauth/google/start` | `public` | `oauth.google-start` | [oauth](../plugins/oauth.md) |
+| `POST` | `/auth/oauth/id-token-nonce` | `public` | `oauth.id-token-nonce` | [oauth](../plugins/oauth.md) |
 | `POST` | `/auth/oauth/logout` | `signed_in` | `oauth.logout` | [oauth](../plugins/oauth.md) |
 | `GET` | `/auth/oauth/providers` | `public` | `oauth.providers` | [oauth](../plugins/oauth.md) |
 | `POST` | `/auth/oauth/reauthenticate` | `signed_in` | `oauth.reauthenticate` | [oauth](../plugins/oauth.md) |
