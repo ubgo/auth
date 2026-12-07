@@ -2,7 +2,11 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
-## Unreleased
+## v0.1.18 and every changed module, 2026-12-07
+
+The core (`github.com/ubgo/auth`) is tagged v0.1.18. The modules of their own that changed move to their next patch version and require core v0.1.18: `plugin/oauthprovider` v0.1.14, `plugin/sso` v0.1.6 and `plugin/ldap` v0.1.2. `contrib/gin` v0.1.1 carries dependency updates only (`golang.org/x/crypto` v0.52.0, `golang.org/x/net` v0.55.0, `github.com/quic-go/quic-go` v0.59.1), which need Go 1.25; `contrib/gin` already declared `go 1.25.0`, so its minimum Go does not change. Every other module is unchanged and keeps working with them.
+
+Why this release. The review of the v0.1.17 batch left follow-ups that were not blocking but each left a gap an app could fall into. One IPv6 grouping now reaches every per-address count, so an app that sets `auth.WithIPv6Prefix` gets it in the audit bound and the OAuth provider's limits too. The sign-in method notice is sent for SSO and directory links, and once per address rather than once per verify link. Logout's `id_token_hint` names the account the session signed in with. `ResourceGuard.Validate` lets a resource server fail at start instead of refusing every call in silence. `RevokeRefused` revokes only on a definite refusal, so a rule's failed lookup cannot revoke a batch of tokens. Two entries are **[breaking]** and name the option that restores the old behaviour; [Upgrading to v0.1.18](docs/start/upgrading-to-v0.1.18.md) lists each change with what an app notices.
 
 ### Changed (core, plugin/audit, plugin/oauthprovider): one IPv6 grouping for every per-address count
 
