@@ -291,6 +291,9 @@ type Plugin struct {
 	noAccessPage string
 	// accessRule is AccessRule (accessrule.go).
 	accessRule AccessRuleFunc
+	// revokeOnRuleError is RevokeOnRuleError: in RevokeRefused a rule's
+	// plain error (neither ErrNoAccess nor ErrUndecided) is a refusal.
+	revokeOnRuleError bool
 	// trustedSpecs are TrustedClients; trusted their rows, built by Init.
 	trustedSpecs   []TrustedClient
 	trusted        map[string]clientRow
