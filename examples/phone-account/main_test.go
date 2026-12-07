@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/cookiejar"
@@ -15,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/password"
 	"github.com/ubgo/auth/plugin/phone"
 )
@@ -96,11 +96,7 @@ func TestPhoneAccount_Refusals(t *testing.T) {
 // that records texts instead of printing them; mail is dropped.
 func newTestAuth(t *testing.T) (*auth.Auth, *smsbox) {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	box := &smsbox{}
 	a, err := newAuth(db, logMailer{}, box)
 	if err != nil {

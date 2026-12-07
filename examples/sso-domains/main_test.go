@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"net"
 	"net/http"
@@ -17,6 +16,7 @@ import (
 	"time"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/organization"
 	"github.com/ubgo/auth/plugin/password"
@@ -161,11 +161,8 @@ type world struct {
 // provider and a fake DNS, so the domain checks run without a network.
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
+	var err error
 	w := &world{idp: ssotest.NewSAMLIdP(t, idpEntity), dns: &fakeDNS{records: map[string][]string{}}}
 	if w.a, err = newAuth(db, []byte(testSecret), discard{}, w.dns); err != nil {
 		t.Fatal(err)

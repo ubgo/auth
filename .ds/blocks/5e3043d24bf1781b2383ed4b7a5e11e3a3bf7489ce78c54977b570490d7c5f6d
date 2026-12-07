@@ -1,0 +1,4 @@
+func openDB(t *testing.T) *sql.DB {
+	t.Helper()
+	return authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
+}

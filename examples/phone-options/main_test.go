@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/phone"
 )
 
@@ -188,12 +189,7 @@ func addAndVerify(t *testing.T, a *auth.Auth, sms *smsbox, b *browser, number st
 // openDB opens a fresh SQLite file in the test's temp dir.
 func openDB(t *testing.T) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	return db
+	return authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 }
 
 // newTestAuth builds the app in mode on a fresh SQLite file with an SMS box

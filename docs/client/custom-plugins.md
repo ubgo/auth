@@ -276,13 +276,9 @@ Then run your TypeScript type check. Every place the frontend relied on what cha
 A generated file that nobody regenerated is worse than none, because it compiles. Make your gate catch it. The example does it with a Go test, [`TestClient_GeneratedCopyIsCurrent`](ds:block?id=tsclientcustom-fresh-5hm2qw8z), that builds the app with `newAuth`, runs the real command into a temporary folder and compares every file with the committed copy:
 
 <!-- ds:block id=tsclientcustom-fresh-5hm2qw8z lines=13-38 -->
-**TestClient_GeneratedCopyIsCurrent** · [`examples/ts-client-custom/main_test.go:131-156`](../../examples/ts-client-custom/main_test.go#L131-L156)
+**TestClient_GeneratedCopyIsCurrent** · [`examples/ts-client-custom/main_test.go:127-152`](../../examples/ts-client-custom/main_test.go#L127-L152)
 
 ```go
-	out := t.TempDir()
-	var stdout, stderr bytes.Buffer
-	code, handled := command(context.Background(), a, []string{authCommand, authcli.CmdClient, authcli.CmdClientTS, "--out", out}, &stdout, &stderr)
-	if !handled || code != authcli.ExitOK {
 		t.Fatalf("auth client ts = %d (handled %v): %s", code, handled, stderr.String())
 	}
 	written, err := os.ReadDir(out)
@@ -305,8 +301,12 @@ A generated file that nobody regenerated is worse than none, because it compiles
 			t.Fatalf("%s/%s is stale; run: go generate ./ts-client-custom", generatedDir, f.Name())
 		}
 	}
+	client, err := os.ReadFile(filepath.Join(generatedDir, "client.ts"))
+	if err != nil || !bytes.Contains(client, []byte("export function nickname(): Plugin<\"nickname\", NicknameOps>")) {
+		t.Fatalf("the committed client has no nickname() factory (%v)", err)
+	}
 ```
-<!-- /ds:block hash=00c0f7 -->
+<!-- /ds:block hash=17d1bb -->
 
 Change the nickname message in Go without regenerating, and `go test ./ts-client-custom` fails with `web/src/auth/error-codes.ts is stale; run: go generate ./ts-client-custom` (tried while writing this page, then reverted). Keep such a test in a package whose imports match the server's, because the code list is whatever the test binary links; the app's `main` package, as here, is the safe place.
 

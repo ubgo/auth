@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/cookiejar"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/sso"
 	"github.com/ubgo/auth/plugin/sso/ssotest"
@@ -140,11 +140,7 @@ func (b *browser) signInOIDC(t *testing.T, idp *ssotest.OIDC, addr string) {
 // newTestAuth builds the app's Auth on a fresh SQLite file, migrated.
 func newTestAuth(t *testing.T, providers []sso.Provider, opts ...sso.Option) *auth.Auth {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	a, err := newAuth(db, []byte(testSecret), discard{}, providers, opts...)
 	if err != nil {
 		t.Fatal(err)

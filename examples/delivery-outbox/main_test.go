@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/password"
 	"github.com/ubgo/auth/verificationtest"
@@ -152,11 +153,7 @@ type testApp struct {
 // moves forward instead of waiting out the backoff.
 func newTestApp(t *testing.T, failures int) *testApp {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	app := &testApp{db: db, box: &mailbox{}, pool: newWorkerPool(testWorkers, testQueue), store: newMapVerificationStore(), clock: &testClock{now: time.Now()}}
 	t.Cleanup(app.pool.Close) // runs after a.Close, cleanups being last in, first out
 	a, err := newAuth(db, []byte(testSecret), newFlakyMailer(app.box, failures), app.pool.Run, app.store, auth.WithClock(app.clock.Now))

@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/cookiejar"
@@ -16,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/access"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/organization"
@@ -221,11 +221,7 @@ func TestDomains_SuggestionAndInvitation(t *testing.T) {
 // time (DynamicRoles) with a static part, deduplicated and sorted, and a
 // runtime role of another organization grants nothing.
 func TestPermissionsOf_RuntimeRole(t *testing.T) {
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	box := &mailbox{}
 	org := organization.New(organization.DynamicRoles(organization.DynamicRolesConfig{}))
 	a, err := auth.New(auth.WithDB(db, sqlb.SQLiteDialect{}), auth.WithBaseURL(baseURL),
@@ -270,11 +266,7 @@ func signUpVerified(t *testing.T, a *auth.Auth, box *mailbox, b *browser, addr, 
 // that records mail instead of printing it.
 func newTestAuth(t *testing.T, verifier organization.DomainVerifier) (*auth.Auth, *mailbox) {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	box := &mailbox{}
 	a, err := newAuth(db, box, verifier)
 	if err != nil {

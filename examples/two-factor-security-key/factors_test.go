@@ -88,8 +88,7 @@ func newWorld(t testing.TB, cfg worldConfig) *world {
 	if cfg.wrap != nil {
 		conn = cfg.wrap(conn)
 	}
-	w.db = sql.OpenDB(conn)
-	t.Cleanup(func() { _ = w.db.Close() })
+	w.db = authtest.GuardDB(t, conn)
 	mailer := email.MailerFunc(func(_ context.Context, m email.Mail) error {
 		if c := codeInMail.FindStringSubmatch(m.Text); c != nil {
 			w.mu.Lock()

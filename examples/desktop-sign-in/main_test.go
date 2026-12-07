@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -19,6 +18,7 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/handoff"
 )
 
@@ -303,11 +303,7 @@ func between(s, start, end string) string {
 // newTestAuth builds the web app's Auth on a fresh SQLite file.
 func newTestAuth(t *testing.T, trusted ...string) (*auth.Auth, *handoff.Plugin) {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	a, hp, err := newAuth(db, logMailer{}, trusted...)
 	if err != nil {
 		t.Fatal(err)

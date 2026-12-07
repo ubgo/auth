@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/email"
 )
 
@@ -303,11 +304,7 @@ type testEnv struct {
 // newEnv builds the app with tu on a fresh SQLite file and a test clock.
 func newEnv(t *testing.T, tu tuning) *testEnv {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	// The clock starts at the real time, whole seconds: the cookie jar drops
 	// a cookie whose expiry is past by the real clock, and stored times keep
 	// whole seconds.

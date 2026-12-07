@@ -11,28 +11,23 @@ You will have tests for a plugin written outside this repository that run agains
 
 ## Step 1 — A fresh SQLite database per test
 
-Open a file in `t.TempDir()`, not `:memory:`, so the connection pool may hold several connections the way a deployment does. The pragmas are the ones the library needs: WAL and a busy timeout. No foreign-key pragma: the library creates no foreign keys.
+Open a file in `t.TempDir()`, not `:memory:`, so the connection pool may hold several connections the way a deployment does. The pragmas are the ones the library needs: WAL and a busy timeout. No foreign-key pragma: the library creates no foreign keys. Open it with [`authtest.OpenGuardedDB`](ds:block?id=authtest-openguardeddb-dk96v4nj) in place of `sql.Open`: the pool goes through an `auth.PoolGuard`, so a statement your plugin (or a hook) runs on a second pool connection while the library's transaction holds one fails the test, and the pool is closed when the test ends.
 
 <!-- ds:block id=opendb-pcxjbzur -->
-**openDB** · [`examples/plugin-delivery/main_test.go:212-220`](../../examples/plugin-delivery/main_test.go#L212-L220)
+**openDB** · [`examples/plugin-delivery/main_test.go:213-216`](../../examples/plugin-delivery/main_test.go#L213-L216)
 
 ```go
 func openDB(t *testing.T) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	return db
+	return authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 }
 ```
-<!-- /ds:block hash=181f26 -->
+<!-- /ds:block hash=5e3043 -->
 
 Then build the app through its own `newAuth`, with recorders in place of the senders, and migrate:
 
 <!-- ds:block id=newtestauth-aysyu5qt -->
-**newTestAuth** · [`examples/plugin-delivery/main_test.go:194-207`](../../examples/plugin-delivery/main_test.go#L194-L207)
+**newTestAuth** · [`examples/plugin-delivery/main_test.go:195-208`](../../examples/plugin-delivery/main_test.go#L195-L208)
 
 ```go
 func newTestAuth(t *testing.T, clock *clock) (*auth.Auth, *botbox, *mailbox) {
@@ -59,7 +54,7 @@ Check: `go test ./...` runs with nothing installed and leaves no file behind.
 A `Mailer`, an `SMSSender`, or your own `Sender` is an interface the app implements; the test implements it with a type that records. Delivery runs after the transaction commits, in the background, so before reading the recorder call `a.WaitDeliveries()`, which blocks until every send in flight finished.
 
 <!-- ds:block id=botbox-tt9mpjx6 -->
-**botbox** · [`examples/plugin-delivery/main_test.go:277-280`](../../examples/plugin-delivery/main_test.go#L277-L280)
+**botbox** · [`examples/plugin-delivery/main_test.go:273-276`](../../examples/plugin-delivery/main_test.go#L273-L276)
 
 ```go
 type botbox struct {
@@ -70,7 +65,7 @@ type botbox struct {
 <!-- /ds:block hash=17c7b2 -->
 
 <!-- ds:block id=botbox-last-e7m6hgct -->
-**botbox.last** · [`examples/plugin-delivery/main_test.go:297-307`](../../examples/plugin-delivery/main_test.go#L297-L307)
+**botbox.last** · [`examples/plugin-delivery/main_test.go:293-303`](../../examples/plugin-delivery/main_test.go#L293-L303)
 
 ```go
 func (b *botbox) last(t *testing.T, a *auth.Auth, handle string) string {
@@ -90,7 +85,7 @@ func (b *botbox) last(t *testing.T, a *auth.Auth, handle string) string {
 For mail, the same shape with a method that finds the token in the mailed link, from [examples/quickstart](../../examples/quickstart):
 
 <!-- ds:block id=mailbox-lasttoken-wm6rku45 -->
-**mailbox.lastToken** · [`examples/quickstart/main_test.go:117-134`](../../examples/quickstart/main_test.go#L117-L134)
+**mailbox.lastToken** · [`examples/quickstart/main_test.go:113-130`](../../examples/quickstart/main_test.go#L113-L130)
 
 ```go
 func (m *mailbox) lastToken(t *testing.T, a *auth.Auth, addr string) string {
@@ -121,7 +116,7 @@ Check: a test that reads the recorder without `WaitDeliveries` is flaky, not wro
 An end-to-end test serves the app's real handler on `httptest.NewTLSServer`, with a cookie jar, and sends the `Origin` header a page of the app would. Two details are forced by the library's security rules. The session cookie is `__Host-` and `Secure`, and a cookie jar keeps such a cookie only for an `https` URL, so the test server must be TLS. Every cookie-authenticated `POST` must carry a trusted `Origin`, or it is refused with `403 auth.origin_not_trusted` before anything runs.
 
 <!-- ds:block id=browser-3e7u6w6w -->
-**browser** · [`examples/quickstart/main_test.go:140-144`](../../examples/quickstart/main_test.go#L140-L144)
+**browser** · [`examples/quickstart/main_test.go:136-140`](../../examples/quickstart/main_test.go#L136-L140)
 
 ```go
 type browser struct {
@@ -133,7 +128,7 @@ type browser struct {
 <!-- /ds:block hash=600f1b -->
 
 <!-- ds:block id=newbrowser-6ygtmdm5 -->
-**newBrowser** · [`examples/quickstart/main_test.go:150-161`](../../examples/quickstart/main_test.go#L150-L161)
+**newBrowser** · [`examples/quickstart/main_test.go:146-157`](../../examples/quickstart/main_test.go#L146-L157)
 
 ```go
 func newBrowser(t *testing.T, h http.Handler) *browser {
@@ -154,7 +149,7 @@ func newBrowser(t *testing.T, h http.Handler) *browser {
 Request bodies that carry a password are plain maps, not the library's request types, because `password.Secret` (an `auth.Token`) encodes as `"[redacted]"` on purpose, so a logged struct never leaks a password; marshalling `password.SignUpRequest` would send the text `[redacted]` as the password. Request types that carry a link or poll token use `auth.WireToken`, which encodes as its value, so those can be posted as they are.
 
 <!-- ds:block id=fields-jh5rwvqb -->
-**fields** · [`examples/quickstart/main_test.go:168`](../../examples/quickstart/main_test.go#L168-L168)
+**fields** · [`examples/quickstart/main_test.go:164`](../../examples/quickstart/main_test.go#L164-L164)
 
 ```go
 type fields map[string]string
@@ -162,7 +157,7 @@ type fields map[string]string
 <!-- /ds:block hash=0f310c -->
 
 <!-- ds:block id=post-tzjd9day -->
-**post** · [`examples/quickstart/main_test.go:183-196`](../../examples/quickstart/main_test.go#L183-L196)
+**post** · [`examples/quickstart/main_test.go:179-192`](../../examples/quickstart/main_test.go#L179-L192)
 
 ```go
 func post[Out, In any](t *testing.T, b *browser, path string, in In, status int) Out {
@@ -189,7 +184,7 @@ Check: decode answers into the library's own result types (`password.SignInResul
 Codes, links and sessions expire. `auth.WithClock` replaces the library's clock, so a test moves time instead of sleeping. The app's `newAuth` takes the clock as a parameter and `main` passes `time.Now`. Two rules the clock type follows: it starts at the real time, because the HTTP client judges cookie expiries against the real clock and would drop every cookie from a clock in the past; and it rounds to microseconds, which is what Postgres and MySQL store, so a value read back equals the value written.
 
 <!-- ds:block id=clock-32ewvc3p -->
-**clock** · [`examples/plugin-delivery/main_test.go:226-229`](../../examples/plugin-delivery/main_test.go#L226-L229)
+**clock** · [`examples/plugin-delivery/main_test.go:222-225`](../../examples/plugin-delivery/main_test.go#L222-L225)
 
 ```go
 type clock struct {
@@ -200,7 +195,7 @@ type clock struct {
 <!-- /ds:block hash=bcdda4 -->
 
 <!-- ds:block id=newclock-edpvz5ty -->
-**newClock** · [`examples/plugin-delivery/main_test.go:236`](../../examples/plugin-delivery/main_test.go#L236-L236)
+**newClock** · [`examples/plugin-delivery/main_test.go:232`](../../examples/plugin-delivery/main_test.go#L232-L232)
 
 ```go
 func newClock() *clock { return &clock{t: time.Now().UTC().Truncate(time.Microsecond)} }
@@ -208,7 +203,7 @@ func newClock() *clock { return &clock{t: time.Now().UTC().Truncate(time.Microse
 <!-- /ds:block hash=4acc1b -->
 
 <!-- ds:block id=clock-advance-hu7nzsv3 -->
-**clock.Advance** · [`examples/plugin-delivery/main_test.go:248-252`](../../examples/plugin-delivery/main_test.go#L248-L252)
+**clock.Advance** · [`examples/plugin-delivery/main_test.go:244-248`](../../examples/plugin-delivery/main_test.go#L244-L248)
 
 ```go
 func (c *clock) Advance(d time.Duration) {
@@ -222,7 +217,7 @@ func (c *clock) Advance(d time.Duration) {
 The test that uses it:
 
 <!-- ds:block id=testchat-codeexpires-sjmqyfy9 -->
-**TestChat_CodeExpires** · [`examples/plugin-delivery/main_test.go:74-90`](../../examples/plugin-delivery/main_test.go#L74-L90)
+**TestChat_CodeExpires** · [`examples/plugin-delivery/main_test.go:75-91`](../../examples/plugin-delivery/main_test.go#L75-L91)
 
 ```go
 func TestChat_CodeExpires(t *testing.T) {
@@ -252,7 +247,7 @@ Check: assert the state after the refusal, not only the refusal; here, that the 
 Everything a plugin's `Validate` refuses, and everything `auth.New` refuses about a kind, a column or an operation, is a wiring error that must fail before the server listens. Test it with `errors.Is` against the exported sentinel:
 
 <!-- ds:block id=testchat-newrefusesapluginwithoutasender-6feusx2u -->
-**TestChat_NewRefusesAPluginWithoutASender** · [`examples/plugin-delivery/main_test.go:113-123`](../../examples/plugin-delivery/main_test.go#L113-L123)
+**TestChat_NewRefusesAPluginWithoutASender** · [`examples/plugin-delivery/main_test.go:114-124`](../../examples/plugin-delivery/main_test.go#L114-L124)
 
 ```go
 func TestChat_NewRefusesAPluginWithoutASender(t *testing.T) {
@@ -278,7 +273,7 @@ An operation that swallows a database error reports success for work that did no
 A `database/sql/driver` connector wraps the SQLite driver and counts calls; armed, the call numbered `at` fails:
 
 <!-- ds:block id=faults-mcqs6jyk -->
-**faults** · [`examples/plugin-delivery/faults_test.go:37-42`](../../examples/plugin-delivery/faults_test.go#L37-L42)
+**faults** · [`examples/plugin-delivery/faults_test.go:38-43`](../../examples/plugin-delivery/faults_test.go#L38-L43)
 
 ```go
 type faults struct {
@@ -291,7 +286,7 @@ type faults struct {
 <!-- /ds:block hash=c18904 -->
 
 <!-- ds:block id=faults-step-8m4cqp4s -->
-**faults.step** · [`examples/plugin-delivery/faults_test.go:59-71`](../../examples/plugin-delivery/faults_test.go#L59-L71)
+**faults.step** · [`examples/plugin-delivery/faults_test.go:60-72`](../../examples/plugin-delivery/faults_test.go#L60-L72)
 
 ```go
 func (f *faults) step() error {
@@ -313,7 +308,7 @@ func (f *faults) step() error {
 Every method of the connection steps the counter first. `ExecContext` is one of them; `QueryContext`, `PrepareContext`, `BeginTx` and the transaction's `Commit` do the same:
 
 <!-- ds:block id=faultconn-execcontext-8ffryhwv -->
-**faultConn.ExecContext** · [`examples/plugin-delivery/faults_test.go:111-116`](../../examples/plugin-delivery/faults_test.go#L111-L116)
+**faultConn.ExecContext** · [`examples/plugin-delivery/faults_test.go:112-117`](../../examples/plugin-delivery/faults_test.go#L112-L117)
 
 ```go
 func (c *faultConn) ExecContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
@@ -360,7 +355,7 @@ func sweepFaults(t *testing.T, setup func(t *testing.T, db *sql.DB) func(ctx con
 And a test hands it the operation, built on the faulting database through the app's own `newAuth`:
 
 <!-- ds:block id=testchat-addsurfaceseverydatabasefailure-nrsqf3wx -->
-**TestChat_AddSurfacesEveryDatabaseFailure** · [`examples/plugin-delivery/main_test.go:131-156`](../../examples/plugin-delivery/main_test.go#L131-L156)
+**TestChat_AddSurfacesEveryDatabaseFailure** · [`examples/plugin-delivery/main_test.go:132-157`](../../examples/plugin-delivery/main_test.go#L132-L157)
 
 ```go
 func TestChat_AddSurfacesEveryDatabaseFailure(t *testing.T) {
@@ -399,7 +394,7 @@ Check: the log line `swept N database calls` says how many calls the operation m
 If your plugin or app provides an `auth.SessionStore` ([extend sessions](08-extend-sessions.md)), one call checks it against every rule a store must keep: ordering, another user's id matching nothing, `Touch` only moving an expiry forward, concurrent refreshes, `Sweep`, expired sessions not found. `github.com/ubgo/auth/sessiontest` imports only the standard library and the core, so it is importable from any module.
 
 <!-- ds:block id=testcustomstore-sa7nqfq3 -->
-**TestCustomStore** · [`examples/session-strategies/main_test.go:173-177`](../../examples/session-strategies/main_test.go#L173-L177)
+**TestCustomStore** · [`examples/session-strategies/main_test.go:174-178`](../../examples/session-strategies/main_test.go#L174-L178)
 
 ```go
 func TestCustomStore(t *testing.T) {
@@ -437,7 +432,7 @@ A store for the OAuth provider (`oauthprovider.Store`, see [a custom store](../p
 
 A plugin added to this repository is covered by three safety nets in `integration/`, with no test written for it, as soon as it is wired into them. All run under `task check` on SQLite, and the wire contract and the pool guard also run on Postgres and MySQL under `task test:engines`.
 
-- **The pool guard**: every pool the integration harness opens goes through an [`auth.PoolGuard`](ds:block?id=core-poolguard-7mw4kc2r), so any test fails when the plugin (or a hook it calls) takes a second pool connection while the library's transaction for the same request holds one: a statement through `a.DB()`, or an `*sql.DB` of its own, inside a `Mutation` or an `a.Tx`. That deadlocks a real pool under load ([Transactions › Step 6](../concepts/transactions.md#step-6--hooks-run-inside-the-transaction)); go through `a.Conn(ctx)`, `a.One`, `a.Each` or `a.Exec`, and write what must survive a rollback in `a.AfterTx`. Outside this repository, `authtest.New` runs the same check on the SQLite it opens for a plugin's own tests, by default (`authtest.WithoutPoolGuard()` turns it off for one test).
+- **The pool guard**: every pool the integration harness opens goes through an [`auth.PoolGuard`](ds:block?id=core-poolguard-7mw4kc2r), so any test fails when the plugin (or a hook it calls) takes a second pool connection while the library's transaction for the same request holds one: a statement through `a.DB()`, or an `*sql.DB` of its own, inside a `Mutation` or an `a.Tx`. That deadlocks a real pool under load ([Transactions › Step 6](../concepts/transactions.md#step-6--hooks-run-inside-the-transaction)); go through `a.Conn(ctx)`, `a.One`, `a.Each` or `a.Exec`, and write what must survive a rollback in `a.AfterTx`. Outside this repository, `authtest.New` runs the same check on the SQLite it opens for a plugin's own tests, by default (`authtest.WithoutPoolGuard()` turns it off for one test), and `authtest.OpenGuardedDB` / `authtest.GuardDB` guard a pool the test opens itself; every example's test in this repository gets its pool from one of the three (`TestExamples_TestPoolsAreGuarded`).
 
 - **The wire contract** (`TestWireContract`, `integration/wirecontract_test.go`) wires every built-in plugin, reads `a.Operations()`, builds each operation's input from its Go type (the zero value with ids from earlier answers, then a plausible value per field kind) and sends it through `authhttp.Handler`: a JSON body for a POST, a query string with every number and bool for a GET. It fails when a request a typed client may send is refused before its input is decoded (`400 auth.bad_request` with no decoded input), when an operation in the list is not routed, when any answer is a 500, and when any JSON answer carries `"[redacted]"` (an `auth.Token` in a response; use `auth.WireToken`). Scripted flows in `wirecontract_flows_test.go` drive the operations that need a mailed token, a code or a pending session, and the test logs which operations no call drove to success. A new plugin joins by being added to the `plugins` list there; a new operation of an existing plugin is probed with no edit.
 - **The config edge test** (`TestConfigEdge`, `integration/configedge_test.go`) finds every exported option constructor in the source (a function returning a func type named `…Option`), calls it with the edge values of each parameter (nil, 0, -1, `""`, an empty slice, no variadic argument, a config struct with one field set), applies it to a minimal valid instance and requires that `auth.New` either refuses with an error naming the option or serves a sign-up, a sign-in and a session read without a panic and without a session that dies within a minute. A new option fails the test until its line is in `configedge_registry_test.go`; the failure prints the line. A new option type needs a builder in `edgeBuilders`.

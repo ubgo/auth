@@ -2,10 +2,11 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"net/url"
 	"path/filepath"
 	"testing"
+
+	"github.com/ubgo/auth/authtest"
 )
 
 // TestOneLedger_EverythingOnTheApplicationsLedger runs the release job twice
@@ -14,11 +15,7 @@ import (
 // ledger, and no second ledger was created beside it.
 func TestOneLedger_EverythingOnTheApplicationsLedger(t *testing.T) {
 	ctx := context.Background()
-	db, err := sql.Open("sqlite", "file:"+(&url.URL{Path: filepath.Join(t.TempDir(), dbFile)}).EscapedPath()+"?"+sqlitePragma)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", "file:"+(&url.URL{Path: filepath.Join(t.TempDir(), dbFile)}).EscapedPath()+"?"+sqlitePragma)
 	a, err := newAuth(db)
 	if err != nil {
 		t.Fatal(err)

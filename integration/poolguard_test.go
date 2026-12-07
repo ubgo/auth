@@ -315,7 +315,8 @@ func (e *endTB) end() []string {
 // given. WithoutPoolGuard turns the guard off for a test that takes the
 // second connection on purpose; Env.PoolGuard.Reset lets a test that
 // asserts the violation end clean; a WithDB pool is the test's own and is
-// left as the test opened it.
+// left as the test opened it, and authtest.OpenGuardedDB and GuardDB give a
+// pool the test opens itself the same guard and the same failure at its end.
 func TestAuthtest_GuardsItsPoolByDefault(t *testing.T) {
 	newEnv := func(tb testing.TB, p *guardPlugin, opts ...authtest.Option) *authtest.Env {
 		return authtest.New(tb, append(opts, authtest.WithPlugins(func(e *authtest.Env) []auth.Plugin {
@@ -370,6 +371,38 @@ func TestAuthtest_GuardsItsPoolByDefault(t *testing.T) {
 		}
 		if errs := tb.end(); len(errs) != 0 {
 			t.Fatalf("unguarded, the harness reported %q", errs)
+		}
+	})
+
+	t.Run("OpenGuardedDB and GuardDB guard a pool the test opens", func(t *testing.T) {
+		for name, open := range map[string]func(tb testing.TB) *sql.DB{
+			"OpenGuardedDB": func(tb testing.TB) *sql.DB {
+				return authtest.OpenGuardedDB(tb, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), "own.db"), sqlitePragmas))
+			},
+			"GuardDB": func(tb testing.TB) *sql.DB {
+				probe, err := sql.Open("sqlite", "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer probe.Close()
+				return authtest.GuardDB(tb, authtest.DSNConnector(probe.Driver(), sqliteDSN(filepath.Join(t.TempDir(), "own.db"), sqlitePragmas)))
+			},
+		} {
+			tb := &endTB{TB: t}
+			p := newGuardPlugin()
+			e := newEnv(tb, p, authtest.WithDB(open(tb), sqlb.SQLiteDialect{}))
+			if err := readOwnPool(e, p); !errors.Is(err, auth.ErrSecondPoolConn) {
+				t.Fatalf("%s: hook on the app's own pool: %v, want auth.ErrSecondPoolConn", name, err)
+			}
+			if errs := tb.end(); len(errs) != 1 || !strings.Contains(errs[0], auth.ErrSecondPoolConn.Error()) {
+				t.Fatalf("%s: at the end the helper reported %q, want one violation", name, errs)
+			}
+		}
+		if msg := fails(t, func(tb testing.TB) { authtest.OpenGuardedDB(tb, "no-such-driver", "x") }); !strings.Contains(msg, "import the driver") {
+			t.Fatalf("OpenGuardedDB on an unknown driver: %q", msg)
+		}
+		if msg := fails(t, func(tb testing.TB) { authtest.GuardDB(tb, nil) }); !strings.Contains(msg, "connector is nil") {
+			t.Fatalf("GuardDB(nil): %q", msg)
 		}
 	})
 
