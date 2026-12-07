@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-06T11:46:20.901Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "login-csrf-origin",
+      "commit": "3ede16026d3a618d197d9d394ab473eae498465d",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "Default since phase 2c (C1). checkSignInOrigin runs after the operation inside its transaction and refuses with auth.origin_not_trusted when the call carried no credential, asked for cookie delivery, issued a session, and its Origin (OpaqueOrigin \"null\" included) is not trusted. Why this shape and not the alternatives: (1) refusing every cookie-less mutation from an untrusted Origin would break bearer-mode front ends on unlisted origins and the oauthprovider token endpoint that browser public clients call cross-origin (CORS *), while only the session cookie is the login-CSRF harm; (2) requiring Content-Type application/json in authhttp would break curl -d (form type) and plain fetch with a string body (text/plain) and 588 doc examples, and covers only one transport, while the core check covers every transport; WithFetchMetadata stays the opt-in for refusing all cross-site mutations before work. authhttp now passes Origin: null on as auth.OpaqueOrigin, because reducing it to empty let a no-referrer page look like a native client. WithOriginChecked(ctx) lets an app's own form handler vouch for an origin it checked; only Op.Call honours it, Op.Invoke clears it, so a middleware cannot open the library routes. Secure default wins over the usual today's-value rule (owner, 2026-12-06), so CHANGELOG marks it [breaking] [security]; opt-back: list the origin in WithTrustedOrigins, or WithoutCSRFCheck.",
+  "created_at": "2026-12-06T11:46:20.901000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a24b2d29f6718a9e6e36dd0811f056",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "Login CSRF: the pipeline refuses a cookie-less mutation that would set a session cookie from an untrusted Origin",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-06T11:46:20.901000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

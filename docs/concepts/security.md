@@ -12,11 +12,15 @@ This page lists what the library defends against and how, so you know what you g
 A browser attaches the session cookie to a cross-site `POST` on its own. The library refuses every mutation that carries a session cookie unless the request's `Origin` (or `Referer`, when `Origin` is missing) is the base URL or a trusted origin, and it refuses a missing `Origin` too: a browser that sends a cookie on a cross-site `POST` sends an `Origin`, so a missing one is not an innocent case worth accommodating. The check runs before any lookup, so a cross-site request learns nothing, not even whether its session is valid. Bearer tokens are not affected: a browser never attaches those on its own.
 
 <!-- ds:block id=core-trustsorigin-pvpqhgyd -->
-**Auth.TrustsOrigin** · [`pipeline.go:420-433`](../../pipeline.go#L420-L433)
+**Auth.TrustsOrigin** · [`pipeline.go:427-444`](../../pipeline.go#L427-L444)
 
 ```go
 func (a *Auth) TrustsOrigin(origin string) bool {
-	if origin == "" {
+	// OpaqueOrigin names no site: any page can make its own request send
+	// it (a sandboxed frame, Referrer-Policy no-referrer), so not even a
+	// lenient WithTrustedOriginFunc may trust it. An app that checked such
+	// a request itself says so with WithOriginChecked.
+	if origin == "" || origin == OpaqueOrigin {
 		return false
 	}
 	if _, ok := a.trustedOrigins[origin]; ok {
@@ -30,16 +34,44 @@ func (a *Auth) TrustsOrigin(origin string) bool {
 	return a.originFunc != nil && a.originFunc(origin)
 }
 ```
-<!-- /ds:block hash=7419f6 -->
+<!-- /ds:block hash=f4133b -->
 
-The origin check looks only at calls that carry a session cookie, because those are the ones a browser could be made to send on a victim's behalf. A sign-in has no cookie yet, so a form on another site could sign the victim into an account the attacker controls (login CSRF); the password plugin and `authui` check the origin of their own sign-in forms, and `auth.WithFetchMetadata()` closes the rest (next section).
+The cookie check looks only at calls that carry a session cookie, because those are the ones a browser could be made to send on a victim's behalf. A sign-in has no cookie yet, so a form on another site could sign the victim into an account the attacker controls (login CSRF): a `text/plain` form can even carry a JSON body, its field name and value joining into `{"identifier":…,"password":…}`. The pipeline's sign-in check closes that by default, on every transport and for every plugin: a mutation that arrives with no session cookie and would hand the browser a session cookie is refused with `auth.origin_not_trusted` when its `Origin` names a site that is not trusted, and the session it created is rolled back. The opaque `Origin: null` a page can make its own POST send (under `Referrer-Policy: no-referrer`, from a sandboxed frame) counts as untrusted, not as missing, and no `WithTrustedOriginFunc` can trust it.
+
+<!-- ds:block id=core-opaqueorigin-3wq8nz5k -->
+**OpaqueOrigin** · [`logincsrf.go:14`](../../logincsrf.go#L14-L14)
+
+```go
+"null"
+```
+<!-- /ds:block hash=f072cb -->
+
+What the sign-in check leaves alone, and why: a request with no `Origin` at all (a native app, curl, a server: no browser sent it on a victim's behalf), a sign-in that asks for its token in the response (`Auth-Token-Mode: bearer`, a custom header a hostile page cannot send without a CORS preflight), a cross-site form operation (`OpInfo.CrossSiteForm`, cross-site by design), and queries (a link or a provider's redirect is a navigation, which carries no `Origin`). An app whose front end signs in with cookies from another origin lists that origin in `auth.WithTrustedOrigins`, as its later cookie calls already require; `auth.WithoutCSRFCheck()` turns this check off with the cookie check. `auth.WithFetchMetadata()` (next section) adds the cross-site calls that sign nobody in, refused before any work.
+
+Check: `TestLoginCSRF_TextPlainSignInFromAnotherSite` (integration) posts the text/plain form body to `/auth/password/sign-in` from `https://evil.example` and from `null`: 403 and no `Set-Cookie`; the app's own origin and no `Origin` sign in. `TestSignInOrigin_RefusesLoginCSRF` covers bearer delivery and a mutation that signs nobody in.
+
+#### A call the app already origin-checked: WithOriginChecked
+
+An app's own server-rendered form handler that checked the form came from its own page, then calls a library operation in Go with the request's context, marks that context with `auth.WithOriginChecked(ctx)`. The operation's origin checks (the cookie check and the sign-in check) then trust the app's verdict instead of judging the browser's `Origin` again, which would refuse, for example, the `null` a page under `Referrer-Policy: no-referrer` sends although the app's own check (`Sec-Fetch-Site: same-origin`) passed. Only the Go call (`Op.Call`) honours the mark: a transport runs operations through `Op.Invoke`, which ignores it, so a middleware that set the mark on every request would not open the library's routes. Never set it in a GraphQL resolver or any handler that has not checked the origin itself.
+
+<!-- ds:block id=core-withoriginchecked-7hd2kq9v -->
+**WithOriginChecked** · [`logincsrf.go:37-39`](../../logincsrf.go#L37-L39)
+
+```go
+func WithOriginChecked(ctx context.Context) context.Context {
+	return context.WithValue(ctx, originCheckedKey{}, true)
+}
+```
+<!-- /ds:block hash=f65b71 -->
+
+Check: `TestWithOriginChecked_OnlyTheGoCall`: an unmarked Go call with `Origin: null` is refused, a marked one runs, and the same marked context through `Invoke` is still refused.
 
 ### Refuse cross-site sign-ins: WithFetchMetadata
 
-Use this for any app whose users sign in from a browser, to stop login CSRF on every route at once, including the sign-in routes of plugins that have no form check of their own. With `auth.WithFetchMetadata()`, a mutation whose request says `Sec-Fetch-Site: cross-site` and whose `Origin` is not trusted is refused the same way, cookie or not. Browsers send that header on every request and no script can change it; a client that sends none (a native app, curl, an old browser) is unaffected, which is why it is opt-in rather than a default an app would not know it relies on. A trusted origin passes either check, so an admin app on another site keeps working.
+Use this for any app whose users sign in from a browser, to refuse every cross-site mutation from an untrusted origin before it does any work, not only the ones that would sign the browser in: a sign-up or a code request a hostile page fires from a visitor's browser, too. With `auth.WithFetchMetadata()`, a mutation whose request says `Sec-Fetch-Site: cross-site` and whose `Origin` is not trusted is refused the same way, cookie or not. Browsers send that header on every request and no script can change it; a client that sends none (a native app, curl, an old browser) is unaffected, which is why it is opt-in rather than a default an app would not know it relies on. A trusted origin passes either check, so an admin app on another site keeps working.
 
 <!-- ds:block id=opt-withfetchmetadata-5rn7kq8z -->
-**WithFetchMetadata** · [`call.go:71`](../../call.go#L71-L71)
+**WithFetchMetadata** · [`call.go:75`](../../call.go#L75-L75)
 
 ```go
 func WithFetchMetadata() Option { return func(s *settings) { s.fetchMetadata = true } }
@@ -76,7 +108,7 @@ HTTP/1.1 403 Forbidden
 {"error":{"code":"auth.origin_not_trusted","message":"This request came from a site that is not trusted."}}
 ```
 
-Check: `TestFetchMetadata` in `examples/core-options`: 403 and no cookie for `cross-site`, 200 for `same-origin` and for no header, and the same cross-site sign-in succeeding on an `Auth` built without the option.
+Check: `TestFetchMetadata` in `examples/core-options`: 403 and no cookie for `cross-site`, 200 for `same-origin` and for no header and no `Origin`; a cross-site reset request refused with the option and answered without it, while the cross-site sign-in is refused either way (the default sign-in check).
 
 ### Return URLs and the trusted set
 
@@ -87,7 +119,7 @@ Where a flow may send the browser afterwards is a separate question from who may
 The trusted set is the base URL's origin, `auth.WithTrustedOrigins` (exact origins, or a wildcard pattern such as `https://*.example.com` for every subdomain of a domain you own), what an `OriginTruster` plugin adds, and, asked last and only for an origin none of those accepted, the function given to `auth.WithTrustedOriginFunc`, for a set that changes while the process runs. A pattern is strict about where its wildcards sit: `*` and `?` only in labels left of a fixed domain of two labels or more, so `https://*`, `https://*.com` and `https://api.*` are refused at start. A first label that is `*` alone spans any depth of subdomains; inside a label (`https://preview-*.example.com`) `*` and `?` never cross a dot.
 
 <!-- ds:block id=opt-withtrustedoriginfunc-7j7xq3hq -->
-**WithTrustedOriginFunc** · [`origins.go:55-62`](../../origins.go#L55-L62)
+**WithTrustedOriginFunc** · [`origins.go:56-63`](../../origins.go#L56-L63)
 
 ```go
 func WithTrustedOriginFunc(fn OriginFunc) Option {
@@ -101,7 +133,7 @@ func WithTrustedOriginFunc(fn OriginFunc) Option {
 ```
 <!-- /ds:block hash=f23f42 -->
 
-A sign-in or sign-up carries no session cookie, so the cookie check does not cover it; the library's own sign-in operations and `authui`'s forms check the origin themselves, which is the only defence against login CSRF (getting a victim signed in to the attacker's account). An app route of its own that signs users in does the same:
+A sign-in or sign-up carries no session cookie, so the cookie check does not cover it; the pipeline's sign-in check (above) refuses one from an untrusted origin once it would set a session cookie, and `authui`'s forms refuse every POST from an untrusted origin before doing anything. An app route of its own that signs users in outside the pipeline checks the origin itself, first:
 
 <!-- ds:block id=saas-signuphandler-88qakgg4 -->
 **signupHandler** · [`examples/saas-workspace/main.go:222-244`](../../examples/saas-workspace/main.go#L222-L244)
@@ -141,7 +173,7 @@ The library has four switches that turn a check off, each an opt-in, off by defa
 
 | Switch | What it turns off | What it opens |
 | --- | --- | --- |
-| [`auth.WithoutCSRFCheck()`](ds:block?id=opt-withoutcsrfcheck-6tw2mz9k) | The origin check on cookie-authenticated mutations, and `WithFetchMetadata`'s cross-site refusal | Cross-site request forgery: another site posts to the auth routes with the user's cookie (sign-out, revoking sessions, unlinking a provider, creating an API key) |
+| [`auth.WithoutCSRFCheck()`](ds:block?id=opt-withoutcsrfcheck-6tw2mz9k) | The origin check on cookie-authenticated mutations, the sign-in check on cookie-less ones, and `WithFetchMetadata`'s cross-site refusal | Cross-site request forgery: another site posts to the auth routes with the user's cookie (sign-out, revoking sessions, unlinking a provider, creating an API key), or signs the user in to an account of its choosing (login CSRF) |
 | [`auth.WithoutOriginCheck()`](ds:block?id=opt-withoutorigincheck-2nf7xq4d) | Return-URL validation: `TrustsReturnURL` accepts any non-empty target with no control character, whitespace, backslash or slash look-alike | An open redirect, and token-bearing links to any host: a reset `redirectTo` or magic-link callback on the attacker's site receives the victim's live token, which is account takeover on one click |
 | [`authhttp.AllowEncodedSlash()`](ds:block?id=authhttp-allowencodedslash-9qv4mk7d) | The 404 `Handler` and `OperationHandler` answer to a path holding `%2F` or `%5C` | A walk around the app's own path rules: `/auth/admin%2Fusers` is not under a `ServeMux` or proxy rule for `/auth/admin/`, but the library routes it as `/auth/admin/users` |
 | [`oauth.SkipStateCookieCheck()`](ds:block?id=oauth-skipstatecookiecheck-3wn8kq5d) | The match between the callback's state and the flow cookie (the state is still single use and checked against its stored row) | Login CSRF: the attacker starts a flow, signs in at the provider as themself and sends the victim the callback URL; the victim is signed in to the attacker's account |
@@ -153,7 +185,7 @@ None has a production use that a safer switch does not cover: `WithTrustedOrigin
 `__Host-auth_session`, `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`. `__Host-` makes the browser refuse the cookie from any other host, port or scheme and forbids a `Domain`; `HttpOnly` keeps it from scripts; `Secure` keeps it off plain HTTP; `Lax` keeps it off cross-site `POST`s while letting a link to your site work. The value is a random token, never anything a client could decode; the database holds its hash, so a backup contains no live session.
 
 <!-- ds:block id=authhttp-cookie-hnq6pz4u -->
-**config.cookie** · [`authhttp/authhttp.go:1520-1547`](../../authhttp/authhttp.go#L1520-L1547)
+**config.cookie** · [`authhttp/authhttp.go:1528-1555`](../../authhttp/authhttp.go#L1528-L1555)
 
 ```go
 func (cfg config) cookie(name, value string, expiresAt time.Time) *http.Cookie {

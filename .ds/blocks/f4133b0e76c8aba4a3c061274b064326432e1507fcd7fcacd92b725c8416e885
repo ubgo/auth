@@ -1,0 +1,18 @@
+func (a *Auth) TrustsOrigin(origin string) bool {
+	// OpaqueOrigin names no site: any page can make its own request send
+	// it (a sandboxed frame, Referrer-Policy no-referrer), so not even a
+	// lenient WithTrustedOriginFunc may trust it. An app that checked such
+	// a request itself says so with WithOriginChecked.
+	if origin == "" || origin == OpaqueOrigin {
+		return false
+	}
+	if _, ok := a.trustedOrigins[origin]; ok {
+		return true
+	}
+	for _, p := range a.originPatterns {
+		if p.matches(origin) {
+			return true
+		}
+	}
+	return a.originFunc != nil && a.originFunc(origin)
+}

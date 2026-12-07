@@ -607,6 +607,15 @@ func (ee *edgeEnv) newAuth(plugins []auth.Plugin, opts []auth.Option) (*auth.Aut
 	return a, nil
 }
 
+// edgeAnon is a signed-out browser request on the edge app's own page: its
+// base URL is not testBaseURL, and a sign-in from another origin is refused.
+func edgeAnon(a *auth.Auth) context.Context {
+	return a.WithRequest(context.Background(), auth.Request{
+		Transport: auth.TransportHTTP,
+		Client:    auth.Client{IP: "203.0.113.7", UserAgent: "test", Origin: edgeBaseURL},
+	})
+}
+
 // basicFlow signs a user up, verifies the address if asked, signs in and
 // reads the session back; "" when every step worked and the session lives
 // past edgeMinLifetime.
@@ -616,7 +625,7 @@ func (ee *edgeEnv) basicFlow(a *auth.Auth) string {
 		return "no password plugin wired"
 	}
 	addr := fmt.Sprintf("edge%d@example.test", edgeDBCount.Add(1))
-	up, err := pw.SignUp(anon(a), password.SignUpRequest{Identifier: addr, Password: edgePassword, Name: "Edge"})
+	up, err := pw.SignUp(edgeAnon(a), password.SignUpRequest{Identifier: addr, Password: edgePassword, Name: "Edge"})
 	if err != nil {
 		return "sign-up failed: " + err.Error()
 	}
@@ -630,11 +639,11 @@ func (ee *edgeEnv) basicFlow(a *auth.Auth) string {
 		if m == nil || !ok {
 			return "sign-up asked for verification and mailed no link"
 		}
-		if _, err := em.Verify(anon(a), auth.Token(m[1])); err != nil {
+		if _, err := em.Verify(edgeAnon(a), auth.Token(m[1])); err != nil {
 			return "verify failed: " + err.Error()
 		}
 	}
-	in, err := pw.SignIn(anon(a), password.SignInRequest{Identifier: addr, Password: edgePassword})
+	in, err := pw.SignIn(edgeAnon(a), password.SignInRequest{Identifier: addr, Password: edgePassword})
 	if err != nil {
 		return "sign-in failed: " + err.Error()
 	}

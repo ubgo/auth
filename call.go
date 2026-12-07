@@ -37,7 +37,9 @@ type Client struct {
 	IP        string
 	UserAgent string
 	// Origin is the scheme and host the request claims to come from, taken
-	// from the Origin header or, when it is missing, from the Referer.
+	// from the Origin header or, when it is missing, from the Referer. A
+	// browser that withholds the page's origin sends OpaqueOrigin, which a
+	// transport passes on as is: it is never trusted.
 	Origin string
 	// Locale is the language the client prefers, as a BCP 47 tag such as
 	// "de-CH", or "". Messages sent during the request carry it.
@@ -58,14 +60,16 @@ const FetchSiteCrossSite = "cross-site"
 
 // WithFetchMetadata refuses a mutation whose request says Sec-Fetch-Site:
 // cross-site and whose Origin is not trusted, whether or not it carries a
-// cookie. The origin check alone protects cookie-authenticated calls; a
-// sign-in has no cookie yet, so a form on another site could sign the victim
-// into the attacker's account (login CSRF) and the origin check would not
-// look. Browsers send the header on every request and no script can change
-// it, so the check costs nothing and cannot be forged from a page. It is
-// opt-in because a client that sends no header (an old browser, a native
-// app, curl) is unaffected either way, and an app deciding to rely on it
-// should know it did.
+// cookie, before the operation runs. Without it the cookie check protects
+// cookie-authenticated calls, and the sign-in check refuses a cookie-less
+// mutation from an untrusted Origin only once it would sign the browser in
+// (login CSRF); this one also refuses the cross-site calls that sign nobody
+// in, such as a sign-up or a code request a hostile page fires from a
+// visitor's browser, and does so before any work. Browsers send the header
+// on every request and no script can change it, so the check costs nothing
+// and cannot be forged from a page. It is opt-in because a client that sends
+// no header (an old browser, a native app, curl) is unaffected either way,
+// and an app deciding to rely on it should know it did.
 //
 //ds:def id=opt-withfetchmetadata-5rn7kq8z owner=@khanakia stability=stable
 func WithFetchMetadata() Option { return func(s *settings) { s.fetchMetadata = true } }

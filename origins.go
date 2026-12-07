@@ -49,7 +49,8 @@ type OriginFunc func(origin string) bool
 //
 // The function must be fast and must not fail open: an error of its own
 // becomes "false", because the check runs on every cookie-authenticated
-// mutation and a slow or lenient answer there is the CSRF hole.
+// mutation and a slow or lenient answer there is the CSRF hole. It is never
+// asked about OpaqueOrigin ("null"), which no function may trust.
 //
 //ds:def id=opt-withtrustedoriginfunc-7j7xq3hq owner=@khanakia stability=stable
 func WithTrustedOriginFunc(fn OriginFunc) Option {

@@ -1134,8 +1134,16 @@ func LocaleOf(header string) string {
 	return tag
 }
 
+// originOf is the request's Origin, or the Referer's origin when there is no
+// Origin header. An opaque "null" Origin is passed on as auth.OpaqueOrigin, not
+// reduced to "": a page can make a cross-site POST send it, and the core's
+// sign-in check must see an origin it does not trust there, not the missing
+// one a native client leaves.
 func originOf(r *http.Request) string {
 	if o := r.Header.Get(headerOrigin); o != "" {
+		if strings.TrimSpace(o) == auth.OpaqueOrigin {
+			return auth.OpaqueOrigin
+		}
 		return auth.OriginOf(o)
 	}
 	return auth.OriginOf(r.Header.Get(headerReferer))

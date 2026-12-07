@@ -59,7 +59,7 @@ func newPowSweep(t *testing.T) (*powSweep, *authtest.Faults) {
 // signInWith is ada's password sign-in from a browser carrying proof.
 func (s *powSweep) signInWith(ctx context.Context, proof string) error {
 	req := auth.Request{
-		Transport: auth.TransportHTTP, Client: auth.Client{IP: "203.0.113.7", UserAgent: "test", Origin: testBaseURL},
+		Transport: auth.TransportHTTP, Client: auth.Client{IP: "203.0.113.7", UserAgent: "test", Origin: s.BaseURL},
 		Header: func(name string) string {
 			if name == pow.ProofHeader {
 				return proof

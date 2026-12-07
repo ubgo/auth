@@ -49,7 +49,7 @@ func ErrorOf(err error) ErrorInfo {
 <!-- /ds:block hash=719f55 -->
 
 <!-- ds:block id=authhttp-writeerror-bdjg7zqy -->
-**WriteError** · [`authhttp/authhttp.go:1645-1649`](../../authhttp/authhttp.go#L1645-L1649)
+**WriteError** · [`authhttp/authhttp.go:1653-1657`](../../authhttp/authhttp.go#L1653-L1657)
 
 ```go
 func WriteError(w http.ResponseWriter, err error) {

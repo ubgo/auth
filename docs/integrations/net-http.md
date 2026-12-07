@@ -89,7 +89,7 @@ HTTP/1.1 404 Not Found
 `Middleware` attaches the request to the core and resolves the session once, lazily and at most once per request, for your own handlers and for a GraphQL handler. A lookup that fails for a reason other than "signed out" (a database that is down) answers 500 rather than running the handler as if nobody were signed in; a coded refusal from a token plugin (a disabled, expired or rate-limited API key) answers its own code and status instead. Effects recorded by operations called inside the handler, such as the cookie of a sign-in you ran from your own form, become headers before the handler's first byte.
 
 <!-- ds:block id=authhttp-middleware-j6kn46zp lines=1-12 -->
-**Middleware** · [`authhttp/authhttp.go:1772-1783`](../../authhttp/authhttp.go#L1772-L1783)
+**Middleware** · [`authhttp/authhttp.go:1780-1791`](../../authhttp/authhttp.go#L1780-L1791)
 
 ```go
 func Middleware(a *auth.Auth, opts ...Option) func(http.Handler) http.Handler {
@@ -143,7 +143,7 @@ curl -s -b cookies.txt localhost:8081/me
 `RequireUser` is opt-in per route, which fits an API with a few protected routes. An app where almost every page needs a user turns it around with `RequireUserExcept`: every path needs a signed-in user except the ones listed, so a page added next month is protected until someone opens it by name. An entry ending in `/` opens a subtree (`"/auth/"` for the library's own routes), any other entry exactly that path.
 
 <!-- ds:block id=authhttp-requireuserexcept-7fjw2qsd -->
-**RequireUserExcept** · [`authhttp/authhttp.go:1940-1949`](../../authhttp/authhttp.go#L1940-L1949)
+**RequireUserExcept** · [`authhttp/authhttp.go:1948-1957`](../../authhttp/authhttp.go#L1948-L1957)
 
 ```go
 func RequireUserExcept(next http.Handler, allow ...string) http.Handler {
@@ -162,7 +162,7 @@ func RequireUserExcept(next http.Handler, allow ...string) http.Handler {
 For a redirect to the sign-in page before a page renders, where a database call per request is not wanted, `HasCredential(r)` reports whether the request carries a session cookie or a bearer token at all. Presence is not validity: a forged or expired cookie passes, so the check only decides where to send the visitor, never what they may do.
 
 <!-- ds:block id=authhttp-hascredential-m8rt4kzb -->
-**HasCredential** · [`authhttp/authhttp.go:1294-1296`](../../authhttp/authhttp.go#L1294-L1296)
+**HasCredential** · [`authhttp/authhttp.go:1302-1304`](../../authhttp/authhttp.go#L1302-L1304)
 
 ```go
 func HasCredential(r *http.Request, opts ...Option) bool {
@@ -178,7 +178,7 @@ Check: `TestHTTP_HealthAndDenyByDefault` (integration) serves `/login` to a visi
 `RequireScope(scope)` is for routes that programs call with an API key (the [apikey plugin](../plugins/apikey.md)). It answers 401 `auth.signed_out` when there is no principal at all (no credential, or a key that is revoked, expired or unknown), so a script knows to get a new key, and 403 `auth.missing_scope` when a principal lacks the scope, a browser session included, because a scope-guarded route is a route for keys. No `RequireUser` is needed in front of it.
 
 <!-- ds:block id=requirescope-4aee4fww -->
-**RequireScope** · [`authhttp/authhttp.go:2016-2026`](../../authhttp/authhttp.go#L2016-L2026)
+**RequireScope** · [`authhttp/authhttp.go:2024-2034`](../../authhttp/authhttp.go#L2024-L2034)
 
 ```go
 func RequireScope(scope string) func(http.Handler) http.Handler {
