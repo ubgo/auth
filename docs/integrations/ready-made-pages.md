@@ -191,7 +191,7 @@ HTTP/1.1 403 Forbidden
 <p class="error" role="alert">This form was sent from another site. Open the page again and retry.</p>
 ```
 
-The pages send `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'; form-action 'self'`, so they cannot be framed or post elsewhere, and `Referrer-Policy: same-origin`, which keeps a token in a page's URL from leaking to another site while a form posted to this site still carries its `Origin`. A rate-limited form answers 429 with `Retry-After`. A failed session lookup is a 500, never a silent sign-out.
+The pages send `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'; form-action 'self'`, so they cannot be framed or post elsewhere, `Referrer-Policy: same-origin`, which keeps a token in a page's URL from leaking to another site while a form posted to this site still carries its `Origin`, `X-Frame-Options: DENY`, and `Cache-Control: no-store`, so the settings page's session list and the reset page's token are never kept in a shared cache or shown again from the back/forward cache. A rate-limited form answers 429 with `Retry-After`. A failed session lookup is a 500, never a silent sign-out.
 
 ## Step 6 — Make the pages yours
 

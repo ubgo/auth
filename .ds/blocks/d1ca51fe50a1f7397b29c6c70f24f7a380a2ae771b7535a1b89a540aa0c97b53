@@ -1,0 +1,16 @@
+func Reference(opts ReferenceOptions) Option {
+	if opts.Theme != "" && !slices.Contains(ReferenceThemeValues, opts.Theme) {
+		panic("authhttp: Reference: " + strconv.Quote(string(opts.Theme)) + " is not a ReferenceTheme")
+	}
+	if opts.ScriptIntegrity != "" {
+		if opts.ScriptURL == "" {
+			panic("authhttp: Reference: ScriptIntegrity needs ScriptURL; the default script carries DefaultReferenceScriptIntegrity")
+		}
+		for _, v := range strings.Fields(opts.ScriptIntegrity) {
+			if !slices.ContainsFunc(sriAlgorithms, func(alg string) bool { return strings.HasPrefix(v, alg) && len(v) > len(alg) }) {
+				panic("authhttp: Reference: ScriptIntegrity " + strconv.Quote(v) + " is not a sha256-, sha384- or sha512- value")
+			}
+		}
+	}
+	return func(c *config) { c.reference = &opts }
+}

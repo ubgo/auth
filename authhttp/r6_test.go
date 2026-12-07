@@ -33,10 +33,10 @@ func r6Auth(t *testing.T, opts ...auth.Option) *auth.Auth {
 func german(r *http.Request) { r.Header.Set("Accept-Language", "de-DE,de;q=0.9") }
 
 // The page shows a declared code with its message in the request's language,
-// escapes the provider's description, and never echoes a value that is not
-// shaped like a code.
+// escapes and caps the link's description when ShowDescription shows it,
+// and never echoes a value that is not shaped like a code.
 func TestErrorPage_RendersTheCode(t *testing.T) {
-	h := authhttp.Handler(r6Auth(t, auth.WithMessages(r6Messages)), authhttp.Prefix("/auth"), authhttp.ErrorPage(authhttp.ErrorPageOptions{}))
+	h := authhttp.Handler(r6Auth(t, auth.WithMessages(r6Messages)), authhttp.Prefix("/auth"), authhttp.ErrorPage(authhttp.ErrorPageOptions{ShowDescription: true}))
 	rec := do(h, http.MethodGet, "/auth/error?error=auth.signed_out&error_description=%3Cscript%3Ealert(1)%3C/script%3E", "", german)
 	body := rec.Body.String()
 	if rec.Code != http.StatusOK || !strings.Contains(body, "Abgemeldet.") || !strings.Contains(body, "auth.signed_out") {
@@ -65,13 +65,14 @@ func TestErrorPage_RendersTheCode(t *testing.T) {
 }
 
 // Without the option there is no route; with Redirect the request goes on to
-// the app's page with the parameters; a custom template and a nonce are used.
+// the app's page with the parameters (the description only with
+// ShowDescription); a custom template and a nonce are used.
 func TestErrorPage_Options(t *testing.T) {
 	a := r6Auth(t)
 	if rec := do(authhttp.Handler(a, authhttp.Prefix("/auth")), http.MethodGet, "/auth/error?error=x", ""); rec.Code != http.StatusNotFound {
 		t.Fatalf("route without ErrorPage: %d", rec.Code)
 	}
-	h := authhttp.Handler(a, authhttp.Prefix("/auth"), authhttp.ErrorPage(authhttp.ErrorPageOptions{Redirect: "/oops?from=auth"}))
+	h := authhttp.Handler(a, authhttp.Prefix("/auth"), authhttp.ErrorPage(authhttp.ErrorPageOptions{Redirect: "/oops?from=auth", ShowDescription: true}))
 	rec := do(h, http.MethodGet, "/auth/error?error=oauth.denied&error_description=no", "")
 	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/oops?from=auth&error=oauth.denied&error_description=no" {
 		t.Fatalf("%d %q", rec.Code, rec.Header().Get("Location"))

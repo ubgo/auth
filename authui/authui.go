@@ -106,7 +106,17 @@ const (
 	headerCSP            = "Content-Security-Policy"
 	headerReferrerPolicy = "Referrer-Policy"
 	headerCacheControl   = "Cache-Control"
+	headerFrameOptions   = "X-Frame-Options"
 	contentTypeHTML      = "text/html; charset=utf-8"
+	// pageCacheControl keeps every page out of shared caches and the
+	// browser's back/forward cache: the settings page lists one person's
+	// sessions with their addresses and browsers, and the reset page holds
+	// a reset token in a hidden field, neither of which may be shown again
+	// from a cache on a shared computer.
+	pageCacheControl = "no-store"
+	// frameOptionsDeny refuses framing for browsers that predate CSP's
+	// frame-ancestors, which pageCSP already sets.
+	frameOptionsDeny = "DENY"
 	// pageCSP allows only this site's own script, style and form targets,
 	// and no framing, so a page cannot be clickjacked.
 	pageCSP = "default-src 'self'; frame-ancestors 'none'; form-action 'self'"
@@ -692,7 +702,9 @@ func (h *handler) render(w http.ResponseWriter, r *http.Request, name string, p 
 	}
 	w.Header().Set(headerContentType, contentTypeHTML)
 	w.Header().Set(headerCSP, pageCSP)
+	w.Header().Set(headerFrameOptions, frameOptionsDeny)
 	w.Header().Set(headerReferrerPolicy, referrerPolicy)
+	w.Header().Set(headerCacheControl, pageCacheControl)
 	if err := h.pages[name].ExecuteTemplate(w, layoutTemplate, p); err != nil {
 		h.a.Logger().Error("authui: render", "page", name, "error", err)
 	}
