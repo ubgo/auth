@@ -176,6 +176,13 @@ Use case. alice signs in to acme's app with its OpenID Connect provider and late
 - **[security]** plugin/oauth: the ID token a redirect flow's callback receives is claimed in the replay guard before anything is created or linked, so it is refused (`oauth.id_token_replayed`) when posted to the native route later. Only a provider with the ID-token routes (an `oauth.IDTokenVerifier`) claims it; a redirect-only provider's callback writes no claim, since nothing of it would accept a posted token. A test fake that returned one ID token for every sign-in now returns a new one each time, as providers do.
 - **[security]** plugin/oauth: an ID token with several audiences must carry `azp` naming the client id or one of `IDTokenConfig.Audiences` (OpenID Connect Core 3.1.3.7), else `oauth.id_token_invalid`. A token with one audience needs no `azp`, so Google's native tokens (whose `azp` is the app's own client) still verify.
 - Tests: `TestOAuthIDToken_CodeFlowTokenIsSpent`, `TestOAuthIDToken_CodeFlowClaimsOnlyWhereTokensArePosted`, `TestIDToken_MultiAudienceNeedsAzp`; `TestIDToken_Rejections` now sends `azp` with its array audience. Docs: the oauth guide (replay protection) and README.
+### Fixed (core github.com/ubgo/auth: plugin/oauth, not yet tagged)
+
+Use case. acme offers "Sign in with Microsoft" on the multi-tenant `common` endpoint, and followed the preset's own doc comment ("name the provider in TrustedProviders to link by it") so imported users are linked by address. Anyone can create an Entra tenant, set a user's mail attribute to alice's address and sign in through `common`; the trusted address then linked their Microsoft account to alice's acme account (the nOAuth takeover).
+
+- **[security]** plugin/oauth: `auth.New` refuses `TrustedProviders` naming a Microsoft preset on a multi-tenant alias (`common`, `organizations`, `consumers`) with the new `oauth.ErrTrustedAnyTenant`, and a provider source that gives such a provider while it is trusted is ignored (logged). A single tenant (a tenant id or domain), or the multi-tenant preset without `TrustedProviders`, is unchanged. **[breaking]** only for an app that had the unsafe pair: drop `"microsoft"` from `TrustedProviders`, or configure a single tenant.
+- Docs: the `Microsoft` doc comment no longer recommends `TrustedProviders`; the oauth README and guide, and the WorkOS migration guide (import the link, or link from settings).
+- Tests: `TestTrustedProviders_RefusesMultiTenantMicrosoft`.
 
 ### Fixed (core, not yet tagged)
 

@@ -155,6 +155,10 @@ func (p *Plugin) fromSource(ctx context.Context, name string) Provider {
 			p.warn("oauth: provider source gave a provider that fails its checks", "provider", name, "error", err)
 			return nil
 		}
+		if err := p.checkTrust(prov); err != nil {
+			p.warn("oauth: provider source gave a provider that fails its checks", "provider", name, "error", err)
+			return nil
+		}
 		return prov
 	}
 	return nil
