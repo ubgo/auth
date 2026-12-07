@@ -124,7 +124,7 @@ Each value must have its column's JSON type: a string for `text`, an integer for
 The optional `image` field sets the user's picture (`auth_user.image`), and `remember: false` makes the sign-up session end with the browser, exactly as on sign-in. Two fields of the answer matter to a frontend. `verificationRequired` is true when the identifier's plugin was given `RequireVerified()`: the account exists but no session was issued, and the next screen is "check your inbox". `secondFactorRequired` is true when the user has [two-factor](twofactor.md) on: the session is pending until the code is given.
 
 <!-- ds:block id=signinresult-ucfp8fef -->
-**SignInResult** · [`plugin/password/password.go:751-761`](../../plugin/password/password.go#L751-L761)
+**SignInResult** · [`plugin/password/password.go:803-813`](../../plugin/password/password.go#L803-L813)
 
 ```go
 type SignInResult struct {
@@ -225,7 +225,7 @@ Content-Length: 131
 ```
 
 <!-- ds:block id=signinrequest-w2xepzbx -->
-**SignInRequest** · [`plugin/password/password.go:733-739`](../../plugin/password/password.go#L733-L739)
+**SignInRequest** · [`plugin/password/password.go:780-786`](../../plugin/password/password.go#L780-L786)
 
 ```go
 type SignInRequest struct {
@@ -249,7 +249,7 @@ curl -s -X POST localhost:8081/auth/password/sign-in -H 'Origin: http://localhos
 {"error":{"code":"password.invalid_credentials","message":"The sign-in details are not right."}}
 ```
 
-Guessing is bounded per account as well as per IP, so a guess spread over many addresses still stops at [5](ds:block?id=signinaccountlimit-yz756w5r) attempts in 15 minutes. The rule counts attempts, not failures; three sign-ins had already been made in this transcript, so the third one here is the sixth:
+Guessing is bounded per account as well as per IP, so a guess spread over many addresses still stops at [5](ds:block?id=signinaccountlimit-yz756w5r) attempts in 15 minutes. The account is the identifier in its kind's normalized form (`auth.KindIdentified`), so `+1 555 0100 123` and `+1-555-0100-123` share one budget, for sign-in, change-expired, forgot and reset-code alike. The rule counts attempts, not failures; three sign-ins had already been made in this transcript, so the third one here is the sixth:
 
 ```sh
 for i in 1 2 3; do curl -s -i -X POST localhost:8081/auth/password/sign-in -H 'Origin: http://localhost:8081' \
@@ -271,7 +271,7 @@ The real owner is slowed too while someone guesses; that is the cost of stopping
 From Go:
 
 <!-- ds:block id=plugin-signin-25e2758f -->
-**Plugin.SignIn** · [`plugin/password/password.go:839-841`](../../plugin/password/password.go#L839-L841)
+**Plugin.SignIn** · [`plugin/password/password.go:903-905`](../../plugin/password/password.go#L903-L905)
 
 ```go
 func (p *Plugin) SignIn(ctx context.Context, in SignInRequest) (SignInResult, error) {
@@ -342,7 +342,7 @@ curl -s -b cookies.txt localhost:8081/me
 A user who has no password yet, because the account was created by a social sign-in or a magic link, sets the first one through the same route with `current` left empty. `HasPassword` tells a settings page which label to show:
 
 <!-- ds:block id=plugin-haspassword-t7q6avak -->
-**Plugin.HasPassword** · [`plugin/password/password.go:984-990`](../../plugin/password/password.go#L984-L990)
+**Plugin.HasPassword** · [`plugin/password/password.go:1048-1054`](../../plugin/password/password.go#L1048-L1054)
 
 ```go
 func (p *Plugin) HasPassword(ctx context.Context, userID string) (bool, error) {
@@ -377,7 +377,7 @@ func meHandler(a *auth.Auth) http.Handler {
 
 ### Asking for the password again
 
-`POST /auth/password/verify` takes `{"password": "…"}` and answers `{"ok": true}` when it is the signed-in user's password, for an app step that wants the password typed again before something sensitive (showing a recovery key, deleting the account). It changes nothing. A wrong password, an over-long one, or an account that has no password all answer `password.invalid_credentials`, with the same argon2 cost as sign-in, and the route is rate limited per IP like sign-in. From Go: `pw.Verify(ctx, password)`. For actions the library itself guards, the fresh-session rule (`auth.FreshSignIn`) is usually the better tool: it asks for a recent sign-in rather than a retyped password.
+`POST /auth/password/verify` takes `{"password": "…"}` and answers `{"ok": true}` when it is the signed-in user's password, for an app step that wants the password typed again before something sensitive (showing a recovery key, deleting the account). It changes nothing. A wrong password, an over-long one, or an account that has no password all answer `password.invalid_credentials`, with the same argon2 cost as sign-in, and the route is rate limited per IP like sign-in, and per account: after [5](ds:block?id=password-verifyaccountlimit-3kq8wn5v) wrong answers in 15 minutes, from any addresses, every verify answers `auth.rate_limited` until the window passes (only wrong answers count, since other plugins verify the password on each settings change). `password.VerifyFailureLimit(limit, window)` changes the bound. A wrong answer is reported to the security stream like a failed re-authentication. From Go: `pw.Verify(ctx, password)`. For actions the library itself guards, the fresh-session rule (`auth.FreshSignIn`) is usually the better tool: it asks for a recent sign-in rather than a retyped password.
 
 ### Re-authentication
 
@@ -445,7 +445,7 @@ The same rules apply at sign-up, reset and change. Existing passwords are not re
 `CheckBreached` takes anything that answers "is this password known from a breach":
 
 <!-- ds:block id=breachchecker-qa5hp5a3 -->
-**BreachChecker** · [`plugin/password/password.go:213-215`](../../plugin/password/password.go#L213-L215)
+**BreachChecker** · [`plugin/password/password.go:228-230`](../../plugin/password/password.go#L228-L230)
 
 ```go
 type BreachChecker interface {
@@ -618,6 +618,7 @@ Three things to know. A stored string that no verifier recognizes is a server er
 | A reset by code instead of a link (phone-first apps, or a flow that stays on one screen) | `password.ResetByCode()`: forgot sends a one-time code by text or mail, and `POST /auth/password/reset-code` takes `{"identifier":"…","code":"123456","password":"…"}` (`pw.ResetWithCode`). Unknown identifier, wrong, spent or expired code are all `auth.code_invalid`. The `/reset` route and the need for a base URL go away. See [Step 7](#reset-by-code-instead-of-a-link). |
 | A username chosen at sign-up, in the same call as the email address | Wire the [username plugin](username.md) and send `"username"` in the sign-up body: the handle is claimed in the sign-up transaction, so a taken or reserved one fails the whole sign-up (`auth.identity_taken`, `username.reserved`) and leaves no account. Without the plugin the field is `password.no_usernames`. An app with its own handle scheme registers any plugin with `ClaimWithDisplay(ctx, userID, handle, display string) error` (`password.UsernameClaimer`) instead; its error fails the sign-up the same way. |
 | A shorter or longer reset window | `password.ResetTTL(d)`; the default is [one hour](ds:block?id=defaultresetttl-2vkb6wb9). |
+| A different bound on wrong `verify` answers per account | `password.VerifyFailureLimit(limit, window)`; the default is [5](ds:block?id=password-verifyaccountlimit-3kq8wn5v) per 15 minutes. It cannot be switched off: `auth.New` refuses a limit below one or a window that is not positive. |
 | A different hash cost | `password.Argon2(password.Argon2Params{Memory, Time, Threads})`. The default is 64 MiB, 3 passes, 2 lanes (OWASP). Existing hashes are re-hashed at the user's next successful sign-in, so changing the cost needs no migration. |
 | Users imported from Rails, Laravel, Django or a scrypt-based stack, with their old hashes | `password.AcceptLegacyHashes(password.Bcrypt(), password.DjangoPBKDF2(), password.Scrypt(password.BetterAuthScrypt))`: copy the old hash strings into `auth_password` and each user signs in with their old password, which is re-hashed with argon2id in that same sign-in. Nobody resets. See [Bringing passwords from another stack](#bringing-passwords-from-another-stack). |
 | Another hashing algorithm altogether (an HSM, a key-derivation service) | `password.WithHasher(h)` with your `Hasher`; list `password.Argon2id{Params: …}` in `AcceptLegacyHashes` if argon2id rows already exist. |
