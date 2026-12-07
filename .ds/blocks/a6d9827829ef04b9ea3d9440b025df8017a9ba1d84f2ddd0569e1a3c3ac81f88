@@ -1,0 +1,44 @@
+func TestOAuthProvider_ResourceScopesNeverWiden(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		x := newScopeEnv(t, e, oauthprovider.ResourceScopePolicy(oauthprovider.ResourceScopeRules{Unserved: oauthprovider.ScopeDrop, Fallback: oauthprovider.ScopeFallbackServed}))
+		ctx := context.Background()
+		reg := x.register(t, "")
+		// Narrowed between authorize and the code exchange.
+		must[oauthprovider.Resource](t)(x.op.CreateResource(ctx, oauthprovider.Resource{Identifier: scopeDocs, AllowedScopes: []string{"docs:read", "docs:write"}}))
+		in := x.authz(reg, "offline_access docs:read docs:write", scopeDocs)
+		res := must[oauthprovider.AuthorizeResult](t)(x.op.Authorize(request(x.a, x.token), in))
+		q := must[*url.URL](t)(url.Parse(res.RedirectTo)).RawQuery
+		res = must[oauthprovider.AuthorizeResult](t)(x.op.Consent(request(x.a, x.token), oauthprovider.ConsentRequest{Query: q, Accept: true}))
+		code := must[*url.URL](t)(url.Parse(res.RedirectTo)).Query().Get("code")
+		must[oauthprovider.Resource](t)(x.op.PatchResource(ctx, scopeDocs, oauthprovider.ResourcePatch{AllowedScopes: &[]string{"docs:read"}}))
+		tok := must[oauthprovider.TokenResponse](t)(x.op.Token(anon(x.a), oauthprovider.TokenRequest{GrantType: "authorization_code", Code: code, RedirectURI: scopeCB, CodeVerifier: opVerifier, ClientID: reg.ClientID, ClientAuthMethod: oauthprovider.AuthMethodNone}))
+		if tok.Scope != "offline_access docs:read" {
+			t.Fatalf("exchange after narrowing = %q", tok.Scope)
+		}
+		// Widened after the grant: the refresh keeps the grant's scopes.
+		must[oauthprovider.Resource](t)(x.op.PatchResource(ctx, scopeDocs, oauthprovider.ResourcePatch{AllowedScopes: &[]string{"docs:read", "docs:write", "admin"}}))
+		tok = must[oauthprovider.TokenResponse](t)(x.refreshScope(reg, tok.RefreshToken, ""))
+		if tok.Scope != "offline_access docs:read" {
+			t.Fatalf("refresh after widening = %q", tok.Scope)
+		}
+		for _, scope := range []string{"docs:read docs:write", "admin", "offline_access docs:read openid"} {
+			if _, err := x.refreshScope(reg, tok.RefreshToken, scope); !errors.Is(err, oauthprovider.ErrInvalidScope) {
+				t.Errorf("refresh asking %q: %v", scope, err)
+			}
+		}
+		// Narrowing a refresh to user scopes only leaves nothing served:
+		// refused, never filled from the fallback.
+		if _, err := x.refreshScope(reg, tok.RefreshToken, "offline_access"); !errors.Is(err, oauthprovider.ErrInvalidScope) {
+			t.Fatalf("refresh with nothing served: %v", err)
+		}
+		// The list no longer serves the grant: refused, the token kept.
+		must[oauthprovider.Resource](t)(x.op.PatchResource(ctx, scopeDocs, oauthprovider.ResourcePatch{AllowedScopes: &[]string{"docs:write"}}))
+		if _, err := x.refreshScope(reg, tok.RefreshToken, ""); !errors.Is(err, oauthprovider.ErrInvalidScope) {
+			t.Fatalf("refresh of an unserved grant: %v", err)
+		}
+		must[oauthprovider.Resource](t)(x.op.PatchResource(ctx, scopeDocs, oauthprovider.ResourcePatch{AllowedScopes: &[]string{"docs:read"}}))
+		if tok = must[oauthprovider.TokenResponse](t)(x.refreshScope(reg, tok.RefreshToken, "")); tok.Scope != "offline_access docs:read" {
+			t.Fatalf("refresh after the list came back = %q", tok.Scope)
+		}
+	})
+}

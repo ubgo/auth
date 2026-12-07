@@ -1,0 +1,53 @@
+func TestOAuthProvider_ResourceScopesDropAndFallback(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		x := newScopeEnv(t, e, oauthprovider.ResourceScopePolicy(oauthprovider.ResourceScopeRules{Unserved: oauthprovider.ScopeDrop}))
+		reg := x.register(t, "")
+		tok := must[oauthprovider.TokenResponse](t)(x.grant(t, reg, x.authz(reg, "nope DOCS:READ docs:read billing:read admin offline_access docs:read", scopeDocs), ""))
+		if tok.Scope != "docs:read offline_access" {
+			t.Fatalf("dropped = %q", tok.Scope)
+		}
+		if _, err := x.grant(t, reg, x.authz(reg, "openid offline_access billing:read", scopeDocs), ""); !errors.Is(err, oauthprovider.ErrInvalidScope) {
+			t.Fatalf("nothing served, no fallback: %v", err)
+		}
+	})
+	eachEngine(t, func(t *testing.T, e *env) {
+		f := newScopeEnv(t, e, oauthprovider.ResourceScopePolicy(oauthprovider.ResourceScopeRules{Unserved: oauthprovider.ScopeDrop, Fallback: oauthprovider.ScopeFallbackServed}))
+		open := f.register(t, "")
+		in := f.authz(open, "openid offline_access billing:read", scopeDocs)
+		if got := f.consentPage(t, in).Get("scope"); got != "openid offline_access docs:read docs:write" {
+			t.Fatalf("fallback consent page = %q", got)
+		}
+		tok := must[oauthprovider.TokenResponse](t)(f.grant(t, open, in, ""))
+		if tok.Scope != "openid offline_access docs:read docs:write" {
+			t.Fatalf("fallback = %q", tok.Scope)
+		}
+		// The fallback stays within the client's registered scope.
+		narrow := f.register(t, "openid offline_access docs:read")
+		tok = must[oauthprovider.TokenResponse](t)(f.grant(t, narrow, f.authz(narrow, "", scopeDocs), ""))
+		if tok.Scope != "openid offline_access docs:read" {
+			t.Fatalf("registered scope = %q", tok.Scope)
+		}
+		tok = must[oauthprovider.TokenResponse](t)(f.grant(t, narrow, f.authz(narrow, "openid", scopeDocs), ""))
+		if tok.Scope != "openid docs:read" {
+			t.Fatalf("fallback within the registration = %q", tok.Scope)
+		}
+		// A client registered for no served scope still gets none.
+		none := f.register(t, "openid offline_access")
+		if _, err := f.grant(t, none, f.authz(none, "openid", scopeDocs), ""); !errors.Is(err, oauthprovider.ErrInvalidScope) {
+			t.Fatalf("fallback beyond the registration: %v", err)
+		}
+	})
+	eachEngine(t, func(t *testing.T, e *env) {
+		// Under ScopeRefuse the fallback still serves a request that named
+		// nothing to refuse.
+		r := newScopeEnv(t, e, oauthprovider.ResourceScopePolicy(oauthprovider.ResourceScopeRules{Fallback: oauthprovider.ScopeFallbackServed}))
+		rr := r.register(t, "")
+		tok := must[oauthprovider.TokenResponse](t)(r.grant(t, rr, r.authz(rr, "offline_access", scopeBilling), ""))
+		if tok.Scope != "offline_access billing:read" {
+			t.Fatalf("refuse + fallback = %q", tok.Scope)
+		}
+		if _, err := r.grant(t, rr, r.authz(rr, "offline_access admin", scopeBilling), ""); !errors.Is(err, oauthprovider.ErrInvalidScope) {
+			t.Fatalf("refuse before fallback: %v", err)
+		}
+	})
+}

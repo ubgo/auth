@@ -1,0 +1,14 @@
+type ResourceScopeRules struct {
+	// UserScopes is how openid, profile, email and offline_access are
+	// treated; "" is UserScopesGranted.
+	UserScopes UserScopeMode
+	// Unserved is what a requested scope the provider would not grant
+	// gets at authorization (authorize, the consent page's re-check, the
+	// device and back-channel requests through CheckScopes); "" is
+	// ScopeRefuse. At the token endpoint (a code exchange, a refresh, a
+	// narrower resource) scopes are only ever narrowed, silently.
+	Unserved ScopeAction
+	// Fallback is what authorization does when no scope a requested
+	// resource serves is left; "" is ScopeFallbackRefuse.
+	Fallback ScopeFallback
+}

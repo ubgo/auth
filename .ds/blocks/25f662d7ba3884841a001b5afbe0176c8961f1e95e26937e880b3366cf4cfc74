@@ -1,0 +1,37 @@
+func TestOAuthProvider_ResourceScopesMultiResource(t *testing.T) {
+	for _, on := range []bool{false, true} {
+		eachEngine(t, func(t *testing.T, e *env) {
+			var opts []oauthprovider.Option
+			if on {
+				opts = append(opts, oauthprovider.ResourceScopePolicy(oauthprovider.ResourceScopeRules{Unserved: oauthprovider.ScopeDrop}))
+			}
+			x := newScopeEnv(t, e, opts...)
+			ctx := context.Background()
+			// billing's row serves admin, which docs (declared in code with
+			// docs:read and docs:write) does not; the smuggling attempt asks
+			// for docs and billing at once to get admin onto a token whose
+			// audience includes docs.
+			must[oauthprovider.Resource](t)(x.op.CreateResource(ctx, oauthprovider.Resource{Identifier: scopeBilling, AllowedScopes: []string{"billing:read", "admin", "openid", "offline_access"}}))
+			reg := x.register(t, "")
+			tok, err := x.grant(t, reg, x.authz(reg, "openid offline_access admin docs:read", scopeDocs, scopeBilling), "")
+			if !on {
+				// Today: docs declares no enforced list, billing's row lets
+				// admin through, so a token whose audience includes docs
+				// carries admin, which docs does not serve.
+				if err != nil || !strings.Contains(tok.Scope, "admin") {
+					t.Fatalf("default multi-resource = %q %v", tok.Scope, err)
+				}
+				return
+			}
+			if !errors.Is(err, oauthprovider.ErrInvalidScope) {
+				t.Fatalf("nothing served by both = %q %v", tok.Scope, err)
+			}
+			// A scope both serve is granted; one only billing serves is not.
+			must[oauthprovider.Resource](t)(x.op.PatchResource(ctx, scopeBilling, oauthprovider.ResourcePatch{AllowedScopes: &[]string{"billing:read", "docs:read", "admin"}}))
+			tok = must[oauthprovider.TokenResponse](t)(x.grant(t, reg, x.authz(reg, "openid offline_access admin docs:read billing:read", scopeDocs, scopeBilling), ""))
+			if tok.Scope != "openid offline_access docs:read" {
+				t.Fatalf("both = %q", tok.Scope)
+			}
+		})
+	}
+}
