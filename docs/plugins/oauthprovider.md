@@ -17,7 +17,7 @@ Use this plugin when third parties, or your own separate apps, need user-delegat
 The provider needs an issuer: the URL that names your app in every ID token and starts every endpoint URL in discovery. It must be https, or http on a loopback host while you develop. It also needs a login page, and usually a consent page. The example declares two protected resources, its MCP server and an invoices API that runs in another process ([Step 8](#step-8--tokens-for-an-api-verified-elsewhere)), links every client that registers itself to both, opens registration to callers without a session, which is how MCP clients register, and accepts clients that describe themselves with a metadata document ([Step 10](#step-10--let-clients-describe-themselves-cimd)). `CacheResources(0)` keeps the resource policies in memory for [a minute](ds:block?id=oauthprovider-resourcecache-ttl-5vq8mz2k), so issuing a token does not read them from the database each time:
 
 <!-- ds:block id=newprovider-oauthprovider-example -->
-**newProvider** · [`examples/oauth-provider/main.go:213-226`](../../examples/oauth-provider/main.go#L213-L226)
+**newProvider** · [`examples/oauth-provider/main.go:217-230`](../../examples/oauth-provider/main.go#L217-L230)
 
 ```go
 func newProvider(jw *jwt.Plugin, cimd ...oauthprovider.CIMDOption) *oauthprovider.Plugin {
@@ -40,7 +40,7 @@ func newProvider(jw *jwt.Plugin, cimd ...oauthprovider.CIMDOption) *oauthprovide
 The scopes are the OpenID ones ([`DefaultScopes`](ds:block?id=oauthprovider-defaultscopes-k3n8vq2m)) plus your own. The jwt plugin is the signer here. Give it the same issuer, and list it before the provider:
 
 <!-- ds:block id=newauth-oauthprovider-example -->
-**newAuth** · [`examples/oauth-provider/main.go:235-245`](../../examples/oauth-provider/main.go#L235-L245)
+**newAuth** · [`examples/oauth-provider/main.go:239-249`](../../examples/oauth-provider/main.go#L239-L249)
 
 ```go
 func newAuth(db *sql.DB, m email.Mailer, key ed25519.PrivateKey, secret []byte, cimd ...oauthprovider.CIMDOption) (*auth.Auth, *oauthprovider.Plugin, error) {
@@ -64,7 +64,7 @@ A signer is anything with `Sign(ctx, jwt.SignRequest)` and `PublicKeys() jwt.JWK
 Mount the provider's handler for discovery and the protocol endpoints, beside the library's routes and your two pages:
 
 <!-- ds:block id=newhandler-oauthprovider-example -->
-**newHandler** · [`examples/oauth-provider/main.go:251-262`](../../examples/oauth-provider/main.go#L251-L262)
+**newHandler** · [`examples/oauth-provider/main.go:255-266`](../../examples/oauth-provider/main.go#L255-L266)
 
 ```go
 func newHandler(a *auth.Auth, op *oauthprovider.Plugin) http.Handler {
@@ -107,7 +107,7 @@ There are three ways in, from most to least trusted.
 From Go, at deploy time or in an admin screen, with `op.CreateClient`. The example registers a resource server this way: a confidential client of another process that checks tokens by introspection. `IntrospectAny` lets it see tokens issued to every client; any other client sees only its own. The secret is in this answer only:
 
 <!-- ds:block id=registerresourceserver-oauthprovider-example -->
-**registerResourceServer** · [`examples/oauth-provider/main.go:270-278`](../../examples/oauth-provider/main.go#L270-L278)
+**registerResourceServer** · [`examples/oauth-provider/main.go:274-282`](../../examples/oauth-provider/main.go#L274-L282)
 
 ```go
 func registerResourceServer(ctx context.Context, op *oauthprovider.Plugin) (oauthprovider.Registration, error) {
@@ -186,7 +186,7 @@ Check: `TestOAuthProvider_ThirdPartyClientEndToEnd` registers the client with no
 A signed-out browser at `/oauth2/authorize` lands on your login page with the authorize parameters in the query. The page signs the user in with any of your sign-in methods, then sends the browser back to `op.ResumeURL(r.URL.Query())`, the authorize URL rebuilt from that query:
 
 <!-- ds:block id=loginpage-oauthprovider-example -->
-**loginPage** · [`examples/oauth-provider/main.go:369-377`](../../examples/oauth-provider/main.go#L369-L377)
+**loginPage** · [`examples/oauth-provider/main.go:378-386`](../../examples/oauth-provider/main.go#L378-L386)
 
 ```go
 func loginPage(op *oauthprovider.Plugin) http.Handler {
@@ -202,7 +202,7 @@ func loginPage(op *oauthprovider.Plugin) http.Handler {
 <!-- /ds:block hash=7e11cd -->
 
 <!-- ds:block id=loginpagetemplate-oauthprovider-example -->
-**loginPageTemplate** · [`examples/oauth-provider/main.go:340-355`](../../examples/oauth-provider/main.go#L340-L355)
+**loginPageTemplate** · [`examples/oauth-provider/main.go:349-364`](../../examples/oauth-provider/main.go#L349-L364)
 
 ```go
 var loginPageTemplate = template.Must(template.New("login").Parse(`<!doctype html>
@@ -227,7 +227,7 @@ document.getElementById("f").onsubmit = async (e) => {
 A user who has not yet consented to this client and these scopes lands on your consent page with a signed copy of the same parameters. With `auth.WithSecret` that copy also carries `ba_cs`, a marker of the session it was shown to, and the consent answer is taken only from that session: a query copied out of one browser (a log line, a `Referer`, a shared link) cannot be approved by anyone else, who would otherwise get a code for themselves to a client they never chose. Without a secret nothing is signed or bound, and `auth.New` logs a warning when a consent page is set. The page shows the client from `GET /auth/oauthprovider/public-client?client_id=…` and posts the user's answer with the query unchanged:
 
 <!-- ds:block id=consentpagehtml-oauthprovider-example -->
-**consentPageHTML** · [`examples/oauth-provider/main.go:385-405`](../../examples/oauth-provider/main.go#L385-L405)
+**consentPageHTML** · [`examples/oauth-provider/main.go:394-414`](../../examples/oauth-provider/main.go#L394-L414)
 
 ```go
 const consentPageHTML = `<!doctype html>
@@ -342,7 +342,7 @@ A JWT access token for a resource also names the userinfo endpoint as an audienc
 An MCP client finds your provider from the MCP server's protected-resource metadata (RFC 9728). `ProtectedResource` declares the server's URL and scopes, the handler serves its metadata, and `op.RequireToken` guards the route: the token must be live, issued for that resource, and carry the scopes. Inside, `oauthprovider.TokenFrom` hands over what it verified:
 
 <!-- ds:block id=mcpserver-oauthprovider-example -->
-**mcpServer** · [`examples/oauth-provider/main.go:426-434`](../../examples/oauth-provider/main.go#L426-L434)
+**mcpServer** · [`examples/oauth-provider/main.go:435-443`](../../examples/oauth-provider/main.go#L435-L443)
 
 ```go
 func mcpServer(w http.ResponseWriter, r *http.Request) {
@@ -401,7 +401,7 @@ curl -s -X POST localhost:8081/mcp -H "Authorization: Bearer $ACCESS_TOKEN"
 
 A token without the scope is 403 with `error="insufficient_scope"`, and a token issued for no resource, or for another one, is 401. `RequireOptions.ChallengeScopes` names other scopes in the 401 (say, `offline_access` too) than the ones the route checks.
 
-An MCP server in another process uses `oauthprovider.ResourceGuard` instead: `Issuer`, `Audience` (the MCP server's URL), `Keys` (`jwt.NewRemoteKeys(issuer+"/oauth2/jwks", nil).Lookup`) for JWT access tokens, and `IntrospectURL` with a resource-server client for opaque ones. `Issuer` and `Audience` are both required: a guard missing either refuses every token (401 `invalid_token`), where before v0.1.17 it skipped that check and took tokens meant for another resource; there is no option to skip them. An introspected token that names no audience is refused unless `AllowMissingAudience` is set. `oauthprovider.ProtectedResourceMetadata` builds the RFC 9728 document for such a server. [Protect MCP servers with oauthprovider](../integrations/mcp-servers.md) walks through that setup end to end, with MCP servers as programs of their own, and [examples/mcp-remote-server](../../examples/mcp-remote-server) runs it.
+An MCP server in another process uses `oauthprovider.ResourceGuard` instead: `Issuer`, `Audience` (the MCP server's URL), `Keys` (`jwt.NewRemoteKeys(issuer+"/oauth2/jwks", nil).Lookup`) for JWT access tokens, and `IntrospectURL` with a resource-server client for opaque ones. `Issuer` and `Audience` are both required: a guard missing either refuses every request with 500 and logs the reason once (`Logger`), where before v0.1.17 it skipped that check and took tokens meant for another resource (v0.1.17 answered 401 `invalid_token`); there is no option to skip them. Call `guard.Validate()` where the guard is built: it reports an empty `Issuer` or `Audience`, neither `Keys` nor `IntrospectURL`, and `Force` without `IntrospectURL`, so a misconfigured resource server fails at start. An introspected token that names no audience is refused unless `AllowMissingAudience` is set. `oauthprovider.ProtectedResourceMetadata` builds the RFC 9728 document for such a server. [Protect MCP servers with oauthprovider](../integrations/mcp-servers.md) walks through that setup end to end, with MCP servers as programs of their own, and [examples/mcp-remote-server](../../examples/mcp-remote-server) runs it.
 
 Check: `TestOAuthProvider_ThirdPartyClientEndToEnd` calls `/mcp` without a token, with the token, and after revocation.
 
@@ -454,24 +454,27 @@ When the API that receives tokens runs in another process and should not call th
 The API needs no database and no `Plugin`. `oauthprovider.ResourceGuard` checks each token against the provider's published keys, the issuer, its own URL as the audience, and the scopes it requires. `jwt.NewRemoteKeys` fetches the key set once and again when a token names a key it does not hold, so a key rotation needs no deploy:
 
 <!-- ds:block id=invoicesapi-oauthprovider-example -->
-**invoicesAPI** · [`examples/oauth-provider/main.go:321-333`](../../examples/oauth-provider/main.go#L321-L333)
+**invoicesAPI** · [`examples/oauth-provider/main.go:327-342`](../../examples/oauth-provider/main.go#L327-L342)
 
 ```go
-func invoicesAPI(keys *jwt.RemoteKeys) http.Handler {
+func invoicesAPI(keys *jwt.RemoteKeys) (http.Handler, error) {
 	guard := oauthprovider.ResourceGuard{
 		Issuer:   baseURL,
 		Audience: invoicesURL,
 		Keys:     keys.Lookup,
 		Scopes:   []string{scopeInvoicesRead},
 	}
+	if err := guard.Validate(); err != nil {
+		return nil, err
+	}
 	return guard.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		tok, _ := oauthprovider.GuardedTokenFrom(r.Context()) // always set behind the guard
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(invoicesAnswer{UserID: tok.Subject, Invoices: sampleInvoices}) // a client that hung up cannot be told
-	}))
+	})), nil
 }
 ```
-<!-- /ds:block hash=7b5813 -->
+<!-- /ds:block hash=7de137 -->
 
 The test gets a token for the invoices API and calls it on a separate server, which answers with the user's invoices. A token issued for the MCP server is refused with 401 `invalid_token`, because its audience is the MCP server; a token without `invoices:read` is refused with 403 `insufficient_scope`. A `ResourceGuard` with `IntrospectURL`, `ClientID` and `ClientSecret` set also accepts opaque tokens by introspection, and `Force: true` introspects JWTs too, so a revoked token is refused at once rather than when it expires.
 
@@ -484,7 +487,7 @@ The scopes `ProtectedResource` declares are advertised in the resource's metadat
 A client that signs its users in through your app usually wants to sign them out through it too, so that "Sign out" in the client also ends the session at the provider. Create it with `EnableEndSession: true` and the URIs it may send the browser back to:
 
 <!-- ds:block id=registerwebapp-oauthprovider-example -->
-**registerWebApp** · [`examples/oauth-provider/main.go:286-296`](../../examples/oauth-provider/main.go#L286-L296)
+**registerWebApp** · [`examples/oauth-provider/main.go:290-300`](../../examples/oauth-provider/main.go#L290-L300)
 
 ```go
 func registerWebApp(ctx context.Context, op *oauthprovider.Plugin) (oauthprovider.Registration, error) {
@@ -510,7 +513,7 @@ Only a browser navigation (one that accepts HTML) can be shown the confirmation 
 Many MCP clients identify themselves with a client ID metadata document instead of registering: the `client_id` is the https URL of a JSON document the client hosts, holding the same metadata as a registration plus its own URL. `oauthprovider.ClientIDMetadataDocuments(...)` accepts such ids; `newProvider` in Step 1 turns it on with `CIMDProfileMCP()`, which also requires `client_name` and `redirect_uris` as the MCP specification does. A document like this is all the client needs:
 
 <!-- ds:block id=desktopdocument-oauthprovider-example -->
-**desktopDocument** · [`examples/oauth-provider/main_test.go:372-386`](../../examples/oauth-provider/main_test.go#L372-L386)
+**desktopDocument** · [`examples/oauth-provider/main_test.go:376-390`](../../examples/oauth-provider/main_test.go#L376-L390)
 
 ```go
 func desktopDocument(t *testing.T, clientID string) string {

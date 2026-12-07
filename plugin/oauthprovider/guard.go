@@ -5,11 +5,14 @@ import (
 	"crypto"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ubgo/auth/plugin/jwt"
@@ -22,12 +25,18 @@ import (
 // is set, by RFC 7662 introspection. The required scopes are then checked, and
 // refusals carry the RFC 6750 / RFC 9728 challenge.
 //
+// Call Validate where the guard is built and stop on its error: a guard
+// without Issuer or Audience serves nothing (every request is refused with
+// 500 and the reason logged once), and Validate says so at start instead of
+// at the first request.
+//
 //ds:def id=resourceguard-up4s3xy5 owner=@khanakia stability=stable
 type ResourceGuard struct {
 	// Issuer and Audience are what a JWT access token must name: the
 	// provider and this resource. Both required: a guard missing either
-	// refuses every token (401 invalid_token), rather than accept tokens
-	// issued by anyone or for any other resource.
+	// refuses every request with 500 and logs why once (Logger), rather
+	// than accept tokens issued by anyone or for any other resource, and
+	// Validate reports it.
 	Issuer   string
 	Audience string
 	// Keys resolves key ids, usually jwt.NewRemoteKeys(<issuer>/oauth2/jwks,
@@ -62,6 +71,45 @@ type ResourceGuard struct {
 	// jwt.Verifier as is: 0 is jwt.DefaultLeeway (30 seconds), and the
 	// smallest positive value allows practically none.
 	Leeway time.Duration
+	// Logger hears of a guard that cannot serve (Validate's reasons), once
+	// per Middleware; nil is slog.Default().
+	Logger *slog.Logger
+}
+
+// ErrBadResourceGuard is a ResourceGuard that cannot check tokens as its
+// fields promise: Validate wraps it with each reason.
+var ErrBadResourceGuard = errors.New("oauthprovider: ResourceGuard is not configured")
+
+// Validate reports every reason the guard cannot check tokens as its fields
+// promise, each wrapping ErrBadResourceGuard, or nil: an empty Issuer or
+// Audience (the guard then refuses every request), no Keys and no
+// IntrospectURL (no token can be verified), and Force without IntrospectURL
+// (a revoked JWT would be accepted until it expires). Call it where the
+// guard is built, so a misconfigured resource server fails at start.
+//
+//ds:def id=resourceguard-validate-6kq2wn8v owner=@khanakia stability=stable
+func (g ResourceGuard) Validate() error {
+	errs := g.requiredErrs()
+	if g.Keys == nil && g.IntrospectURL == "" {
+		errs = append(errs, fmt.Errorf("%w: neither Keys nor IntrospectURL is set, so no token can be verified", ErrBadResourceGuard))
+	}
+	if g.Force && g.IntrospectURL == "" {
+		errs = append(errs, fmt.Errorf("%w: Force needs IntrospectURL", ErrBadResourceGuard))
+	}
+	return errors.Join(errs...)
+}
+
+// requiredErrs are the reasons the guard refuses every request: an empty
+// Issuer or Audience, which jwt.Verifier would read as "do not check".
+func (g ResourceGuard) requiredErrs() []error {
+	var errs []error
+	if g.Issuer == "" {
+		errs = append(errs, fmt.Errorf("%w: Issuer is empty", ErrBadResourceGuard))
+	}
+	if g.Audience == "" {
+		errs = append(errs, fmt.Errorf("%w: Audience is empty", ErrBadResourceGuard))
+	}
+	return errs
 }
 
 // GuardedToken is what ResourceGuard verified, in the request context
@@ -88,8 +136,19 @@ const (
 	maxIntrospectionBytes = 64 << 10
 )
 
-// Middleware guards next.
+// Middleware guards next. A guard without Issuer or Audience refuses every
+// request with 500 and logs the reason once, at the first request: check
+// Validate before serving to fail at start instead.
 func (g ResourceGuard) Middleware(next http.Handler) http.Handler {
+	if broken := errors.Join(g.requiredErrs()...); broken != nil {
+		var once sync.Once
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			once.Do(func() {
+				g.logger().Error("oauthprovider: ResourceGuard refuses every request until it is configured", "error", broken)
+			})
+			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		})
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		scheme, raw, _ := strings.Cut(strings.TrimSpace(r.Header.Get(headerAuthorization)), " ")
 		if !strings.EqualFold(scheme, schemeBearer) || strings.TrimSpace(raw) == "" {
@@ -115,6 +174,14 @@ func (g ResourceGuard) Middleware(next http.Handler) http.Handler {
 	})
 }
 
+// logger is Logger, or slog.Default().
+func (g ResourceGuard) logger() *slog.Logger {
+	if g.Logger != nil {
+		return g.Logger
+	}
+	return slog.Default()
+}
+
 func (g ResourceGuard) satisfied(granted []string, required string) bool {
 	if g.ScopeSatisfied != nil {
 		return g.ScopeSatisfied(slices.Clone(granted), required)
@@ -126,15 +193,12 @@ func (g ResourceGuard) satisfied(granted []string, required string) bool {
 // check.
 var errNotVerifiable = errors.New("oauthprovider: token not verifiable")
 
-// errGuardIncomplete is a ResourceGuard without Issuer or Audience: it
-// fails closed, since jwt.Verifier reads an empty value as "do not check".
-var errGuardIncomplete = errors.New("oauthprovider: ResourceGuard needs Issuer and Audience")
-
 // verify checks a JWT access token offline, or an opaque one remotely. A
 // DPoP-bound token (cnf.jkt) is refused: the guard checks no proofs.
 func (g ResourceGuard) verify(ctx context.Context, token string) (GuardedToken, error) {
-	if g.Issuer == "" || g.Audience == "" {
-		return GuardedToken{}, errGuardIncomplete
+	if errs := g.requiredErrs(); len(errs) > 0 {
+		// Fails closed: jwt.Verifier reads an empty value as "do not check".
+		return GuardedToken{}, errors.Join(errs...)
 	}
 	if g.Force && g.IntrospectURL != "" {
 		return g.introspect(ctx, token)

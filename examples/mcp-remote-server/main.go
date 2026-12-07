@@ -227,6 +227,9 @@ func mcpServer(s mcpSite, keys func(kid string) (crypto.PublicKey, bool), now fu
 		JSONRPC:             true,
 		Now:                 now,
 	}
+	if err := guard.Validate(); err != nil {
+		return nil, err // an empty Issuer or Audience fails here, at start
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+s.metadataPath(), func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

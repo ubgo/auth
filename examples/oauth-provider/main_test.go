@@ -240,7 +240,11 @@ func TestOAuthProvider_TokenForAnotherAPI(t *testing.T) {
 	reg := postJSON[oauthprovider.Registration](t, b, "/oauth2/register", oauthprovider.ClientMetadata{
 		Name: "Bookkeeping CLI", RedirectURIs: []string{clientRedirect}, AuthMethod: oauthprovider.AuthMethodNone, ApplicationType: applicationNative,
 	}, http.StatusCreated)
-	api := httptest.NewServer(invoicesAPI(jwt.NewRemoteKeys(b.srv.URL+"/oauth2/jwks", b.srv.Client())))
+	h, err := invoicesAPI(jwt.NewRemoteKeys(b.srv.URL+"/oauth2/jwks", b.srv.Client()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := httptest.NewServer(h)
 	t.Cleanup(api.Close)
 
 	tok := b.token(t, reg.ClientID, clientRedirect, "openid "+scopeInvoicesRead, invoicesURL)
