@@ -226,6 +226,9 @@ func TestTokensOAuth_Logout(t *testing.T) {
 		if _, err := tokensInvoke[oauth.LogoutResult](b.ctx(), a, oauth.LogoutEndpoint("alpha"), struct{}{}); !errors.Is(err, auth.ErrSignedOut) {
 			t.Fatalf("logout when signed out: %v", err)
 		}
+		// A new sign-in gets a new ID token from the provider: the callback
+		// spends each one (TestOAuthIDToken_CodeFlowTokenIsSpent).
+		alpha.profile.Tokens.IDToken = "the-id-token-2"
 		b, _ = tokensSignIn(t, a, "alpha")
 		alpha.endSession = ""
 		if _, err := tokensInvoke[oauth.LogoutResult](b.ctx(), a, oauth.LogoutEndpoint("alpha"), struct{}{}); !errors.Is(err, oauth.ErrLogoutUnsupported) {
@@ -246,6 +249,7 @@ func TestTokensOAuth_Logout(t *testing.T) {
 			EndSessionURL: "https://corp2.test/logout?tenant=1"}
 		oaCorp := oauth.New(oauth.WithProviders(alpha, corp))
 		aCorp := e.newAuth(t, nil, oaCorp)
+		alpha.profile.Tokens.IDToken = "the-id-token-3"
 		bCorp, _ := tokensSignIn(t, aCorp, "alpha")
 		out, err = tokensInvoke[oauth.LogoutResult](bCorp.ctx(), aCorp, oauth.LogoutEndpoint("corp2"), struct{}{})
 		if err != nil {
