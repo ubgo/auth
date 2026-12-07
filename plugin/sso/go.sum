@@ -17,8 +17,8 @@ github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+
 github.com/stretchr/testify v1.6.1/go.mod h1:6Fq8oRcR53rry900zMqJjRRixrwX3KX962/h/Wwjteg=
 github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu7U=
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
-github.com/ubgo/auth v0.1.17 h1:uYD4AAYycJQlnd0EIqiXTo1pINZDy7vioVaH7T8GLPU=
-github.com/ubgo/auth v0.1.17/go.mod h1:y4ESdYsj933EZidgrO4Aa13atkmPbYfWvHfFMObHCbE=
+github.com/ubgo/auth v0.1.18 h1:rUlOAiZc6SHn5lnGpXnhenqI4JEHBQfWFcGA6LmO+c0=
+github.com/ubgo/auth v0.1.18/go.mod h1:y4ESdYsj933EZidgrO4Aa13atkmPbYfWvHfFMObHCbE=
 github.com/ubgo/sqlb v0.1.10 h1:lZI05qRqcjjQHp7xTtbzMIjDGh4qYDJfaSxQi6+mRbI=
 github.com/ubgo/sqlb v0.1.10/go.mod h1:OD0l9pgY+j8GjpFMHcN364SKaFnNXIuZk3FAzJHG71U=
 github.com/ubgo/sqlb/contrib/migrate v0.1.17 h1:aX7i04OnOPIuRugKw3NTusT8b3ifJu+7Ra6rbZFj7oQ=
