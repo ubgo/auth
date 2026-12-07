@@ -1,0 +1,1 @@
+"auth: WithStatelessSessions without WithSessionRevocations: sign-out and revoking a session only clear the cookie; a copied token keeps working until it expires (pass auth.WithSessionRevocations to end it at once)"

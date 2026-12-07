@@ -1,4 +1,4 @@
-# docsync ledger format=2 extract=6 repo=auth commit=d144a62 scanned_at=2026-12-07T08:55:20Z
+# docsync ledger format=2 extract=6 repo=auth commit=24605f5 scanned_at=2026-12-07T08:55:33Z
 id	repo	kind	file	symbol	lines	hash	owner	stability	env	args
 accesstokeniplimit-x4wn8kqt	auth	const	plugin/oauth/clientaccess.go	accessTokenIPLimit	98	624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4	@khanakia	stable		id=accesstokeniplimit-x4wn8kqt owner=@khanakia stability=stable
 accesstokenipwindow-m7qk2xwn	auth	const	plugin/oauth/clientaccess.go	accessTokenIPWindow	100	9a24c52b7c6f8eb74643956369aba5ed0c892980a341c700ccb98ca61a12c23e	@khanakia	stable		id=accesstokenipwindow-m7qk2xwn owner=@khanakia stability=stable
@@ -384,7 +384,7 @@ core-config-vtej7aae	auth	type	auth.go	Config	46-101	70ae3be9955637673ced8564b78
 core-conn-5kq2wn8x	auth	func	tx.go	Auth.Conn	109	3446ea9effe2e342f8fc838e972da498d5eacb7502d812b02728332e9b0350a9	@khanakia	stable		id=core-conn-5kq2wn8x owner=@khanakia stability=stable
 core-consumeverification-gp5t3mcx	auth	func	store.go	Auth.ConsumeVerification	511-519	c385f9b89314dfbd5d65ed35290147ffc76c4040b2f5739236d70d7b25afc288	@khanakia	stable		id=core-consumeverification-gp5t3mcx owner=@khanakia stability=stable
 core-contributions-h3k9wq4z	auth	func	contribute.go	Auth.Contributions	97-122	8abda753c7dbe4f8fead7532152c6e7c1d090bca4c3305502543544aa7114f5f	@khanakia	stable		id=core-contributions-h3k9wq4z owner=@khanakia stability=stable
-core-cookienamepattern-4xk9wq2m	auth	const	cookies.go	CookieNamePattern	29	15f1961a1865c20af236ee808907cfdf42f30a71db1404328364ae0772fc8cd6	@khanakia	stable		id=core-cookienamepattern-4xk9wq2m owner=@khanakia stability=stable
+core-cookienamepattern-4xk9wq2m	auth	const	cookies.go	CookieNamePattern	30	15f1961a1865c20af236ee808907cfdf42f30a71db1404328364ae0772fc8cd6	@khanakia	stable		id=core-cookienamepattern-4xk9wq2m owner=@khanakia stability=stable
 core-coreusercolumns-x6whdeje	auth	const	constants.go	CoreUserColumns	58	1da8d3f8c55cb5c190c4e6e2d289c31de44f5b3f83568f8eb972a8b2cab190d7	@khanakia	stable		id=core-coreusercolumns-x6whdeje owner=@khanakia stability=stable
 core-createidentity-8pm7m3dt	auth	func	store.go	Auth.CreateIdentity	218-266	ce89a31daafbc602c20a5ab5ef2e8dee12df5e3e34ad54cab6a247999340f000	@khanakia	stable		id=core-createidentity-8pm7m3dt owner=@khanakia stability=stable
 core-createsession-qp23u2q5	auth	func	session.go	Auth.CreateSession	119-121	fdc1d2c701547463debcbebfdb7efffdc27c9a71a65455ea2aecfe30e4ddccb0	@khanakia	stable		id=core-createsession-qp23u2q5 owner=@khanakia stability=stable
@@ -459,7 +459,7 @@ core-issuecodewith-3wk8nq2d	auth	func	code.go	Auth.IssueCodeWith	145-211	4585b7a
 core-issueverification-ddz4te35	auth	func	store.go	Auth.IssueVerification	465-468	684e3c5f12901c3f8b4257c837b5e5b03b3aa2cf702a7705a46e09aee3b05dcf	@khanakia	stable		id=core-issueverification-ddz4te35 owner=@khanakia stability=stable
 core-issueverificationtoken-8kw3nq5d	auth	func	store.go	Auth.IssueVerificationToken	480-499	d34d6721a2a312f808890620aeb098aa88f81a4a32cd9928933a2c5d70ca9e3e	@khanakia	stable		id=core-issueverificationtoken-8kw3nq5d owner=@khanakia stability=stable
 core-joiner-27twn9va	auth	type	columns.go	Joiner	191-193	73e369a88a30f18635a93011914a90d12d066c05dd47fe07021a54dbf4f3843b	@khanakia	stable		id=core-joiner-27twn9va owner=@khanakia stability=stable
-core-keylabelcookies-7nq2wd4k	auth	const	cookies.go	KeyLabelCookies	94	9b819120cdfdd12cff970e654ef773f96606245fed624be3e16d80aaa4070014	@khanakia	stable		id=core-keylabelcookies-7nq2wd4k owner=@khanakia stability=stable
+core-keylabelcookies-7nq2wd4k	auth	const	cookies.go	KeyLabelCookies	95	9b819120cdfdd12cff970e654ef773f96606245fed624be3e16d80aaa4070014	@khanakia	stable		id=core-keylabelcookies-7nq2wd4k owner=@khanakia stability=stable
 core-keyring-6zn8rq2v	auth	type	keyring.go	KeyRing	24-26	ff2013feda3345aa282d92d46b9c486747501e4fe8966531cb7938b0fc0745e2	@khanakia	stable		id=core-keyring-6zn8rq2v owner=@khanakia stability=stable
 core-kindidentified-7wm3qk9x	auth	type	ratelimit.go	KindIdentified	110-113	5728fc688f4ec371705190ea54b12c25a94c7f7115e71477fc9b2c11ae37cf7f	@khanakia	stable		id=core-kindidentified-7wm3qk9x owner=@khanakia stability=stable
 core-legacyledgers-p8x3vk2q	auth	func	contribute.go	Auth.LegacyLedgers	222-254	160928066eb772dc5a51c36a1d3a9e013f49fef165713d2435ac04bef06e38be	@khanakia	stable		id=core-legacyledgers-p8x3vk2q owner=@khanakia stability=stable
@@ -661,6 +661,7 @@ core-verificationstore-7mq2wk9d	auth	type	verificationstore.go	VerificationStore
 core-warncsrfcheckoff-8vq3nk2w	auth	const	escapes.go	WarnCSRFCheckOff	15	868e130db993e37d23a49d53d00bf115839b68fb6a05882aed7dfe0534bde430	@khanakia	stable		id=core-warncsrfcheckoff-8vq3nk2w owner=@khanakia stability=stable
 core-warnorigincheckoff-3kd8wq5n	auth	const	escapes.go	WarnOriginCheckOff	19	45af8a3ae59abbc1ae612a8a50aa7892945b83ba50a1cbbe9231133588dd0464	@khanakia	stable		id=core-warnorigincheckoff-3kd8wq5n owner=@khanakia stability=stable
 core-warnservercalllimitsoff-4nd8qw2k	auth	const	escapes.go	WarnServerCallLimitsOff	24	00526fb8514f5b4c45a4f807f23075bef8b57985e1044c5b47c234bdb9151127	@khanakia	stable		id=core-warnservercalllimitsoff-4nd8qw2k owner=@khanakia stability=stable
+core-warnstatelesswithoutrevocations-7kq3wn5d	auth	const	sessionrevoke.go	WarnStatelessWithoutRevocations	63	74ef8bf86629958af44f1c891c419380c1a41d0a21f28af7bcb2e16d50adef40	@khanakia	stable		id=core-warnstatelesswithoutrevocations-7kq3wn5d owner=@khanakia stability=stable
 core-wildcardchars-6vn3qk8w	auth	const	origins.go	WildcardAny	27-30	771e8c6a148e07837325bbe6f85157bbb8c791d2273272bb6e727b36749c3b06	@khanakia	stable		id=core-wildcardchars-6vn3qk8w owner=@khanakia stability=stable
 core-wildcardhost-2kq6xr3n	auth	const	origins.go	WildcardHost	18	dc5991d8131032901454956a4a114681b798fea434789d444f0084c78a8c836d	@khanakia	stable		id=core-wildcardhost-2kq6xr3n owner=@khanakia stability=stable
 core-withoriginchecked-7hd2kq9v	auth	func	logincsrf.go	WithOriginChecked	37-39	f65b71a5e333aa57b156e37428f47a737368d5777e117b76396a607cecc8b5a1	@khanakia	stable		id=core-withoriginchecked-7hd2kq9v owner=@khanakia stability=stable

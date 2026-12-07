@@ -240,7 +240,7 @@ func newCookieApp(t *testing.T, secrets ...[]byte) *cookieApp {
 		if err := c.Effects.SetCookie("plain", "bye", time.Unix(0, 0).Add(time.Hour)); err != nil {
 			return err
 		}
-		return c.SetSignedCookie("state", "s1", time.Time{})
+		return c.SetSignedCookie("state", "s1", c.Auth.Now().Add(time.Hour))
 	}})
 	opts := []auth.Option{auth.WithBaseURL(trustedOrigin), auth.WithPlugins(ca.p)}
 	if len(secrets) > 0 {

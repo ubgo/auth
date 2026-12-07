@@ -1,4 +1,4 @@
-# docsync refs format=2 extract=6 repo=auth commit=d144a62 scanned_at=2026-12-07T08:55:20Z
+# docsync refs format=2 extract=6 repo=auth commit=24605f5 scanned_at=2026-12-07T08:55:33Z
 id	repo	doc	line	verb	carrier	acked_hash	seen_hash	sentence_hash	env	args
 defaultsessioncachettl-8knzqpgz	auth	README.md	181	block	link		cce38a4c4ea1c121549f0c91e33aba9d27a751ef86c84fde51749414341e364d	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=defaultsessioncachettl-8knzqpgz
 maxsessioncachettl-2sh2x4n6	auth	README.md	181	block	link		dacb38de707bb81a9c0beb0a097ee7ce0bb5267d7ac576965643fe0b207a19a4	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=maxsessioncachettl-2sh2x4n6
@@ -675,7 +675,7 @@ securityevents-example-rule-5qw8nk3v	auth	docs/concepts/security-events.md	134	b
 securityevents-example-test-rate-3nw7kq5x	auth	docs/concepts/security-events.md	181	block	block		59d396da26a995ac36ca95dd62f0666f14cadcb7766fe16ae8eaab4d3ed87d30			id=securityevents-example-test-rate-3nw7kq5x lines=1-12
 securityevents-example-test-spray-7xq2wn4k	auth	docs/concepts/security-events.md	200	block	link		0a7b6515b1c5405a0b1342f3a3e16e004d1998d04040cd19a6f182369bd7fa15	b65fb245ffa638ccf09be396a1d302b698cfe33b38e612431f4a6d9444da50cb		assert=true id=securityevents-example-test-spray-7xq2wn4k
 core-emitsecurity-3rw6kx9n	auth	docs/concepts/security-events.md	204	block	link		315d1934bf4e7d87a67ed326e22b41eea8b69a16186e97e58ef55e99e61b4497	0a25d430f486f290920ed9144d4ec0d1a7a624ed013b8daf1d4b1519f0ed982b		id=core-emitsecurity-3rw6kx9n
-core-trustsorigin-pvpqhgyd	auth	docs/concepts/security.md	14	block	block	7419f6058135acf8b6eca1df392c4bbc8411e1fb9a8d90aeecd0b17971d298f2	c57409b92061167d77804c79fd7b8262f5204f36b96907ed162c50e904c39b57			id=core-trustsorigin-pvpqhgyd
+core-trustsorigin-pvpqhgyd	auth	docs/concepts/security.md	14	block	block	f4133b0e76c8aba4a3c061274b064326432e1507fcd7fcacd92b725c8416e885	c57409b92061167d77804c79fd7b8262f5204f36b96907ed162c50e904c39b57			id=core-trustsorigin-pvpqhgyd
 core-opaqueorigin-3wq8nz5k	auth	docs/concepts/security.md	41	block	block		f072cbec3bf8841871d4284230c5e983dc211a56837aed862487148f947d1a1f			id=core-opaqueorigin-3wq8nz5k
 core-withoriginchecked-7hd2kq9v	auth	docs/concepts/security.md	57	block	block		f65b71a5e333aa57b156e37428f47a737368d5777e117b76396a607cecc8b5a1			id=core-withoriginchecked-7hd2kq9v
 opt-withfetchmetadata-5rn7kq8z	auth	docs/concepts/security.md	73	block	block		449a15c6a73d6660a21b583ae34026faa40d7f2090450e17f42301e4173c6f22			id=opt-withfetchmetadata-5rn7kq8z
@@ -739,6 +739,7 @@ core-sessiontokenrotator-3nw8kq5x	auth	docs/concepts/sessions.md	354	block	link	
 core-revokedsessions-7mk4xq2t	auth	docs/concepts/sessions.md	360	block	link		9064c6718f291caf3d7752fa7af238b12c79e1a3d3bf65df65411bd4a93c475c	b7513b9aa9463912fe8b1fe76d25d73dad9ab4410b5100849ccaddf74f3e7d83		id=core-revokedsessions-7mk4xq2t
 opt-withsessionarchive-5rk3nq8w	auth	docs/concepts/sessions.md	360	block	link		4bae037a8bae53e92a3a18ee43836cc5d07ed5912bc7aaf73c02c64e791a8d86	b7513b9aa9463912fe8b1fe76d25d73dad9ab4410b5100849ccaddf74f3e7d83		id=opt-withsessionarchive-5rk3nq8w
 account-settings-signed-out-history-u88ydvjz	auth	docs/concepts/sessions.md	364	block	block		dd78257f46140b9f6b34ae3519172f90897ad864d40d64dc67cfff7d9730b4ed			id=account-settings-signed-out-history-u88ydvjz
+core-warnstatelesswithoutrevocations-7kq3wn5d	auth	docs/concepts/sessions.md	400	block	link		74ef8bf86629958af44f1c891c419380c1a41d0a21f28af7bcb2e16d50adef40	4741d0e96e897992d72f0452bac70903f30f2bc745b9b249d6cf1e2db7087bc3		id=core-warnstatelesswithoutrevocations-7kq3wn5d
 opt-withsessionrevocations-2rn6wx4p	auth	docs/concepts/sessions.md	400	block	link	95edf04142d7b5a5d25d6751b9062f2f188a8c84c6a26192e9b1e2a97d967e39	f1ffc4f6a311a8e83d7ffa50c376ce03e94f4d13b438c0f45387702332d70f4c	e3acd73a339ea7f3ed147c0d3143b27a36571314e8f5abf9442deb85c6103d49		id=opt-withsessionrevocations-2rn6wx4p
 core-evictcachedsessions-4hp9xw3n	auth	docs/concepts/sessions.md	415	block	link		53b43ebd092bd05362fac6071a400a330ff5019d95701d2483f45a3af6ca6327	cff9625c50929dc572280792c3d9abdea4cfd91f3ebc3f66e25f15057711e713		id=core-evictcachedsessions-4hp9xw3n
 core-sessioncacheuserdropper-7mzq4k2w	auth	docs/concepts/sessions.md	415	block	link		96a4cc7c34f931cd9205e6d912e9168bfec08f82304f0b11315e36b87620dae7	cff9625c50929dc572280792c3d9abdea4cfd91f3ebc3f66e25f15057711e713		id=core-sessioncacheuserdropper-7mzq4k2w
@@ -836,7 +837,7 @@ core-operationprovider-7ve9nf64	auth	docs/extending/02-operations.md	236	block	b
 devices-operations-aq69swbp	auth	docs/extending/02-operations.md	246	block	block		dbf3816b7ed127e502ce2936de1c18a7b389ad72397bba6cc08a826db14527d7			id=devices-operations-aq69swbp
 devices-add-jykfexuf	auth	docs/extending/02-operations.md	254	block	block		7ad92ce69c8c7a9b60c2c0e8b14ac6b72f28857d0c4588e25e4b05f3989f7734			id=devices-add-jykfexuf
 core-cookienamepattern-4xk9wq2m	auth	docs/extending/02-operations.md	277	block	link		15f1961a1865c20af236ee808907cfdf42f30a71db1404328364ae0772fc8cd6	018870151e92a1093a667d1269b71749c2456c8510b925a7da1f29bd5682aa7b		id=core-cookienamepattern-4xk9wq2m
-core-keylabelcookies-7nq2wd4k	auth	docs/extending/02-operations.md	277	block	link		9b819120cdfdd12cff970e654ef773f96606245fed624be3e16d80aaa4070014	e78d0a8d3e72f6d39ec0ecf904a29f257ce239ae0f7cae66d6e734239f89f718		id=core-keylabelcookies-7nq2wd4k
+core-keylabelcookies-7nq2wd4k	auth	docs/extending/02-operations.md	277	block	link		9b819120cdfdd12cff970e654ef773f96606245fed624be3e16d80aaa4070014	c8da7668b963a5e27deb7bc64be65593df23b37685f85e358d31f56f80b40be0		id=core-keylabelcookies-7nq2wd4k
 tickets-domint-6pz3nw8r	auth	docs/extending/02-operations.md	283	block	block	3067a846141c5742497f0b0ed349d80f4134498b99f72bf645db3a948caccaf8	fffbcaa678245344c41e0fd843f351597f3945adb86d25f0ee10c179384c3dc2			id=tickets-domint-6pz3nw8r
 tickets-doredeem-2kd8vq5m	auth	docs/extending/02-operations.md	311	block	block	7a445edfb74adca939c5ac815d8e944d303865a2a44116275108f6468da0ac23	560e72fe16d0d4e17b4b93dfee60293d1fa235dc82b21ba30183d79569884ef2			id=tickets-doredeem-2kd8vq5m
 core-ratelimiter-fw2aw5xj	auth	docs/extending/02-operations.md	356	block	block		694d5af206abd1fb228bd33acad828cd1bac5fea165c2c30abb09de6f8da2cc6			id=core-ratelimiter-fw2aw5xj

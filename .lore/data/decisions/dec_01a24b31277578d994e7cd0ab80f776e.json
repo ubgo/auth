@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-06T11:50:42.414Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "stateless-warn-signed-cookie-expiry",
+      "commit": "3ede16026d3a618d197d9d394ab473eae498465d",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "Context: phase 2c audit C7. Call.SetSignedCookie's MAC covered the cookie's name and value only, so a captured value verified forever unless the plugin embedded its own deadline. Chosen: sign expiresAt (Unix seconds) into the value (base64url(value).expiry.base64url(mac)) under a new MAC label (cookies.v2) so no earlier-format MAC can be recut into the new format; SignedCookie refuses a value at or past its expiry by Auth.Now, and only the canonical decimal expiry; a zero expiresAt (a deletion) never verifies; the Go signatures are unchanged. Cookies in flight: an earlier-format value reads as absent rather than being accepted for a transition window, because accepting it would keep exactly the replay-forever gap; the only in-repo user (the oauthprovider logout confirmation, minutes-long) just asks the user to start the logout again. Alternatives: a new SetSignedCookieUntil API (callers would keep the unsafe one); a grace window for old values (keeps the gap).",
+  "created_at": "2026-12-06T11:50:42.414000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a24b31277578d994e7cd0ab80f776e",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "Signed plugin cookies carry their expiry in the MAC; earlier-format values read as absent",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-06T11:50:42.414000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

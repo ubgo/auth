@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -93,22 +94,43 @@ func RequestCookie(ctx context.Context, name string) (string, bool) {
 //ds:def id=core-keylabelcookies-7nq2wd4k owner=@khanakia stability=stable
 const KeyLabelCookies = "cookies"
 
-// signedCookieSeparator splits a signed cookie's value from its MAC.
+// signedCookieSeparator splits a signed cookie's three parts: the value,
+// its expiry and the MAC. base64url and decimal digits never hold it.
 const signedCookieSeparator = "."
 
-// cookieMAC signs value under key, bound to the cookie's name so a value
-// signed for one cookie never verifies as another's.
-func cookieMAC(key []byte, name, value string) []byte {
+// signedCookieMACLabel starts every signed cookie's MAC input. It names the
+// format (the expiry is signed), so a MAC of the earlier format, which
+// covered "cookies\x00name\x00value" and no expiry, can never verify as one
+// of this format, whatever the value held.
+const signedCookieMACLabel = KeyLabelCookies + ".v2"
+
+// cookieMAC signs value and its expiry (Unix seconds) under key, bound to
+// the cookie's name so a value signed for one cookie never verifies as
+// another's, and to the expiry so the client cannot extend it.
+func cookieMAC(key []byte, name string, expires int64, value string) []byte {
 	m := hmac.New(sha256.New, key)
-	m.Write([]byte(KeyLabelCookies + "\x00" + name + "\x00" + value))
+	m.Write([]byte(signedCookieMACLabel + "\x00" + name + "\x00" + strconv.FormatInt(expires, 10) + "\x00" + value))
 	return m.Sum(nil)
 }
 
-// SetSignedCookie is SetCookie with the value signed: base64url of the value,
-// a dot, and an HMAC-SHA256 over the cookie's name and value under the key
-// WithSecret derives for KeyLabelCookies. The client can read the value's
-// encoding but not change it, and SignedCookie refuses any value it did not
-// sign. Without WithSecret it is ErrNoSecret.
+// signedCookieExpiry is the expiry a signed value carries: expiresAt in Unix
+// seconds, or 0 for a zero expiresAt (a deletion), which never verifies.
+func signedCookieExpiry(expiresAt time.Time) int64 {
+	if expiresAt.IsZero() {
+		return 0
+	}
+	return expiresAt.Unix()
+}
+
+// SetSignedCookie is SetCookie with the value signed: base64url of the
+// value, a dot, expiresAt in Unix seconds, a dot, and an HMAC-SHA256 over
+// the cookie's name, that expiry and the value under the key WithSecret
+// derives for KeyLabelCookies. The client can read the value's encoding but
+// not change it or its expiry, and SignedCookie refuses any value it did not
+// sign and any value past its expiry, by the server's clock, even when the
+// browser kept the cookie longer or the value was copied elsewhere. A zero
+// expiresAt deletes the cookie, as SetCookie, and a value signed with it
+// never verifies. Without WithSecret it is ErrNoSecret.
 func (c *Call) SetSignedCookie(name, value string, expiresAt time.Time) error {
 	if err := CheckCookieName(name); err != nil {
 		return err
@@ -117,21 +139,34 @@ func (c *Call) SetSignedCookie(name, value string, expiresAt time.Time) error {
 	if err != nil {
 		return err
 	}
-	signed := base64.RawURLEncoding.EncodeToString([]byte(value)) + signedCookieSeparator + base64.RawURLEncoding.EncodeToString(cookieMAC(key, name, value))
+	exp := signedCookieExpiry(expiresAt)
+	signed := base64.RawURLEncoding.EncodeToString([]byte(value)) + signedCookieSeparator + strconv.FormatInt(exp, 10) +
+		signedCookieSeparator + base64.RawURLEncoding.EncodeToString(cookieMAC(key, name, exp, value))
 	return c.Effects.SetCookie(name, signed, expiresAt)
 }
 
 // SignedCookie returns the value of a cookie SetSignedCookie set, and false
-// when the client sent none, or one whose signature does not verify under
-// any WithSecret key (the current one or one before a rotation), compared in
-// constant time.
+// when the client sent none, one whose signature does not verify under any
+// WithSecret key (the current one or one before a rotation; compared in
+// constant time), or one whose signed expiry has passed by Auth.Now. A value
+// signed before the expiry was part of the signature (no expiry part) is
+// refused like any unsigned value.
 func (c *Call) SignedCookie(name string) (string, bool) {
 	raw, ok := c.Cookie(name)
 	if !ok {
 		return "", false
 	}
-	enc, mac, ok := strings.Cut(raw, signedCookieSeparator)
+	enc, rest, ok := strings.Cut(raw, signedCookieSeparator)
 	if !ok {
+		return "", false
+	}
+	expPart, mac, ok := strings.Cut(rest, signedCookieSeparator)
+	if !ok {
+		return "", false
+	}
+	exp, err := strconv.ParseInt(expPart, 10, 64)
+	if err != nil || strconv.FormatInt(exp, 10) != expPart {
+		// Only the canonical decimal form SetSignedCookie writes.
 		return "", false
 	}
 	value, err := base64.RawURLEncoding.DecodeString(enc)
@@ -146,10 +181,15 @@ func (c *Call) SignedCookie(name string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
+	verified := false
 	for _, key := range keys {
-		if hmac.Equal(got, cookieMAC(key, name, string(value))) {
-			return string(value), true
+		if hmac.Equal(got, cookieMAC(key, name, exp, string(value))) {
+			verified = true
+			break
 		}
 	}
-	return "", false
+	if !verified || exp <= c.Auth.Now().Unix() {
+		return "", false
+	}
+	return string(value), true
 }
