@@ -477,6 +477,8 @@ The test gets a token for the invoices API and calls it on a separate server, wh
 
 A client may ask for several resources at once (repeat `resource`); the token then names each in `aud`. Resources declared in configuration are written with `op.SeedResources(ctx, mode, seeds...)` after migrations (`SeedInsertOnly`, `SeedMerge`, `SeedOverwrite`), and `op.PatchResource` changes only the named fields.
 
+The scopes `ProtectedResource` declares are advertised in the resource's metadata; a registry row's `AllowedScopes` narrows a token's scopes, user scopes included. [`ResourceScopePolicy(ResourceScopeRules{...})`](ds:block?id=resourcescopepolicy-494udx8x) makes a token for resources carry only the scopes they serve (the row's list, else the declared one; every scope served by every requested resource that has a list), grants `openid`, `profile`, `email` and `offline_access` beside them unless `UserScopes: UserScopesListed`, refuses a scope it would not grant (`ScopeRefuse`, the default) or leaves it out (`ScopeDrop`), and, when no served scope is left, refuses (`ScopeFallbackRefuse`, the default) or grants what the resources serve within the client's registration (`ScopeFallbackServed`). The consent page is shown the scopes as granted; the code exchange and refresh only ever narrow. Off by default; [Protect MCP servers › Only the scopes each server serves](../integrations/mcp-servers.md#only-the-scopes-each-server-serves) has every rule and its test.
+
 ## Step 9 — Sign the user out from the client
 
 A client that signs its users in through your app usually wants to sign them out through it too, so that "Sign out" in the client also ends the session at the provider. Create it with `EnableEndSession: true` and the URIs it may send the browser back to:

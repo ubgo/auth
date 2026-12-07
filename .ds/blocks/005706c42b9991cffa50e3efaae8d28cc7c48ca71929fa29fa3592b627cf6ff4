@@ -1,0 +1,3 @@
+func ResourceScopePolicy(rules ResourceScopeRules) Option {
+	return func(p *Plugin) { r := rules; p.scopeRules = &r }
+}

@@ -1,0 +1,18 @@
+func TestOAuthProvider_ResourceScopesDefaultUnchanged(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		x := newScopeEnv(t, e)
+		reg := x.register(t, "")
+		tok := must[oauthprovider.TokenResponse](t)(x.grant(t, reg, x.authz(reg, "openid offline_access docs:read billing:read admin", scopeDocs), ""))
+		if tok.Scope != "openid offline_access docs:read billing:read admin" {
+			t.Fatalf("default = %q", tok.Scope)
+		}
+		must[oauthprovider.Resource](t)(x.op.CreateResource(context.Background(), oauthprovider.Resource{Identifier: scopeBilling, AllowedScopes: []string{"billing:read"}}))
+		tok = must[oauthprovider.TokenResponse](t)(x.grant(t, reg, x.authz(reg, "openid offline_access billing:read", scopeBilling), ""))
+		if tok.Scope != "billing:read" || tok.RefreshToken != "" {
+			t.Fatalf("registry row = %q refresh %v", tok.Scope, tok.RefreshToken != "")
+		}
+		if _, err := x.grant(t, reg, x.authz(reg, "nope docs:read", scopeDocs), ""); !errors.Is(err, oauthprovider.ErrInvalidScope) {
+			t.Fatalf("unknown scope: %v", err)
+		}
+	})
+}

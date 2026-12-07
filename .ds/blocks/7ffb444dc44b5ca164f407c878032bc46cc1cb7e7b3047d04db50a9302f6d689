@@ -1,0 +1,28 @@
+func TestOAuthProvider_ResourceScopesConsentAnswer(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		x := newScopeEnv(t, e, oauthprovider.ResourceScopePolicy(oauthprovider.ResourceScopeRules{Unserved: oauthprovider.ScopeDrop}))
+		reg := x.register(t, "")
+		in := x.authz(reg, "openid offline_access docs:read billing:read admin", scopeDocs)
+		if got := x.consentPage(t, in).Get("scope"); got != "openid offline_access docs:read" {
+			t.Fatalf("consent page scope = %q", got)
+		}
+		ctx := request(x.a, x.token)
+		page := must[oauthprovider.AuthorizeResult](t)(x.op.Authorize(ctx, in))
+		query := must[*url.URL](t)(url.Parse(page.RedirectTo)).RawQuery
+		for name, answer := range map[string]string{
+			"dropped scope":        "openid docs:read billing:read",
+			"served but not asked": "docs:read docs:write",
+			"another case":         "DOCS:READ",
+			"no served scope left": "openid offline_access",
+		} {
+			// Refused by the consent answer itself, before any code exists.
+			if _, err := x.op.Consent(ctx, oauthprovider.ConsentRequest{Query: query, Accept: true, Scope: answer}); !errors.Is(err, oauthprovider.ErrInvalidScope) {
+				t.Errorf("%s (%q): %v", name, answer, err)
+			}
+		}
+		tok := must[oauthprovider.TokenResponse](t)(x.grant(t, reg, in, "docs:read offline_access"))
+		if tok.Scope != "docs:read offline_access" {
+			t.Fatalf("narrowed answer = %q", tok.Scope)
+		}
+	})
+}

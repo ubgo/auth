@@ -336,6 +336,8 @@ type Plugin struct {
 	dcrDefaultScopes, dcrAllowedScopes []string
 	// prelogin is AllowPublicClientPrelogin.
 	prelogin bool
+	// scopeRules is ResourceScopePolicy; nil is off.
+	scopeRules *ResourceScopeRules
 	// hasSecret is whether auth.WithSecret was given, read in Validate, so
 	// the Go client API can refuse EnableEndSession without one.
 	hasSecret bool
@@ -725,6 +727,9 @@ func (p *Plugin) Validate(c *auth.Config) error {
 		return err
 	}
 	if err := p.validateOptions(); err != nil {
+		return err
+	}
+	if err := p.validateResourceScopes(); err != nil {
 		return err
 	}
 	if err := p.validateExtensions(); err != nil {

@@ -238,15 +238,23 @@ func (p *Plugin) validate(ctx context.Context, in AuthorizeRequest) (authzContex
 	if len(z.scopes) == 0 {
 		z.scopes = strings.Fields(cl.Scope)
 	}
-	if len(z.scopes) == 0 || !p.scopesAllowed(cl, z.scopes) {
-		return z, p.fail(z, ErrInvalidScope)
+	if p.scopeRules != nil {
+		// ResourceScopePolicy: an empty request may still fall back to what
+		// the resources serve.
+		if z.scopes, _, err = p.requestScopes(ctx, cl, z.scopes, in.Resource); err != nil {
+			return z, p.fail(z, err)
+		}
+	} else {
+		if len(z.scopes) == 0 || !p.scopesAllowed(cl, z.scopes) {
+			return z, p.fail(z, ErrInvalidScope)
+		}
+		z.scopes = dedupe(z.scopes)
+		scopes, _, err := p.resourcePolicy(ctx, in.Resource, r.c.ClientID, z.scopes)
+		if err != nil {
+			return z, p.fail(z, err)
+		}
+		z.scopes = scopes
 	}
-	z.scopes = dedupe(z.scopes)
-	scopes, _, err := p.resourcePolicy(ctx, in.Resource, r.c.ClientID, z.scopes)
-	if err != nil {
-		return z, p.fail(z, err)
-	}
-	z.scopes = scopes
 	openid := slices.Contains(z.scopes, ScopeOpenID)
 	if in.Claims != "" {
 		if !openid {
@@ -538,7 +546,14 @@ func (p *Plugin) authorizeFlow(ctx context.Context, c *auth.Call, in AuthorizeRe
 				// bound to this session, inside the signed query.
 				marker.Set(paramPostLogin, postLoginMarker(p.queryKeys()[0], c.Session.ID))
 			}
-			return AuthorizeResult{RedirectTo: p.pageURL(p.consentPage, in, true, marker)}, nil
+			shown := in
+			if p.scopeRules != nil {
+				// ResourceScopePolicy: the page is asked about the scopes as
+				// they will be granted, not as requested; its answer is
+				// checked against them again.
+				shown.Scope = strings.Join(z.scopes, listSeparator)
+			}
+			return AuthorizeResult{RedirectTo: p.pageURL(p.consentPage, shown, true, marker)}, nil
 		}
 	}
 	return p.issueCode(ctx, c, z, z.scopes, ref)
@@ -631,6 +646,13 @@ func (p *Plugin) doConsent(ctx context.Context, c *auth.Call, in ConsentRequest)
 		for _, s := range granted {
 			if !slices.Contains(z.scopes, s) {
 				return AuthorizeResult{}, ErrInvalidScope
+			}
+		}
+		if p.scopeRules != nil {
+			// A narrower answer must still leave a scope the resources
+			// serve.
+			if _, _, err := p.servedScopes(ctx, z.in.Resource, z.client.c.ClientID, granted); err != nil {
+				return AuthorizeResult{}, err
 			}
 		}
 	}

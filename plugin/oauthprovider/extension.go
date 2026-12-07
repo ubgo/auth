@@ -157,7 +157,13 @@ func (p *Plugin) AuthenticateClient(ctx context.Context, cred ClientCredentials,
 // ErrInvalidTarget when it is unknown, disabled or (EnforcePerClientResources)
 // not linked to the client, and the scopes narrowed to its allowlist
 // (ErrInvalidScope when none is left). It answers the effective scopes.
+//
+// Under ResourceScopePolicy its rules decide instead, as at authorize.
 func (p *Plugin) CheckScopes(ctx context.Context, client Client, scopes []string, resource string) ([]string, error) {
+	if p.scopeRules != nil {
+		effective, _, err := p.requestScopes(ctx, client, scopes, resource)
+		return effective, err
+	}
 	if len(scopes) == 0 || !p.scopesAllowed(client, scopes) {
 		return nil, ErrInvalidScope
 	}
