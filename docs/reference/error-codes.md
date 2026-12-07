@@ -214,6 +214,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `oauth.nonce_invalid` | 401 | The sign-in nonce is unknown, expired or already used. Ask for a new one. | oauth |
 | `oauth.nonce_required` | 401 | The sign-in token carries no nonce. | oauth |
 | `oauth.not_linked` | 404 | Not found. | oauth |
+| `oauth.not_workspace_account` | 403 | This address belongs to an organization that signs in with its Google Workspace accounts, and this Google account is not one of them. Sign in with your organization account. | oauth |
 | `oauth.params_unsupported` | 400 | This provider does not take sign-in options. | oauth |
 | `oauth.profile_refused` | 403 | This account cannot sign in here. | oauth |
 | `oauth.profile_unsupported` | 404 | This provider does not offer a profile to read. | oauth |

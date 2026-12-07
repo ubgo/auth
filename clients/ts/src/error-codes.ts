@@ -212,6 +212,7 @@ export const AUTH_ERROR_CODES = {
   "oauth.nonce_invalid": { status: 401, message: "The sign-in nonce is unknown, expired or already used. Ask for a new one.", plugin: "oauth" },
   "oauth.nonce_required": { status: 401, message: "The sign-in token carries no nonce.", plugin: "oauth" },
   "oauth.not_linked": { status: 404, message: "Not found.", plugin: "oauth" },
+  "oauth.not_workspace_account": { status: 403, message: "This address belongs to an organization that signs in with its Google Workspace accounts, and this Google account is not one of them. Sign in with your organization account.", plugin: "oauth" },
   "oauth.params_unsupported": { status: 400, message: "This provider does not take sign-in options.", plugin: "oauth" },
   "oauth.profile_refused": { status: 403, message: "This account cannot sign in here.", plugin: "oauth" },
   "oauth.profile_unsupported": { status: 404, message: "This provider does not offer a profile to read.", plugin: "oauth" },

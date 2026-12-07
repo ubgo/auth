@@ -1260,6 +1260,12 @@
     "plugin": "oauth"
   },
   {
+    "code": "oauth.not_workspace_account",
+    "status": 403,
+    "message": "This address belongs to an organization that signs in with its Google Workspace accounts, and this Google account is not one of them. Sign in with your organization account.",
+    "plugin": "oauth"
+  },
+  {
     "code": "oauth.params_unsupported",
     "status": 400,
     "message": "This provider does not take sign-in options.",

@@ -973,11 +973,15 @@ var ErrHostedDomain = fmt.Errorf("%w: the account is not in the required Google 
 var ErrNotInHostedDomain = auth.NewError("oauth.hosted_domain", http.StatusForbidden, "This account is not part of the organization this app signs in. Use your organization account.")
 
 // exchangeFailure is what a callback answers for a failed exchange:
-// ErrNotInHostedDomain for a hosted-domain refusal, ErrProviderFailed for
-// everything else (the reason is logged by the caller).
+// ErrNotInHostedDomain for a hosted-domain refusal, ErrNotWorkspaceAccount
+// for an owned-domain one, ErrProviderFailed for everything else (the
+// reason is logged by the caller).
 func exchangeFailure(err error) error {
-	if errors.Is(err, ErrHostedDomain) {
+	switch {
+	case errors.Is(err, ErrHostedDomain):
 		return ErrNotInHostedDomain
+	case errors.Is(err, ErrOwnedDomain):
+		return ErrNotWorkspaceAccount
 	}
 	return ErrProviderFailed
 }
@@ -1015,8 +1019,26 @@ func GoogleWorkspace(clientID, clientSecret, domain string) *OAuth2 {
 // this check on the returned claim is the enforcement. An empty hostedDomain
 // accepts every account.
 func GoogleProfileFor(u, hostedDomain string) func(ctx context.Context, hc *http.Client, accessToken string) (Profile, error) {
-	return userInfoProfile(u, hostedDomain, "")
+	return userInfoProfile(u, "", hostedCheck(hostedDomain))
 }
+
+// hostedCheck is the hosted-domain rule as a userinfo check: the hd claim
+// must be hostedDomain. nil (no check) for an empty domain.
+func hostedCheck(hostedDomain string) profileCheck {
+	if hostedDomain == "" {
+		return nil
+	}
+	return func(p Profile, hd string) error {
+		if !strings.EqualFold(hd, hostedDomain) {
+			return &workspaceRefusal{rule: WorkspaceRuleHostedDomain, cause: ErrHostedDomain, profile: p, claimed: hd, required: hostedDomain}
+		}
+		return nil
+	}
+}
+
+// profileCheck is a rule a userinfo answer must pass, given the profile read
+// from it and its hd claim; nil checks nothing.
+type profileCheck func(p Profile, hd string) error
 
 // UserInfoProfile reads an OpenID Connect userinfo answer from u and takes
 // subjectClaim as the subject instead of sub, for an issuer whose stable
@@ -1026,11 +1048,12 @@ func GoogleProfileFor(u, hostedDomain string) func(ctx context.Context, hc *http
 //
 //ds:def id=userinfoprofile-w9xn4bqk owner=@khanakia stability=stable
 func UserInfoProfile(u, subjectClaim string) func(ctx context.Context, hc *http.Client, accessToken string) (Profile, error) {
-	return userInfoProfile(u, "", subjectClaim)
+	return userInfoProfile(u, subjectClaim, nil)
 }
 
-// userInfoProfile is the shared body of GoogleProfileFor and UserInfoProfile.
-func userInfoProfile(u, hostedDomain, subjectClaim string) func(ctx context.Context, hc *http.Client, accessToken string) (Profile, error) {
+// userInfoProfile is the shared body of GoogleProfileFor, GoogleProfileOwned
+// and UserInfoProfile: check, when set, runs on the profile read.
+func userInfoProfile(u, subjectClaim string, check profileCheck) func(ctx context.Context, hc *http.Client, accessToken string) (Profile, error) {
 	return func(ctx context.Context, hc *http.Client, accessToken string) (Profile, error) {
 		body, err := getJSONRaw(ctx, hc, u, accessToken)
 		if err != nil {
@@ -1040,13 +1063,15 @@ func userInfoProfile(u, hostedDomain, subjectClaim string) func(ctx context.Cont
 		if err := json.Unmarshal(body, &info); err != nil {
 			return Profile{}, fmt.Errorf("%w: %v", ErrExchange, err)
 		}
-		if hostedDomain != "" && !strings.EqualFold(info.HD, hostedDomain) {
-			return Profile{}, fmt.Errorf("%w: hd %q, want %q", ErrHostedDomain, info.HD, hostedDomain)
-		}
 		claims := claimsOf(body)
 		p := Profile{Subject: info.Sub, Email: info.Email, EmailVerified: bool(info.EmailVerified), Name: firstOf(info.Name, info.PreferredUsername), Image: info.Picture, Claims: claims}
 		if subjectClaim != "" {
 			p.Subject = stringClaim(claims[subjectClaim])
+		}
+		if check != nil {
+			if err := check(p, info.HD); err != nil {
+				return Profile{}, err
+			}
 		}
 		return p, nil
 	}

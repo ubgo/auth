@@ -75,7 +75,7 @@ func Google(clientID, clientSecret string) *OAuth2 {
 <!-- /ds:block hash=c8822c -->
 
 <!-- ds:block id=github-xhq2md6c -->
-**GitHub** · [`plugin/oauth/provider.go:1084-1090`](../../plugin/oauth/provider.go#L1084-L1090)
+**GitHub** · [`plugin/oauth/provider.go:1109-1115`](../../plugin/oauth/provider.go#L1109-L1115)
 
 ```go
 func GitHub(clientID, clientSecret string) *OAuth2 {
@@ -176,7 +176,7 @@ var homePage = template.Must(template.New("home").Parse(`<!doctype html>
 The input the start route reads from the query string:
 
 <!-- ds:block id=startrequest-q2z8uxqk -->
-**StartRequest** · [`plugin/oauth/oauth.go:1480-1518`](../../plugin/oauth/oauth.go#L1480-L1518)
+**StartRequest** · [`plugin/oauth/oauth.go:1484-1522`](../../plugin/oauth/oauth.go#L1484-L1522)
 
 ```go
 type StartRequest struct {
@@ -313,7 +313,7 @@ The callback decides whose account this is, in this order. It never guesses from
 The result of a callback, which the Go API returns and the HTTP transport turns into a redirect:
 
 <!-- ds:block id=callbackresult-2a98g7rq -->
-**CallbackResult** · [`plugin/oauth/oauth.go:1562-1590`](../../plugin/oauth/oauth.go#L1562-L1590)
+**CallbackResult** · [`plugin/oauth/oauth.go:1566-1594`](../../plugin/oauth/oauth.go#L1566-L1594)
 
 ```go
 type CallbackResult struct {
@@ -429,7 +429,7 @@ curl -s -b cookies.txt localhost:8081/tokens
 From Go, for the signed-in user of the request in `ctx`:
 
 <!-- ds:block id=plugin-unlink-x4mcynf2 -->
-**Plugin.Unlink** · [`plugin/oauth/oauth.go:2765-2768`](../../plugin/oauth/oauth.go#L2765-L2768)
+**Plugin.Unlink** · [`plugin/oauth/oauth.go:2771-2774`](../../plugin/oauth/oauth.go#L2771-L2774)
 
 ```go
 func (p *Plugin) Unlink(ctx context.Context, provider string) error {
@@ -442,7 +442,7 @@ func (p *Plugin) Unlink(ctx context.Context, provider string) error {
 And for any user, for an admin page:
 
 <!-- ds:block id=plugin-accounts-2c9y8gse -->
-**Plugin.Accounts** · [`plugin/oauth/oauth.go:2646-2657`](../../plugin/oauth/oauth.go#L2646-L2657)
+**Plugin.Accounts** · [`plugin/oauth/oauth.go:2652-2663`](../../plugin/oauth/oauth.go#L2652-L2663)
 
 ```go
 func (p *Plugin) Accounts(ctx context.Context, userID string) ([]Account, error) {
@@ -582,7 +582,7 @@ Check: `TestOAuthReauthIDToken_OnlyALinkedAccountOfThisUser`, `TestOAuthReauthID
 Without `oauth.StoreTokens` the plugin throws the provider's tokens away after reading the profile. With it, each account's access and refresh token are kept sealed (AES-256-GCM, bound to the account row) and read back with `Tokens`; the sealing key is the one you pass, or with `oauth.StoreTokens()` and no key the one derived from `auth.WithSecret`, so a rotated secret (`auth.WithSecret(new, old)`) still opens the tokens sealed under the old one:
 
 <!-- ds:block id=storetokens-3srdantg -->
-**StoreTokens** · [`plugin/oauth/oauth.go:629-636`](../../plugin/oauth/oauth.go#L629-L636)
+**StoreTokens** · [`plugin/oauth/oauth.go:633-640`](../../plugin/oauth/oauth.go#L633-L640)
 
 ```go
 func StoreTokens(key ...[]byte) Option {
@@ -599,7 +599,7 @@ func StoreTokens(key ...[]byte) Option {
 When the key must stay in a key service (Vault transit, AWS KMS), seal through an [`auth.Sealer`](ds:block?id=core-sealer-4kw9vn2t) instead: [`oauth.StoreTokensWith(s)`](ds:block?id=storetokenswith-8vk2nq5d) for this plugin, or `auth.WithSealer(s)` for every plugin that keeps secrets. The order is a `StoreTokens` key, then `StoreTokensWith`, then `auth.WithSealer`, then the key derived from `auth.WithSecret`. Each token is sealed with the account id as additional data; a seal error fails the sign-in that would have stored it, and an open error comes back from `Tokens` rather than an empty token. See [Security](../concepts/security.md#keys-in-a-kms-the-sealer).
 
 <!-- ds:block id=plugin-tokens-ue968772 -->
-**Plugin.Tokens** · [`plugin/oauth/oauth.go:2468-2481`](../../plugin/oauth/oauth.go#L2468-L2481)
+**Plugin.Tokens** · [`plugin/oauth/oauth.go:2474-2487`](../../plugin/oauth/oauth.go#L2474-L2487)
 
 ```go
 func (p *Plugin) Tokens(ctx context.Context, userID, provider string) (TokenSet, error) {
@@ -690,7 +690,7 @@ A phone app does not run the redirect dance against your server: the provider's 
 The route exists for every `*oauth.OIDCProvider` (the key set and issuer come from discovery) and for an `*oauth.OAuth2` with an `IDToken` configuration:
 
 <!-- ds:block id=idtokenconfig-k3mq7wzd -->
-**IDTokenConfig** · [`plugin/oauth/idtoken.go:35-57`](../../plugin/oauth/idtoken.go#L35-L57)
+**IDTokenConfig** · [`plugin/oauth/idtoken.go:35-65`](../../plugin/oauth/idtoken.go#L35-L65)
 
 ```go
 type IDTokenConfig struct {
@@ -715,9 +715,17 @@ type IDTokenConfig struct {
 	// Workspace domain (ErrIDTokenInvalid), the native counterpart of
 	// GoogleProfileFor; empty accepts every account. Only Google sets hd.
 	HostedDomain string
+	// OwnedDomains holds the addresses at these domains to their Google
+	// Workspace, the native counterpart of GoogleProfileOwned: a token whose
+	// email is at one of them and whose hd claim is not that domain is
+	// refused with ErrNotWorkspaceAccount; a token with any other address is
+	// not checked by it. Read by ParseOwnedDomains; ValidateProvider refuses
+	// a list it refuses. Empty checks nothing. Only Google sets hd, so on
+	// another issuer every address at an owned domain is refused.
+	OwnedDomains []string
 }
 ```
-<!-- /ds:block hash=3f6083 -->
+<!-- /ds:block hash=bdf7f6 -->
 
 `Audiences` matters for native apps: an ID token from the iOS SDK names the iOS client id as `aud`, not the web client id, so list it. The example's issuer plays both roles; its `/mint` route stands in for the SDK on the phone:
 
@@ -970,7 +978,7 @@ Check: `TestTokensOAuth_ServerContextCrossesTheRedirect`, `TestTokensOAuth_Serve
 Two decisions are the app's, not the plugin's: whether a provider account may sign in at all (an allow-list of Workspace domains, a refusal of addresses from a provider you do not trust), and what to copy from the provider into your own user columns (a login handle, a locale, an employee id). Both see the provider's answer, which no `DataHooks` hook does. `oauth.ValidateProfile` runs once the plugin knows what it is about to do and before it writes anything:
 
 <!-- ds:block id=profilehook-y8rm2vkn -->
-**ProfileHook** · [`plugin/oauth/oauth.go:875`](../../plugin/oauth/oauth.go#L875-L875)
+**ProfileHook** · [`plugin/oauth/oauth.go:879`](../../plugin/oauth/oauth.go#L879-L879)
 
 ```go
 type ProfileHook func(ctx context.Context, c *auth.Call, ev ProfileEvent) error
@@ -978,7 +986,7 @@ type ProfileHook func(ctx context.Context, c *auth.Call, ev ProfileEvent) error
 <!-- /ds:block hash=e7051a -->
 
 <!-- ds:block id=profileevent-n3kw7xqt -->
-**ProfileEvent** · [`plugin/oauth/oauth.go:827-858`](../../plugin/oauth/oauth.go#L827-L858)
+**ProfileEvent** · [`plugin/oauth/oauth.go:831-862`](../../plugin/oauth/oauth.go#L831-L862)
 
 ```go
 type ProfileEvent struct {
@@ -1021,7 +1029,7 @@ type ProfileEvent struct {
 `oauth.OnResolved` runs after the flow resolved its user, inside the same transaction and before the session is issued, with the user id, `Created` and `Linked`:
 
 <!-- ds:block id=resolvedhook-c2nv8mkt -->
-**ResolvedHook** · [`plugin/oauth/oauth.go:915`](../../plugin/oauth/oauth.go#L915-L915)
+**ResolvedHook** · [`plugin/oauth/oauth.go:919`](../../plugin/oauth/oauth.go#L919-L919)
 
 ```go
 type ResolvedHook func(ctx context.Context, c *auth.Call, ev ResolvedEvent) error
@@ -1296,7 +1304,7 @@ A company identity provider (Okta, Entra ID, Google Workspace) has a dashboard o
 `oauth.RestartProviderInitiated("okta")` is the one to reach for first: the tile's code is dropped unread and the callback answers an ordinary start in its place, a fresh state bound to this browser plus PKCE. The browser goes back to the provider, which signs a person who is signed in there straight through (a provider that shows a consent or account-picker page shows it again), and the callback that follows is checked like any other, landing on `/`. Because the forged code is never exchanged, nobody can sign someone else's browser in this way; it works for every provider, at the price of one more round trip.
 
 <!-- ds:block id=restartproviderinitiated-q3wn8xkt -->
-**RestartProviderInitiated** · [`plugin/oauth/oauth.go:1081-1083`](../../plugin/oauth/oauth.go#L1081-L1083)
+**RestartProviderInitiated** · [`plugin/oauth/oauth.go:1085-1087`](../../plugin/oauth/oauth.go#L1085-L1087)
 
 ```go
 func RestartProviderInitiated(provider string, more ...string) Option {
@@ -1315,7 +1323,7 @@ On that path the code is exchanged without PKCE, and the sign-in is accepted onl
 - the browser lands on `/`.
 
 <!-- ds:block id=allowproviderinitiated-t8kw3nqm -->
-**AllowProviderInitiated** · [`plugin/oauth/oauth.go:1063-1065`](../../plugin/oauth/oauth.go#L1063-L1065)
+**AllowProviderInitiated** · [`plugin/oauth/oauth.go:1067-1069`](../../plugin/oauth/oauth.go#L1067-L1069)
 
 ```go
 func AllowProviderInitiated(provider string, more ...string) Option {
@@ -1433,12 +1441,28 @@ A refused flow answers `403 oauth.email_not_allowed` ([`CodeEmailNotAllowed`](ds
 
 Check: with `ALLOWED_EMAIL_DOMAINS=example.com`, `mallory@example.net` lands on `/sign-in?error=oauth.email_not_allowed` and has no session, and `alice@example.com` is signed in. `TestOAuthAllowList_WhoMaySignIn`, `TestOAuthAllowList_EverySignInIsHeld`, `TestOAuthAllowList_HostedDomainExemptAndAnyone` and `TestOAuthAllowList_RefusedAtNew` run every point above on the three engines; [`examples/gated-app`](../../examples/gated-app) is the runnable program.
 
+### Staff on Workspace, everyone else by address: owned domains
+
+Use this when the organisation signs its own people in with Google Workspace (`example.com`) and lets other people in by their own addresses: a partner's `bob@partner.example`, a contractor's personal Gmail. A hosted domain (one domain in `AllowList`, or [`GoogleWorkspace`](ds:block?id=oauth-googleworkspace-8vn2kq4x)) would lock the partners out, since every sign-in must then carry `hd=example.com`. Without any check, a personal Google account that holds an `@example.com` address (Google lets anyone make one for an address they receive mail at; a former employee whose Workspace account was deleted can) is signed in with that verified address and matches every rule written for `example.com`.
+
+[`oauth.GoogleOwnedDomains(clientID, clientSecret, "example.com")`](ds:block?id=oauth-googleowneddomains-3wq8kn6v) closes that without closing the door:
+
+- An address at an owned domain signs in only when Google's `hd` claim (the Workspace the account belongs to) is that same domain. No `hd` (a personal account), another organisation's, or another owned domain's is refused with `403 oauth.not_workspace_account` ([`ErrNotWorkspaceAccount`](ds:block?id=oauth-errnotworkspaceaccount-4kw9qn3x)), its own code, so the sign-in page can say "use your organization account" to someone who probably has one.
+- Any other address is not checked here: the app's own rules (an `AllowList` that names the partners, a `ValidateProfile` hook) decide.
+- Owned means exactly that domain: `eu.example.com` is not covered by `example.com` and is listed itself when it is owned. Case, a leading `@` and a trailing dot do not matter; comma-separated entries are split ([`ParseOwnedDomains`](ds:block?id=oauth-parseowneddomains-8nq3wk5v)). An entry that is not a plain ASCII host name (a wildcard, an address, an internationalized domain not in its `xn--` form) is refused: by `FromSettings` at start-up, and by the preset's reader at every sign-in rather than run without the check. An address whose domain is not plain ASCII is refused while any domain is owned, because it cannot be compared with the list safely.
+- The authorization URL carries no `hd` hint, so Google's account chooser offers every account.
+- The ID-token route holds the same rule with [`oauth.GoogleIDTokensOwned(owned, audiences...)`](ds:block?id=oauth-googleidtokensowned-5vk8nq2w) (`IDTokenConfig.OwnedDomains`), and answers the same code.
+
+[`oauth.OnWorkspaceRefused(fn)`](ds:block?id=oauth-onworkspacerefused-6kq2wn8v) hears of every refusal by a Workspace rule, owned domains and hosted domain alike, with the provider, the rule, the code answered, the account's subject and address, the `hd` it sent and the domain it needed ([`WorkspaceRefusalEvent`](ds:block?id=oauth-workspacerefusalevent-2nq7wk4v)). It runs after the call's transaction ended, so an audit row it writes survives the refusal.
+
+Check: with owned domain `example.com`, a Workspace account `alice@example.com` signs in, a personal account `bob@example.com` lands on `/sign-in?error=oauth.not_workspace_account` with no session and one `OnWorkspaceRefused` event, and `carol@partner.example` signs in. `TestOAuthGoogleOwnedDomains_WhoSignsIn` and `TestOAuthGoogleOwnedDomains_IDTokenRoute` run it on the three engines.
+
 ## Step 18 — Build the providers from settings, and draw their buttons
 
-Use this when which providers an install offers is configuration, not code: Google when its client is set, the customer's own single sign-on when its issuer is set. [`oauth.Settings`](ds:block?id=oauth-settings-7wk3nq9x) is one provider as strings (a Google one may name a `HostedDomain`, the Workspace its accounts must belong to: the chooser is narrowed and the `hd` claim checked, as [`GoogleWorkspace`](ds:block?id=oauth-googleworkspace-8vn2kq4x) does), and `oauth.FromSettings` turns a list of them into providers, in the order given, which is the order of the buttons:
+Use this when which providers an install offers is configuration, not code: Google when its client is set, the customer's own single sign-on when its issuer is set. [`oauth.Settings`](ds:block?id=oauth-settings-7wk3nq9x) is one provider as strings (a Google one may name a `HostedDomain`, the Workspace its accounts must belong to: the chooser is narrowed and the `hd` claim checked, as [`GoogleWorkspace`](ds:block?id=oauth-googleworkspace-8vn2kq4x) does; or `OwnedDomains`, a comma-separated list of the app's own domains whose addresses must belong to their Workspace while every other address is let through, as [`GoogleOwnedDomains`](ds:block?id=oauth-googleowneddomains-3wq8kn6v) does), and `oauth.FromSettings` turns a list of them into providers, in the order given, which is the order of the buttons:
 
 <!-- ds:block id=oauth-fromsettings-9wq2nk6x -->
-**FromSettings** · [`plugin/oauth/settings.go:153-171`](../../plugin/oauth/settings.go#L153-L171)
+**FromSettings** · [`plugin/oauth/settings.go:177-195`](../../plugin/oauth/settings.go#L177-L195)
 
 ```go
 func FromSettings(list ...Settings) ([]Provider, error) {
@@ -1707,7 +1731,7 @@ func (s *signInSettings) saveSignIn(ctx context.Context, orgs *organization.Plug
 
 - While a name has no provider it is not in `GET /oauth/providers` or `SignInMethods`, and its start and callback answer [`ErrProviderNotSetUp`](../../plugin/oauth/source.go) (`oauth.provider_not_set_up`, 404; a callback lands on `ErrorURL`). A provider switched off between a start and its callback ends that flow the same way.
 - A source error, a provider whose `Name` is not the name asked for, and one that fails `ValidateProvider` each count as none, logged with the name and the reason, never a value. The source should answer from memory and build a provider again only when its settings changed: an OpenID Connect provider caches its discovery document and keys. A real app reads its settings table (with the secret sealed) and keeps the built provider until the row changes, so every process of the app answers the same.
-- A provider from a source serves the redirect flow, the Go API's `Start` and `Callback`, re-authentication, `Tokens`, `Refresh`, `Profile` and revocation on unlink. ID-token sign-in, provider logout routes and form-post callbacks are mounted per provider when the plugin is built, so they exist only for `WithProviders`' providers; so do `AllowProviderInitiated`, `SkipBrokenProviders` and AllowList's `hd` hint and check, which are fixed when the plugin is built. A source whose Google provider must stay in one Workspace domain builds it with [`oauth.GoogleWorkspace(id, secret, domain)`](ds:block?id=oauth-googleworkspace-8vn2kq4x) from the current setting (or `Settings{Kind: KindGoogle, HostedDomain: domain}` through `FromSettings`): the chooser is narrowed to the domain and a profile without that verified `hd` claim, such as a personal Google account made with a work address, is refused with `403 oauth.hosted_domain` ([`ErrNotInHostedDomain`](ds:block?id=oauth-errnotinhosteddomain-3qk8wn5v)). When the setting changes, the source hands out a provider built with the new domain and the next sign-in is held to it. `TestOAuthGoogleWorkspace_DomainFromARunTimeSetting` runs it on the three engines.
+- A provider from a source serves the redirect flow, the Go API's `Start` and `Callback`, re-authentication, `Tokens`, `Refresh`, `Profile` and revocation on unlink. ID-token sign-in, provider logout routes and form-post callbacks are mounted per provider when the plugin is built, so they exist only for `WithProviders`' providers; so do `AllowProviderInitiated`, `SkipBrokenProviders` and AllowList's `hd` hint and check, which are fixed when the plugin is built. A source whose Google provider must stay in one Workspace domain builds it with [`oauth.GoogleWorkspace(id, secret, domain)`](ds:block?id=oauth-googleworkspace-8vn2kq4x) from the current setting (or `Settings{Kind: KindGoogle, HostedDomain: domain}` through `FromSettings`): the chooser is narrowed to the domain and a profile without that verified `hd` claim, such as a personal Google account made with a work address, is refused with `403 oauth.hosted_domain` ([`ErrNotInHostedDomain`](ds:block?id=oauth-errnotinhosteddomain-3qk8wn5v)). When the setting changes, the source hands out a provider built with the new domain and the next sign-in is held to it. `TestOAuthGoogleWorkspace_DomainFromARunTimeSetting` runs it on the three engines. Owned domains (Step 17) work the same way: [`oauth.GoogleOwnedDomains(id, secret, owned...)`](ds:block?id=oauth-googleowneddomains-3wq8kn6v) from the current setting, or `Settings{Kind: KindGoogle, OwnedDomains: "example.com,example.org"}`.
 - The names are fixed: they are route segments, the redirect addresses registered at the providers (Step 21 shows them before anything is set up), and the provider names accounts are stored under. `auth.New` refuses a nil source, no names, a name that is not route-safe, and a name used twice or also given to `WithProviders` (`oauth.ErrProviderSource`). A plugin with only a source passes `auth.New`'s "no sign-in method" check.
 
 Check: `go run ./members-only`, sign in as the owner, `POST /settings/sign-in` with `{"orgId":"…","kind":"google","clientId":"…","clientSecret":"…"}`, and `curl -s localhost:8081/auth/oauth/providers` lists Google at once; `POST /settings/sign-in/remove` takes it away. `TestOAuthProviderSource_AppearsAndGoesWithoutRestart`, `TestOAuthProviderSource_GuardsWhatTheSourceGives` and `TestOAuthProviderSource_Refusals` (integration) and `TestSignInSettings_OwnerSetsUpAProviderWithoutRestart` (examples/members-only) pin it.
@@ -1844,6 +1868,8 @@ Check: `APP_ENV=dev go run ./dash-mount`, open `http://localhost:8081/-/auth/oau
 | `/start?prompt=…&loginHint=…` | Per-request `prompt` and `login_hint` for any `*oauth.OAuth2` or `*oauth.OIDCProvider` |
 | `oauth.GoogleProfileFor(url, "acme.example")` | Only accounts of one Google Workspace domain may sign in; the `hd` claim is checked, not just hinted; a refusal is `403 oauth.hosted_domain` |
 | [`oauth.GoogleWorkspace(id, secret, "acme.example")`](ds:block?id=oauth-googleworkspace-8vn2kq4x), `oauth.Settings{HostedDomain: …}` | Google held to one Workspace domain: the chooser hint and the `hd` check together; from a provider source it follows a run-time domain setting (Step 22) |
+| [`oauth.GoogleOwnedDomains(id, secret, "example.com")`](ds:block?id=oauth-googleowneddomains-3wq8kn6v), `oauth.Settings{OwnedDomains: …}`, `IDTokenConfig.OwnedDomains` | Google open to every account, with the addresses at the app's own domains held to their Workspace (`hd`); no chooser hint; a refusal is `403 oauth.not_workspace_account` (Step 17) |
+| [`oauth.OnWorkspaceRefused(fn)`](ds:block?id=oauth-onworkspacerefused-6kq2wn8v) | Hear of every account a Workspace rule (hosted or owned domains) refused, after the transaction, for an audit row |
 | `OAuth2.DisplayName`, `GET /auth/oauth/providers`, `SignInMethods()` | A sign-in page draws its buttons from the configured providers (Step 3) |
 | `POST /auth/oauth/logout {"provider"}` | One logout route with the provider in the body instead of the path (Step 9) |
 | `OAuth2.GetToken` | The provider's token endpoint is not RFC 6749 and the rest is (Step 14) |
@@ -1875,7 +1901,7 @@ type Provider interface {
 The option signatures:
 
 <!-- ds:block id=withstatettl-chn8ez43 -->
-**WithStateTTL** · [`plugin/oauth/oauth.go:618`](../../plugin/oauth/oauth.go#L618-L618)
+**WithStateTTL** · [`plugin/oauth/oauth.go:622`](../../plugin/oauth/oauth.go#L622-L622)
 
 ```go
 func WithStateTTL(d time.Duration) Option { return func(p *Plugin) { p.stateTTL = d } }
@@ -1883,7 +1909,7 @@ func WithStateTTL(d time.Duration) Option { return func(p *Plugin) { p.stateTTL 
 <!-- /ds:block hash=9289db -->
 
 <!-- ds:block id=callbackurl-drghsqqe -->
-**CallbackURL** · [`plugin/oauth/oauth.go:703-710`](../../plugin/oauth/oauth.go#L703-L710)
+**CallbackURL** · [`plugin/oauth/oauth.go:707-714`](../../plugin/oauth/oauth.go#L707-L714)
 
 ```go
 func CallbackURL(fn func(provider string) string) Option {
@@ -1898,7 +1924,7 @@ func CallbackURL(fn func(provider string) string) Option {
 <!-- /ds:block hash=880a6e -->
 
 <!-- ds:block id=withhttpclient-yfjw32mp -->
-**WithHTTPClient** · [`plugin/oauth/oauth.go:544`](../../plugin/oauth/oauth.go#L544-L544)
+**WithHTTPClient** · [`plugin/oauth/oauth.go:548`](../../plugin/oauth/oauth.go#L548-L548)
 
 ```go
 func WithHTTPClient(hc *http.Client) Option { return func(p *Plugin) { p.hc = refuseRedirects(hc) } }
@@ -2055,6 +2081,7 @@ Every method with its route and types: [TypeScript client reference › oauth](.
 - `403 oauth.sign_up_not_requested` "No account is linked to this provider account. Use sign-up to create one." — `oauth.ExplicitSignUp` applies and the start had no `signUp=true` (or the id-token request no `"signUp": true`).
 - `403 oauth.email_not_allowed` "This email address is not allowed to sign in. Ask … to add your address or its domain." — `oauth.AllowList` does not admit the profile: the address is on neither list, the provider did not mark it verified, or (one domain, no address) the Google account is not in that Workspace (Step 17).
 - `403 oauth.hosted_domain` "This account is not part of the organization this app signs in." — the Google provider is held to a Workspace domain (`GoogleWorkspace`, `GoogleProfileFor`, `Settings.HostedDomain`) and the account's verified `hd` claim is another domain or none (a personal account). Sign in with the organization account. Before this code existed the refusal was answered `502 oauth.provider_failed`.
+- `403 oauth.not_workspace_account` "This address belongs to an organization that signs in with its Google Workspace accounts, and this Google account is not one of them." — the address is at one of the provider's owned domains (`GoogleOwnedDomains`, `Settings.OwnedDomains`, `IDTokenConfig.OwnedDomains`) and the Google account's `hd` claim is another domain or none: a personal account made with a work address. Sign in with the organization's Workspace account (Step 17).
 - `auth.New` fails with "oauth.AllowList: a provider is set but nobody is named who may sign in: …" — the list is empty outside development; name a domain or an address, or set `Anyone` on purpose.
 - `oauth.FromSettings: OIDC needs an issuer, a client id and a client secret` at start-up — a provider's settings are half filled (Step 18).
 - `oauthdev: the stand-in provider approves anyone, so it is built only for an app that states it runs in development: …` at start-up — `oauthdev.New` without `Development(true)`; in production that is the point (Step 19).

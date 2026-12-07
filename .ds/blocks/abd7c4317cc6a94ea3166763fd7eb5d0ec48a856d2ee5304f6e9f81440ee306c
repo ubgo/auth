@@ -1,0 +1,23 @@
+type Settings struct {
+	Kind         ProviderKind
+	ID           string
+	Title        string
+	Issuer       string
+	ClientID     string
+	ClientSecret string
+	// HostedDomain holds a Google provider to one Workspace domain: the
+	// account chooser is narrowed to it and a profile without the verified
+	// hd claim of that domain is refused (ErrNotInHostedDomain). Empty
+	// accepts every Google account.
+	HostedDomain string
+	// OwnedDomains are the app's own domains: an address at one of them
+	// signs in only with a Google account of that domain's Workspace (its
+	// verified hd claim), so a personal account made with the address is
+	// refused (ErrNotWorkspaceAccount); any other address is not checked
+	// here. The account chooser stays open. A comma-separated list, as an
+	// environment variable or a settings field holds it ("example.com,
+	// example.org"), read by ParseOwnedDomains; a string, like every field,
+	// so Settings stays comparable. Empty checks nothing. Refused together
+	// with HostedDomain, which already holds every account to one Workspace.
+	OwnedDomains string
+}

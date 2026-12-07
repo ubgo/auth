@@ -90,7 +90,8 @@ type sourceSlot struct {
 // hint and check apply to providers given to WithProviders and are fixed at
 // auth.New: a source whose Google provider must stay in a Workspace domain
 // that is a run-time setting builds it with GoogleWorkspace from the
-// current value, which carries both the hint and the hd check.
+// current value, which carries both the hint and the hd check; one whose
+// owned domains are a setting builds it with GoogleOwnedDomains.
 func WithProviderSource(src ProviderSource, names ...string) Option {
 	return func(p *Plugin) {
 		if p.optErrs.RefuseNil("oauth.WithProviderSource", src) {

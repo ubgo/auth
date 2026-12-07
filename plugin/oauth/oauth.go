@@ -427,7 +427,11 @@ type Plugin struct {
 	refuseChangeFor []string
 	onChange        []AddressChangeHook
 	changes         addressChanges
-	core            *auth.Auth
+	// onWorkspace are the OnWorkspaceRefused hooks and workspace the
+	// refusals a call found until its Finally reports them.
+	onWorkspace []WorkspaceRefusalHook
+	workspace   workspaceRefusals
+	core        *auth.Auth
 	// skipBroken is SkipBrokenProviders; skipped holds the providers it
 	// left out, with the reason, filled by Validate and Init.
 	skipBroken bool
@@ -1982,7 +1986,9 @@ func (p *Plugin) doCallback(ctx context.Context, c *auth.Call, prov Provider, in
 	profile, err := prov.Exchange(ctx, p.hc, in.Code, meta.Verifier, p.callback(prov.Name()))
 	if err != nil {
 		c.Auth.Logger().Warn("oauth: exchange failed", "provider", prov.Name(), "error", err)
-		return CallbackResult{}, exchangeFailure(err)
+		answer := exchangeFailure(err)
+		p.noteWorkspaceRefusal(c, prov.Name(), err, answer, false)
+		return CallbackResult{}, answer
 	}
 	if pp, ok := prov.(PostedProfile); ok {
 		pp.ApplyPosted(in.User, &profile)

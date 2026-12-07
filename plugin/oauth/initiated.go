@@ -139,7 +139,9 @@ func (p *Plugin) doInitiated(ctx context.Context, c *auth.Call, prov InitiatedEx
 	profile, err := prov.ExchangeInitiated(ctx, p.hc, in.Code, p.callback(prov.Name()))
 	if err != nil {
 		c.Auth.Logger().Warn("oauth: provider-initiated exchange failed", "provider", prov.Name(), "error", err)
-		return CallbackResult{}, exchangeFailure(err)
+		answer := exchangeFailure(err)
+		p.noteWorkspaceRefusal(c, prov.Name(), err, answer, false)
+		return CallbackResult{}, answer
 	}
 	out, err := p.resolveTx(ctx, c, prov.Name(), profile, flowMeta{initiated: true})
 	if err != nil {
