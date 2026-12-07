@@ -486,6 +486,8 @@ type account struct {
 //     LinkByDirectoryEmail; otherwise (the default, and under
 //     UntrustedEmail) it is ErrAccountExists;
 //  3. otherwise a user is created, unless NoSignUp.
+//
+// A link (2) tells the user's verified identities (notifyLinked).
 func (p *Plugin) resolve(ctx context.Context, c *auth.Call, e Entry, prof Profile) (SignInResult, error) {
 	acc, err := p.accountBySubject(ctx, prof.Subject)
 	// An account linked by DN before the immutable id became the default
@@ -523,6 +525,9 @@ func (p *Plugin) resolve(ctx context.Context, c *auth.Call, e Entry, prof Profil
 			if err := p.createAccount(ctx, owner.UserID, prof.Subject, e.DN); err != nil {
 				return SignInResult{}, err
 			}
+			if err := notifyLinked(ctx, c, owner.UserID, prof); err != nil {
+				return SignInResult{}, err
+			}
 			u, err := c.Auth.User(ctx, owner.UserID)
 			return SignInResult{User: auth.ViewOf(u), Linked: true}, err
 		case errors.Is(err, auth.ErrIdentifierInvalid):
@@ -550,6 +555,22 @@ func (p *Plugin) resolve(ctx context.Context, c *auth.Call, e Entry, prof Profil
 		return SignInResult{}, err
 	}
 	return SignInResult{User: auth.ViewOf(u), Created: true}, nil
+}
+
+// noticeProvider is how the sign-in method notice names a linked directory
+// account ("a directory account (alice@example.com)"). Fixed: the plugin
+// has one directory, and an app that wants other wording adds a template for
+// auth.PurposeSignInMethodAdded, whose Data.Method is PluginName.
+const noticeProvider = "directory"
+
+// notifyLinked tells the user's verified identities that a directory account
+// was linked to their existing account (auth.NotifySignInMethodAdded): from
+// now on the directory password signs in as the user. It runs in the
+// sign-in's transaction, each message sent after the commit; a user the
+// directory creates tells nobody (resolve does not call it there).
+func notifyLinked(ctx context.Context, c *auth.Call, userID string, prof Profile) error {
+	added := auth.SignInMethodAddedData{Method: PluginName, Provider: noticeProvider, Value: prof.Email, IP: c.Client.IP, UserAgent: c.Client.UserAgent}
+	return c.Auth.NotifySignInMethodAdded(ctx, userID, "", added)
 }
 
 func (p *Plugin) accountBySubject(ctx context.Context, subject string) (account, error) {

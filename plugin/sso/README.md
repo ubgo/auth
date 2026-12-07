@@ -65,7 +65,7 @@ Network: every IdP call goes through a client that refuses redirects and refuses
 
 ## Accounts and linking
 
-`auth_sso_account` keys an IdP account on `(provider_id, subject)`: the OIDC `sub` or the SAML NameID. A first sign-in links to an existing user with the same email only when the provider is trusted (a default provider, a domain-verified one, or `TrustProviders`), the address is in one of the provider's domains, and the local identity is verified; otherwise it is refused with `sso.account_exists`. `WithResolveUser` decides first when the app knows better.
+`auth_sso_account` keys an IdP account on `(provider_id, subject)`: the OIDC `sub` or the SAML NameID. A first sign-in links to an existing user with the same email only when the provider is trusted (a default provider, a domain-verified one, or `TrustProviders`), the address is in one of the provider's domains, and the local identity is verified; otherwise it is refused with `sso.account_exists`. `WithResolveUser` decides first when the app knows better. A link to an existing user (by a `WithResolveUser` decision or by the matching verified address) tells that user's verified identities through the core's [sign-in method notice](../../docs/concepts/sessions.md#tell-the-user-when-a-way-to-sign-in-is-added-on-by-default), after the sign-in commits (off with `auth.WithoutSignInMethodNotices`); a user the provider creates tells nobody. Pinned by `integration/TestMethodNotice_SSOLink`.
 
 ## Options
 

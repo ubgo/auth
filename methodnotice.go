@@ -31,7 +31,8 @@ const PurposeSignInMethodAdded Purpose = "sign_in_method_added"
 //
 //ds:def id=core-signinmethodaddeddata-7nk3wq5v owner=@khanakia stability=stable
 type SignInMethodAddedData struct {
-	// Method is the plugin that added it: "email", "phone", "oauth".
+	// Method is the plugin that added it: "email", "phone", "oauth", "sso",
+	// "ldap".
 	Method string `json:"method"`
 	// Value is what was added: the address or the number, or for a provider
 	// account the address the provider gave ("" when it gave none).
@@ -45,8 +46,8 @@ type SignInMethodAddedData struct {
 }
 
 // WithoutSignInMethodNotices turns the sign-in method notice off: adding a
-// verified address or number, or linking a provider account, then tells
-// nobody. For an app that tells its users itself (from the audit log, a
+// verified address or number, or linking a provider, SSO or directory
+// account, then tells nobody. For an app that tells its users itself (from the audit log, a
 // data hook), or that adds identities in bulk from server-side code.
 //
 //ds:def id=opt-withoutsigninmethodnotices-2kq8wn5v owner=@khanakia stability=stable

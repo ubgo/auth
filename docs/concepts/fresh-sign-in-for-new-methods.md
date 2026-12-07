@@ -86,7 +86,7 @@ From the TypeScript client, `fresh_session_required` is a typed error code, so t
 
 ## Step 4 — The user's other addresses and numbers are told
 
-When the new address or number is verified, or a provider account is linked to an existing account, every address and number the user had already verified receives the message of purpose [`auth.PurposeSignInMethodAdded`](ds:block?id=core-purposesigninmethodadded-4wq9nk2v) ("A new way to sign in was added to your account"), naming what was added, the device, the address and the time. The new address itself is not told, and a sign-up's own verification tells nobody, since nothing else was verified yet. [`TestFresh_TheOtherAddressesAreTold`](ds:block?id=testfreshsignin-theotheraddressesaretold-3kq7wn5v&assert=true):
+When the new address or number is verified, or a provider, SSO or directory account is linked to an existing account, every address and number the user had already verified receives the message of purpose [`auth.PurposeSignInMethodAdded`](ds:block?id=core-purposesigninmethodadded-4wq9nk2v) ("A new way to sign in was added to your account"), naming what was added, the device, the address and the time. The new address itself is not told, and a sign-up's own verification tells nobody, since nothing else was verified yet. [`TestFresh_TheOtherAddressesAreTold`](ds:block?id=testfreshsignin-theotheraddressesaretold-3kq7wn5v&assert=true):
 
 <!-- ds:block id=testfreshsignin-theotheraddressesaretold-3kq7wn5v -->
 **TestFresh_TheOtherAddressesAreTold** · [`examples/fresh-sign-in/main_test.go:80-96`](../../examples/fresh-sign-in/main_test.go#L80-L96)

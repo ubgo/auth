@@ -882,19 +882,21 @@ func TestUnknownDevice_MailsOnceForANewDevice(t *testing.T) {
 
 ### Tell the user when a way to sign in is added (on by default)
 
-Whoever holds a user's session, a stolen cookie or a laptop left open, can add a way in of their own: an email address or a phone number they then verify, or a provider account they link. From then on they can sign in as the user from anywhere, whatever happens to that session. So the moment one is added, the library tells the user's other verified identities, every one of them: a message of purpose [`PurposeSignInMethodAdded`](ds:block?id=core-purposesigninmethodadded-4wq9nk2v) ("A new way to sign in was added to your account"), whose [data](ds:block?id=core-signinmethodaddeddata-7nk3wq5v) names what was added (the address, the number, or the provider and the address it gave), the device, the IP address and the time, and says what to do if it was not them. The new address or number itself is not told.
+Whoever holds a user's session, a stolen cookie or a laptop left open, can add a way in of their own: an email address or a phone number they then verify, or a provider account they link. An SSO or directory account linked by a matching address is a new way in too, whoever caused it. From then on they can sign in as the user from anywhere, whatever happens to that session. So the moment one is added, the library tells the user's other verified identities, every one of them: a message of purpose [`PurposeSignInMethodAdded`](ds:block?id=core-purposesigninmethodadded-4wq9nk2v) ("A new way to sign in was added to your account"), whose [data](ds:block?id=core-signinmethodaddeddata-7nk3wq5v) names what was added (the address, the number, or the provider and the address it gave), the device, the IP address and the time, and says what to do if it was not them. The new address or number itself is not told.
 
 | What was added | When the notice goes | Plugin |
 |---|---|---|
 | An email address | when it is verified, by link or code (`email.verify`, `email.verify-code`) | email |
 | A phone number | when it is verified (`phone.verify`) | phone |
 | A provider account | when it is linked to an existing account, asked for or by a matching verified address | oauth |
+| An SSO (OIDC or SAML) account | when it is linked to an existing account, by a `WithResolveUser` decision or by a trusted provider's matching verified address | sso |
+| A directory account | when a first directory sign-in is linked to an existing account by its verified address (`LinkByDirectoryEmail`) | ldap |
 
 It goes to every verified identity of a kind that signs in or recovers and has a delivering plugin (email with a mailer, phone with an SMS sender), after the operation commits, through the delivery outbox when there is one, with the English text as the default wording and the app's own templates (per locale, through the delivering plugin) winning over it: an app with templates of its own adds one for this purpose (`sign_in_method_added`), or its users get the English text. Nobody is told at sign-up, when the user has nothing verified yet, nor in a `Quiet` context (an import). A user who signs in only with a provider has no verified identity to tell; the audit log still records the operation. An admin's `SetFor` and the email change flow (which mails the old address an undo link) do not send it.
 
 [`auth.WithoutSignInMethodNotices()`](ds:block?id=opt-withoutsigninmethodnotices-2kq8wn5v) turns it off, for an app that tells its users itself or adds identities in bulk from server-side code. A plugin of the app's own that adds a way in calls [`a.NotifySignInMethodAdded(ctx, userID, newIdentityID, data)`](ds:block?id=core-notifysigninmethodadded-9vw3kq7n) in its operation's transaction.
 
-Check: `TestMethodNotice_AddressAndNumber`, `TestMethodNotice_ProviderLink`, `TestMethodNotice_Off` and `TestMethodNotice_Faults` in `integration/` on every engine.
+Check: `TestMethodNotice_AddressAndNumber`, `TestMethodNotice_ProviderLink`, `TestMethodNotice_SSOLink`, `TestMethodNotice_LDAPLink`, `TestMethodNotice_Off`, `TestMethodNotice_Faults` and `TestMethodNotice_LDAPLinkFaults` in `integration/` on every engine.
 
 ### Refuse a sign-in from an impossible place: WithImpossibleTravel
 
