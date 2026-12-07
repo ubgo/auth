@@ -240,6 +240,13 @@ Use case. acme lets support staff impersonate users for an hour (sessions marked
 - **[security]** plugin/deviceauth: an impersonation session cannot claim (verify), approve or deny a code: `auth.ErrImpersonationRefused`. Test: `TestDeviceAuth_ImpersonationCannotApprove`.
 - **[breaking] [security]** plugin/deviceauth: approve and deny answer `device.invalid_user_code` for a code that is unknown, unclaimed or claimed by another user (they answered `device.not_claimed` and `device.not_owner`; both errors stay defined), and have the verify limit per address and per user (`WithVerifyLimit` sets all three). What an app must change: a page that showed a message for `device.not_claimed` or `device.not_owner` shows it for `device.invalid_user_code`; there is no opt-back, since the distinct answers were the oracle. Test: `TestDeviceAuth_ApproveIsNoCodeOracle`.
 - Guide: [deviceauth](docs/plugins/deviceauth.md), the deviceauth README. No schema or migration change.
+### Fixed (plugin/access, plugin/admin, plugin/organization, not yet tagged)
+
+Use case. bob, an admin of acme's organization without `organization:delete`, posted has-permission with `{"permissions":{"organization":["delete"],"team":["create"]},"connector":"XOR"}`. "XOR" is neither AND nor OR, so neither early answer fired and the last resource visited (team, granted) decided: `success: true` for a permission bob does not hold. A front end, a gateway or a service that asks has-permission before acting trusted that answer.
+
+- **[security]** plugin/access: `Role.Authorize` denies a connector other than `And`, `Or` or empty, on the request and on a resource's actions; `Connector.Known` reports it. plugin/admin: `Grants` denies one too (`admin.Connector.Known`). Tests: `TestAuthorize_UnknownConnectorDenied`, `TestGrants_UnknownConnectorDenied`.
+- **[security]** plugin/organization and plugin/admin: has-permission refuses an unknown connector as a bad request: `organization.bad_connector` (`ErrBadConnector`) and `admin.bad_connector` (`ErrBadConnector`), 400. Test: `TestHasPermission_UnknownConnectorRefused`.
+- Guides: organization, admin, the access, admin and organization READMEs, errors.md and the regenerated error-code lists. No schema or migration change.
 
 ### Fixed (core, not yet tagged)
 

@@ -621,6 +621,8 @@ var (
 	// ErrBadPermission is a permission outside the access-control
 	// statements, or one the caller does not hold and so cannot grant.
 	ErrBadPermission = auth.NewError("organization.bad_permission", http.StatusBadRequest, "This permission cannot be granted.")
+	// ErrBadConnector is a has-permission connector other than AND or OR.
+	ErrBadConnector = auth.NewError("organization.bad_connector", http.StatusBadRequest, "The connector must be AND or OR.")
 	// ErrPredefinedRole answers delete-role or update-role naming a role
 	// fixed in configuration (owner, admin, member, or one of
 	// WithRoles'), which only a deploy changes.
