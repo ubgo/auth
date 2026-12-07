@@ -444,7 +444,7 @@ Check: `TestObservability` in `examples/observability` asserts the observer's ou
 Each line is something the library does not do for you, or does only if you let it.
 
 - HTTPS everywhere; the cookie will not work otherwise.
-- `AUTH_BASE_URL` is the URL the browser shows. Every other origin that posts with the cookie is in `AUTH_TRUSTED_ORIGINS`, and nothing else is.
+- `AUTH_BASE_URL` is the URL the browser shows. Every other origin that posts with the cookie, or signs in from a browser and gets the cookie (a sign-in from an untrusted origin is refused as login CSRF), is in `AUTH_TRUSTED_ORIGINS`, and nothing else is.
 - Keys come from a secret store and are not in the image, the repository or the log.
 - `myapp auth migrate` runs from the deploy; servers refuse an old schema.
 - `myapp auth sweep` runs on a schedule.
@@ -457,6 +457,7 @@ Each line is something the library does not do for you, or does only if you let 
 - Your own tables never write to `auth_*` tables; reads and joins are fine.
 - A `Content-Security-Policy` and the other response headers on your pages; the library sets none.
 - The `WARN` lines at start-up are read, not ignored.
+- Every option that restores a default v0.1.17 closed (listed in [Upgrading to v0.1.17](upgrading-to-v0.1.17.md)) is set on purpose, for the reason its guide names, and not copied from an example.
 
 ## What can go wrong
 

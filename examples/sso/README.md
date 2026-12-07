@@ -144,7 +144,7 @@ func newAuth(db *sql.DB, secret []byte, m email.Mailer, providers []sso.Provider
 
 `main_test.go` runs three things against `plugin/sso/ssotest`: the OIDC round trip from `SSO_*` variables (sign-in by work email, the IdP's consent, the callback, `/me`, and a second sign-in reaching the same account); a SAML provider registered over HTTP by a signed-in admin, then a person signing in through it with a signed assertion posted to the ACS; and the refusals above. The test passes `sso.WithTrustedOrigins` for the fake IdP, because the plugin's network guard refuses loopback and private addresses otherwise.
 
-Limits of this example: registration is open to every signed-in user (`sso.ProvidersLimit` caps it at 10 each); a real product registers providers for an organization its admin owns (`sso.WithOrganizations`, see the [SSO guide](../../docs/plugins/sso.md)) and proves the domain with `sso.WithDomainVerification` before trusting it.
+Limits of this example: registration is open to every signed-in user (`sso.ProvidersLimit(5)` opens it, five providers each; without it registration is off); a real product registers providers for an organization its admin owns (`sso.WithOrganizations`, see the [SSO guide](../../docs/plugins/sso.md)) and proves the domain with `sso.WithDomainVerification` before trusting it.
 
 ## What this used
 

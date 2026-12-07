@@ -22,7 +22,7 @@ Where the frontend is served decides how the session travels.
 
 ## Step 2 — Trust the frontend's origin
 
-The core refuses a cookie-authenticated POST whose `Origin` is not `auth.WithBaseURL`'s origin. A frontend on another origin is, to the core, another site, which is exactly what the check is for. Add it with `auth.WithTrustedOrigins`:
+The core refuses a cookie-authenticated POST whose `Origin` is not `auth.WithBaseURL`'s origin, and, since v0.1.17, a sign-in, sign-up or code verification from such an origin that would set the session cookie (login CSRF), so the sign-in itself needs the trust too. A frontend on another origin is, to the core, another site, which is exactly what the checks are for. Add it with `auth.WithTrustedOrigins`:
 
 <!-- ds:block id=spa-newauth-j6fr3wkd -->
 **newAuth** · [`examples/spa-cross-origin/main.go:116-127`](../../examples/spa-cross-origin/main.go#L116-L127)

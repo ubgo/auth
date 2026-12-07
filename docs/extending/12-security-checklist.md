@@ -34,19 +34,19 @@ The test: send the limit plus one guesses and see the next refused with `auth.Er
 
 ## 4. CSRF and origin
 
-Check: a route a browser can reach with a cookie is a `Mutation` when it changes anything, never a `GET`; a route that signs a user in (no cookie yet) checks the origin itself, or relies on `WithFetchMetadata`, against login CSRF; a page that posts back (a consent page, a confirm form) binds the answer to the session that saw it. A new escape hatch is not added for convenience.
+Check: a route a browser can reach with a cookie is a `Mutation` when it changes anything, never a `GET`; a route that signs a user in (no cookie yet) hands the browser its session through the pipeline, so the core's login CSRF check sees it, and never sets a session cookie of its own; a page that posts back (a consent page, a confirm form) binds the answer to the session that saw it. A new escape hatch is not added for convenience.
 
-The library: [`Auth.TrustsOrigin`](ds:block?id=core-trustsorigin-pvpqhgyd) decides, and the pipeline refuses every cookie-carrying mutation whose `Origin` (or `Referer`) is not trusted, before any lookup; [`WithFetchMetadata`](ds:block?id=opt-withfetchmetadata-5rn7kq8z) refuses cross-site sign-ins too. Turning the check off takes [`WithoutCSRFCheck`](ds:block?id=opt-withoutcsrfcheck-6tw2mz9k), which `New` logs at every start.
+The library: [`Auth.TrustsOrigin`](ds:block?id=core-trustsorigin-pvpqhgyd) decides, and the pipeline refuses every cookie-carrying mutation whose `Origin` (or `Referer`) is not trusted, before any lookup. Since v0.1.17 it also refuses a mutation that arrives with no session cookie and would hand the browser one when the request names an untrusted origin, [`OpaqueOrigin`](ds:block?id=core-opaqueorigin-3wq8nz5k) (`null`) included: the check runs after the operation, inside its transaction, so the session it created is rolled back and no cookie is sent. A request with no `Origin` and no `Referer`, a bearer sign-in and a `CrossSiteForm` operation are left alone; the app's own Go call after its own check passes [`WithOriginChecked`](ds:block?id=core-withoriginchecked-7hd2kq9v). [`WithFetchMetadata`](ds:block?id=opt-withfetchmetadata-5rn7kq8z) adds a refusal of every cross-site mutation on top. Turning the check off takes [`WithoutCSRFCheck`](ds:block?id=opt-withoutcsrfcheck-6tw2mz9k), which `New` logs at every start.
 
-The test: a cookie request with `Origin: https://evil.example` answers 403 `auth.origin_not_trusted` and changes nothing; [`TestHandler_OriginCheckOnCookieMutations`](ds:block?id=testhandler-origincheckoncookiemutations-bmyqzbtm&assert=true) is the model. Break it by marking the operation a `Query`, or by skipping the origin check for it.
+The test: a cookie request with `Origin: https://evil.example` answers 403 `auth.origin_not_trusted` and changes nothing; [`TestHandler_OriginCheckOnCookieMutations`](ds:block?id=testhandler-origincheckoncookiemutations-bmyqzbtm&assert=true) is the model. For a new sign-in route, post it with no cookie from `https://evil.example` and from `Origin: null` and see 403 with no `Set-Cookie`, as `TestLoginCSRF_TextPlainSignInFromAnotherSite` does in `integration/`. Break it by marking the operation a `Query`, or by setting the cookie outside the pipeline.
 
 ## 5. SSRF
 
 Check: every URL the server fetches that a caller can choose (a webhook endpoint, a client's JWKS or metadata document, an agent's keys, an avatar) is fetched through a client that refuses non-public addresses after DNS, on every connection, with a timeout, a size cap and no redirects it does not check again. Checking the URL when it is saved is a convenience, not the defence: a name can resolve anywhere later.
 
-The library: `plugin/webhook` is the model. Its dial guard, [`guardDial`](ds:block?id=webhook-guarddial-f485amrs), runs after DNS on every connection and refuses loopback, private, link-local and the reserved ranges, with IPv4-mapped IPv6 judged as IPv4; `AllowPrivateNetworks` turns it off for local development only. The OAuth provider bounds its client metadata and JWKS fetches with fetch limits that refuse 0.
+The library: one guard for every fetcher. [`auth.PublicAddr`](ds:block?id=core-publicaddr-3vk8qm2n) is the list of non-public ranges (loopback, private, link-local, carrier-grade NAT, NAT64, 6to4, the special-purpose ranges, IPv4-mapped IPv6 judged as IPv4), and [`auth.DialPublicOnly`](ds:block?id=core-dialpubliconly-8nw2kq5t), a `net.Dialer` `Control` hook, applies it after DNS on every connection. Webhook delivery, back-channel logout, client metadata documents and JWKS, agent JWKS and SSO metadata use it; each fetcher's escape hatch (`webhook.AllowPrivateNetworks`, `oauthprovider.AllowPrivateBackchannel`, `sso.WithTrustedOrigins`) is opt-in and named for what it removes. [The SSRF guard](../concepts/ssrf-guard.md) lists them. A new fetcher uses the same hook; it does not keep a list of its own.
 
-The test: point the fetch at `127.0.0.1`, `169.254.169.254`, `10.0.0.5` and `::ffff:10.0.0.5` (and a name that resolves to one) and see each refused before any byte is sent; [`TestPost_DialGuard`](ds:block?id=testpost-dialguard-zsmtnwnn&assert=true) is the model. Break it by dialling without the guard.
+The test: point the fetch at `127.0.0.1`, `169.254.169.254`, `10.0.0.5` and `::ffff:10.0.0.5` (and a name that resolves to one) and see each refused before any byte is sent; [`TestPost_DialGuard`](ds:block?id=testpost-dialguard-zsmtnwnn&assert=true) and [`TestSSRF_InternalAddressesAreRefused`](ds:block?id=testssrfguard-internaladdressesarerefused-5nw8kq2v&assert=true) are the models. Break it by dialling without the guard.
 
 ## 6. Open redirect
 
@@ -96,6 +96,7 @@ The test: [`TestToken_NeverPrints`](ds:block?id=testtoken-neverprints-556jpjvu&a
 
 ## Next
 
+- [Security review, step by step](13-security-review.md): how to work through this list for one change, from the threat to the break-verified tests and the pull request's "Security review".
 - [Ship a plugin](10-ship-a-plugin.md): the README's "Security notes" section names the test behind each guarantee from this list.
 - [Security](../concepts/security.md): what the library defends against, for an app author.
 - [SECURITY.md](../../SECURITY.md): how to report a vulnerability.

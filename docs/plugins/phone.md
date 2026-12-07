@@ -620,7 +620,7 @@ export async function signInByText(number: string, askForCode: () => Promise<str
 ```
 <!-- /ds:block hash=e64d3d -->
 
-Replacing the number in one step (Step 2's `change` and `confirmChange`), `list`, `makePrimary` and `remove` follow the same pattern; `add`, `change`, `makePrimary` and `remove` need a fresh session (`add` since the auth release after v0.1.15; `phone.AddWithoutFreshSignIn()` restores the old requirement), `verify` refuses an admin acting as the user, and re-authentication on the held session is shown in [password's From TypeScript](password.md#from-typescript).
+Replacing the number in one step (Step 2's `change` and `confirmChange`), `list`, `makePrimary` and `remove` follow the same pattern; `add`, `change`, `makePrimary` and `remove` need a fresh session (`add` since v0.1.17; `phone.AddWithoutFreshSignIn()` restores the old requirement), `verify` refuses an admin acting as the user, and re-authentication on the held session is shown in [password's From TypeScript](password.md#from-typescript).
 
 The codes a frontend handles, explained in [What can go wrong](#what-can-go-wrong): `auth.identifier_invalid` (show the `+` and country-code format), `auth.code_invalid` (wrong, spent, replaced or expired; offer a new code), `phone.has_number`, `auth.identity_taken`, `auth.identity_not_found`, `auth.last_sign_in_method`, `auth.fresh_session_required` and `auth.rate_limited`, whose `error.retryAfter` is the wait to show on a "send again" button.
 
@@ -644,7 +644,7 @@ Every method with its route and types: [TypeScript client reference › phone](.
 | `auth.identity_taken` (409, "This is already in use by another account.") | `verify` or `confirm-change` with a code texted before another account verified the number; no code is texted to a number already verified elsewhere. | Sign in to that account, or use another number. |
 | `auth.identity_not_found` (404, "Not found.") | `remove` of a number the user does not have. | Check `/me` or your own query first. |
 | `auth.last_sign_in_method` (409, "Add another way to sign in before you remove this one.") | `remove` of the number in a phone-only app with nothing else to sign in with. | Add another way in first. |
-| `auth.fresh_session_required` (403, "Sign in again to continue.") | `add`, `remove`, `change` or `make-primary` on a session older than the fresh window. `add` is fresh-only since the auth release after v0.1.15 (`phone.AddWithoutFreshSignIn()` restores the old requirement). | Sign in again, then retry. |
+| `auth.fresh_session_required` (403, "Sign in again to continue.") | `add`, `remove`, `change` or `make-primary` on a session older than the fresh window. `add` is fresh-only since v0.1.17 (`phone.AddWithoutFreshSignIn()` restores the old requirement). | Sign in again, then retry. |
 | `auth.rate_limited` (429, "Too many attempts. Wait a moment and try again.") | More codes or guesses than Step 4 allows. | Wait. The answer carries `Retry-After`. |
 
 Known limits:

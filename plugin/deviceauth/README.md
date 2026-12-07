@@ -88,6 +88,6 @@ A default-alphabet user code is matched ignoring case, spaces and dashes (`Norma
 
 - Device-code phishing is inherent to RFC 8628: whoever gets a user to approve a code they did not start gets a session. The approval page shows the client id and scope to the owner for that reason; show them prominently and ask the user to confirm the code matches their device.
 - `GET /device/verify` claims a code for a signed-in caller. A cross-site request can therefore claim a code for a victim, but cannot approve it: approve and deny are origin-checked mutations.
-- The verify rate limit (shared by approve and deny, which also answer `device.invalid_user_code` for any code the caller has not claimed) and a short code lifetime bound user-code guessing (40 bits by default).
+- The verify rate limit (shared by approve and deny, which also answer `device.invalid_user_code` for any code the caller has not claimed, with no option to bring back `not_claimed` and `not_owner`: the distinct answers told a guesser which codes were live) and a short code lifetime bound user-code guessing (40 bits by default).
 - An impersonation session cannot claim, approve or deny a code (`auth.impersonation_refused`): the device would get a full session of the user, unmarked and outliving the impersonation.
 - The OAuth provider integration (`oauthDeviceAuthorization`) is the separate module [`oauthdevice`](oauthdevice): registered clients get OAuth tokens from `plugin/oauthprovider`'s token endpoint.

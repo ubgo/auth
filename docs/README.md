@@ -67,6 +67,7 @@ Read in this order to go from nothing to a production setup. Each step is one gu
 | Sign people in to my Go app through a login server, keep them signed in for days, and drop removed users within a minute | [OIDC client](integrations/oidc-client.md) | [oidc-app](../examples/oidc-app/) |
 | Be an OAuth / OpenID Connect provider or guard an MCP server | [OAuth provider](plugins/oauthprovider.md) | [oauth-provider](../examples/oauth-provider/) |
 | Let AI tools add my MCP servers as connectors: they register themselves, people sign in and approve, and each MCP server, in its own process, accepts only tokens issued for itself | [Protect MCP servers](integrations/mcp-servers.md) | [mcp-remote-server](../examples/mcp-remote-server/), [mcp-access-rules](../examples/mcp-access-rules/) |
+| Keep open client registration from being abused: a registration policy, budgets of never-used clients, last use, and a sweep of the ones nobody uses | [Self-registered clients](integrations/self-registered-clients.md) | [connector-registrations](../examples/connector-registrations/) |
 | Let SAML services (wikis, ticketing, vendor tools) sign in with your app | [SAML identity provider](plugins/samlidp.md) | [saml-idp](../examples/saml-idp/) |
 | Let agents act for my users | [Agent auth](plugins/agentauth.md) | [agent-auth](../examples/agent-auth/) |
 | Gate an internal tool with no user database | [Login gate](integrations/login-gate.md) | [login-gate](../examples/login-gate/) |
@@ -80,6 +81,11 @@ Read in this order to go from nothing to a production setup. Each step is one gu
 | Run several instances behind a load balancer | [Going to production](start/production.md), [Redis](integrations/redis.md) | [multi-instance](../examples/multi-instance/), [behind-proxy](../examples/behind-proxy/) |
 | Use ent for my own tables beside the library's | [ent](integrations/ent.md) | [ent-alongside](../examples/ent-alongside/) |
 | Pick the plugins for my kind of app | [Choose by kind of app](choosing/app-types.md) | |
+| Upgrade from v0.1.16 and see every default that changed, with the option that restores each | [Upgrading to v0.1.17](start/upgrading-to-v0.1.17.md) | |
+| Make adding an address, a number or a linked account need a recent sign-in, and tell the user when a way in is added | [Fresh sign-in for adding sign-in methods](concepts/fresh-sign-in-for-new-methods.md) | [fresh-sign-in](../examples/fresh-sign-in/) |
+| Serve several tenants on one origin and keep each session in its own tenant | [Scoped sessions per tenant](concepts/scoped-sessions.md) | [scoped-sessions](../examples/scoped-sessions/) |
+| Fetch a URL a user typed without reaching my own network | [The SSRF guard](concepts/ssrf-guard.md) | [ssrf-guard](../examples/ssrf-guard/) |
+| Catch a hook that takes a second database connection inside the library's transaction | [The pool guard](concepts/pool-guard.md) | [pool-guard](../examples/pool-guard/) |
 
 ## Choosing
 
@@ -93,6 +99,7 @@ Read in this order to go from nothing to a production setup. Each step is one gu
 | [Your first app](start/first-app.md) | From an empty folder to sign-up, email verification, sign-in, a protected page and sign-out |
 | [Going to production](start/production.md) | Keys and secrets, configuration from the environment, migrations in deploys, scheduled cleanup, cookies and HTTPS, several instances, a security checklist |
 | [Test your app](start/testing.md) | End-to-end tests of your own app with `authtest`: SQLite in memory, recorded mail and texts, a movable clock, sessions as cookies or contexts |
+| [Upgrading to v0.1.17](start/upgrading-to-v0.1.17.md) | Every security default v0.1.17 turned on, what an existing app notices, and the option that restores each |
 
 ## Concepts
 
@@ -101,6 +108,7 @@ Read in this order to go from nothing to a production setup. Each step is one gu
 | [Plugins and the pipeline](concepts/plugins-and-pipeline.md) | How plugins compose, and the one pipeline every Go call, HTTP route and GraphQL field runs through |
 | [Sessions](concepts/sessions.md) | Session tokens, lifetimes, stores, caches, stateless sessions, sign-out |
 | [Session tasks](concepts/session-tasks.md) | A step a signed-in session must finish (choose a workspace, enrol a second factor) before the rest of the app answers |
+| [Fresh sign-in for adding sign-in methods](concepts/fresh-sign-in-for-new-methods.md) | Why adding an address, a number or a linked account needs a recent sign-in of the user's own, re-authenticating on the same session, the notice to the user's other addresses, and the opt-backs |
 | [Identifiers and verification](concepts/identifiers-and-verification.md) | Email, phone and username in one table, uniqueness, why only verified identities count |
 | [Errors](concepts/errors.md) | Every error code, its HTTP status, and when it happens |
 | [Rate limits](concepts/rate-limits.md) | What is limited, per IP and per account, and where the counts live |
@@ -108,12 +116,15 @@ Read in this order to go from nothing to a production setup. Each step is one gu
 | [Risk signals](concepts/risk-signals.md) | Your own IP reputation, bot and trial-abuse checks, with block, log or challenge and an explicit fail-open or fail-closed choice |
 | [Geo rules](concepts/geo-rules.md) | Country allow and deny rules and impossible-travel detection at sign-in, over a GeoIP source you supply |
 | [Security](concepts/security.md) | What the library guarantees, and what your app must still do |
+| [The SSRF guard](concepts/ssrf-guard.md) | The one address guard every fetcher of the library uses, each fetcher's switch, and the same guard on a fetch of your own |
 | [Transactions](concepts/transactions.md) | Writing your rows and the library's in one transaction |
+| [The pool guard](concepts/pool-guard.md) | Catching a second database connection taken inside the library's transaction, in tests by default and on staging in report-only mode |
 | [Configuration](concepts/configuration.md) | Every `auth.With…` option and environment variable |
 | [Databases](concepts/databases.md) | Postgres, MySQL and SQLite, drivers, and reading the auth tables from your own queries |
 | [Migrations and maintenance](concepts/migrations-and-maintenance.md) | Creating and upgrading tables, the CLI, and cleaning up expired rows |
 | [Connection poolers](concepts/connection-poolers.md) | Running behind PgBouncer in transaction mode: the locks of `Migrate` and `SweepIfDue`, each engine, timeouts, a process killed mid-migration |
 | [Multi-tenancy](concepts/multi-tenancy.md) | One deployment serving several tenants |
+| [Scoped sessions per tenant](concepts/scoped-sessions.md) | Several tenants on one origin and one cookie, each session signed in only in the tenants its user belongs to |
 | [How an OIDC login works](concepts/oidc-login-flow.md) | One sign-in through the SSO login server, step by step: state, PKCE, nonce, the code, the ID token checks and signing out, with the real requests |
 
 ## Plugins
@@ -198,6 +209,7 @@ A typed TypeScript client generated from the same operations the Go server serve
 | One company login (an SSO / OpenID Connect server) for your own apps, with per-app access and provider-only sign-in pages | [SSO login server](integrations/sso-server.md) |
 | A Go app (or a TypeScript server) that signs people in through such a login server, keeps them signed in for days and re-checks every minute | [OIDC client](integrations/oidc-client.md) |
 | MCP servers in their own processes that accept only tokens your login server issued for them, for AI tools' connectors | [Protect MCP servers](integrations/mcp-servers.md) |
+| Open client registration held to a policy, budgets, last use and a clean-up sweep | [Self-registered clients](integrations/self-registered-clients.md) |
 
 ## Migrating from another system
 
@@ -205,7 +217,7 @@ A typed TypeScript client generated from the same operations the Go server serve
 
 ## Extending
 
-[Extending auth](extending/README.md): twelve guides on writing plugins of your own, from plugin anatomy to tables, hooks, identifier kinds, session rules, custom session stores, testing and shipping, on bringing your own authorization, and the [security checklist](extending/12-security-checklist.md) every new plugin, option or route passes.
+[Extending auth](extending/README.md): thirteen guides on writing plugins of your own, from plugin anatomy to tables, hooks, identifier kinds, session rules, custom session stores, testing and shipping, on bringing your own authorization, the [security checklist](extending/12-security-checklist.md) every new plugin, option or route passes, and [the security review, step by step](extending/13-security-review.md).
 
 ## Reference
 

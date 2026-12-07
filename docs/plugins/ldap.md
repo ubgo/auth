@@ -132,7 +132,7 @@ Sign-in is limited to 20 attempts per address per minute and, lower, 5 per usern
 
 | Situation | Option | What it changes |
 |---|---|---|
-| The entry's id, address or name live in other attributes | `MapAttributes(AttributeMap{Subject, Email, Name, Image})` | Which attributes the profile is read from; email defaults to `mail`, name to `cn`, subject to the DN |
+| The entry's id, address or name live in other attributes | `MapAttributes(AttributeMap{Subject, Email, Name, Image})` | Which attributes the profile is read from; email defaults to `mail`, name to `cn`, subject to the entry's immutable id (`ldap.ImmutableIDAttributes`, else the DN); `AttributeMap{Subject: ldap.SubjectDN}` links by DN as before v0.1.17, right only for a directory that never reuses a DN |
 | The profile needs code (a group decides a role, a value is split) | `MapProfile(fn)` | `fn(Entry) (Profile, error)` replaces the attribute map; an error refuses the sign-in with `ldap.profile_refused` |
 | People who signed up another way should keep one account | `LinkByDirectoryEmail()` | A first directory sign-in links to the user with the entry's verified address (only when users cannot write their own mail) |
 | The directory is not the organization's own record | `UntrustedEmail()` | Its addresses never link to an existing user and are stored unverified |

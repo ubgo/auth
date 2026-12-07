@@ -76,8 +76,9 @@ const (
 	TableAliasAccount = "lda"
 	ColID             = "id"
 	ColUserID         = "user_id"
-	// ColSubject is the entry's stable id (AttributeMap.Subject, the DN by
-	// default), unique: one directory account belongs to one user.
+	// ColSubject is the entry's stable id (AttributeMap.Subject; by default
+	// the first of ImmutableIDAttributes the entry has, else the DN), unique:
+	// one directory account belongs to one user.
 	ColSubject   = "subject"
 	ColDN        = "dn"
 	ColCreatedAt = "created_at"

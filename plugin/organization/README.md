@@ -36,7 +36,7 @@ orgInPath := func(r *http.Request) string { return r.PathValue("org") }
 mux.Handle("GET /orgs/{org}/billing", mw(orgs.RequireRole(orgInPath, organization.RoleAdmin)(billing)))
 ```
 
-`RequireRole` must sit inside `authhttp.Middleware`. A signed-out request gets `401 auth.signed_out`, a non-member `404 organization.not_member`, and a lower role `403 organization.forbidden`.
+`RequireRole` must sit inside `authhttp.Middleware`. A signed-out request gets `401 auth.signed_out`, a non-member `404 organization.not_member`, and a lower role, or a member without the custom role named, `403 organization.forbidden`.
 
 `auth.New` fails when:
 
@@ -151,13 +151,13 @@ Operation ids are the `Endpoint*` constants (`organization.create` and so on). F
 | `(*Plugin).AddMemberWith(ctx, AddMemberRequest{OrgID, UserID, Role, Fields})` | `AddMember` with member fields |
 | `(*Plugin).CreateFor(ctx, userID, CreateRequest)` | Creates an organization owned by userID from trusted code (a seed, an import); `CreateGate` and `MaxOwned` do not apply, the slug rules do |
 | `(*Plugin).AddMember(ctx, orgID, userID, role)` | Adds a member without an invitation; an existing member keeps their role; `MaxMembers` applies |
-| `(*Plugin).RequireRole(orgID func(*http.Request) string, role)` | Middleware, shown above |
+| `(*Plugin).RequireRole(orgID func(*http.Request) string, role)` | Middleware, shown above. A built-in role is compared by rank (`Role.AtLeast`); a custom role must be held itself (since v0.1.17: before, a custom role ranked 0 and so admitted every member). For "any member" pass `RoleMember`; to admit whoever holds a permission, `RequirePermission` |
 | `(*Plugin).Sweep(ctx, cutoff)` | Deletes invitations that expired unaccepted before cutoff (accepted ones stay) and the active selections of expired sessions. Run by `auth sweep` |
 | `(*Plugin).ListAll(ctx, AllOrgsRequest{Page, Limit, Search})` | Every organization of the app, newest first, with `MemberCount`, paged like the members list; `Search` matches inside the slug |
 | `(*Plugin).UserOrgsFor(ctx, userIDs...)` | The organizations of each of several users with their role in each (`map[string][]OrgWithRole`, each list ordered by name), in one query, for a page of users on an operator's admin screen; a user in none or an unknown id is absent, no ids give an empty map, more than `MaxMembersPage` distinct ids is `ErrBadQuery`. A platform call like the ones below: no session or membership check, so call it behind the app's own admin gate |
 | `(*Plugin).MarkDomainVerified(ctx, domainID)` | Verifies a domain from trusted code with no proof, for an operator who checked ownership another way; never a route. Another organization's verified domain is still `organization.domain_taken` |
 | `NormalizeDomain(raw)`, `EmailDomain(addr)`, `DNSVerifier{Resolver}`, `IsDefaultPublicDomain(d)` | The domain rules behind the operations, for an app's own screens or a verifier that wraps the DNS one |
-| `(*Plugin).GetFor`, `UpdateFor`, `DeleteFor`, `MembersFor`, `SetRoleFor`, `RemoveMemberFor`, `InvitationsFor`, `CancelFor` | The platform API: the same operations on any organization, for an operator's admin screen (a dashboard organization overview). No session or membership is checked, so call them behind the app's own admin gate (for example `admin.RequireAdmin`); the slug rules, the last-owner rule (`ErrLastOwner`) and every hook still apply, and each runs in one transaction. They are Go calls, so they bypass the operation pipeline and its audit record, as `CreateFor` and `AddMember` do |
+| `(*Plugin).GetFor`, `UpdateFor`, `DeleteFor`, `MembersFor`, `SetRoleFor`, `RemoveMemberFor`, `InvitationsFor`, `CancelFor` | The platform API: the same operations on any organization, for an operator's admin screen (a dashboard organization overview). No session or membership is checked, so call them behind the app's own admin gate (for example the admin plugin's `IsAdmin`); the slug rules, the last-owner rule (`ErrLastOwner`) and every hook still apply, and each runs in one transaction. They are Go calls, so they bypass the operation pipeline and its audit record, as `CreateFor` and `AddMember` do |
 | `MembersQuery`, `MembersPageQuery`, `PendingInvitesQuery`, `MembershipQuery` | The typed statements behind the operations, for an app's own queries |
 | `UserJoin(orgID)` + `UserBindings(&UserMembership{})` | Adds one organization's membership to a composite user query (LEFT join; `IsMember()` is false for a non-member) |
 
