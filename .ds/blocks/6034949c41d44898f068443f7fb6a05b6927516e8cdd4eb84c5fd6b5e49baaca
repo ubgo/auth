@@ -1,0 +1,3 @@
+func SweepIdleClients(ttl time.Duration) Option {
+	return func(p *Plugin) { p.sweepIdle = ttl }
+}

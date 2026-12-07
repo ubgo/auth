@@ -57,6 +57,12 @@ const (
 	ColContacts      = "contacts"
 	ColTosURI        = "tos_uri"
 	ColPolicyURI     = "policy_uri"
+	// ColOrigin is how the client came to be (ClientOrigin); rows from
+	// before it existed hold ClientOriginUnknown (generation 2).
+	ColOrigin = "origin"
+	// ColLastUsedAt is when a token was last issued to the client, written
+	// at most once per ClientLastUsedWriteInterval (generation 2).
+	ColLastUsedAt = "last_used_at"
 )
 
 // auth_oauth_code columns.
@@ -106,6 +112,9 @@ var (
 	ClientPolicy  = sqlb.Col[*string](TableClient, ColPolicyURI)
 	ClientCreated = sqlb.Col[time.Time](TableClient, ColCreatedAt)
 	ClientUpdated = sqlb.Col[time.Time](TableClient, ColUpdatedAt)
+	// ClientOriginCol and ClientLastUsed are generation 2's columns.
+	ClientOriginCol = sqlb.Col[string](TableClient, ColOrigin)
+	ClientLastUsed  = sqlb.Col[*time.Time](TableClient, ColLastUsedAt)
 
 	TableCode       = sqlb.Table{Name: TableNameCode, Alias: TableAliasCode}
 	CodeID          = sqlb.Col[string](TableCode, ColID)
@@ -294,6 +303,7 @@ const (
 	migrationJWKSURI         = "0013_oauth_provider_jwks_uri"
 	migrationRound14         = "0014_oauth_provider_revocation_replay_consent_resources"
 	idxClientUser            = "_user_idx"
+	idxClientOrigin          = "_origin_idx"
 	idxTokenFamily           = "_family_idx"
 	idxTokenUser             = "_user_idx"
 	idxCodeUser              = "_user_idx"
@@ -317,14 +327,18 @@ func (p *Plugin) UserTables() []auth.UserTable {
 }
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
-// Raise it with every change to Schema.
-const Generation = 1
+// Raise it with every change to Schema. 1 is the shape the numbered
+// migrations left; 2 adds the client's origin and last use.
+const Generation = 2
 
 // sqlFalse and sqlOne are the SQL literal defaults the numbered migrations
 // gave the NOT NULL columns they added to tables with rows.
 const (
 	sqlFalse = "false"
 	sqlOne   = "1"
+	// sqlOriginUnknown is the origin column's default: every row written
+	// before the column existed, or by a release that does not write it.
+	sqlOriginUnknown = "'" + string(ClientOriginUnknown) + "'"
 )
 
 // Schema declares the plugin's seven tables as its numbered migrations left
@@ -378,8 +392,12 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 					// 0013, 0014
 					null(ColJWKSURI, auth.ColumnDoc),
 					null(ColSecretEncrypted, auth.ColumnDoc),
+					// generation 2: a row from before holds the origin that is
+					// never swept or counted.
+					{Name: ColOrigin, Type: auth.ColumnKey, Default: sqlOriginUnknown},
+					null(ColLastUsedAt, auth.ColumnTimestamp),
 				},
-				Indexes: []auth.SchemaIndex{index(idxClientUser, ColUserID)},
+				Indexes: []auth.SchemaIndex{index(idxClientUser, ColUserID), index(idxClientOrigin, ColOrigin, ColLastUsedAt)},
 			},
 			{
 				Table: TableCode,

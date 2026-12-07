@@ -1,0 +1,3 @@
+func ClientLastUsedWriteInterval(d time.Duration) Option {
+	return func(p *Plugin) { p.lastUsedEvery = d }
+}

@@ -1,0 +1,34 @@
+func (p *Plugin) SweepClients(ctx context.Context, o ClientSweepOptions) (ClientSweepResult, error) {
+	res := ClientSweepResult{Deleted: []SweptClient{}}
+	if !p.clientSweepOn() {
+		return res, ErrClientSweepOff
+	}
+	now := p.core.Now()
+	if p.sweepNeverUsed > 0 {
+		cutoff := now.Add(-p.sweepNeverUsed)
+		f := ClientFilter{Origins: SelfRegisteredOrigins, Unowned: true, NeverUsed: true, CreatedBefore: &cutoff}
+		if err := p.sweepRule(ctx, f, ClientSweepNeverUsed, cutoff, now, o, &res); err != nil {
+			return res, err
+		}
+	}
+	if p.sweepIdle > 0 {
+		cutoff := now.Add(-p.sweepIdle)
+		// The dormancy guard: when no self-registered client got a token
+		// within the idle TTL, the service itself was idle (off, or cut
+		// off from its users), and every client would look idle.
+		recent, err := p.store.CountClients(ctx, ClientFilter{Origins: SelfRegisteredOrigins, Unowned: true, UsedSince: &cutoff})
+		if err != nil {
+			res.IdleHeld = true
+			return res, fmt.Errorf("oauthprovider: client sweep: dormancy check, idle rule held: %w", err)
+		}
+		if recent == 0 {
+			res.IdleHeld = true
+			return res, nil
+		}
+		f := ClientFilter{Origins: SelfRegisteredOrigins, Unowned: true, UsedBefore: &cutoff}
+		if err := p.sweepRule(ctx, f, ClientSweepIdle, cutoff, now, o, &res); err != nil {
+			return res, err
+		}
+	}
+	return res, nil
+}

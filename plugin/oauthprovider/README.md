@@ -141,6 +141,8 @@ Every option with its default and what 0 means, where 0 is refused, and what is 
 | `AllowSignerRoutes()` | off: `auth.New` answers `ErrSignerServesTokens` when the jwt plugin passed to `New` serves its token routes | Lets that jwt plugin keep `POST /jwt/token` and its template route, so any signed-in user mints a JWT under the ID-token key. Build the signer with `jwt.SignOnly()` instead |
 | `RateLimit(endpoint, n, window)`, `NoDefaultRateLimits()` | [per endpoint](ds:block?id=oauthprovider-defaultratelimits-q7v3mx2k) | Per-IP limits per endpoint; `n` 0 removes one. The token endpoint's 300 a minute fits an app server that refreshes many users from one address; raise it to about one request per active user per refresh interval ([guide](../../docs/plugins/oauthprovider.md#rate-limits-and-a-server-that-refreshes-for-many-users)) |
 | `ClientAuthFailureLimit(n, window)` | [20 a minute](ds:block?id=oauthprovider-defaultclientauthfailures-r6m2kx9p) per address | Failed client authentications per address (IPv6 per /64) before every client authentication from it (token, introspect, revoke) is refused for the window, the right secret included; must be positive |
+| `ClientLastUsedWriteInterval(d)` | [5m](ds:block?id=oauthprovider-defaultclientlastusedwriteinterval-4mv9kq2t) | How often a client's last use is written; 0 writes on every issuance |
+| `SweepNeverUsedClients(ttl)`, `SweepIdleClients(ttl)`, `OnClientSwept(fn)` | off | The clean-up of self-registered clients nobody uses ([Managing clients](#managing-clients)) |
 | `ClientIDMetadataDocuments(...)` | off | CIMD: https client ids are fetched metadata documents |
 | `ProtectedResource(url, scopes...)` | none | A resource server (an MCP server) whose RFC 9728 metadata `Handler` serves at `/.well-known/oauth-protected-resource{path}` |
 | `MCP()` | off | `AllowUnauthenticatedRegistration` and a 30-second `RefreshReuseInterval` (`MCPRefreshReuseInterval`); later options override either |
@@ -222,6 +224,8 @@ With [authcli](../../authcli) wired, the plugin adds `auth oauth-client` to the 
 ```sh
 myapp auth oauth-client create --name wiki --redirect-uri https://wiki.example.com/callback --skip-consent --secret-file wiki.secret
 myapp auth oauth-client list
+myapp auth oauth-client list --origin registration --never-used --json
+myapp auth oauth-client sweep --dry-run
 myapp auth oauth-client show wiki --json
 myapp auth oauth-client update wiki --post-logout-uri https://wiki.example.com/signed-out --disabled=false
 myapp auth oauth-client update wiki --redirect-uri https://wiki.example.com/callback --redirect-uri http://localhost:8082/callback --application-type native
@@ -231,6 +235,8 @@ myapp auth oauth-client revoke-user wiki sam@partner.io
 ```
 
 A client is named by its id or its name; `create` refuses a name another client has, and a name two clients share (made from Go) is `ErrAmbiguousClient`. The secret is printed once, or with `--secret-file` written to a new file with mode 0600 and never printed; `rotate-secret` does the same with the new secret. `update` changes only the flags given; a list flag given as `""` clears the list. `create` and `update` take `--application-type web|native`.
+
+Every client records its origin (`Client.Origin`: `operator`, `registration`, `cimd`, `discovered`, or `unknown` for a row from before the column) and its last use (`Client.LastUsedAt`, written at most once per `ClientLastUsedWriteInterval` when a token is issued); both stay out of every client's and owner's JSON. `ListClients(ctx, ClientQuery{Origins, NeverUsed, Page, Limit})` lists stored clients by origin with paging, for the operator (`auth oauth-client list --origin registration --never-used`). `SweepNeverUsedClients(ttl)` and `SweepIdleClients(ttl)` (off by default) delete self-registered clients nobody owns that got no token in `ttl`, or whose last token is older than `ttl`, unless a token or code of theirs is still live; the idle rule is held back while no self-registered client was used within `ttl`. `Sweep`, `SweepClients(ctx, ClientSweepOptions{DryRun})` and `auth oauth-client sweep [--dry-run]` run them through one code path and `DeleteClient`, and `OnClientSwept(fn)` hears each deletion. Operator clients and `unknown` rows are never deleted. Guide: [Know where each client came from](../../docs/plugins/oauthprovider.md#know-where-each-client-came-from-and-clear-out-the-ones-nobody-uses).
 
 `RevokeUserForClient(ctx, RevokeUserRequest{ClientID, UserID})` (the CLI's `revoke-user`, which also takes a verified email address for the user) ends everything one user holds at one client, in one transaction: every access and refresh token (introspection answers inactive and a refresh is `invalid_grant`, inside `RefreshReuseInterval` too), every unredeemed code, and the consent; after the commit the client is sent a back-channel logout per session when it registered one. It returns what it ended (`RevokeUserResult`); a second run returns all zero. It does not stop the user from authorizing again, so change the `ClientAccess` rule first, then revoke. A JWT access token a resource server checks by signature alone stays valid there until it expires. `integration/revokeuser_test.go` pins each of these.
 
@@ -356,7 +362,7 @@ An unknown `client_id` is `invalid_client` and a disabled client `client_disable
 
 ## Tables
 
-[`auth_oauth_client`](ds:block?id=oauthprovider-tableclient-n4x8kq2v), [`auth_oauth_code`](ds:block?id=oauthprovider-tablecode-t6m3wp9z), [`auth_oauth_token`](ds:block?id=oauthprovider-tabletoken-c2h7vb5r), [`auth_oauth_consent`](ds:block?id=oauthprovider-tableconsent-y9q4kd3s) and [`auth_oauth_assertion`](ds:block?id=oauthprovider-tableassertion-v5k2np8w), with no foreign keys; migration `0013` adds the client's `jwks_uri`. `DeleteUser` removes a user's rows, and `Sweep` deletes expired codes and fully expired tokens. With `WithStore` the first four stay empty and the store holds their records; the tables are still created.
+[`auth_oauth_client`](ds:block?id=oauthprovider-tableclient-n4x8kq2v), [`auth_oauth_code`](ds:block?id=oauthprovider-tablecode-t6m3wp9z), [`auth_oauth_token`](ds:block?id=oauthprovider-tabletoken-c2h7vb5r), [`auth_oauth_consent`](ds:block?id=oauthprovider-tableconsent-y9q4kd3s) and [`auth_oauth_assertion`](ds:block?id=oauthprovider-tableassertion-v5k2np8w), with no foreign keys; migration `0013` adds the client's `jwks_uri`, and generation 2 the client's `origin` (default `unknown`) and `last_used_at`. `DeleteUser` removes a user's rows, and `Sweep` deletes expired codes and fully expired tokens. With `WithStore` the first four stay empty and the store holds their records; the tables are still created.
 
 ## Not yet
 

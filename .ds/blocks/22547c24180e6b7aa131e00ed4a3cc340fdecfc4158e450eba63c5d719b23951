@@ -1,0 +1,34 @@
+func TestClientUse_LastUseIsWrittenAtMostOncePerInterval(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		x := newClientUseEnv(t, e, &sweptLog{})
+		reg := x.register(t)
+		if c := x.clientOf(t, reg.ClientID); c.LastUsedAt != nil {
+			t.Fatalf("a new client has a last use: %v", c.LastUsedAt)
+		}
+		first := e.clock.Now()
+		tok := x.use(t, reg)
+		if c := x.clientOf(t, reg.ClientID); c.LastUsedAt == nil || !c.LastUsedAt.Equal(first) {
+			t.Fatalf("after the code exchange: last use %v, want %v", c.LastUsedAt, first)
+		}
+		e.clock.Advance(oauthprovider.DefaultClientLastUsedWriteInterval / 2)
+		tok = must[oauthprovider.TokenResponse](t)(x.refresh(reg, tok.RefreshToken))
+		if c := x.clientOf(t, reg.ClientID); !c.LastUsedAt.Equal(first) {
+			t.Fatalf("a refresh within the interval wrote the last use: %v", c.LastUsedAt)
+		}
+		e.clock.Advance(oauthprovider.DefaultClientLastUsedWriteInterval)
+		must[oauthprovider.TokenResponse](t)(x.refresh(reg, tok.RefreshToken))
+		if c := x.clientOf(t, reg.ClientID); !c.LastUsedAt.Equal(e.clock.Now()) {
+			t.Fatalf("a refresh after the interval: last use %v, want %v", c.LastUsedAt, e.clock.Now())
+		}
+	})
+	eachEngine(t, func(t *testing.T, e *env) {
+		x := newClientUseEnv(t, e, &sweptLog{}, oauthprovider.ClientLastUsedWriteInterval(0))
+		reg := x.register(t)
+		tok := x.use(t, reg)
+		e.clock.Advance(time.Second)
+		must[oauthprovider.TokenResponse](t)(x.refresh(reg, tok.RefreshToken))
+		if c := x.clientOf(t, reg.ClientID); !c.LastUsedAt.Equal(e.clock.Now()) {
+			t.Fatalf("interval 0: last use %v, want %v", c.LastUsedAt, e.clock.Now())
+		}
+	})
+}

@@ -202,9 +202,27 @@ type ClientSpec struct {
 	// discovery and fetchedAt are set by CIMD for the clients it creates;
 	// they are unexported so no registration can claim them.
 	discovery string
+	// origin is set by dynamic registration; insertClient derives every
+	// other origin, so no caller can claim one.
+	origin    ClientOrigin
 	fetchedAt *time.Time
 	// id overrides the generated client_id (CIMD: the document's URL).
 	id string
+}
+
+// originOf is the origin of the client spec stores: registration's when it
+// set one, the document's or the discoverer's for a fetched client, the
+// operator's otherwise.
+func (spec ClientSpec) originOf() ClientOrigin {
+	switch {
+	case spec.origin != "":
+		return spec.origin
+	case spec.discovery == discoveryCIMD:
+		return ClientOriginDocument
+	case spec.discovery != "":
+		return ClientOriginDiscovered
+	}
+	return ClientOriginOperator
 }
 
 // Client is a registered client as its owner sees it, without the secret.
@@ -226,6 +244,12 @@ type Client struct {
 	OwnerID         string          `json:"owner_id,omitempty"`
 	CreatedAt       time.Time       `json:"created_at"`
 	UpdatedAt       time.Time       `json:"updated_at"`
+	// Origin is how the client came to be, and LastUsedAt when a token was
+	// last issued to it (nil: none since it was recorded), written at most
+	// once per ClientLastUsedWriteInterval. Both are for the operator
+	// (ListClients) and stay out of every answer a client or owner reads.
+	Origin     ClientOrigin `json:"-"`
+	LastUsedAt *time.Time   `json:"-"`
 }
 
 // Registration is the answer to a registration: the client and, for a
@@ -644,7 +668,7 @@ func (p *Plugin) insertClient(ctx context.Context, spec ClientSpec) (Registratio
 	c := Client{
 		RegisteredMetadata: RegisteredMetadata(m), ClientID: id, Public: public, SkipConsent: spec.SkipConsent,
 		RequirePKCE: public || !spec.OptionalPKCE, IntrospectAny: spec.IntrospectAny, OwnerID: spec.OwnerID,
-		CreatedAt: now, UpdatedAt: now,
+		CreatedAt: now, UpdatedAt: now, Origin: spec.originOf(),
 	}
 	c.EndSession = spec.EnableEndSession
 	ccScopes, meta, err := p.restrictedColumns(spec)
@@ -687,7 +711,7 @@ func (p *Plugin) insertClient(ctx context.Context, spec ClientSpec) (Registratio
 		ApplicationType: optional(m.ApplicationType), ClientCredentialsScopes: ccScopes, ReferenceID: optional(spec.ReferenceID),
 		Metadata: meta, SecretExpiresAt: spec.SecretExpiresAt,
 		SoftwareID: optional(m.SoftwareID), SoftwareVersion: optional(m.SoftwareVersion),
-		SoftwareStatement: optional(m.SoftwareStatement),
+		SoftwareStatement: optional(m.SoftwareStatement), Origin: c.Origin,
 	}
 	// The client and its resource links are one write: a failed link must
 	// not leave a client that no resource accepts. The SQL store writes
@@ -863,7 +887,7 @@ func (p *Plugin) registrationSpec(in ClientMetadata) (ClientSpec, error) {
 		return ClientSpec{}, err
 	}
 	in.Scope = scope
-	spec := ClientSpec{ClientMetadata: in, OptionalPKCE: p.dcrOptionalPKCE}
+	spec := ClientSpec{ClientMetadata: in, OptionalPKCE: p.dcrOptionalPKCE, origin: ClientOriginRegistration}
 	spec.Metadata = extraMetadata(in.Extra)
 	if in.AuthMethod != AuthMethodNone {
 		var exp time.Time

@@ -1,0 +1,19 @@
+func TestClientSweep_RulesHoldWhateverTheStoreReturns(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		log := &sweptLog{}
+		x := newClientUseEnv(t, e, log, oauthprovider.WithStore(liarStore{storetest.NewMemoryStore()}), oauthprovider.AllowDynamicRegistration())
+		op := x.client(t, oauthprovider.ClientSpec{})
+		stale := x.register(t)
+		owned := must[oauthprovider.Registration](t)(x.op.Register(request(x.a, x.token), oauthprovider.ClientMetadata{Name: "Signed", RedirectURIs: []string{acmeCallback}, AuthMethod: oauthprovider.AuthMethodNone, ApplicationType: "native"}))
+		used := x.register(t)
+		x.use(t, used)
+		e.clock.Advance(cuNeverUsed + time.Minute)
+		res := must[oauthprovider.ClientSweepResult](t)(x.op.SweepClients(context.Background(), oauthprovider.ClientSweepOptions{}))
+		if len(res.Deleted) != 1 || res.Deleted[0].ClientID != stale.ClientID {
+			t.Fatalf("swept %+v, want only %s", res.Deleted, stale.ClientID)
+		}
+		for _, id := range []string{op.ClientID, owned.ClientID, used.ClientID} {
+			x.clientOf(t, id)
+		}
+	})
+}

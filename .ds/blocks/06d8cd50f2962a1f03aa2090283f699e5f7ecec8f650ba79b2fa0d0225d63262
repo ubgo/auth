@@ -1,0 +1,48 @@
+func TestClientSweep_NeverUsedSelfRegisteredClientsGo(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		log := &sweptLog{}
+		x := newClientUseEnv(t, e, log, oauthprovider.AllowDynamicRegistration())
+		ctx := context.Background()
+		op := x.client(t, oauthprovider.ClientSpec{})
+		stale := x.register(t)
+		owned := must[oauthprovider.Registration](t)(x.op.Register(request(x.a, x.token), oauthprovider.ClientMetadata{Name: "Signed", RedirectURIs: []string{acmeCallback}, AuthMethod: oauthprovider.AuthMethodNone, ApplicationType: "native"}))
+		x.legacyClient(t, "cl_legacy", e.clock.Now())
+		pending := x.register(t)
+		used := x.register(t)
+		x.use(t, used)
+		e.clock.Advance(cuNeverUsed + time.Minute)
+		// An authorization in flight: its code is open, so the client stays.
+		x.codeFor(t, must[password.SignInResult](t)(x.pw.SignIn(anon(x.a), password.SignInRequest{Identifier: alice, Password: secret})).Token, pending, acmeDocs)
+
+		dry := must[oauthprovider.ClientSweepResult](t)(x.op.SweepClients(ctx, oauthprovider.ClientSweepOptions{DryRun: true}))
+		if len(dry.Deleted) != 1 || dry.Deleted[0].ClientID != stale.ClientID || dry.Deleted[0].Rule != oauthprovider.ClientSweepNeverUsed || dry.KeptInUse != 1 {
+			t.Fatalf("dry run = %+v", dry)
+		}
+		x.clientOf(t, stale.ClientID)
+		if len(log.ids()) != 0 {
+			t.Fatalf("a dry run called the hook: %v", log.ids())
+		}
+
+		res, err := x.a.Sweep(ctx, 0)
+		if err != nil {
+			t.Fatalf("auth.Sweep: %v", err)
+		}
+		if res[oauthprovider.PluginName] < 1 {
+			t.Fatalf("auth.Sweep counted %d for the provider", res[oauthprovider.PluginName])
+		}
+		x.gone(t, stale.ClientID)
+		if got := log.ids(); !slices.Equal(got, []string{stale.ClientID}) {
+			t.Fatalf("hook heard %v, want %s", got, stale.ClientID)
+		}
+		if sc := log.got[0]; sc.Origin != oauthprovider.ClientOriginRegistration || sc.Name != "Agent" || sc.LastUsedAt != nil || sc.CreatedAt.IsZero() {
+			t.Fatalf("hook = %+v", sc)
+		}
+		for _, id := range []string{op.ClientID, owned.ClientID, "cl_legacy", pending.ClientID, used.ClientID} {
+			x.clientOf(t, id)
+		}
+		again := must[oauthprovider.ClientSweepResult](t)(x.op.SweepClients(ctx, oauthprovider.ClientSweepOptions{}))
+		if len(again.Deleted) != 0 {
+			t.Fatalf("a second sweep deleted %+v", again.Deleted)
+		}
+	})
+}

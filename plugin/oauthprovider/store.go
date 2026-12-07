@@ -277,11 +277,18 @@ type ClientRecord struct {
 	CIMDExpiresAt                    *time.Time
 	CIMDETag                         *string
 	CIMDLastModified                 *string
+	// Origin is how the client came to be, written once at insert and
+	// never updated. The provider always writes one; a store may hand ""
+	// back as ClientOriginUnknown, and the provider reads "" as that too.
+	Origin ClientOrigin
+	// LastUsedAt is when a token was last issued to the client, nil when
+	// none was since it was recorded.
+	LastUsedAt *time.Time
 }
 
 // ClientField names one field of a ClientRecord that UpdateClient can
 // write. The values are the SQL column names, so the SQL store maps them
-// one to one; ID, CreatedAt and Discovery are never updated.
+// one to one; ID, CreatedAt, Discovery and Origin are never updated.
 type ClientField string
 
 // The fields UpdateClient can write, each the ClientRecord field of the
@@ -325,6 +332,9 @@ const (
 	ClientFieldCIMDExpiresAt                    ClientField = ColCIMDExpires
 	ClientFieldCIMDETag                         ClientField = ColCIMDETag
 	ClientFieldCIMDLastModified                 ClientField = ColCIMDLastMod
+	// ClientFieldLastUsedAt is the last token issuance, which the provider
+	// writes at most once per ClientLastUsedWriteInterval.
+	ClientFieldLastUsedAt ClientField = ColLastUsedAt
 )
 
 // ClientFields is every field UpdateClient can write, for a store that
@@ -338,6 +348,7 @@ var ClientFields = []ClientField{
 	ClientFieldBackchannelLogoutSessionRequired, ClientFieldDPoPBound, ClientFieldApplicationType, ClientFieldClientCredentialsScopes,
 	ClientFieldReferenceID, ClientFieldMetadata, ClientFieldSecretExpiresAt, ClientFieldSoftwareID, ClientFieldSoftwareVersion,
 	ClientFieldSoftwareStatement, ClientFieldCIMDExpiresAt, ClientFieldCIMDETag, ClientFieldCIMDLastModified,
+	ClientFieldLastUsedAt,
 }
 
 // ClientUpdate is one UpdateClient: the client, the fields to write and
@@ -438,6 +449,8 @@ func (u ClientUpdate) Apply(dst *ClientRecord) error {
 			out.CIMDETag = r.CIMDETag
 		case ClientFieldCIMDLastModified:
 			out.CIMDLastModified = r.CIMDLastModified
+		case ClientFieldLastUsedAt:
+			out.LastUsedAt = r.LastUsedAt
 		default:
 			return fmt.Errorf("%w: %q", ErrBadClientField, f)
 		}
@@ -446,12 +459,49 @@ func (u ClientUpdate) Apply(dst *ClientRecord) error {
 	return nil
 }
 
-// ClientFilter selects clients. A nil field sets no condition; a pointer to
-// "" matches only a client whose field is "" (none does), never every
-// client. The zero filter selects every client.
+// ClientFilter selects clients. A nil or empty field sets no condition; a
+// pointer to "" matches only a client whose field is "" (none does), never
+// every client. The zero filter selects every client. Every set field must
+// match.
 type ClientFilter struct {
 	OwnerID     *string
 	ReferenceID *string
+	// Origins selects clients whose Origin is one of these; a stored ""
+	// counts as ClientOriginUnknown.
+	Origins []ClientOrigin
+	// Unowned selects clients with neither an OwnerID nor a ReferenceID:
+	// nobody manages them but the operator.
+	Unowned bool
+	// NeverUsed selects clients whose LastUsedAt is nil.
+	NeverUsed bool
+	// CreatedBefore selects clients created strictly before it.
+	CreatedBefore *time.Time
+	// UsedBefore selects clients whose LastUsedAt is set and strictly
+	// before it; a client never used is not selected.
+	UsedBefore *time.Time
+	// UsedSince selects clients whose LastUsedAt is set and at or after
+	// it.
+	UsedSince *time.Time
+	// Offset skips that many selected clients and Limit, when positive,
+	// returns at most that many (Clients only; CountClients counts every
+	// selected client).
+	Offset int
+	Limit  int
+}
+
+// ClientUseStore is a Store that can say whether a client still has
+// anything in use, which the clean-up of self-registered clients asks
+// before it deletes one (SweepNeverUsedClients, SweepIdleClients). By
+// implementing it a store also declares that it keeps ClientRecord's
+// Origin and LastUsedAt and honours every ClientFilter field: New refuses
+// those options with a store that does not. The SQL store implements it.
+type ClientUseStore interface {
+	Store
+	// ClientInUse reports whether client id has an authorization code that
+	// is neither spent nor expired at now, or a token that is not revoked
+	// and whose access token or unspent refresh token has not expired at
+	// now.
+	ClientInUse(ctx context.Context, id string, now time.Time) (bool, error)
 }
 
 // CodeRecord is an authorization code as stored, under Hash.
