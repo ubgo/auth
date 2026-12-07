@@ -1,11 +1,14 @@
 package oauthprovider
 
 import (
+	"bytes"
 	"context"
 	"crypto"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -50,9 +53,12 @@ func TestBackchannel_PublicAddressesOnly(t *testing.T) {
 	}
 }
 
-// A ResourceGuard missing Issuer or Audience refuses every token instead
-// of accepting one issued for another resource; with both it accepts its
-// own and refuses the other resource's.
+// A ResourceGuard missing Issuer or Audience refuses every request instead
+// of accepting a token issued for another resource: verify fails, and the
+// middleware answers 500 to a valid token for another audience and to one
+// for its own, never reaching the handler, and logs the reason once (not
+// per request). With both it accepts its own token and refuses the other
+// resource's.
 func TestResourceGuard_FailsClosedWithoutIssuerAndAudience(t *testing.T) {
 	_, j := wired(t, nil)
 	sign := func(aud string) string {
@@ -71,9 +77,32 @@ func TestResourceGuard_FailsClosedWithoutIssuerAndAudience(t *testing.T) {
 		"neither":     {Keys: lookup},
 	} {
 		for _, tok := range []string{other, mine} {
-			if _, err := g.verify(context.Background(), tok); !errors.Is(err, errGuardIncomplete) {
-				t.Errorf("%s: %v, want errGuardIncomplete", name, err)
+			if _, err := g.verify(context.Background(), tok); !errors.Is(err, ErrBadResourceGuard) {
+				t.Errorf("%s: %v, want ErrBadResourceGuard", name, err)
 			}
+		}
+		logs := &bytes.Buffer{}
+		g.Logger = slog.New(slog.NewTextHandler(logs, nil))
+		h := g.Middleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			t.Fatalf("%s: reached the handler", name)
+		}))
+		for _, tok := range []string{other, mine, other} {
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req.Header.Set("Authorization", "Bearer "+tok)
+			h.ServeHTTP(rec, req)
+			if rec.Code != http.StatusInternalServerError {
+				t.Errorf("%s: middleware answered %d, want 500", name, rec.Code)
+			}
+		}
+		if n := strings.Count(logs.String(), "ResourceGuard refuses every request"); n != 1 {
+			t.Errorf("%s: logged %d times, want once:\n%s", name, n, logs)
+		}
+		if name != "no issuer" && !strings.Contains(logs.String(), "Audience is empty") {
+			t.Errorf("%s: the log does not name the empty Audience:\n%s", name, logs)
+		}
+		if name != "no audience" && !strings.Contains(logs.String(), "Issuer is empty") {
+			t.Errorf("%s: the log does not name the empty Issuer:\n%s", name, logs)
 		}
 	}
 	g := ResourceGuard{Issuer: testIssuer, Audience: "https://api.example", Keys: lookup}
@@ -83,13 +112,40 @@ func TestResourceGuard_FailsClosedWithoutIssuerAndAudience(t *testing.T) {
 	if _, err := g.verify(context.Background(), other); err == nil {
 		t.Fatal("another resource's token accepted")
 	}
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.Header.Set("Authorization", "Bearer "+other)
-	ResourceGuard{Issuer: testIssuer, Keys: lookup}.Middleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
-		t.Fatal("reached the handler")
-	})).ServeHTTP(rec, req)
-	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("middleware without Audience: %d", rec.Code)
+}
+
+// Validate reports every reason a guard cannot check tokens as its fields
+// promise, each wrapping ErrBadResourceGuard, so a resource server can fail
+// at start; a complete guard (keys, or introspection) is nil.
+func TestResourceGuard_Validate(t *testing.T) {
+	keys := func(string) (crypto.PublicKey, bool) { return nil, false }
+	for name, tc := range map[string]struct {
+		g    ResourceGuard
+		want []string
+	}{
+		"no audience":       {ResourceGuard{Issuer: testIssuer, Keys: keys}, []string{"Audience is empty"}},
+		"no issuer":         {ResourceGuard{Audience: "https://api.example", Keys: keys}, []string{"Issuer is empty"}},
+		"neither":           {ResourceGuard{Keys: keys}, []string{"Issuer is empty", "Audience is empty"}},
+		"nothing to verify": {ResourceGuard{Issuer: testIssuer, Audience: "https://api.example"}, []string{"neither Keys nor IntrospectURL"}},
+		"force without url": {ResourceGuard{Issuer: testIssuer, Audience: "https://api.example", Keys: keys, Force: true}, []string{"Force needs IntrospectURL"}},
+	} {
+		err := tc.g.Validate()
+		if !errors.Is(err, ErrBadResourceGuard) {
+			t.Errorf("%s: %v, want ErrBadResourceGuard", name, err)
+			continue
+		}
+		for _, w := range tc.want {
+			if !strings.Contains(err.Error(), w) {
+				t.Errorf("%s: %q does not say %q", name, err, w)
+			}
+		}
+	}
+	for name, g := range map[string]ResourceGuard{
+		"keys":       {Issuer: testIssuer, Audience: "https://api.example", Keys: keys},
+		"introspect": {Issuer: testIssuer, Audience: "https://api.example", IntrospectURL: "https://login.example/oauth2/introspect", Force: true},
+	} {
+		if err := g.Validate(); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

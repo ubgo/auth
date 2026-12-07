@@ -35,7 +35,7 @@ The client is never trusted for who the person is (the login server decides), an
 The login server is an ordinary `oauthprovider` setup, as in [oauthprovider › Step 1](../plugins/oauthprovider.md#step-1--wire-the-provider), with six MCP choices:
 
 <!-- ds:block id=mcpremote-newprovider-9wd4kz7m -->
-**app.newProvider** · [`examples/mcp-remote-server/main.go:327-342`](../../examples/mcp-remote-server/main.go#L327-L342)
+**app.newProvider** · [`examples/mcp-remote-server/main.go:330-345`](../../examples/mcp-remote-server/main.go#L330-L345)
 
 ```go
 func (a *app) newProvider(jw *jwt.Plugin, registration oauthprovider.RegistrationPolicyFunc) *oauthprovider.Plugin {
@@ -65,7 +65,7 @@ func (a *app) newProvider(jw *jwt.Plugin, registration oauthprovider.Registratio
 - The MCP servers are not declared with `ProtectedResource`. That option also makes the login server's handler serve the server's metadata document from the login server's own host, which is right for an MCP server in the same process and wrong for one on another host (RFC 9728 puts the document on the resource's host, and two MCP servers that both answer at `/mcp` would share one path there). The login server knows them as resources in its registry instead, written at start-up, with their token lifetime:
 
 <!-- ds:block id=mcpremote-migrate-4hx9mq2t -->
-**app.migrate** · [`examples/mcp-remote-server/main.go:349-361`](../../examples/mcp-remote-server/main.go#L349-L361)
+**app.migrate** · [`examples/mcp-remote-server/main.go:352-364`](../../examples/mcp-remote-server/main.go#L352-L364)
 
 ```go
 func (a *app) migrate(ctx context.Context) error {
@@ -93,7 +93,7 @@ The resource's identifier is the MCP server's canonical URL, exactly as the clie
 The MCP server is a separate program with no database and no provider. It knows the login server's URL, its own URL and its scope, and it fetches the login server's public keys:
 
 <!-- ds:block id=mcpremote-mcpserver-3vn8qk2x -->
-**mcpServer** · [`examples/mcp-remote-server/main.go:216-237`](../../examples/mcp-remote-server/main.go#L216-L237)
+**mcpServer** · [`examples/mcp-remote-server/main.go:216-240`](../../examples/mcp-remote-server/main.go#L216-L240)
 
 ```go
 func mcpServer(s mcpSite, keys func(kid string) (crypto.PublicKey, bool), now func() time.Time) (http.Handler, error) {
@@ -110,6 +110,9 @@ func mcpServer(s mcpSite, keys func(kid string) (crypto.PublicKey, bool), now fu
 		JSONRPC:             true,
 		Now:                 now,
 	}
+	if err := guard.Validate(); err != nil {
+		return nil, err // an empty Issuer or Audience fails here, at start
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+s.metadataPath(), func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -119,7 +122,7 @@ func mcpServer(s mcpSite, keys func(kid string) (crypto.PublicKey, bool), now fu
 	return mux, nil
 }
 ```
-<!-- /ds:block hash=b65c8d -->
+<!-- /ds:block hash=7acb4c -->
 
 `main` builds it with `jwt.NewRemoteKeys(jwksURL, nil).Lookup` as the keys: the set is fetched on first use, fetched again when a token names a key id it does not know (at most once a [minute](ds:block?id=remoteminrefresh-c6vw2kzp), so forged key ids cannot make it hammer the login server) and when it is older than [a day](ds:block?id=remotemaxage-t9hr4nxb), each fetch bounded by [10 seconds](ds:block?id=defaultremotetimeout-w3jq8mdf). A key the login server rotates in is picked up at the first token that uses it.
 
@@ -135,6 +138,8 @@ func mcpServer(s mcpSite, keys func(kid string) (crypto.PublicKey, bool), now fu
 | `aud` holds this MCP server's URL | `Audience` | 401 `invalid_token` |
 | The token is not bound to a DPoP key (the guard checks no DPoP proofs) | | 401 `invalid_token` |
 | Every scope in `Scopes` was granted | `Scopes`, `ScopeSatisfied` | 403 `insufficient_scope` naming the missing scopes |
+
+Call [`guard.Validate()`](ds:block?id=resourceguard-validate-6kq2wn8v) where the guard is built and stop on its error, as the example does: it reports an empty `Issuer` or `Audience`, neither `Keys` nor `IntrospectURL`, and `Force` without `IntrospectURL`, each wrapping `oauthprovider.ErrBadResourceGuard`. A guard served without `Issuer` or `Audience` does not skip those checks: it answers every request with 500, the handler never runs, and it logs the reason once at ERROR (`Logger`, by default `slog.Default()`), since an empty value would make the verifier skip that check and accept a token for another server.
 
 Every refusal names the metadata document (`ResourceMetadataURL`) and, for a 401, the scopes to ask for (`ChallengeScopes`, by default `Scopes`); `JSONRPC` puts the body in the JSON-RPC error envelope. Behind the guard, `oauthprovider.GuardedTokenFrom(ctx)` hands the handler the subject, the client id, the scopes and every claim. A token for the docs server that also carries `openid` names the login server's userinfo endpoint as a second audience; the guard needs only its own to be there.
 
@@ -223,7 +228,7 @@ For connectors, `ResourceScopePolicy(ResourceScopeRules{Unserved: ScopeDrop, Fal
 Taking a person off an MCP server's list has two parts: the rule stops their next code, refresh and token check at once, and `RevokeUserForResource` revokes the tokens already issued for that server at every client, with their refresh tokens, leaving their tokens for other servers alone:
 
 <!-- ds:block id=mcpremote-removeaccess-6tm3vx8q -->
-**app.removeAccess** · [`examples/mcp-remote-server/main.go:378-383`](../../examples/mcp-remote-server/main.go#L378-L383)
+**app.removeAccess** · [`examples/mcp-remote-server/main.go:381-386`](../../examples/mcp-remote-server/main.go#L381-L386)
 
 ```go
 func (a *app) removeAccess(ctx context.Context, userID, address, resource string) (int64, error) {
@@ -294,7 +299,7 @@ Registration with no session is what lets any AI tool connect, and it is also op
 `oauthprovider.ConnectorRegistrationPolicy(cfg)` builds that policy from a [`ConnectorRegistration`](ds:block?id=connectorregistration-ueutcydt): the AI tools' callbacks, whether connectors on the person's own machine are welcome, the names they may not take and the scopes they may ask for. The example's rules:
 
 <!-- ds:block id=mcpremote-connectorrules-8mx3qv5k -->
-**connectorRules** · [`examples/mcp-remote-server/main.go:307-316`](../../examples/mcp-remote-server/main.go#L307-L316)
+**connectorRules** · [`examples/mcp-remote-server/main.go:310-319`](../../examples/mcp-remote-server/main.go#L310-L319)
 
 ```go
 var connectorRules = oauthprovider.ConnectorRegistration{
@@ -380,7 +385,7 @@ The MCP server ([`ResourceGuard`](ds:block?id=resourceguard-up4s3xy5)):
 
 | Field | Default | What it does |
 |---|---|---|
-| `Issuer`, `Audience` | required | The login server, and this MCP server's URL |
+| `Issuer`, `Audience` | required: without either every request is 500 and the reason is logged once; `Validate` reports it at start | The login server, and this MCP server's URL |
 | `Keys` | none: JWTs are not verified offline | Resolves key ids, usually `jwt.NewRemoteKeys(<issuer>/oauth2/jwks, nil).Lookup` |
 | `Scopes`, `ScopeSatisfied` | none; exact match | The scopes every call needs, and a matcher for hierarchies or wildcards |
 | `ResourceMetadataURL`, `JSONRPC`, `ChallengeScopes` | none; off; `Scopes` | What a refusal names and how its body looks |
@@ -389,9 +394,11 @@ The MCP server ([`ResourceGuard`](ds:block?id=resourceguard-up4s3xy5)):
 | `AllowMissingAudience` | off | Accepts an introspected token that names no audience |
 | `HTTPClient` | 5-second timeout, no redirects | Makes the introspection request |
 | `Leeway`, `Now` | [30 seconds](ds:block?id=defaultleeway-sq3t3z4e), `time.Now` | Clock skew on `exp` and `nbf`, and the clock |
+| `Logger` | `slog.Default()` | Hears once why a guard without `Issuer` or `Audience` refuses every request |
 
 ## What can go wrong
 
+- **Every call is 500 and the log says `ResourceGuard refuses every request`.** The guard's `Issuer` or `Audience` is empty. Set both; `guard.Validate()` at start catches it before the server serves.
 - **Every call is 401 `invalid_token` with a fresh token.** The audience does not match: the URL the client sent as `resource`, the resource's identifier at the login server and the guard's `Audience` must be the same string (`http` and `https`, a port, a trailing slash all count). Or the clocks are further apart than the leeway, or `Issuer` has a trailing slash the tokens do not.
 - **The token is opaque (`uboa_…`) and the MCP server refuses it.** The client sent no `resource`, so the token was issued for no resource and has no audience. MCP clients send it; a hand-written client must, at authorize and at the token endpoint.
 - **Authorize answers `invalid_target`.** The client is not linked to the resource (`RegistrationDefaultResources` or `RegistrationAllowedResources` does not name it), the resource is not in the registry, or it is disabled.

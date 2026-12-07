@@ -127,7 +127,11 @@ func main() {
 		// The API is another program: no database, no provider, only the
 		// provider's public keys.
 		log.Printf("invoices API listening on %s, keys from %s", invoicesURL, jwksURL)
-		srv := &http.Server{Addr: "localhost:" + apiPort, Handler: invoicesAPI(jwt.NewRemoteKeys(jwksURL, nil)), ReadHeaderTimeout: readHeaderTimeout}
+		api, err := invoicesAPI(jwt.NewRemoteKeys(jwksURL, nil))
+		if err != nil {
+			log.Fatal(err)
+		}
+		srv := &http.Server{Addr: "localhost:" + apiPort, Handler: api, ReadHeaderTimeout: readHeaderTimeout}
 		log.Fatal(srv.ListenAndServe())
 	}
 	db, err := sql.Open("sqlite", sqliteDSN(dbFile))
@@ -316,20 +320,25 @@ var sampleInvoices = []invoice{{ID: "inv_1", Amount: 40}, {ID: "inv_2", Amount: 
 // with the provider's published keys (keys fetches them and refetches on
 // rotation), checks the issuer, that the audience is this API, and the
 // scope, and answers 401 or 403 with the RFC 6750 challenge otherwise.
+// Validate refuses a guard that could not check tokens (an empty Issuer or
+// Audience) before the API serves anything.
 //
 //ds:def id=invoicesapi-oauthprovider-example
-func invoicesAPI(keys *jwt.RemoteKeys) http.Handler {
+func invoicesAPI(keys *jwt.RemoteKeys) (http.Handler, error) {
 	guard := oauthprovider.ResourceGuard{
 		Issuer:   baseURL,
 		Audience: invoicesURL,
 		Keys:     keys.Lookup,
 		Scopes:   []string{scopeInvoicesRead},
 	}
+	if err := guard.Validate(); err != nil {
+		return nil, err
+	}
 	return guard.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		tok, _ := oauthprovider.GuardedTokenFrom(r.Context()) // always set behind the guard
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(invoicesAnswer{UserID: tok.Subject, Invoices: sampleInvoices}) // a client that hung up cannot be told
-	}))
+	})), nil
 }
 
 // loginPageTemplate signs the user in with the password routes, then sends
