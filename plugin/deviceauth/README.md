@@ -55,7 +55,7 @@ The new session skips the second factor: the approving session already passed it
 | `ValidateClient(fn)` | every client id |
 | `OnDeviceAuthRequest(fn)` | none |
 | `VerificationURI(u)` | `/device`, resolved against the request's base URL |
-| `WithVerifyLimit(n, window)` | 5 per IP per code lifetime, the `/device` rate rule |
+| `WithVerifyLimit(n, window)` | 5 per IP per code lifetime, the `/device` rate rule; approve and deny get the same limit per IP and per user |
 
 A default-alphabet user code is matched ignoring case, spaces and dashes (`NormalizeUserCode`), so `wdjb-mjht` finds `WDJBMJHT`; a custom generator's code is matched exactly. A generator result longer than 191 characters, or one still in use after three draws, answers `server_error`.
 
@@ -75,11 +75,11 @@ A default-alphabet user code is matched ignoring case, spaces and dashes (`Norma
 | `device.authorization_pending` | 400 | `authorization_pending` |
 | `device.polling_too_frequently` | 400 | `slow_down` |
 | `device.access_denied` | 400 | `access_denied` |
-| `device.not_owner` | 403 | `access_denied` |
+| `device.not_owner` | 403 | `access_denied` (no longer answered by approve or deny: they answer `device.invalid_user_code`) |
 | `device.invalid_user_code` | 400 | `invalid_request` |
 | `device.expired_user_code` | 400 | `expired_token` |
 | `device.already_processed` | 400 | `invalid_request` |
-| `device.not_claimed` | 400 | `invalid_request` |
+| `device.not_claimed` | 400 | `invalid_request` (no longer answered by approve or deny: they answer `device.invalid_user_code`) |
 | `device.server_error` | 500 | `server_error` |
 
 `/device/verify`, `/device/approve` and `/device/deny` answer these in the library's error JSON. `/device/code` and `/device/token` (`CodeHandler` and `TokenHandler`, which `authhttp.Handler` serves there) answer `{"error":"…","error_description":"…","auth_error":{"code":"device.…","message":"…"}}` with status 400 (`auth_error`, `authhttp.ProtocolErrorMember`, is the library's own error, which RFC clients ignore and the generated TypeScript client reads) (a rate limit keeps 429 and `Retry-After`, a failure keeps 500), take a form or JSON body, and refuse a parameter sent twice with two non-empty values. `RFCErrorCode(err)` gives the mapping to an app with its own handler.
@@ -88,5 +88,6 @@ A default-alphabet user code is matched ignoring case, spaces and dashes (`Norma
 
 - Device-code phishing is inherent to RFC 8628: whoever gets a user to approve a code they did not start gets a session. The approval page shows the client id and scope to the owner for that reason; show them prominently and ask the user to confirm the code matches their device.
 - `GET /device/verify` claims a code for a signed-in caller. A cross-site request can therefore claim a code for a victim, but cannot approve it: approve and deny are origin-checked mutations.
-- The verify rate limit and a short code lifetime bound user-code guessing (40 bits by default).
+- The verify rate limit (shared by approve and deny, which also answer `device.invalid_user_code` for any code the caller has not claimed) and a short code lifetime bound user-code guessing (40 bits by default).
+- An impersonation session cannot claim, approve or deny a code (`auth.impersonation_refused`): the device would get a full session of the user, unmarked and outliving the impersonation.
 - The OAuth provider integration (`oauthDeviceAuthorization`) is the separate module [`oauthdevice`](oauthdevice): registered clients get OAuth tokens from `plugin/oauthprovider`'s token endpoint.

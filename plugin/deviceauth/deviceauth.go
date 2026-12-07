@@ -201,8 +201,10 @@ var (
 	ErrPollingTooFrequently = auth.NewError("device.polling_too_frequently", http.StatusBadRequest, "Polling too often. Wait longer between requests.")
 	// ErrAccessDenied is a poll after the user denied; the row is deleted.
 	ErrAccessDenied = auth.NewError("device.access_denied", http.StatusBadRequest, "The user denied the request.")
-	// ErrNotOwner is an approve or deny by a user other than the one who
-	// claimed the code.
+	// ErrNotOwner was an approve or deny by a user other than the one who
+	// claimed the code; approve and deny now answer ErrInvalidUserCode
+	// for it, so they tell a guesser nothing. Kept for callers that match
+	// on it.
 	ErrNotOwner = auth.NewError("device.not_owner", http.StatusForbidden, "This code belongs to another account.")
 	// ErrInvalidUserCode is an unknown user code on the approval page.
 	ErrInvalidUserCode = auth.NewError("device.invalid_user_code", http.StatusBadRequest, "This code is not valid. Check it and try again.")
@@ -210,8 +212,10 @@ var (
 	ErrExpiredUserCode = auth.NewError("device.expired_user_code", http.StatusBadRequest, "This code has expired. Start again on your device.")
 	// ErrAlreadyProcessed is an approve or deny of a code already decided.
 	ErrAlreadyProcessed = auth.NewError("device.already_processed", http.StatusBadRequest, "This code was already used.")
-	// ErrNotClaimed is an approve or deny of a code no one has opened on the
-	// approval page yet (GET verify while signed in claims it).
+	// ErrNotClaimed was an approve or deny of a code no one had opened on
+	// the approval page (GET verify while signed in claims it); approve and
+	// deny now answer ErrInvalidUserCode for it. Kept for callers that
+	// match on it.
 	ErrNotClaimed = auth.NewError("device.not_claimed", http.StatusBadRequest, "Open this code on the approval page first.")
 	// ErrServerError is a generator that kept returning codes in use or too
 	// long, or an approved code whose user is gone.
@@ -436,11 +440,18 @@ func (p *Plugin) Operations() []auth.Operation {
 	return []auth.Operation{p.code, p.token, p.verify, p.approve, p.deny}
 }
 
-// RateLimits bounds user-code guessing on the approval page, the rule on
-// /device. Polling is bounded by slow_down instead, and the device
-// code is too long to guess.
+// RateLimits bounds user-code guessing on the approval page: verify,
+// approve and deny each by address with the verify limit, and approve and
+// deny also per signed-in user, since each looks a code up. Polling is
+// bounded by slow_down instead, and the device code is too long to guess.
 func (p *Plugin) RateLimits() []auth.RateRule {
-	return []auth.RateRule{{Match: EndpointVerify, Key: auth.ByIP, Limit: p.verifyIP.n, Window: p.verifyIP.window}}
+	return []auth.RateRule{
+		{Match: EndpointVerify, Key: auth.ByIP, Limit: p.verifyIP.n, Window: p.verifyIP.window},
+		{Match: EndpointApprove, Key: auth.ByIP, Limit: p.verifyIP.n, Window: p.verifyIP.window},
+		{Match: EndpointApprove, Key: auth.ByFunc, Limit: p.verifyIP.n, Window: p.verifyIP.window, KeyFunc: auth.UserRateKey},
+		{Match: EndpointDeny, Key: auth.ByIP, Limit: p.verifyIP.n, Window: p.verifyIP.window},
+		{Match: EndpointDeny, Key: auth.ByFunc, Limit: p.verifyIP.n, Window: p.verifyIP.window, KeyFunc: auth.UserRateKey},
+	}
 }
 
 // legacyMigrations is the plugin's numbered migrations, FROZEN as the
@@ -956,13 +967,19 @@ func (p *Plugin) afterTx(ctx context.Context, s auth.Statement) {
 }
 
 // signedIn returns the caller's user id when a full, non-API-key session is
-// present, the only kind that may claim a code.
+// present, the only kind that may claim a code. An impersonation session is
+// refused outright (impersonated): approving mints a full session of the
+// user for the device, one that would outlive the impersonation's short
+// lifetime and carry no mark of it.
 func signedIn(c *auth.Call) (string, bool) {
-	if c.Session == nil || c.User == nil || c.Session.SecondFactorPending || c.Session.APIKeyID != "" {
+	if c.Session == nil || c.User == nil || c.Session.SecondFactorPending || c.Session.APIKeyID != "" || impersonated(c) {
 		return "", false
 	}
 	return c.User.ID, true
 }
+
+// impersonated reports a call made from an impersonation session.
+func impersonated(c *auth.Call) bool { return c.Session != nil && c.Session.ImpersonatedBy != nil }
 
 // doVerify looks a user code up and, for a signed-in caller, claims a pending
 // unbound code atomically.
@@ -980,6 +997,9 @@ func (p *Plugin) doVerify(ctx context.Context, c *auth.Call, in VerifyRequest) (
 	}
 	if !c.Auth.Now().Before(r.expiresAt) {
 		return VerifyResult{}, ErrExpiredUserCode
+	}
+	if impersonated(c) {
+		return VerifyResult{}, auth.ErrImpersonationRefused
 	}
 	out := VerifyResult{UserCode: in.UserCode, Status: r.status}
 	uid, signed := signedIn(c)
@@ -1004,9 +1024,16 @@ func (p *Plugin) doVerify(ctx context.Context, c *auth.Call, in VerifyRequest) (
 
 // decide returns approve or deny: the code must be pending, claimed and the
 // caller's, and the update repeats each condition, so a decision races
-// nothing.
+// nothing. A code that is unknown, unclaimed or claimed by someone else is
+// one answer, ErrInvalidUserCode, so approve and deny tell a guesser
+// nothing verify would not (and they share its rate rule). An
+// impersonation session is refused: the approval would hand the device a
+// full session of the user.
 func (p *Plugin) decide(to Status) func(context.Context, *auth.Call, DecisionRequest) (DecisionResult, error) {
 	return func(ctx context.Context, c *auth.Call, in DecisionRequest) (DecisionResult, error) {
+		if impersonated(c) {
+			return DecisionResult{}, auth.ErrImpersonationRefused
+		}
 		code := p.normalize(in.UserCode)
 		if code == "" {
 			return DecisionResult{}, ErrInvalidUserCode
@@ -1016,16 +1043,12 @@ func (p *Plugin) decide(to Status) func(context.Context, *auth.Call, DecisionReq
 			return DecisionResult{}, err
 		}
 		switch {
-		case !ok:
+		case !ok || r.userID == nil || *r.userID != c.User.ID:
 			return DecisionResult{}, ErrInvalidUserCode
 		case !c.Auth.Now().Before(r.expiresAt):
 			return DecisionResult{}, ErrExpiredUserCode
 		case r.status != StatusPending:
 			return DecisionResult{}, ErrAlreadyProcessed
-		case r.userID == nil:
-			return DecisionResult{}, ErrNotClaimed
-		case *r.userID != c.User.ID:
-			return DecisionResult{}, ErrNotOwner
 		}
 		n, err := c.Auth.Exec(ctx, sqlb.NewUpdate(c.Auth.Dialect()).Table(TableCode).Set(sqlb.Set(CodeStatus, to)).
 			Where(sqlb.Eq(CodeID, r.id), sqlb.Eq(CodeStatus, StatusPending), sqlb.Eq(CodeUserID, &c.User.ID)))
