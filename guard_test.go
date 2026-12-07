@@ -91,6 +91,8 @@ func harmless(e ast.Expr) bool {
 // an attacker how much of a guess was right. subtle.ConstantTimeCompare is
 // the only allowed comparison. A comparison with "" or nil is fine: it reveals
 // only whether a value is present.
+//
+//ds:def id=testguard-secretsarecomparedinconstanttime-wvxnadg3
 func TestGuard_SecretsAreComparedInConstantTime(t *testing.T) {
 	for path, f := range sourceFiles(t, ".") {
 		ast.Inspect(f, func(n ast.Node) bool {

@@ -50,6 +50,7 @@ Every page below is plain Markdown in the repository. Code blocks in the guides 
 
 ## Extending
 - [Extending auth](https://github.com/ubgo/auth/blob/main/docs/extending/README.md): eleven guides from plugin anatomy to tables, hooks, identifier kinds, session rules, custom session stores, testing and shipping a plugin, and bringing your own authorization
+- [Security checklist](https://github.com/ubgo/auth/blob/main/docs/extending/12-security-checklist.md): what every new plugin, option or route must pass (freshness, impersonation, rate limits, CSRF, SSRF, open redirect, the transaction's connection, secure defaults, timing, secrets in logs), each with the adversarial test that proves it
 
 ## Reference
 - [HTTP API](https://github.com/ubgo/auth/blob/main/docs/reference/http-api.md): every route, generated from the code

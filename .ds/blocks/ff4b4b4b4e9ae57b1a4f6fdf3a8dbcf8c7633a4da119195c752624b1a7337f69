@@ -1,0 +1,28 @@
+func TestReauth_RateLimitedPerAccount(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		em, pw := e.emailPlugin(), e.passwordPlugin()
+		a := e.newAuth(t, nil, em, pw)
+		up := signUpVerified(t, e, a, pw, em)
+		var rule auth.RateRule
+		for _, r := range pw.RateLimits() {
+			if r.Match == password.EndpointReauthenticate && r.Key == auth.ByFunc {
+				rule = r
+			}
+		}
+		if rule.Limit == 0 {
+			t.Fatal("password.reauthenticate has no per-account rule")
+		}
+		for range rule.Limit {
+			if _, err := pw.Reauthenticate(request(a, up.Token), "wrong password"); !errors.Is(err, password.ErrInvalidCredentials) {
+				t.Fatalf("guess within the limit: %v", err)
+			}
+		}
+		if _, err := pw.Reauthenticate(request(a, up.Token), secret); !errors.Is(err, auth.ErrRateLimited) {
+			t.Fatalf("past the per-account limit: %v, want ErrRateLimited", err)
+		}
+		e.clock.Advance(rule.Window)
+		if _, err := pw.Reauthenticate(request(a, up.Token), secret); err != nil {
+			t.Fatalf("after the window: %v", err)
+		}
+	})
+}

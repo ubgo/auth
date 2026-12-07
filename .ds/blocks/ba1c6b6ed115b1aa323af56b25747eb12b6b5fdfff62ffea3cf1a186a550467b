@@ -1,0 +1,20 @@
+func TestHandler_OriginCheckOnCookieMutations(t *testing.T) {
+	a, _ := setup(t)
+	h := authhttp.Handler(a, authhttp.Prefix(prefix))
+	cookie := func(r *http.Request) { r.AddCookie(&http.Cookie{Name: authhttp.CookieName, Value: "x"}) }
+
+	rec := do(h, http.MethodPost, "/auth/hp/echo", `{}`, cookie, func(r *http.Request) {
+		r.Header.Set("Origin", "https://evil.example")
+	})
+	if rec.Code != http.StatusForbidden || codeOf(t, rec) != auth.ErrOriginNotTrusted.Code {
+		t.Errorf("cross-site cookie POST = %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Referer is used when Origin is missing.
+	rec = do(h, http.MethodPost, "/auth/hp/echo", `{}`, cookie, func(r *http.Request) {
+		r.Header.Set("Referer", "https://evil.example/page")
+	})
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("cross-site cookie POST by Referer = %d, want 403", rec.Code)
+	}
+}

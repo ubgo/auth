@@ -1,0 +1,24 @@
+func TestToken_NeverPrints(t *testing.T) {
+	const raw = "sentinel-secret-9f2c"
+	tok := auth.Token(raw)
+
+	var logged bytes.Buffer
+	slog.New(slog.NewTextHandler(&logged, nil)).Info("x", "token", tok)
+	js, _ := json.Marshal(struct{ T auth.Token }{tok})
+
+	for name, s := range map[string]string{
+		"%v": fmt.Sprintf("%v", tok), "%s": fmt.Sprintf("%s", tok), "%q": fmt.Sprintf("%q", tok),
+		"%#v": fmt.Sprintf("%#v", tok), "%x": fmt.Sprintf("%x", tok),
+		// %d is not a string verb, so it skips String and would print the raw
+		// bytes; only Format covers it.
+		"%d": fmt.Sprintf("%d", tok), "%+v in a struct": fmt.Sprintf("%+v", struct{ T auth.Token }{tok}),
+		"slog": logged.String(), "json": string(js), "error": fmt.Errorf("failed with %v", tok).Error(),
+	} {
+		if strings.Contains(s, raw) {
+			t.Errorf("%s printed the raw token: %s", name, s)
+		}
+	}
+	if tok.Reveal() != raw {
+		t.Error("Reveal must return the raw value")
+	}
+}
