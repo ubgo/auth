@@ -115,30 +115,36 @@ func newHandler(a *auth.Auth) http.Handler {
 // approvalPageHTML is the page the mailed link opens. It asks the context
 // route what to show, which approves nothing on another device, so a mail
 // scanner that fetches the link changes nothing; only the Confirm button's
-// POST approves. Opened in the browser that asked, context approves at once.
+// POST approves, with the number the asking page shows (number matching:
+// a person who did not ask does not know it). Opened in the browser that
+// asked, context approves at once.
 //
 //ds:def id=approvalpagehtml-ec7chl03 owner=@khanakia stability=stable
 const approvalPageHTML = `<!doctype html>
 <meta charset="utf-8">
 <title>Approve sign-in</title>
 <p id="msg">Checking…</p>
+<label id="ask" hidden>Number shown on the page that asked: <input id="match" inputmode="numeric" size="3"></label>
 <button id="ok" hidden>Confirm</button>
 <script>
 const token = new URLSearchParams(location.search).get("token");
 const api = "` + authPrefix + `/emailchallenge";
 const msg = document.getElementById("msg"), ok = document.getElementById("ok");
+const ask = document.getElementById("ask"), match = document.getElementById("match");
 fetch(api + "/context?token=" + encodeURIComponent(token)).then(r => r.json()).then(c => {
   if (c.state === "needs-confirmation") {
     msg.textContent = "Sign in as " + c.identifier + " from " + c.userAgent + " (" + c.ipAddress + ")?";
     ok.hidden = false;
+    ask.hidden = !c.needsMatch;
   } else if (c.state === "approved") msg.textContent = "Approved. Go back to your other tab.";
   else if (c.state === "wrong-browser") msg.textContent = "Open this link in the browser where you started.";
   else msg.textContent = "This sign-in request is not valid any more.";
 });
 ok.onclick = async () => {
-  const res = await fetch(api + "/approve", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token})});
-  ok.hidden = true;
-  msg.textContent = res.ok ? "Approved. Go back to your other tab." : (await res.json()).error.message;
+  const res = await fetch(api + "/approve", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token, match: match.value})});
+  ok.hidden = ask.hidden = true;
+  if (!res.ok) msg.textContent = (await res.json()).error.message;
+  else msg.textContent = (await res.json()).state === "cancelled" ? "The number did not match, so the request was cancelled." : "Approved. Go back to your other tab.";
 };
 </script>
 `

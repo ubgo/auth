@@ -1400,6 +1400,9 @@
           "ipAddress": {
             "type": "string"
           },
+          "needsMatch": {
+            "type": "boolean"
+          },
           "state": {
             "type": "string"
           },
@@ -1423,6 +1426,9 @@
               "string",
               "null"
             ]
+          },
+          "match": {
+            "type": "string"
           },
           "pollToken": {
             "type": "string"
@@ -1449,6 +1455,9 @@
       "emailchallenge.StartOrToken": {
         "properties": {
           "identifier": {
+            "type": "string"
+          },
+          "match": {
             "type": "string"
           },
           "name": {

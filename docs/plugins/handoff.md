@@ -162,7 +162,7 @@ Use this when a signed-in web page hands its user to another client (a desktop a
 On the web page, mint the token, bound to the receiving client's challenge:
 
 <!-- ds:block id=tsp-handoff-generate-8wk3mq5n -->
-**handOffTo** · [`clients/ts/examples/plugin-signin.ts:132-135`](../../clients/ts/examples/plugin-signin.ts#L132-L135)
+**handOffTo** · [`clients/ts/examples/plugin-signin.ts:138-141`](../../clients/ts/examples/plugin-signin.ts#L138-L141)
 
 ```typescript
 export async function handOffTo(challenge: string): Promise<string | null> {
@@ -175,7 +175,7 @@ export async function handOffTo(challenge: string): Promise<string | null> {
 On the receiving client, make a verifier and its S256 challenge before asking, then exchange the token with the verifier:
 
 <!-- ds:block id=tsp-handoff-verify-2mx7wk4q -->
-**receiveHandOff** · [`clients/ts/examples/plugin-signin.ts:141-153`](../../clients/ts/examples/plugin-signin.ts#L141-L153)
+**receiveHandOff** · [`clients/ts/examples/plugin-signin.ts:147-159`](../../clients/ts/examples/plugin-signin.ts#L147-L159)
 
 ```typescript
 export async function receiveHandOff(receive: (challenge: string) => Promise<string>): Promise<string | null> {

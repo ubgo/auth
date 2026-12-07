@@ -1,0 +1,13 @@
+export async function onApprovalPage(ask: (who: string, needsMatch: boolean) => Promise<string | null>): Promise<string> {
+  const token = new URLSearchParams(location.search).get("token") ?? "";
+  const { data, error } = await auth.emailchallenge.context({ token });
+  if (error) return error.message;
+  if (data.state === "approved") return "Approved. Go back to the tab where you started.";
+  if (data.state === "wrong-browser") return "Open this link in the browser where you started.";
+  if (data.state !== "needs-confirmation") return "This sign-in request is not valid any more.";
+  const match = await ask(`${data.identifier ?? ""} from ${data.userAgent ?? "an unknown browser"} (${data.ipAddress ?? ""})`, data.needsMatch ?? false);
+  if (match === null) return "Ignored.";
+  const approved = await auth.emailchallenge.approve({ token, match });
+  if (approved.error) return approved.error.message;
+  return approved.data.state === "cancelled" ? "The number did not match, so the request was cancelled." : "Approved. Go back to the tab where you started.";
+}

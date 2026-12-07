@@ -86,11 +86,13 @@ export async function signInWithEthereum(address: string, chainId: number, sign:
 // emailchallenge: start, then poll every two seconds until the person
 // approves the mail on any device, or type the mailed code in this browser.
 // The browser keeps the poll token in a cookie; a client without cookies
-// sends data.pollToken back in each poll.
+// sends data.pollToken back in each poll. The page shows started.data.match:
+// approving on another device asks for that number (number matching).
 // ds:def id=tsp-emailchallenge-poll-9kw4nq3m owner=@khanakia stability=stable
-export async function signInByApproval(address: string): Promise<"completed" | "expired"> {
+export async function signInByApproval(address: string, showMatch: (match: string) => void): Promise<"completed" | "expired"> {
   const started = await auth.emailchallenge.start({ identifier: address });
   if (started.error) return "expired";
+  if (started.data.match) showMatch(started.data.match);
   for (;;) {
     await new Promise((resolve) => setTimeout(resolve, 2000));
     const { data, error } = await auth.emailchallenge.poll({});
@@ -107,18 +109,22 @@ export async function finishWithCode(code: string): Promise<boolean> {
   return !error && data.state === "completed";
 }
 
-// The page the mail's link opens: show who asked, then confirm.
+// The page the mail's link opens: show who asked, ask for the number the
+// asking page shows (needsMatch), then confirm. ask answers null to ignore
+// the request; a wrong number cancels it.
 // ds:def id=tsp-emailchallenge-page-5nw2kq7x owner=@khanakia stability=stable
-export async function onApprovalPage(confirm: (who: string) => Promise<boolean>): Promise<string> {
+export async function onApprovalPage(ask: (who: string, needsMatch: boolean) => Promise<string | null>): Promise<string> {
   const token = new URLSearchParams(location.search).get("token") ?? "";
   const { data, error } = await auth.emailchallenge.context({ token });
   if (error) return error.message;
   if (data.state === "approved") return "Approved. Go back to the tab where you started.";
   if (data.state === "wrong-browser") return "Open this link in the browser where you started.";
   if (data.state !== "needs-confirmation") return "This sign-in request is not valid any more.";
-  if (!(await confirm(`${data.identifier ?? ""} from ${data.userAgent ?? "an unknown browser"} (${data.ipAddress ?? ""})`))) return "Ignored.";
-  const approved = await auth.emailchallenge.approve({ token });
-  return approved.error ? approved.error.message : "Approved. Go back to the tab where you started.";
+  const match = await ask(`${data.identifier ?? ""} from ${data.userAgent ?? "an unknown browser"} (${data.ipAddress ?? ""})`, data.needsMatch ?? false);
+  if (match === null) return "Ignored.";
+  const approved = await auth.emailchallenge.approve({ token, match });
+  if (approved.error) return approved.error.message;
+  return approved.data.state === "cancelled" ? "The number did not match, so the request was cancelled." : "Approved. Go back to the tab where you started.";
 }
 
 /** 32 random bytes, base64url without padding: a PKCE verifier. */

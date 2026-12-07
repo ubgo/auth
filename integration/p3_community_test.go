@@ -109,12 +109,12 @@ func TestP3CommunityEmailChallenge_CrossDevice(t *testing.T) {
 		if p, _ := ec.Poll(anon(a), st.PollToken.Token()); p.State != emailchallenge.StatePending {
 			t.Fatalf("a GET approved: %+v", p)
 		}
-		ap := must[emailchallenge.Result](t)(ec.Approve(phone, approval))
+		ap := must[emailchallenge.Result](t)(ec.ApproveWithMatch(phone, approval, st.Match))
 		if ap.State != emailchallenge.StateApproved || ap.Token != "" || ap.User != nil {
 			t.Fatalf("approve must sign nobody in: %+v", ap)
 		}
 		// A second click is a success too.
-		must[emailchallenge.Result](t)(ec.Approve(phone, approval))
+		must[emailchallenge.Result](t)(ec.ApproveWithMatch(phone, approval, st.Match))
 		if p, _ := ec.Poll(anon(a), "not-the-poll-token"); p.State != emailchallenge.StateExpired {
 			t.Fatalf("a stranger's poll = %+v", p)
 		}
@@ -216,7 +216,7 @@ func TestP3CommunityEmailChallenge_UnknownAndExpiry(t *testing.T) {
 			t.Fatalf("approve an expired challenge: %v", err)
 		}
 		st = must[emailchallenge.Result](t)(ec2.Start(anon(a2), "new@example.com", "Newt"))
-		must[emailchallenge.Result](t)(ec2.Approve(anon(a2), e.mail.LastToken(t, a2, "new@example.com")))
+		must[emailchallenge.Result](t)(ec2.ApproveWithMatch(anon(a2), e.mail.LastToken(t, a2, "new@example.com"), st.Match))
 		in := must[emailchallenge.Result](t)(ec2.Poll(anon(a2), st.PollToken.Token()))
 		if !in.Created || in.User.Name != "Newt" {
 			t.Fatalf("sign-up by challenge = %+v", in)
@@ -759,13 +759,13 @@ func TestP3CommunityEmailChallenge_Edges(t *testing.T) {
 		a := e.newAuth(t, nil, em, ec)
 		acme := auth.WithScope(anon(a), "acme")
 		st := must[emailchallenge.Result](t)(ec.Start(acme, alice, ""))
-		must[emailchallenge.Result](t)(ec.Approve(anon(a), e.mail.LastToken(t, a, alice)))
+		must[emailchallenge.Result](t)(ec.ApproveWithMatch(anon(a), e.mail.LastToken(t, a, alice), st.Match))
 		if p, _ := ec.Poll(auth.WithScope(anon(a), "globex"), st.PollToken.Token()); p.State != emailchallenge.StateExpired {
 			t.Fatalf("a poll in another tenant = %+v", p)
 		}
 		st = must[emailchallenge.Result](t)(ec.Start(acme, alice, ""))
 		tok := e.mail.LastToken(t, a, alice)
-		must[emailchallenge.Result](t)(ec.Approve(anon(a), tok))
+		must[emailchallenge.Result](t)(ec.ApproveWithMatch(anon(a), tok, st.Match))
 		if cx := must[emailchallenge.ContextResult](t)(ec.Context(anon(a), tok)); cx.State != emailchallenge.StateApproved {
 			t.Fatalf("context after approval on another device = %+v", cx)
 		}
@@ -782,7 +782,7 @@ func TestP3CommunityEmailChallenge_Edges(t *testing.T) {
 
 		// The owner deleted between approval and poll: the poll expires.
 		st = must[emailchallenge.Result](t)(ec.Start(acme, alice, ""))
-		must[emailchallenge.Result](t)(ec.Approve(anon(a), e.mail.LastToken(t, a, alice)))
+		must[emailchallenge.Result](t)(ec.ApproveWithMatch(anon(a), e.mail.LastToken(t, a, alice), st.Match))
 		if err := a.DeleteUser(context.Background(), in.User.ID); err != nil {
 			t.Fatal(err)
 		}
@@ -803,7 +803,7 @@ func TestP3CommunityEmailChallenge_Edges(t *testing.T) {
 			t.Fatal(err)
 		}
 		st = must[emailchallenge.Result](t)(ec3.Start(anon(a3), dave, ""))
-		must[emailchallenge.Result](t)(ec3.Approve(anon(a3), e.mail.LastToken(t, a3, dave)))
+		must[emailchallenge.Result](t)(ec3.ApproveWithMatch(anon(a3), e.mail.LastToken(t, a3, dave), st.Match))
 		if err := a3.DeleteUser(context.Background(), owner.User.ID); err != nil {
 			t.Fatal(err)
 		}

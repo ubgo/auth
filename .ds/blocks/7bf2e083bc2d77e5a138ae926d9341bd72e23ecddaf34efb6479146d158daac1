@@ -1,0 +1,1 @@
+func WithoutNumberMatch() Option { return func(p *Plugin) { p.noMatch = true } }

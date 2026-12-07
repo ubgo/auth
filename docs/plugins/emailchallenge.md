@@ -48,38 +48,42 @@ func newHandler(a *auth.Auth) http.Handler {
 ```
 <!-- /ds:block hash=edf9fc -->
 
-The page asks the `context` route what to show and approves only when the person presses Confirm, so a mail scanner that fetches the link approves nothing:
+The page asks the `context` route what to show and approves only when the person presses Confirm with the number the asking page shows (number matching, Step 4), so a mail scanner that fetches the link approves nothing:
 
 <!-- ds:block id=approvalpagehtml-ec7chl03 -->
-**approvalPageHTML** · [`examples/email-challenge/main.go:121-144`](../../examples/email-challenge/main.go#L121-L144)
+**approvalPageHTML** · [`examples/email-challenge/main.go:123-150`](../../examples/email-challenge/main.go#L123-L150)
 
 ```go
 const approvalPageHTML = `<!doctype html>
 <meta charset="utf-8">
 <title>Approve sign-in</title>
 <p id="msg">Checking…</p>
+<label id="ask" hidden>Number shown on the page that asked: <input id="match" inputmode="numeric" size="3"></label>
 <button id="ok" hidden>Confirm</button>
 <script>
 const token = new URLSearchParams(location.search).get("token");
 const api = "` + authPrefix + `/emailchallenge";
 const msg = document.getElementById("msg"), ok = document.getElementById("ok");
+const ask = document.getElementById("ask"), match = document.getElementById("match");
 fetch(api + "/context?token=" + encodeURIComponent(token)).then(r => r.json()).then(c => {
   if (c.state === "needs-confirmation") {
     msg.textContent = "Sign in as " + c.identifier + " from " + c.userAgent + " (" + c.ipAddress + ")?";
     ok.hidden = false;
+    ask.hidden = !c.needsMatch;
   } else if (c.state === "approved") msg.textContent = "Approved. Go back to your other tab.";
   else if (c.state === "wrong-browser") msg.textContent = "Open this link in the browser where you started.";
   else msg.textContent = "This sign-in request is not valid any more.";
 });
 ok.onclick = async () => {
-  const res = await fetch(api + "/approve", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token})});
-  ok.hidden = true;
-  msg.textContent = res.ok ? "Approved. Go back to your other tab." : (await res.json()).error.message;
+  const res = await fetch(api + "/approve", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token, match: match.value})});
+  ok.hidden = ask.hidden = true;
+  if (!res.ok) msg.textContent = (await res.json()).error.message;
+  else msg.textContent = (await res.json()).state === "cancelled" ? "The number did not match, so the request was cancelled." : "Approved. Go back to your other tab.";
 };
 </script>
 `
 ```
-<!-- /ds:block hash=2df88a -->
+<!-- /ds:block hash=fd244b -->
 
 `auth.New` refuses a setup that could never complete a challenge:
 
@@ -147,7 +151,7 @@ The link opens `DefaultPage` (`/email-challenge?token=…`, or your own with `Li
 
 | State | Meaning | What the page shows |
 |---|---|---|
-| `needs-confirmation` | Opened on another device | Who asked (`identifier`, `ipAddress`, `userAgent`) and a Confirm button that POSTs `/auth/emailchallenge/approve {"token":"…"}` |
+| `needs-confirmation` | Opened on another device | Who asked (`identifier`, `ipAddress`, `userAgent`), a box for the number the asking page shows when `needsMatch` is true, and a Confirm button that POSTs `/auth/emailchallenge/approve {"token":"…","match":"42"}` |
 | `approved` | Opened in the asking browser, or already confirmed | "Approved, go back to your other tab" |
 | `wrong-browser` | Another device under `WithLinkMode(SameDevice)` | "Open this link in the browser where you started" |
 | `invalid` | Unknown, spent or expired | One generic message |
@@ -179,10 +183,12 @@ Content-Length: 103
 
 Check: `TestEmailChallenge_LinkOnPhoneSignsInLaptop` in the example asserts each of those answers, that the phone never holds a session cookie, and that a third poll answers `expired`.
 
+**Number matching.** Under `CrossDevice` (the default) the asking page shows a [two-digit](ds:block?id=emailchallenge-matchdigits-4qn7wk2x) number (`match` in the start and pending poll answers), and a Confirm from another device must send it (`"match"`); `context` says so with `needsMatch`. Without the number, or with a wrong one, `approve` deletes the challenge and answers `{"state":"cancelled"}`: whoever does not know the number did not ask, which is the case when an attacker starts a challenge for someone else's address and hopes they click Confirm. The number is never in the mail and never on the approval page; it is derived from the asking browser's poll binding, so nothing new is stored. The asking browser itself needs no number. [`emailchallenge.WithoutNumberMatch()`](ds:block?id=emailchallenge-withoutnumbermatch-8kw3qx5n) turns it off (a one-click Confirm, as before). Check: `TestEmailChallenge_CrossDeviceApproveNeedsMatch`.
+
 `context` changes nothing for another device, so a mail scanner that fetches every link approves nothing; only the Confirm POST does. Opened in the asking browser, `context` approves at once, because only that browser holds the poll token:
 
 <!-- ds:block id=plugin-docontext-kx8psdmg -->
-**Plugin.doContext** · [`plugin/emailchallenge/emailchallenge.go:757-781`](../../plugin/emailchallenge/emailchallenge.go#L757-L781)
+**Plugin.doContext** · [`plugin/emailchallenge/emailchallenge.go:829-854`](../../plugin/emailchallenge/emailchallenge.go#L829-L854)
 
 ```go
 func (p *Plugin) doContext(ctx context.Context, c *auth.Call, in TokenRequest) (ContextResult, error) {
@@ -207,16 +213,17 @@ func (p *Plugin) doContext(ctx context.Context, c *auth.Call, in TokenRequest) (
 		out.State = StateWrongBrowser
 	default:
 		out.State = StateNeedsConfirmation
+		out.NeedsMatch = p.matching()
 	}
 	return out, nil
 }
 ```
-<!-- /ds:block hash=3704b7 -->
+<!-- /ds:block hash=3c4df5 -->
 
 Approval never creates a session. The poll spends the approved challenge with a conditional delete, so of two polls racing for one approval exactly one signs in:
 
 <!-- ds:block id=plugin-complete-w73yta9q -->
-**Plugin.complete** · [`plugin/emailchallenge/emailchallenge.go:681-716`](../../plugin/emailchallenge/emailchallenge.go#L681-L716)
+**Plugin.complete** · [`plugin/emailchallenge/emailchallenge.go:753-788`](../../plugin/emailchallenge/emailchallenge.go#L753-L788)
 
 ```go
 func (p *Plugin) complete(ctx context.Context, c *auth.Call, r row, from Status) (Result, error) {
@@ -269,6 +276,7 @@ The whole flow runs end to end in [TestP3CommunityEmailChallenge_CrossDevice](ds
 | `WithTTL(d)` | How long a challenge lives | [5 minutes](ds:block?id=defaultttl-55ds4pcc) |
 | `WithMaxAttempts(n)` | Wrong codes a challenge survives | 3 |
 | `WithLinkMode(m)` | `CrossDevice` (confirm on another device) or `SameDevice` (only the asking browser's click approves) | `CrossDevice` |
+| `WithoutNumberMatch()` | Another device approves with Confirm alone, without the number the asking page shows. **The risk:** a person who gets a sign-in mail they did not ask for signs the asker in with one click | number matching on, under `CrossDevice` |
 | `Links(fn)` | Builds the link from the approval token | `BaseURL + /email-challenge?token=…` |
 
 ## Routes, errors and limits
@@ -279,7 +287,7 @@ The whole flow runs end to end in [TestP3CommunityEmailChallenge_CrossDevice](ds
 | `POST /auth/emailchallenge/poll` `{pollToken?}` | `Poll` | 120 per IP per minute |
 | `POST /auth/emailchallenge/verify-otp` `{otp, pollToken?}` | `VerifyOTP` | 10 per IP per 15 minutes |
 | `GET /auth/emailchallenge/context?token=` | `Context` | 120 per IP per minute |
-| `POST /auth/emailchallenge/approve` `{token}` | `Approve` | 10 per IP per 15 minutes |
+| `POST /auth/emailchallenge/approve` `{token, match}` | `Approve`, `ApproveWithMatch` | 10 per IP per 15 minutes |
 
 | Code | Status | When |
 |---|---|---|
@@ -294,15 +302,16 @@ The message purpose is `emailchallenge.sign_in`, with `Link`, `Code` and an Engl
 
 Use this when the sign-in page that waits for the mail, and the approval page the mail's link opens, run in a browser or an app. The [typed client](../client/README.md) has the five routes on `client.emailchallenge`; list `emailchallenge()` in `plugins`. The two pages are two different callers: the asking page starts and polls, the page on the other device shows who asked and approves.
 
-The asking page starts a challenge and polls until it is approved, or takes the code from the mail:
+The asking page starts a challenge, shows the number another device must confirm with, and polls until it is approved, or takes the code from the mail:
 
 <!-- ds:block id=tsp-emailchallenge-poll-9kw4nq3m -->
-**signInByApproval** · [`clients/ts/examples/plugin-signin.ts:91-100`](../../clients/ts/examples/plugin-signin.ts#L91-L100)
+**signInByApproval** · [`clients/ts/examples/plugin-signin.ts:92-102`](../../clients/ts/examples/plugin-signin.ts#L92-L102)
 
 ```typescript
-export async function signInByApproval(address: string): Promise<"completed" | "expired"> {
+export async function signInByApproval(address: string, showMatch: (match: string) => void): Promise<"completed" | "expired"> {
   const started = await auth.emailchallenge.start({ identifier: address });
   if (started.error) return "expired";
+  if (started.data.match) showMatch(started.data.match);
   for (;;) {
     await new Promise((resolve) => setTimeout(resolve, 2000));
     const { data, error } = await auth.emailchallenge.poll({});
@@ -311,10 +320,10 @@ export async function signInByApproval(address: string): Promise<"completed" | "
   }
 }
 ```
-<!-- /ds:block hash=4ab87b -->
+<!-- /ds:block hash=135bf2 -->
 
 <!-- ds:block id=tsp-emailchallenge-otp-3xq8mw2k -->
-**finishWithCode** · [`clients/ts/examples/plugin-signin.ts:105-108`](../../clients/ts/examples/plugin-signin.ts#L105-L108)
+**finishWithCode** · [`clients/ts/examples/plugin-signin.ts:107-110`](../../clients/ts/examples/plugin-signin.ts#L107-L110)
 
 ```typescript
 export async function finishWithCode(code: string): Promise<boolean> {
@@ -324,25 +333,27 @@ export async function finishWithCode(code: string): Promise<boolean> {
 ```
 <!-- /ds:block hash=1f4803 -->
 
-The approval page renders by `state`, as the table in Step 4 lists, and confirms only after the person saw who asked:
+The approval page renders by `state`, as the table in Step 4 lists, and confirms only after the person saw who asked and typed the number the asking page shows (`needsMatch`):
 
 <!-- ds:block id=tsp-emailchallenge-page-5nw2kq7x -->
-**onApprovalPage** · [`clients/ts/examples/plugin-signin.ts:112-122`](../../clients/ts/examples/plugin-signin.ts#L112-L122)
+**onApprovalPage** · [`clients/ts/examples/plugin-signin.ts:116-128`](../../clients/ts/examples/plugin-signin.ts#L116-L128)
 
 ```typescript
-export async function onApprovalPage(confirm: (who: string) => Promise<boolean>): Promise<string> {
+export async function onApprovalPage(ask: (who: string, needsMatch: boolean) => Promise<string | null>): Promise<string> {
   const token = new URLSearchParams(location.search).get("token") ?? "";
   const { data, error } = await auth.emailchallenge.context({ token });
   if (error) return error.message;
   if (data.state === "approved") return "Approved. Go back to the tab where you started.";
   if (data.state === "wrong-browser") return "Open this link in the browser where you started.";
   if (data.state !== "needs-confirmation") return "This sign-in request is not valid any more.";
-  if (!(await confirm(`${data.identifier ?? ""} from ${data.userAgent ?? "an unknown browser"} (${data.ipAddress ?? ""})`))) return "Ignored.";
-  const approved = await auth.emailchallenge.approve({ token });
-  return approved.error ? approved.error.message : "Approved. Go back to the tab where you started.";
+  const match = await ask(`${data.identifier ?? ""} from ${data.userAgent ?? "an unknown browser"} (${data.ipAddress ?? ""})`, data.needsMatch ?? false);
+  if (match === null) return "Ignored.";
+  const approved = await auth.emailchallenge.approve({ token, match });
+  if (approved.error) return approved.error.message;
+  return approved.data.state === "cancelled" ? "The number did not match, so the request was cancelled." : "Approved. Go back to the tab where you started.";
 }
 ```
-<!-- /ds:block hash=720e8a -->
+<!-- /ds:block hash=a0c4c2 -->
 
 The codes a frontend handles, explained in [Routes, errors and limits](#routes-errors-and-limits) and [What can go wrong](#what-can-go-wrong): `auth.code_invalid` on a wrong code (three wrong codes spend the challenge), `emailchallenge.invalid` for an unknown, spent or expired challenge or a code typed in another browser, `emailchallenge.wrong_browser` under `WithLinkMode(SameDevice)`, `auth.rate_limited`. A `poll` answers `state: "expired"` rather than an error when the challenge ran out: start again.
 

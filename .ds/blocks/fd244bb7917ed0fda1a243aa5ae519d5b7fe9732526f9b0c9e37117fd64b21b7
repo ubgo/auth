@@ -1,0 +1,28 @@
+const approvalPageHTML = `<!doctype html>
+<meta charset="utf-8">
+<title>Approve sign-in</title>
+<p id="msg">Checking…</p>
+<label id="ask" hidden>Number shown on the page that asked: <input id="match" inputmode="numeric" size="3"></label>
+<button id="ok" hidden>Confirm</button>
+<script>
+const token = new URLSearchParams(location.search).get("token");
+const api = "` + authPrefix + `/emailchallenge";
+const msg = document.getElementById("msg"), ok = document.getElementById("ok");
+const ask = document.getElementById("ask"), match = document.getElementById("match");
+fetch(api + "/context?token=" + encodeURIComponent(token)).then(r => r.json()).then(c => {
+  if (c.state === "needs-confirmation") {
+    msg.textContent = "Sign in as " + c.identifier + " from " + c.userAgent + " (" + c.ipAddress + ")?";
+    ok.hidden = false;
+    ask.hidden = !c.needsMatch;
+  } else if (c.state === "approved") msg.textContent = "Approved. Go back to your other tab.";
+  else if (c.state === "wrong-browser") msg.textContent = "Open this link in the browser where you started.";
+  else msg.textContent = "This sign-in request is not valid any more.";
+});
+ok.onclick = async () => {
+  const res = await fetch(api + "/approve", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token, match: match.value})});
+  ok.hidden = ask.hidden = true;
+  if (!res.ok) msg.textContent = (await res.json()).error.message;
+  else msg.textContent = (await res.json()).state === "cancelled" ? "The number did not match, so the request was cancelled." : "Approved. Go back to your other tab.";
+};
+</script>
+`

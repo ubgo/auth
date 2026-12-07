@@ -374,6 +374,7 @@ var edgeRegistry = map[string]any{
 	"emailchallenge.SignUp":                          emailchallenge.SignUp,
 	"emailchallenge.WithLinkMode":                    emailchallenge.WithLinkMode,
 	"emailchallenge.WithMaxAttempts":                 emailchallenge.WithMaxAttempts,
+	"emailchallenge.WithoutNumberMatch":              emailchallenge.WithoutNumberMatch,
 	"emailchallenge.WithTTL":                         emailchallenge.WithTTL,
 	"handoff.IssueOnNewSession":                      handoff.IssueOnNewSession,
 	"handoff.ServerOnly":                             handoff.ServerOnly,
