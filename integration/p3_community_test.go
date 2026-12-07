@@ -280,7 +280,7 @@ func p3Count(t *testing.T, a *auth.Auth, table sqlb.Table, where ...sqlb.Predica
 // recorded, and it closes when they run out.
 func TestP3CommunityInvite_RequiredPublicInvite(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
-		em, pw, iv := e.emailPlugin(), e.passwordPlugin(), invite.New(invite.Required())
+		em, pw, iv := e.emailPlugin(), e.passwordPlugin(), invite.New(invite.Required(), invite.AnyMemberInvites())
 		a := e.newAuth(t, nil, em, pw, iv)
 		inviter, ctx := p3Inviter(t, a, "Ines")
 

@@ -1,4 +1,4 @@
-# docsync refs format=2 extract=6 repo=auth commit=d194c6e scanned_at=2026-12-07T08:54:27Z
+# docsync refs format=2 extract=6 repo=auth commit=3b4bef9 scanned_at=2026-12-07T08:54:40Z
 id	repo	doc	line	verb	carrier	acked_hash	seen_hash	sentence_hash	env	args
 defaultsessioncachettl-8knzqpgz	auth	README.md	181	block	link		cce38a4c4ea1c121549f0c91e33aba9d27a751ef86c84fde51749414341e364d	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=defaultsessioncachettl-8knzqpgz
 maxsessioncachettl-2sh2x4n6	auth	README.md	181	block	link		dacb38de707bb81a9c0beb0a097ee7ce0bb5267d7ac576965643fe0b207a19a4	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=maxsessioncachettl-2sh2x4n6
@@ -1471,6 +1471,7 @@ handoff-verifytokenlimit-5qw2zn8k	auth	docs/plugins/handoff.md	155	block	link		e
 tsp-handoff-generate-8wk3mq5n	auth	docs/plugins/handoff.md	164	block	block		4e3ce383ed52cddf68d01c59ff6e92b34998600b8c11bc86c80d2964efd64b00			id=tsp-handoff-generate-8wk3mq5n
 tsp-handoff-verify-2mx7wk4q	auth	docs/plugins/handoff.md	177	block	block		3ff7b7cfd07cc9c78d6306c29b28ca9d9d2f71ac462abfc149111bc4d43e7e3a			id=tsp-handoff-verify-2mx7wk4q
 newapp-aq3mycn4	auth	docs/plugins/invite.md	19	block	block		387409c2f376480a3e6febe9426c528c711acd4b7bf3e7aa6feda6efcd365da4			id=newapp-aq3mycn4
+invite-anymemberinvites-6qw2nk8v	auth	docs/plugins/invite.md	41	block	link		75b3a0b8fdd2ad5c43bb347859637129c23f3d9d75cea26eb8db456cc42638af	ed217c172ad1b54e280ae36ced7aa6f101a83c228a6b4814f3e54cc489a680b8		id=invite-anymemberinvites-6qw2nk8v
 app-cancreate-9sdhf92a	auth	docs/plugins/invite.md	43	block	block		2f88f2ecfae48852e65b0a049437a95e9b007f25785f1f5c7eb817a4124b2fdb			id=app-cancreate-9sdhf92a
 app-onaccepted-k24c93ra	auth	docs/plugins/invite.md	68	block	block		be2decdbc409bff2337e16aa1b706c4dae71021262c4f2ba19999e88968b7db3			id=app-onaccepted-k24c93ra
 app-seedowner-jwm9s54q	auth	docs/plugins/invite.md	92	block	block		5ff45df8007e86752850467dd330e3a35300ee318aa4b8774d4fa2053f321880			id=app-seedowner-jwm9s54q
@@ -1480,8 +1481,8 @@ inviteheader-b6pq8rb7	auth	docs/plugins/invite.md	214	block	link		8db80b1b7efb3f
 plugin-datahooks-8kkfp2xr	auth	docs/plugins/invite.md	216	block	block	b38a5f2d462c139d3d7d609bc6cb7b871080b78ee3398d9b75e6415698f473d1	4b6760d4d2c4f2c317e58b150ba0c5f0d75fc242dbaad7c4321112542d5b866a			id=plugin-datahooks-8kkfp2xr
 plugin-use-cza5uksu	auth	docs/plugins/invite.md	249	block	block	e757fe214813187998b84c3732a1e1672298cb61985ab9c214e1d41982d93c06	09f60d737aca53cf4ef4099fbe25493c9fff3ee340076e49374d672f9a6ad8af			id=plugin-use-cza5uksu
 testp3communityinvite-privaterolecookie-gfqv25w5	auth	docs/plugins/invite.md	304	block	link	0c120a5dfbccc74d79c32b89a0351465a850a1b8cfdaf2cd9df6c605247a5093	20b8c92ef4de5010b2e225f9b7da4c2429e862df733aded5059e61af3c2cdbb4	ca1040790640a74dd2795f0bd56b1a8c3ff8206a913d0628e3efbf8fa1df72ad		id=testp3communityinvite-privaterolecookie-gfqv25w5
-tsp-invite-create-8mk3wq7x	auth	docs/plugins/invite.md	343	block	block		1c47e417c89350dc1e86269cb52edd4363fc6d3997c17b838e14dadb8712c145			id=tsp-invite-create-8mk3wq7x
-tsp-invite-page-5kw2xn9q	auth	docs/plugins/invite.md	357	block	block		de068790e1a3823e6b3632d63bd7db42afed313ae29ecc88bd3a9c7ee5adce9d			id=tsp-invite-page-5kw2xn9q
+tsp-invite-create-8mk3wq7x	auth	docs/plugins/invite.md	344	block	block		1c47e417c89350dc1e86269cb52edd4363fc6d3997c17b838e14dadb8712c145			id=tsp-invite-create-8mk3wq7x
+tsp-invite-page-5kw2xn9q	auth	docs/plugins/invite.md	358	block	block		de068790e1a3823e6b3632d63bd7db42afed313ae29ecc88bd3a9c7ee5adce9d			id=tsp-invite-page-5kw2xn9q
 signingkey-jmtjdh92	auth	docs/plugins/jwt.md	18	block	block		2a727538a2fe47d99492f2439c88750188508d46c8daf31d354096d7e9125793			id=signingkey-jmtjdh92
 withsigningkey-5f28debd	auth	docs/plugins/jwt.md	46	block	block	241516180b9eed00744e108e89204510cfb8ec70bddd0d6858dcb07f83925174	ed68fb4e3853767d55d58bf58d210ae24eb3b059d5f9ae06d5221d72977af428			id=withsigningkey-5f28debd
 audience-rxjspxrf	auth	docs/plugins/jwt.md	70	block	block	52f0b0bb7e2beb0f19f3955a25bc94ffe7fd2750621b0b4db082505b12038bd2	660b52622ad94c75a264ac043c292479d18102a6b6d2797f7ed78f2fa366b3e0			id=audience-rxjspxrf

@@ -1,4 +1,4 @@
-# docsync ledger format=2 extract=6 repo=auth commit=d194c6e scanned_at=2026-12-07T08:54:27Z
+# docsync ledger format=2 extract=6 repo=auth commit=3b4bef9 scanned_at=2026-12-07T08:54:40Z
 id	repo	kind	file	symbol	lines	hash	owner	stability	env	args
 accesstokeniplimit-x4wn8kqt	auth	const	plugin/oauth/clientaccess.go	accessTokenIPLimit	98	624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4	@khanakia	stable		id=accesstokeniplimit-x4wn8kqt owner=@khanakia stability=stable
 accesstokenipwindow-m7qk2xwn	auth	const	plugin/oauth/clientaccess.go	accessTokenIPWindow	100	9a24c52b7c6f8eb74643956369aba5ed0c892980a341c700ccb98ca61a12c23e	@khanakia	stable		id=accesstokenipwindow-m7qk2xwn owner=@khanakia stability=stable
@@ -1050,6 +1050,7 @@ instagramauthurl-p3i2kw7q	auth	const	plugin/oauth/presets_p3.go	InstagramAuthURL
 instagrammeurl-p3i5qk9w	auth	const	plugin/oauth/presets_p3.go	InstagramMeURL	67	ddc8c77dd8b6af1ae2c9691065d4ac8ec4fadc7dff9b193823c7d58041ae0b4c	@khanakia	stable		id=instagrammeurl-p3i5qk9w owner=@khanakia stability=stable
 instagramtokenlifetime-p3i3wn6k	auth	const	plugin/oauth/presets_p3.go	InstagramTokenLifetime	72	ce2073d3f10d098c17a12ad009a9361e489d658a9b78a183aafff7c0664d407f	@khanakia	stable		id=instagramtokenlifetime-p3i3wn6k owner=@khanakia stability=stable
 instagramtokenurl-p3i8nx4t	auth	const	plugin/oauth/presets_p3.go	InstagramTokenURL	63	9e8bee486c629a4b0484890e075c467f3e14158263e9c3ff0a8329adbf20385c	@khanakia	stable		id=instagramtokenurl-p3i8nx4t owner=@khanakia stability=stable
+invite-anymemberinvites-6qw2nk8v	auth	func	plugin/invite/invite.go	AnyMemberInvites	249	75b3a0b8fdd2ad5c43bb347859637129c23f3d9d75cea26eb8db456cc42638af	@khanakia	stable		id=invite-anymemberinvites-6qw2nk8v owner=@khanakia stability=stable
 inviteheader-b6pq8rb7	auth	const	plugin/invite/invite.go	InviteHeader	53	8db80b1b7efb3fcd1fe277babab422a7503d7ea2a6da84441319e04f6d28be48	@khanakia	stable		id=inviteheader-b6pq8rb7 owner=@khanakia stability=stable
 invitelimit-6wd9gmj5	auth	const	plugin/organization/organization.go	DefaultInviteLimit	485	1a6562590ef19d1045d06c4055742d38288e9e6dcd71ccde5cee80f1d5a774eb	@khanakia	stable		id=invitelimit-6wd9gmj5 owner=@khanakia stability=stable
 invitepagehtml-2kr6tty7	auth	const	examples/invite-only/main.go	invitePageHTML	246-265	c15c657d5c896050428fe749881c3d1ca88a3c1c9bbdbf07d5617900bc6da9b8	@khanakia	stable		id=invitepagehtml-2kr6tty7 owner=@khanakia stability=stable
@@ -1728,7 +1729,7 @@ plugin-confirmchange-nnwjd6cx	auth	func	plugin/email/email.go	Plugin.ConfirmChan
 plugin-confirmchangecode-6z2mv8kq	auth	func	plugin/email/email.go	Plugin.ConfirmChangeCode	1285-1287	69ea213b5425a0ca242b82b83a385ec594766018a840cff24533d713bef2e95c	@khanakia	stable		id=plugin-confirmchangecode-6z2mv8kq owner=@khanakia stability=stable
 plugin-create-frxwwt3z	auth	func	plugin/apikey/apikey.go	Plugin.Create	600-602	b0574688f64cc06e97c91cc689e098bd4d04e732e7c6361415e6f4186a743aab	@khanakia	stable		id=plugin-create-frxwwt3z owner=@khanakia stability=stable
 plugin-createfor-h8wd5qrv	auth	func	plugin/apikey/limits.go	Plugin.CreateFor	250-266	22e84af8952ad4ca9fb262860f242920cc06ccb9fe7cc5d70843ef4b7de705ea	@khanakia	stable		id=plugin-createfor-h8wd5qrv owner=@khanakia stability=stable
-plugin-datahooks-8kkfp2xr	auth	func	plugin/invite/invite.go	Plugin.DataHooks	400-423	b38a5f2d462c139d3d7d609bc6cb7b871080b78ee3398d9b75e6415698f473d1	@khanakia	stable		id=plugin-datahooks-8kkfp2xr owner=@khanakia stability=stable
+plugin-datahooks-8kkfp2xr	auth	func	plugin/invite/invite.go	Plugin.DataHooks	424-447	b38a5f2d462c139d3d7d609bc6cb7b871080b78ee3398d9b75e6415698f473d1	@khanakia	stable		id=plugin-datahooks-8kkfp2xr owner=@khanakia stability=stable
 plugin-datahooks-fejs8nh6	auth	func	examples/custom-plugin/referral/referral.go	Plugin.DataHooks	99-112	29be2248142bbe5692c997582d7454de83bfa386ae00d15dcc854804a24c2bd4		stable		id=plugin-datahooks-fejs8nh6
 plugin-datahooks-h9da73gq	auth	func	plugin/referral/referral.go	Plugin.DataHooks	427-449	dc3035298edc91a2ba304ecb244037509b5806a7a0e6e09872d2e610519fba44	@khanakia	stable		id=plugin-datahooks-h9da73gq owner=@khanakia stability=stable
 plugin-datahooks-vu9edt3a	auth	func	plugin/terms/terms.go	Plugin.DataHooks	256-265	823d087ff538aea4002ab885986ee6d63766af5da1b052d676b0522242deeac0	@khanakia	stable		id=plugin-datahooks-vu9edt3a owner=@khanakia stability=stable
@@ -1803,7 +1804,7 @@ plugin-unlink-x4mcynf2	auth	func	plugin/oauth/oauth.go	Plugin.Unlink	2674-2677	d
 plugin-unlinkaccount-h8xq2mkt	auth	func	plugin/oauth/oauth.go	Plugin.UnlinkAccount	2682-2685	d93f45323bb050530e4b343d471c99c507d995c9667435d00392bd1975652f8e	@khanakia	stable		id=plugin-unlinkaccount-h8xq2mkt owner=@khanakia stability=stable
 plugin-update-c3zp7mkd	auth	func	plugin/apikey/limits.go	Plugin.Update	235-237	945fa2b821eaf4aa569c7fcae1bf2e7e6b80b3a98845b329bd6bcc1eec200cc3	@khanakia	stable		id=plugin-update-c3zp7mkd owner=@khanakia stability=stable
 plugin-updatefor-2wm9kq4x	auth	func	plugin/apikey/apikey.go	Plugin.UpdateFor	671-673	5f8a891ff3650283b6cc08d1c7bf443bd5616c2c4632e3a1f645228dd026bbcb	@khanakia	stable		id=plugin-updatefor-2wm9kq4x owner=@khanakia stability=stable
-plugin-use-cza5uksu	auth	func	plugin/invite/invite.go	Plugin.use	517-553	e757fe214813187998b84c3732a1e1672298cb61985ab9c214e1d41982d93c06	@khanakia	stable		id=plugin-use-cza5uksu owner=@khanakia stability=stable
+plugin-use-cza5uksu	auth	func	plugin/invite/invite.go	Plugin.use	541-577	e757fe214813187998b84c3732a1e1672298cb61985ab9c214e1d41982d93c06	@khanakia	stable		id=plugin-use-cza5uksu owner=@khanakia stability=stable
 plugin-validate-p9znvk22	auth	func	examples/plugin-delivery/chat/chat.go	Plugin.Validate	166-171	540854a0286cdbad90142dda68c0fbd5c6d336402d15bb94c4ad0d38ac844d8d		stable		id=plugin-validate-p9znvk22
 plugin-verify-8k5tz3fp	auth	func	plugin/handoff/handoff.go	Plugin.Verify	410-412	c9e54d45323a8c76cf41a58529c5e4f285d6452b6dafc9793529a11ad29de76a	@khanakia	stable		id=plugin-verify-8k5tz3fp owner=@khanakia stability=stable
 plugin-verify-c25qunwp	auth	func	plugin/twofactor/twofactor.go	Plugin.Verify	1169-1172	681b6de0d0772e25610b6be32a8e3f390c3ee60262761ceb2474070d905a6f16	@khanakia	stable		id=plugin-verify-c25qunwp owner=@khanakia stability=stable

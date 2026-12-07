@@ -1,0 +1,1 @@
+func AnyMemberInvites() Option { return func(p *Plugin) { p.anyMember = true } }
