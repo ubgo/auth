@@ -6,7 +6,7 @@ Module versions: the core (`github.com/ubgo/auth`, which holds `authhttp`, `auth
 
 ## Before you start
 
-- Go 1.24 or later for the core; `plugin/password` needs Go 1.25 (its `golang.org/x/crypto` does).
+- Go 1.24 or later for the core; `plugin/password` and `authui` need Go 1.25 (their `golang.org/x/crypto` does).
 - The core and `plugin/organization` require `github.com/ubgo/sqlb` v0.1.10 and `github.com/ubgo/sqlb/contrib/migrate` v0.1.17; `go get` brings them.
 - A test suite on `authtest` ([Test your app](testing.md)): it is the quickest way to see which rows below touch your app.
 
