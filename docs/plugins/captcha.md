@@ -103,10 +103,10 @@ curl -s -c alice.txt -X POST localhost:8081/auth/password/sign-up -H "$O" -H 'X-
 {"user":{"id":"usr_zgw7ra2tmmtcs3ho6gu2yae5","name":"Alice","image":""},"verificationRequired":false,"secondFactorRequired":false}
 ```
 
-A page that uses the ready-made pages of `authui` or a GraphQL client sends the same header: the check is the hook below, which every transport runs.
+A page that uses the ready-made pages of `authui` or a GraphQL client sends the same header: the check is the hook below, which every transport runs. It is a `Precheck`: the provider is asked before the operation's transaction opens, so a flood of bot requests holds no database connection while the provider answers (up to `DefaultTimeout` each).
 
 <!-- ds:block id=plugin-operationhooks-captcha-4qt7mw9n -->
-**Plugin.OperationHooks** · [`plugin/captcha/captcha.go:340-363`](../../plugin/captcha/captcha.go#L340-L363)
+**Plugin.OperationHooks** · [`plugin/captcha/captcha.go:340-366`](../../plugin/captcha/captcha.go#L340-L366)
 
 ```go
 func (p *Plugin) OperationHooks() []auth.OperationHook {
@@ -131,10 +131,13 @@ func (p *Plugin) OperationHooks() []auth.OperationHook {
 			p.protected = narrowed
 		}
 	}
-	return []auth.OperationHook{{Match: slices.Clone(p.protected), Before: p.before}}
+	// Precheck, not Before: the provider round trip (up to DefaultTimeout)
+	// runs before the operation's transaction opens, so a flood of bot
+	// requests holds no pool connection while the provider answers.
+	return []auth.OperationHook{{Match: slices.Clone(p.protected), Precheck: p.before}}
 }
 ```
-<!-- /ds:block hash=13bac1 -->
+<!-- /ds:block hash=dadf3e -->
 
 ## Step 4 — Know what happens when the provider is down
 

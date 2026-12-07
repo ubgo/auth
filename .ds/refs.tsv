@@ -1,4 +1,4 @@
-# docsync refs format=2 extract=6 repo=auth commit=e755c87 scanned_at=2026-12-07T08:53:29Z
+# docsync refs format=2 extract=6 repo=auth commit=5c812fa scanned_at=2026-12-07T08:53:42Z
 id	repo	doc	line	verb	carrier	acked_hash	seen_hash	sentence_hash	env	args
 defaultsessioncachettl-8knzqpgz	auth	README.md	181	block	link		cce38a4c4ea1c121549f0c91e33aba9d27a751ef86c84fde51749414341e364d	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=defaultsessioncachettl-8knzqpgz
 maxsessioncachettl-2sh2x4n6	auth	README.md	181	block	link		dacb38de707bb81a9c0beb0a097ee7ce0bb5267d7ac576965643fe0b207a19a4	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=maxsessioncachettl-2sh2x4n6
@@ -802,7 +802,7 @@ core-conn-5kq2wn8x	auth	docs/concepts/transactions.md	189	block	link		3446ea9eff
 core-each-h7cmxjbg	auth	docs/concepts/transactions.md	189	block	link		72b98bddc57a8e9aabe771f38bdc516956e28ebe0489966873c2690143fa9af2	58199fadebfc7fefba91d724f23251d88f635c25686f55b048d6f94f2f595a4f		id=core-each-h7cmxjbg
 core-exec-yaek8r9j	auth	docs/concepts/transactions.md	189	block	link		737168072b23c7c09c299a4dbc7159dce3ff13e5550d2b511f070bf37cf09a87	58199fadebfc7fefba91d724f23251d88f635c25686f55b048d6f94f2f595a4f		id=core-exec-yaek8r9j
 core-one-gc295a2p	auth	docs/concepts/transactions.md	189	block	link		c426a76b4c640c7091815ac000a5da0120a8ee3410128aa47d55d2d2d71d1e63	58199fadebfc7fefba91d724f23251d88f635c25686f55b048d6f94f2f595a4f		id=core-one-gc295a2p
-core-operationhook-e9d2av55	auth	docs/concepts/transactions.md	197	block	link		581e534aae094f6f3047d956409a47614166403ecd60851add9e9c0efcafb862	4aa1f9c44f2c6b026f206656a6be559ee3633ceea12679449f080be2ed4374c7		id=core-operationhook-e9d2av55
+core-operationhook-e9d2av55	auth	docs/concepts/transactions.md	199	block	link	43a9f5ffa88cfadbd32414f8f6e58db70884574d791c0bee8d43f71c4bf4a941	581e534aae094f6f3047d956409a47614166403ecd60851add9e9c0efcafb862	4aa1f9c44f2c6b026f206656a6be559ee3633ceea12679449f080be2ed4374c7		id=core-operationhook-e9d2av55
 core-plugin-ccn7kdrp	auth	docs/extending/01-plugin-anatomy.md	15	block	block		2a3f09b069af51acfe8592206b220cf0c7b42bf4418023e76da2af6e7795b47d			id=core-plugin-ccn7kdrp
 devices-name-zcbgc7tj	auth	docs/extending/01-plugin-anatomy.md	27	block	block		9fd92cd69d64c9d2375f63a6178c93457abe42593642a3e7dc1e39fc6ac0238e			id=devices-name-zcbgc7tj
 devices-interfaces-hk26c8qn	auth	docs/extending/01-plugin-anatomy.md	41	block	block	49ec0bb41c5fbae7a6184906d3dede7bef54424e2e7ed577e92146d4337c1612	1090d065a001e81525a6db8c6fc28a2170b08a12f07fe76698792820a424dfb7			id=devices-interfaces-hk26c8qn
@@ -848,18 +848,18 @@ guard-requires-sr5wkkdp	auth	docs/extending/03-hooks.md	15	block	block		02ef7ef6
 guard-interfaces-wyabf8bu	auth	docs/extending/03-hooks.md	25	block	block		14ad5f63920735527077843cf8553579f881721c55909ef63f38c2a7771ef26f			id=guard-interfaces-wyabf8bu
 guard-new-yjmedx8z	auth	docs/extending/03-hooks.md	42	block	block		8a06b047123370b41cc714cf7b8527d914109e962be1d78c0c26eb03ec06455e			id=guard-new-yjmedx8z
 guard-errorgroup-v7s28dt2	auth	docs/extending/03-hooks.md	56	block	block		30cfdd5b2aff0048c43f7291ca4594f2e64e9808a438fbf9dda0994a9508a348			id=guard-errorgroup-v7s28dt2
-core-operationhook-e9d2av55	auth	docs/extending/03-hooks.md	75	block	block	581e534aae094f6f3047d956409a47614166403ecd60851add9e9c0efcafb862	bface3069c9f464ac1464cb6cfb830f22738125baa670514a4224ed6f5954fb1			id=core-operationhook-e9d2av55
-core-operationhooker-wv2ebtda	auth	docs/extending/03-hooks.md	95	block	block		718ad0a3abf90c02cbe17dc3e892d7803e2d946a3ddba825af7cac3da6175002			id=core-operationhooker-wv2ebtda
-guard-ophooks-gxn9sxkv	auth	docs/extending/03-hooks.md	107	block	block		15bc91302c629d7617b13e9b9696c243f4130b9de1ceedbd7f8290fde1486c3f			id=guard-ophooks-gxn9sxkv
-core-tablehooks-4tp6dfkv	auth	docs/extending/03-hooks.md	148	block	block		b02342cfc0e0483a62995d662272a7a8d5ac19ebe44843799ecb9f9c93ea8c32			id=core-tablehooks-4tp6dfkv
-core-datahooks-3gpn2nnz	auth	docs/extending/03-hooks.md	162	block	block	f857064d6e67a394148e2feb7b1931ae7b01e2f8215aae4583f60a86b6ac5e97	c2174dbb52869b2af566c98e65bdbe5565569291d29b85928907e9e7686903e5			id=core-datahooks-3gpn2nnz
-core-datahooker-mvyjtp5j	auth	docs/extending/03-hooks.md	194	block	block		fd4d085120079a0f4efea3fbe6d48a0de7ff15c274bc0d14e99dee44fd8c5a50			id=core-datahooker-mvyjtp5j
-guard-datahooks-j8sk38hw	auth	docs/extending/03-hooks.md	208	block	block		73577157346be748ade88ac99c29ef50409275fc3c66501f884d2e5a4b62c28e			id=guard-datahooks-j8sk38hw
-core-setusercolumn-27hrnywb	auth	docs/extending/03-hooks.md	232	block	block		973b873aea8ecc849a2d21af74ff8515b3075d6711caab22c822c02a3194f632			id=core-setusercolumn-27hrnywb
-core-aftercommit-s8ap3vuj	auth	docs/extending/03-hooks.md	254	block	block		56fb723da197225af8f314509a8bb6106c10e01511baf33c53a84eb68096b222			id=core-aftercommit-s8ap3vuj
-core-aftertx-4qx8tmhm	auth	docs/extending/03-hooks.md	273	block	block		49c042af7dfb3ee3670931db74d3dd2d30d99d1fe4e5d117542e341fc381774a			id=core-aftertx-4qx8tmhm
-core-columnextension-awxhnyvt	auth	docs/extending/03-hooks.md	298	block	block		8d8bdd07edb01e6ac4c356bc6ad18be4af1d70012ae16ea14fd20ea734f5efd1			id=core-columnextension-awxhnyvt
-guard-columns-7dyww6fr	auth	docs/extending/03-hooks.md	321	block	block		e852218c284a456854d99fc469f01df09912832caf3b5ff1b1755355d33d4c03			id=guard-columns-7dyww6fr
+core-operationhook-e9d2av55	auth	docs/extending/03-hooks.md	75	block	block	43a9f5ffa88cfadbd32414f8f6e58db70884574d791c0bee8d43f71c4bf4a941	bface3069c9f464ac1464cb6cfb830f22738125baa670514a4224ed6f5954fb1			id=core-operationhook-e9d2av55
+core-operationhooker-wv2ebtda	auth	docs/extending/03-hooks.md	106	block	block		718ad0a3abf90c02cbe17dc3e892d7803e2d946a3ddba825af7cac3da6175002			id=core-operationhooker-wv2ebtda
+guard-ophooks-gxn9sxkv	auth	docs/extending/03-hooks.md	118	block	block		15bc91302c629d7617b13e9b9696c243f4130b9de1ceedbd7f8290fde1486c3f			id=guard-ophooks-gxn9sxkv
+core-tablehooks-4tp6dfkv	auth	docs/extending/03-hooks.md	159	block	block		b02342cfc0e0483a62995d662272a7a8d5ac19ebe44843799ecb9f9c93ea8c32			id=core-tablehooks-4tp6dfkv
+core-datahooks-3gpn2nnz	auth	docs/extending/03-hooks.md	173	block	block	f857064d6e67a394148e2feb7b1931ae7b01e2f8215aae4583f60a86b6ac5e97	c2174dbb52869b2af566c98e65bdbe5565569291d29b85928907e9e7686903e5			id=core-datahooks-3gpn2nnz
+core-datahooker-mvyjtp5j	auth	docs/extending/03-hooks.md	205	block	block		fd4d085120079a0f4efea3fbe6d48a0de7ff15c274bc0d14e99dee44fd8c5a50			id=core-datahooker-mvyjtp5j
+guard-datahooks-j8sk38hw	auth	docs/extending/03-hooks.md	219	block	block		73577157346be748ade88ac99c29ef50409275fc3c66501f884d2e5a4b62c28e			id=guard-datahooks-j8sk38hw
+core-setusercolumn-27hrnywb	auth	docs/extending/03-hooks.md	243	block	block		973b873aea8ecc849a2d21af74ff8515b3075d6711caab22c822c02a3194f632			id=core-setusercolumn-27hrnywb
+core-aftercommit-s8ap3vuj	auth	docs/extending/03-hooks.md	265	block	block		56fb723da197225af8f314509a8bb6106c10e01511baf33c53a84eb68096b222			id=core-aftercommit-s8ap3vuj
+core-aftertx-4qx8tmhm	auth	docs/extending/03-hooks.md	284	block	block		49c042af7dfb3ee3670931db74d3dd2d30d99d1fe4e5d117542e341fc381774a			id=core-aftertx-4qx8tmhm
+core-columnextension-awxhnyvt	auth	docs/extending/03-hooks.md	309	block	block		8d8bdd07edb01e6ac4c356bc6ad18be4af1d70012ae16ea14fd20ea734f5efd1			id=core-columnextension-awxhnyvt
+guard-columns-7dyww6fr	auth	docs/extending/03-hooks.md	332	block	block		e852218c284a456854d99fc469f01df09912832caf3b5ff1b1755355d33d4c03			id=guard-columns-7dyww6fr
 code-zcb8fwrm	auth	docs/extending/04-user-columns.md	15	block	block		b47c9238f56fa4812081f902478ee0eb57f45510696b1f1e0e654f57f46c0d73			id=code-zcb8fwrm
 plugin-columns-2szmrbsf	auth	docs/extending/04-user-columns.md	29	block	block		e3959e02e44f4856dde0da450987ee689ad80156726c48395c51791a911cf071			id=plugin-columns-2szmrbsf
 core-appname-3kq8vz2m	auth	docs/extending/04-user-columns.md	41	block	link		4e5ef144c51cd25230c144c3e1d8e842b9860b7a3cec2699d4e24e6517fc4b20	9075de677add0a6918cf7bbe9c1b2bab52061656561d6e2eed7c52165d836eab		id=core-appname-3kq8vz2m
@@ -1363,10 +1363,10 @@ defaultprotected-captcha-9vx4tn2c	auth	docs/plugins/captcha.md	52	block	link		1f
 protect-captcha-6bn3zf8k	auth	docs/plugins/captcha.md	60	block	link		bc502e6424e4ac1f0a47763cadd167394ae10bba6ad3f6e3b3f6b0c98b59a453	ad3efe020d58233f5e86a254612a8d307db43be09488f2b283534a2af7baf083		id=protect-captcha-6bn3zf8k
 challengeonly-captcha-3wn8qk5v	auth	docs/plugins/captcha.md	64	block	link		13b91778fd7b92afbf24241b56649473830f0c2b21d0b874ee17e079798adfcb	936ade1f63a9363f9f0a349702f7280d362c0cb69251d72f8e0245e76c34a735		id=challengeonly-captcha-3wn8qk5v
 tokenheader-captcha-2k9fq3xa	auth	docs/plugins/captcha.md	70	block	link		67a141abe36dcc0094220e87051fe9c3d53dcf14259d1fea1fae11dd430ec387	e5d0589edc70d60fc3d52feff25e2ff6e6f9b701a3bd582eeb7c8ed8835d3d21		id=tokenheader-captcha-2k9fq3xa
-plugin-operationhooks-captcha-4qt7mw9n	auth	docs/plugins/captcha.md	108	block	block	13bac18daf7adf0c4ca03cfaab185c421e30a0c9c1bad942188ce2195c38d6e5	2e7a9c5bd6dad8cc5726bd4afe01f35926598c59efc16a9f34b405967a284237			id=plugin-operationhooks-captcha-4qt7mw9n
-defaulttimeout-captcha-7mz2hq4e	auth	docs/plugins/captcha.md	141	block	link		4a4976fdf3abd3f1d1a764bf3977afac17a6fa49f4ea318adf01b91f2982c0f5	6ba14af3cd95f096cf631cef4d51cf5f50c4ef7a6580676ea19361df467e8de2		id=defaulttimeout-captcha-7mz2hq4e
-verifier-captcha-5hw8rd7b	auth	docs/plugins/captcha.md	147	block	block		a19203d433fd6cb59a43c79e216fea85bc13ca440d81a615f970aec333305176			id=verifier-captcha-5hw8rd7b
-tsp-captcha-header-7kx2wq9m	auth	docs/plugins/captcha.md	163	block	block	ab2aa08726c49477490ffc9f265e85c0b50a47b727150b12722b3ca09dbac4c7	f2911960a801fe7d38a8fe7ca0bf4a2e874e7324518fb84dc4ab49044122bcaa			id=tsp-captcha-header-7kx2wq9m
+plugin-operationhooks-captcha-4qt7mw9n	auth	docs/plugins/captcha.md	108	block	block	dadf3e19e4ea0defa31d508ff4f6822a3ccefbcb7cac44c4587bafa5487eed87	2e7a9c5bd6dad8cc5726bd4afe01f35926598c59efc16a9f34b405967a284237			id=plugin-operationhooks-captcha-4qt7mw9n
+defaulttimeout-captcha-7mz2hq4e	auth	docs/plugins/captcha.md	144	block	link		4a4976fdf3abd3f1d1a764bf3977afac17a6fa49f4ea318adf01b91f2982c0f5	6ba14af3cd95f096cf631cef4d51cf5f50c4ef7a6580676ea19361df467e8de2		id=defaulttimeout-captcha-7mz2hq4e
+verifier-captcha-5hw8rd7b	auth	docs/plugins/captcha.md	150	block	block		a19203d433fd6cb59a43c79e216fea85bc13ca440d81a615f970aec333305176			id=verifier-captcha-5hw8rd7b
+tsp-captcha-header-7kx2wq9m	auth	docs/plugins/captcha.md	166	block	block	ab2aa08726c49477490ffc9f265e85c0b50a47b727150b12722b3ca09dbac4c7	f2911960a801fe7d38a8fe7ca0bf4a2e874e7324518fb84dc4ab49044122bcaa			id=tsp-captcha-header-7kx2wq9m
 devicelogin-newauth-7q2mx9kd	auth	docs/plugins/deviceauth.md	20	block	block	b59f65a6d7ec67a27d550697c2c590a844cbf7cd0e5fdf5d3c7d0dd5ca2027a6	7d80eb08db5346519b6a67854f8dc6dc8e11e74f882debb1d021d86f4310a798			id=devicelogin-newauth-7q2mx9kd
 newhandler-47ztnykv	auth	docs/plugins/deviceauth.md	44	block	block	9e6587775abf73a7718ef7789021515ff50d36ace1d9375fb70070e9852171d1	796ac615e2fd123a698738d926d6e05a31bea30ce16df3b590e3d10582a275cb			id=newhandler-47ztnykv
 deviceauth-tokenhandler-3m7xv9qw	auth	docs/plugins/deviceauth.md	59	block	block		8d41027b73a98f72c881dd8e8c85e75826746220c0939d17731c1ff379a65001			id=deviceauth-tokenhandler-3m7xv9qw
@@ -2400,7 +2400,7 @@ protectpaths-captcha-5wq8kz3n	auth	plugin/captcha/README.md	38	block	link		21d90
 defaulttimeout-captcha-7mz2hq4e	auth	plugin/captcha/README.md	40	block	link		4a4976fdf3abd3f1d1a764bf3977afac17a6fa49f4ea318adf01b91f2982c0f5	57d50770ffd1b4a640266583b503d570403eb773bb573fc87558e21d0de33d16		id=defaulttimeout-captcha-7mz2hq4e
 defaultminscore-captcha-3rp8wq5d	auth	plugin/captcha/README.md	56	block	link		d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84	2aef6423f80056f1fca30532821d39bfc819597b23b4655290191a3a43b5aa22		id=defaultminscore-captcha-3rp8wq5d
 verifier-captcha-5hw8rd7b	auth	plugin/captcha/README.md	64	block	block		a19203d433fd6cb59a43c79e216fea85bc13ca440d81a615f970aec333305176			id=verifier-captcha-5hw8rd7b
-plugin-operationhooks-captcha-4qt7mw9n	auth	plugin/captcha/README.md	80	block	block	13bac18daf7adf0c4ca03cfaab185c421e30a0c9c1bad942188ce2195c38d6e5	2e7a9c5bd6dad8cc5726bd4afe01f35926598c59efc16a9f34b405967a284237			id=plugin-operationhooks-captcha-4qt7mw9n
+plugin-operationhooks-captcha-4qt7mw9n	auth	plugin/captcha/README.md	80	block	block	dadf3e19e4ea0defa31d508ff4f6822a3ccefbcb7cac44c4587bafa5487eed87	2e7a9c5bd6dad8cc5726bd4afe01f35926598c59efc16a9f34b405967a284237			id=plugin-operationhooks-captcha-4qt7mw9n
 email-errneedsmail-8q3kw5nd	auth	plugin/email/README.md	37	block	link		8cd685a93c4d8fdb6ce78423e72abdeab1d745653c6e36520f84ad005ee4e9a0	84ed2a80dc6da64328012a4e78f79e80dfdc904d2b85e6568bffa878177615c4		id=email-errneedsmail-8q3kw5nd
 defaultchangepage-fbv79xmc	auth	plugin/email/README.md	43	block	link		1a0d23414055afea19175e0979c930f5973749beab6e99ed04e1fd70ed84a9af	5bc436aff31e7603e30dee46037760ca392a55ffa0a5c75129ebd95359f957b5		id=defaultchangepage-fbv79xmc
 defaultundopage-svuesac4	auth	plugin/email/README.md	43	block	link		171fafb464c7119068f2be111f58468dc98b5f4dccf8642141f06d295997bdc6	5bc436aff31e7603e30dee46037760ca392a55ffa0a5c75129ebd95359f957b5		id=defaultundopage-svuesac4

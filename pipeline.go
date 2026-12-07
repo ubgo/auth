@@ -28,9 +28,20 @@ import (
 //
 //ds:def id=core-operationhook-e9d2av55 owner=@khanakia stability=stable
 type OperationHook struct {
-	Match  []EndpointID
-	Before func(ctx context.Context, c *Call) error
-	After  func(ctx context.Context, c *Call, result any) error
+	Match []EndpointID
+	// Precheck runs before the operation's transaction opens: after the
+	// rate limits, the origin check and the session requirement, with
+	// c.Input decoded, and before every Before hook. A check that calls
+	// another service (a captcha provider, a fraud score) belongs here, not
+	// in Before: inside the transaction each such call would hold a pool
+	// connection for the whole round trip, so a flood of requests, which is
+	// what such a check exists to shed, would exhaust the pool and stall
+	// every other request. An error refuses the call before anything is
+	// written. A call the app makes inside its own Auth.Tx still runs inside
+	// that transaction.
+	Precheck func(ctx context.Context, c *Call) error
+	Before   func(ctx context.Context, c *Call) error
+	After    func(ctx context.Context, c *Call, result any) error
 	// Finally runs once per call after the call's transaction has ended,
 	// commit or rollback, before the observer, on every outcome, with the
 	// error the caller gets (nil on success). It returns nothing and cannot
@@ -197,6 +208,15 @@ func executeCall[T any](ctx context.Context, a *Auth, op Operation, prepare func
 		return zero, err
 	}
 	run := p.run
+	// Outside the transaction, so a check that calls another service holds
+	// no pool connection while it waits (OperationHook.Precheck).
+	for _, h := range a.hooksFor(c.Op.ID) {
+		if h.Precheck != nil && !c.answered {
+			if err := a.runHook(ctx, c, h, HookPrecheck, func(ctx context.Context) error { return h.Precheck(ctx, c) }); err != nil {
+				return zero, err
+			}
+		}
+	}
 
 	// Data hooks run inside body with no Call; OperationOf lets them see
 	// which operation is writing.

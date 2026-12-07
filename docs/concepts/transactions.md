@@ -190,11 +190,13 @@ A transaction holds one connection from the pool for as long as it is open. Ever
 
 Why: such a read asks the pool for a second connection while the first is held. With a pool of N connections, N requests that arrive together each hold one and wait for another, none is ever returned, and every request hangs until its context ends (never, behind a server with no write timeout). A token endpoint called by many apps at once, or a sign-in page after a deploy, is exactly that load. On SQLite the second connection also waits on the writer's lock. And the read sees only committed data, not the rows the same call has just written.
 
+A check that calls another service (a captcha provider, a fraud score) is an `OperationHook.Precheck`, never a `Before`: `Precheck` runs after the rate limits, the origin check, the session requirement and the decoding of the input, and before the transaction opens, so the round trip holds no connection; the captcha plugin is one. Inside the transaction each such call would hold a connection for the whole round trip, and a flood of the very requests the check exists to shed would exhaust the pool.
+
 Which functions this covers. A `Mutation` (every `POST`) runs whole inside one transaction, so does everything it calls once the input is decoded: `OperationHook.Before` and `After`, data hooks (which also receive the handle), and every hook a plugin calls on its way. Some flows open their own transaction even when they are served as `GET`. The ones an app most often fills in:
 
 | Hook | Runs inside the transaction |
 | --- | --- |
-| [`auth.OperationHook`](ds:block?id=core-operationhook-e9d2av55) `Before`, `After` | for a `Mutation`; `Finally` runs after it ended |
+| [`auth.OperationHook`](ds:block?id=core-operationhook-e9d2av55) `Before`, `After` | for a `Mutation`; `Precheck` runs before it opens and `Finally` after it ended |
 | `oauth.ValidateProfile`, `oauth.OnResolved` | on every OAuth flow, the `GET` callback included (the plugin opens one) |
 | `oauthprovider.ClientAccess`, `oauthprovider.AccessRule` | at the token endpoint (every grant, refresh included), continue, consent and introspection |
 | `oauthprovider.ClientPrivileges` | for create, update, rotate and delete |

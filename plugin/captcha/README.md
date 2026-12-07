@@ -75,10 +75,10 @@ Return `nil` to let the call through, `captcha.ErrFailed` (or an error wrapping 
 
 ## Routes and Go API
 
-The plugin registers no operation; it is one `auth.OperationHook`:
+The plugin registers no operation; it is one `auth.OperationHook`, a `Precheck` that asks the provider before the operation's transaction opens, so a flood of bot requests holds no database connection while the provider answers:
 
 <!-- ds:block id=plugin-operationhooks-captcha-4qt7mw9n -->
-**Plugin.OperationHooks** · [`plugin/captcha/captcha.go:340-363`](captcha.go#L340-L363)
+**Plugin.OperationHooks** · [`plugin/captcha/captcha.go:340-366`](captcha.go#L340-L366)
 
 ```go
 func (p *Plugin) OperationHooks() []auth.OperationHook {
@@ -103,10 +103,13 @@ func (p *Plugin) OperationHooks() []auth.OperationHook {
 			p.protected = narrowed
 		}
 	}
-	return []auth.OperationHook{{Match: slices.Clone(p.protected), Before: p.before}}
+	// Precheck, not Before: the provider round trip (up to DefaultTimeout)
+	// runs before the operation's transaction opens, so a flood of bot
+	// requests holds no pool connection while the provider answers.
+	return []auth.OperationHook{{Match: slices.Clone(p.protected), Precheck: p.before}}
 }
 ```
-<!-- /ds:block hash=13bac1 -->
+<!-- /ds:block hash=dadf3e -->
 
 | Function | Use |
 |---|---|
