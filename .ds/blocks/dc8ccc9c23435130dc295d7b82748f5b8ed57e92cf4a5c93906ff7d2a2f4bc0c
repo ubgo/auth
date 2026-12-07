@@ -1,0 +1,9 @@
+func AnonymousRefusals(limit int, window time.Duration) Option {
+	return func(p *Plugin) {
+		if limit < 1 || window <= 0 {
+			p.optErrs.JoinOptionErr(fmt.Errorf("%w: audit.AnonymousRefusals: limit %d and window %s must be positive; use audit.UnboundedAnonymousRefusals to record every refusal", auth.ErrBadOperation, limit, window))
+			return
+		}
+		p.anonLimit, p.anonWindow, p.anonUnbounded = limit, window, false
+	}
+}

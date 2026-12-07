@@ -278,6 +278,15 @@ type Plugin struct {
 	allSignIns bool
 	// skip lists operations never recorded (Skip).
 	skip map[auth.EndpointID]bool
+	// failuresOnly lists operations whose refusals are recorded and whose
+	// successes are not (FailuresOnly).
+	failuresOnly map[auth.EndpointID]bool
+	// anonLimit refusals of one operation and code from one address are
+	// recorded per anonWindow when the event names nobody, unless
+	// anonUnbounded (AnonymousRefusals, UnboundedAnonymousRefusals).
+	anonLimit     int
+	anonWindow    time.Duration
+	anonUnbounded bool
 	// types is the app's own operation-to-type mapping (Types); typeMap is
 	// the mapping in force, built at Init from the built-in one, every
 	// EventTyper plugin and types, in that order of precedence.
@@ -365,7 +374,8 @@ func Skip(ids ...auth.EndpointID) Option {
 
 // New builds the plugin.
 func New(opts ...Option) *Plugin {
-	p := &Plugin{retention: DefaultRetention, skip: map[auth.EndpointID]bool{}}
+	p := &Plugin{retention: DefaultRetention, skip: map[auth.EndpointID]bool{}, failuresOnly: map[auth.EndpointID]bool{},
+		anonLimit: DefaultAnonymousRefusalLimit, anonWindow: DefaultAnonymousRefusalWindow}
 	for _, o := range opts {
 		o(p)
 	}
@@ -472,6 +482,12 @@ func (p *Plugin) watches(op auth.OpInfo) bool {
 	return p.queries || op.Kind == auth.Mutation || (p.allSignIns && op.SignIn)
 }
 
+// watchesFailure reports whether a refusal of an operation is recorded: a
+// watched operation's, and a FailuresOnly one's whatever its kind.
+func (p *Plugin) watchesFailure(op auth.OpInfo) bool {
+	return p.watches(op) || (p.failuresOnly[op.ID] && !p.skip[op.ID])
+}
+
 // changedAccount reports an OAuth sign-in that resolved a user: the
 // callback is a GET, so it is a Query, yet it creates users, links accounts
 // and issues sessions, and the OAuth plugin annotates it
@@ -489,7 +505,7 @@ func changedAccount(c *auth.Call) bool {
 func (p *Plugin) OperationHooks() []auth.OperationHook {
 	return []auth.OperationHook{{
 		After: func(ctx context.Context, c *auth.Call, _ any) error {
-			if p.skip[c.Op.ID] || (!p.watches(c.Op) && !changedAccount(c)) {
+			if p.skip[c.Op.ID] || p.failuresOnly[c.Op.ID] || (!p.watches(c.Op) && !changedAccount(c)) {
 				return nil
 			}
 			e := p.eventOf(c, nil)
@@ -507,14 +523,30 @@ func (p *Plugin) OperationHooks() []auth.OperationHook {
 			// session requirement, malformed body) is not recorded: it says
 			// nothing about any account, and an anonymous flood of them
 			// must not be able to fill the table.
-			if err == nil || c.Input == nil || !p.watches(c.Op) {
+			if err == nil || c.Input == nil || !p.watchesFailure(c.Op) {
 				return
 			}
-			// The operation has already answered: a recording failure must
-			// not change its answer, so it is logged, never returned.
-			if rerr := p.record(ctx, p.eventOf(c, err)); rerr != nil {
-				p.core.Logger().Error("audit: recording a failed operation failed", "op", c.Op.ID, "err", rerr)
-			}
+			e := p.eventOf(c, err)
+			// A refusal that names nobody is what an anonymous client can
+			// repeat in a loop: it is bounded per operation, code and
+			// address (AnonymousRefusals).
+			bounded, ip := p.anonymousRefusal(c, e), c.Client.IP
+			// The row is written once the transaction in ctx has ended:
+			// the operation's own has, but a call inside an app's own a.Tx
+			// still carries that one, and a refusal's row must survive its
+			// rollback (and the bound's counter must not take a second
+			// pool connection while it is held).
+			p.core.AfterTx(ctx, func(ctx context.Context) {
+				if bounded && !p.underBound(ctx, e, ip) {
+					return
+				}
+				// The operation has already answered: a recording failure
+				// must not change its answer, so it is logged, never
+				// returned.
+				if rerr := p.record(ctx, e); rerr != nil {
+					p.core.Logger().Error("audit: recording a failed operation failed", "op", e.Op, "err", rerr)
+				}
+			})
 		},
 	}}
 }

@@ -1,0 +1,3 @@
+func UnboundedAnonymousRefusals() Option {
+	return func(p *Plugin) { p.anonUnbounded = true }
+}

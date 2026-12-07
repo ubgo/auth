@@ -1,0 +1,7 @@
+func FailuresOnly(ids ...auth.EndpointID) Option {
+	return func(p *Plugin) {
+		for _, id := range ids {
+			p.failuresOnly[id] = true
+		}
+	}
+}
