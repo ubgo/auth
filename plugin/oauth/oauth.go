@@ -484,6 +484,15 @@ type Plugin struct {
 	// reauthIDToken is EndpointReauthenticateIDToken; nil when no provider
 	// verifies ID tokens, so the route exists only where it can succeed.
 	reauthIDToken *auth.Op[ReauthenticateIDTokenRequest, auth.Reauthentication]
+	// idTokenNonce is EndpointIDTokenNonce; nil when no provider verifies
+	// ID tokens.
+	idTokenNonce *auth.Op[IDTokenNonceRequest, IDTokenNonce]
+	// clientNonces are the providers AllowClientNonces named: their
+	// ID-token routes take the app's own nonce instead of a server nonce.
+	clientNonces []string
+	// nonceTTL is how long an issued ID-token nonce lives
+	// (WithIDTokenNonceTTL, DefaultIDTokenNonceTTL).
+	nonceTTL time.Duration
 }
 
 // OptionErr is every error the options recorded, such as auth.ErrNilOption
@@ -1089,7 +1098,7 @@ var (
 // New builds the plugin and defines each provider's operations. Providers
 // must be passed here: operations are defined once, at construction.
 func New(opts ...Option) *Plugin {
-	p := &Plugin{hc: refuseRedirects(&http.Client{Timeout: DefaultHTTPTimeout}), stateTTL: DefaultStateTTL, skipped: map[string]error{}}
+	p := &Plugin{hc: refuseRedirects(&http.Client{Timeout: DefaultHTTPTimeout}), stateTTL: DefaultStateTTL, nonceTTL: DefaultIDTokenNonceTTL, skipped: map[string]error{}}
 	for _, o := range opts {
 		o(p)
 	}
@@ -1134,6 +1143,7 @@ func New(opts ...Option) *Plugin {
 	p.reauth = auth.Define(auth.OpInfo{ID: EndpointReauthenticate, Kind: auth.Mutation, Require: auth.SignedIn, Path: pathReauthenticate}, p.doReauthStart)
 	if len(p.idTokens) > 0 {
 		p.reauthIDToken = auth.Define(auth.OpInfo{ID: EndpointReauthenticateIDToken, Kind: auth.Mutation, Require: auth.SignedIn, Path: pathReauthenticateIDToken}, p.doReauthIDToken)
+		p.idTokenNonce = auth.Define(auth.OpInfo{ID: EndpointIDTokenNonce, Kind: auth.Mutation, Require: auth.Public, Path: pathIDTokenNonce}, p.doIDTokenNonce)
 	}
 	if p.exposeTokens {
 		p.accessToken = auth.Define(auth.OpInfo{ID: EndpointAccessToken, Kind: auth.Mutation, Require: auth.SignedIn, Path: pathAccessToken}, p.doAccessToken)
@@ -1184,6 +1194,9 @@ func (p *Plugin) Validate(c *auth.Config) error {
 		}
 	}
 	if err := p.validateInitiated(); err != nil {
+		return err
+	}
+	if err := p.validateClientNonces(); err != nil {
 		return err
 	}
 	if err := p.validateAllowList(); err != nil {
@@ -1289,6 +1302,9 @@ func (p *Plugin) Init(a *auth.Auth) error {
 	if p.linkUnverifiedLocal {
 		a.Logger().Warn(WarnLinkUnverifiedLocal)
 	}
+	if len(p.clientNonces) > 0 {
+		a.Logger().Warn(WarnClientNonces, "providers", p.clientNonces)
+	}
 	for _, prov := range p.providers {
 		if o, ok := prov.(*OIDCProvider); ok && o.Logger == nil {
 			o.Logger = a.Logger()
@@ -1326,7 +1342,8 @@ func (p *Plugin) Init(a *auth.Auth) error {
 // Operations lists every start, callback, form-post, id-token and logout
 // operation of the providers in use (SkipBrokenProviders may have left some
 // out), then unlink, accounts, the providers list, re-authentication (and its
-// ID-token form when a provider verifies ID tokens) and the general logout,
+// ID-token form and the ID-token nonce when a provider verifies ID tokens)
+// and the general logout,
 // for the transports to mount.
 func (p *Plugin) Operations() []auth.Operation {
 	var ops []auth.Operation
@@ -1339,7 +1356,7 @@ func (p *Plugin) Operations() []auth.Operation {
 	}
 	ops = append(ops, p.unlink, p.accounts, p.providerList, p.reauth)
 	if p.reauthIDToken != nil {
-		ops = append(ops, p.reauthIDToken)
+		ops = append(ops, p.reauthIDToken, p.idTokenNonce)
 	}
 	if p.logout != nil {
 		ops = append(ops, p.logout)
@@ -1359,6 +1376,9 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 	rules := reauthRules()
 	if p.reauthIDToken != nil {
 		rules = append(rules, reauthIDTokenRules()...)
+		// Each nonce writes a verification row, so a client may ask for
+		// about as many as it may sign in with.
+		rules = append(rules, auth.RateRule{Match: EndpointIDTokenNonce, Key: auth.ByIP, Limit: idTokenIPLimit, Window: idTokenIPWindow})
 	}
 	for _, name := range p.sourceNames() {
 		rules = append(rules, auth.RateRule{Match: StartEndpoint(name), Key: auth.ByIP, Limit: startIPLimit, Window: startIPWindow})

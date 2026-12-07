@@ -22,7 +22,7 @@ A plugin's methods exist on the client only when its factory is passed to `creat
 | `ldap()` | [`client.ldap`](#ldap) | 1 | [ldap](../plugins/ldap.md) |
 | `magiclink()` | [`client.magiclink`](#magiclink) | 2 | [magiclink](../plugins/magiclink.md) |
 | `metadata()` | [`client.metadata`](#metadata) | 4 | [metadata](../plugins/metadata.md) |
-| `oauth()` | [`client.oauth`](#oauth) | 15 | [oauth](../plugins/oauth.md) |
+| `oauth()` | [`client.oauth`](#oauth) | 16 | [oauth](../plugins/oauth.md) |
 | `oauthprovider()` | [`client.oauthprovider`](#oauthprovider) | 14 | [oauthprovider](../plugins/oauthprovider.md) |
 | `organization()` | [`client.organization`](#organization) | 46 | [organization](../plugins/organization.md) |
 | `passkey()` | [`client.passkey`](#passkey) | 11 | [passkey](../plugins/passkey.md) |
@@ -235,6 +235,7 @@ Enable with `oauth()`; call as `client.oauth.<method>`. Plugin guide: [oauth](..
 | `oauth.googleIdToken` | `POST /auth/oauth/google/id-token` | `public` | `OauthIDTokenRequest` | `OauthCallbackResult` |
 | `oauth.googleLogout` | `POST /auth/oauth/google/logout` | `signed_in` | `OauthLogoutRequest` | `OauthLogoutResult` |
 | `oauth.googleStart` | `GET /auth/oauth/google/start` | `public` | `OauthStartRequest` | `OauthStartResult` |
+| `oauth.idTokenNonce` | `POST /auth/oauth/id-token-nonce` | `public` | `OauthIDTokenNonceRequest` | `OauthIDTokenNonce` |
 | `oauth.logout` | `POST /auth/oauth/logout` | `signed_in` | `OauthLogoutRequest` | `OauthLogoutResult` |
 | `oauth.providers` | `GET /auth/oauth/providers` | `public` | `EmptyInput` | `OauthProvidersResult` |
 | `oauth.reauthenticate` | `POST /auth/oauth/reauthenticate` | `signed_in` | `OauthReauthenticateRequest` | `OauthStartResult` |

@@ -1,0 +1,7 @@
+type IDTokenNonce struct {
+	// Nonce goes to the provider's SDK and back in IDTokenRequest.Nonce
+	// (or ReauthenticateIDTokenRequest.Nonce). It is single use.
+	Nonce string `json:"nonce"`
+	// ExpiresAt is when the nonce is no longer accepted.
+	ExpiresAt time.Time `json:"expiresAt"`
+}

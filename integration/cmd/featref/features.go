@@ -159,6 +159,7 @@ var areas = []area{
 			{Feature: "Link and unlink providers from settings", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 6", Example: "oauth-link-and-tokens", Uses: `unlink`},
 			{Feature: "Keep and refresh the provider's tokens (`StoreTokens`)", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 7", Example: "oauth-link-and-tokens", Uses: `StoreTokens`},
 			{Feature: "Native-app sign-in with an ID token (Google, Apple)", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 8", Example: "oauth-native", Uses: `IDToken|id-token`},
+			{Feature: "Server-issued, single-use nonce for native ID-token sign-in and re-authentication (`AllowClientNonces` to opt out)", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 8", Example: "oauth-native", Uses: `id-token-nonce`},
 			{Feature: "Sign out at the provider too", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 9", Example: "oauth-native", Uses: `[Ll]ogout`},
 			{Feature: "Error page and values carried through the redirect", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 10", Example: "oauth-native", Uses: `oauth\.ErrorURL`},
 			{Feature: "Validate the profile and map claims", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 11", Example: "oauth-rules", Uses: `ValidateProfile`},

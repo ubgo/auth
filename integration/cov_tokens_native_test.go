@@ -2,7 +2,9 @@ package integration
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -21,8 +23,11 @@ type tokensNative struct {
 	*tokensProvider
 	// goodToken and goodNonce are the token and nonce VerifyIDToken
 	// accepts, goodToken also with any "#n" suffix, which is how mint
-	// issues a fresh token per use (the plugin accepts each token once);
-	// verifyErr, when set, is returned instead.
+	// issues a fresh token per use (the plugin accepts each token once). An
+	// empty goodNonce stands for a token that carries whatever nonce was
+	// sent (the SDK passed the app's nonce through), so the server-issued
+	// nonce the helpers fetch is accepted; verifyErr, when set, is returned
+	// instead.
 	goodToken, goodNonce string
 	verifyErr            error
 	endSession           string
@@ -33,10 +38,16 @@ func (n *tokensNative) VerifyIDToken(_ context.Context, _ *http.Client, token, n
 	if n.verifyErr != nil {
 		return oauth.Profile{}, n.verifyErr
 	}
-	if (token != n.goodToken && !strings.HasPrefix(token, n.goodToken+mintSep)) || nonce != n.goodNonce {
+	if (token != n.goodToken && !strings.HasPrefix(token, n.goodToken+mintSep)) || (n.goodNonce != "" && nonce != n.goodNonce) {
 		return oauth.Profile{}, oauth.ErrIDTokenInvalid
 	}
-	return n.profile, nil
+	prof := n.profile
+	if prof.Claims != nil && nonce != "" {
+		// A verifier that fills Claims shows the token's nonce there too.
+		prof.Claims = maps.Clone(prof.Claims)
+		prof.Claims["nonce"] = json.RawMessage(strconv.Quote(nonce))
+	}
+	return prof, nil
 }
 
 // mintSep separates goodToken from the counter mint appends.
@@ -71,7 +82,37 @@ func (b *tokensBrowser) signedIn(t *testing.T) (auth.User, bool) {
 }
 
 // idToken runs the id-token operation in b and keeps the session it issues.
+//
+// A request without a nonce gets a server-issued one first, as a native app
+// does before calling the SDK (oauth.EndpointIDTokenNonce); idTokenAsIs
+// posts the request unchanged.
 func (b *tokensBrowser) idToken(provider string, in oauth.IDTokenRequest) (oauth.CallbackResult, error) {
+	if in.Nonce == "" {
+		in.Nonce = b.nonceFor(provider, in.IDToken)
+	}
+	return b.idTokenAsIs(provider, in)
+}
+
+// nonceFor is the nonce to send beside token: the one edSigner signed it
+// with ("" for a token it signed without one), else a new server nonce, or
+// none when the plugin gives none for provider (the route then answers
+// for itself).
+func (b *tokensBrowser) nonceFor(provider, token string) string {
+	if n, ok := signedNonces.Load(token); ok {
+		return n.(string)
+	}
+	n, _ := b.idTokenNonce(provider)
+	return n
+}
+
+// idTokenNonce asks the plugin for a server nonce for provider.
+func (b *tokensBrowser) idTokenNonce(provider string) (string, error) {
+	n, err := tokensInvoke[oauth.IDTokenNonce](b.ctx(), b.a, oauth.EndpointIDTokenNonce, oauth.IDTokenNonceRequest{Provider: provider})
+	return n.Nonce, err
+}
+
+// idTokenAsIs posts in to provider's id-token route as it is.
+func (b *tokensBrowser) idTokenAsIs(provider string, in oauth.IDTokenRequest) (oauth.CallbackResult, error) {
 	res, err := tokensInvoke[oauth.CallbackResult](b.ctx(), b.a, oauth.IDTokenEndpoint(provider), in)
 	if err == nil && res.Token != "" {
 		b.session = res.Token
@@ -124,11 +165,15 @@ func TestTokensOAuth_IDTokenSignIn(t *testing.T) {
 		for name, in := range map[string]oauth.IDTokenRequest{
 			"wrong token": {IDToken: "forged"},
 			"empty token": {},
-			"wrong nonce": {IDToken: alpha.mint(), Nonce: "n"},
 		} {
 			if _, err := fresh.idToken("alpha", in); !errors.Is(err, oauth.ErrIDTokenInvalid) {
 				t.Errorf("%s: %v", name, err)
 			}
+		}
+		// A nonce this server did not issue (the app's own value) is refused
+		// even though the provider confirms the token carries it.
+		if _, err := fresh.idToken("alpha", oauth.IDTokenRequest{IDToken: alpha.mint(), Nonce: "n"}); !errors.Is(err, oauth.ErrNonceInvalid) {
+			t.Errorf("a nonce the server did not issue: %v", err)
 		}
 		alpha.verifyErr = oauth.ErrJWKSFailed
 		if _, err := fresh.idToken("alpha", oauth.IDTokenRequest{IDToken: alpha.mint()}); !errors.Is(err, oauth.ErrProviderFailed) {
@@ -147,9 +192,10 @@ func TestTokensOAuth_IDTokenSignIn(t *testing.T) {
 			t.Fatalf("a refused id token signed %s in", u.ID)
 		}
 
-		// A nonce the provider confirms is accepted.
-		alpha.goodNonce = "n1"
-		if _, err := fresh.idToken("alpha", oauth.IDTokenRequest{IDToken: alpha.mint(), Nonce: "n1"}); err != nil {
+		// A server nonce the provider confirms is accepted.
+		n1 := must[string](t)(fresh.idTokenNonce("alpha"))
+		alpha.goodNonce = n1
+		if _, err := fresh.idToken("alpha", oauth.IDTokenRequest{IDToken: alpha.mint(), Nonce: n1}); err != nil {
 			t.Fatalf("with the right nonce: %v", err)
 		}
 	})
@@ -348,6 +394,16 @@ func TestTokensOAuth_NativeFaults(t *testing.T) {
 			b := &tokensBrowser{a: a}
 			return func(context.Context) error {
 				_, err := b.idToken("alpha", oauth.IDTokenRequest{IDToken: alpha.mint()})
+				return err
+			}
+		})
+	})
+	t.Run("id-token nonce", func(t *testing.T) {
+		sweepFaults(t, func(t *testing.T, e *faultEnv) func(context.Context) error {
+			a := e.newAuth(t, nil, oauth.New(oauth.WithProviders(newTokensNative("alpha", "a-1"))))
+			b := &tokensBrowser{a: a}
+			return func(context.Context) error {
+				_, err := b.idTokenNonce("alpha")
 				return err
 			}
 		})

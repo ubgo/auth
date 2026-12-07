@@ -162,6 +162,7 @@ Every way in is a plugin; wire the ones you want.
 | Link and unlink providers from settings | `plugin/oauth` | [oauth › Step 6](../plugins/oauth.md#step-6--link-and-unlink-from-settings) | [oauth-link-and-tokens](../../examples/oauth-link-and-tokens/) |
 | Keep and refresh the provider's tokens (`StoreTokens`) | `plugin/oauth` | [oauth › Step 7](../plugins/oauth.md#step-7--keep-the-providers-tokens) | [oauth-link-and-tokens](../../examples/oauth-link-and-tokens/) |
 | Native-app sign-in with an ID token (Google, Apple) | `plugin/oauth` | [oauth › Step 8](../plugins/oauth.md#step-8--sign-in-from-a-native-app-with-an-id-token) | [oauth-native](../../examples/oauth-native/) |
+| Server-issued, single-use nonce for native ID-token sign-in and re-authentication (`AllowClientNonces` to opt out) | `plugin/oauth` | [oauth › Step 8](../plugins/oauth.md#step-8--sign-in-from-a-native-app-with-an-id-token) | [oauth-native](../../examples/oauth-native/) |
 | Sign out at the provider too | `plugin/oauth` | [oauth › Step 9](../plugins/oauth.md#step-9--sign-out-at-the-provider-too) | [oauth-native](../../examples/oauth-native/) |
 | Error page and values carried through the redirect | `plugin/oauth` | [oauth › Step 10](../plugins/oauth.md#step-10--send-errors-to-a-page-and-carry-data-through-the-flow) | [oauth-native](../../examples/oauth-native/) |
 | Validate the profile and map claims | `plugin/oauth` | [oauth › Step 11](../plugins/oauth.md#step-11--validate-the-profile-and-map-its-claims) | [oauth-rules](../../examples/oauth-rules/) |

@@ -1,0 +1,1 @@
+var ErrNonceInvalid = auth.NewError("oauth.nonce_invalid", http.StatusUnauthorized, "The sign-in nonce is unknown, expired or already used. Ask for a new one.")

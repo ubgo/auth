@@ -208,6 +208,7 @@ export const AUTH_ERROR_CODES = {
   "oauth.logout_provider": { status: 400, message: "Name the provider to sign out of.", plugin: "oauth" },
   "oauth.logout_unsupported": { status: 404, message: "This provider has no sign-out endpoint.", plugin: "oauth" },
   "oauth.no_tokens": { status: 404, message: "No provider tokens are stored for this account.", plugin: "oauth" },
+  "oauth.nonce_invalid": { status: 401, message: "The sign-in nonce is unknown, expired or already used. Ask for a new one.", plugin: "oauth" },
   "oauth.nonce_required": { status: 401, message: "The sign-in token carries no nonce.", plugin: "oauth" },
   "oauth.not_linked": { status: 404, message: "Not found.", plugin: "oauth" },
   "oauth.params_unsupported": { status: 400, message: "This provider does not take sign-in options.", plugin: "oauth" },

@@ -580,6 +580,7 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `oauth.id_token_invalid` | 401 | The sign-in token was not accepted. |
 | `oauth.id_token_replayed` | 401 | This sign-in token was already used. Sign in with the provider again. |
 | `oauth.nonce_required` | 401 | The sign-in token carries no nonce. |
+| `oauth.nonce_invalid` | 401 | The sign-in nonce is unknown, expired or already used. Ask for a new one. |
 | `oauth.logout_provider` | 400 | Name the provider to sign out of. |
 | `oauth.logout_unsupported` | 404 | This provider has no sign-out endpoint. |
 | `oauth.sign_up_not_requested` | 403 | No account is linked to this provider account. Use sign-up to create one. |

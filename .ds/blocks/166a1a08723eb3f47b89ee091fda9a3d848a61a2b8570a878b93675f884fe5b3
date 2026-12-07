@@ -1,0 +1,5 @@
+type IDTokenNonceRequest struct {
+	// Provider names the provider whose SDK will receive the nonce; it must
+	// verify ID tokens (ErrIDTokenUnsupported otherwise).
+	Provider string `json:"provider"`
+}

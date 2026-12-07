@@ -1236,6 +1236,12 @@
     "plugin": "oauth"
   },
   {
+    "code": "oauth.nonce_invalid",
+    "status": 401,
+    "message": "The sign-in nonce is unknown, expired or already used. Ask for a new one.",
+    "plugin": "oauth"
+  },
+  {
     "code": "oauth.nonce_required",
     "status": 401,
     "message": "The sign-in token carries no nonce.",

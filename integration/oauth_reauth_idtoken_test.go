@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -28,7 +29,12 @@ import (
 // reauthIDToken runs the operation in b and reports whether it asked the
 // transport to set a session token, which it never may outside stateless
 // mode.
+//
+// A request without a nonce gets a server-issued one first, as idToken does.
 func (b *tokensBrowser) reauthIDToken(in oauth.ReauthenticateIDTokenRequest) (auth.Reauthentication, bool, error) {
+	if in.Nonce == "" {
+		in.Nonce = b.nonceFor(in.Provider, in.IDToken)
+	}
 	ctx := b.ctx()
 	res, err := tokensInvoke[auth.Reauthentication](ctx, b.a, oauth.EndpointReauthenticateIDToken, in)
 	return res, issuedSession(ctx), err
@@ -82,8 +88,9 @@ func TestOAuthReauthIDToken_RefreshesTheSameSession(t *testing.T) {
 		}
 
 		e.clock.Advance(staleWindow)
-		alpha.goodNonce = "n1"
-		if _, err := oauthPlugin(t, a).ReauthenticateIDToken(b.ctx(), oauth.ReauthenticateIDTokenRequest{Provider: "alpha", IDToken: alpha.mint(), Nonce: "n1"}); err != nil || !probe.fresh(t, a, b.session) {
+		n1 := must[oauth.IDTokenNonce](t)(oauthPlugin(t, a).IDTokenNonce(b.ctx(), "alpha")).Nonce
+		alpha.goodNonce = n1
+		if _, err := oauthPlugin(t, a).ReauthenticateIDToken(b.ctx(), oauth.ReauthenticateIDTokenRequest{Provider: "alpha", IDToken: alpha.mint(), Nonce: n1}); err != nil || !probe.fresh(t, a, b.session) {
 			t.Fatalf("Go API with a nonce: %v", err)
 		}
 	})
@@ -123,7 +130,7 @@ func TestOAuthReauthIDToken_OnlyALinkedAccountOfThisUser(t *testing.T) {
 			"no provider":                           {oauth.ReauthenticateIDTokenRequest{IDToken: "good-alpha"}, oauth.ErrReauthNotLinked},
 			"a forged token":                        {oauth.ReauthenticateIDTokenRequest{Provider: "alpha", IDToken: "forged"}, oauth.ErrIDTokenInvalid},
 			"no token":                              {oauth.ReauthenticateIDTokenRequest{Provider: "alpha"}, oauth.ErrIDTokenInvalid},
-			"a nonce the provider did not see":      {oauth.ReauthenticateIDTokenRequest{Provider: "alpha", IDToken: "good-alpha", Nonce: "n"}, oauth.ErrIDTokenInvalid},
+			"a nonce this server did not issue":     {oauth.ReauthenticateIDTokenRequest{Provider: "alpha", IDToken: "good-alpha", Nonce: "n"}, oauth.ErrNonceInvalid},
 		} {
 			if _, _, err := ann.reauthIDToken(c.in); !errors.Is(err, c.want) {
 				t.Fatalf("%s: %v, want %v", name, err, c.want)
@@ -355,7 +362,16 @@ func TestOAuthReauthIDToken_HTTPBearerAndCookie(t *testing.T) {
 				}
 				return res
 			}
-			res := bearer("", "/auth/oauth/alpha/id-token", oauth.IDTokenRequest{IDToken: alpha.mint()})
+			nonce := func() string {
+				t.Helper()
+				var n oauth.IDTokenNonce
+				res := bearer("", "/auth/oauth/id-token-nonce", oauth.IDTokenNonceRequest{Provider: "alpha"})
+				if body := readAll(t, res); res.StatusCode != http.StatusOK || json.Unmarshal([]byte(body), &n) != nil || n.Nonce == "" {
+					t.Fatalf("nonce: %d %s", res.StatusCode, body)
+				}
+				return n.Nonce
+			}
+			res := bearer("", "/auth/oauth/alpha/id-token", oauth.IDTokenRequest{IDToken: alpha.mint(), Nonce: nonce()})
 			tok := res.Header.Get(authhttp.SetTokenHeader)
 			if body := readAll(t, res); res.StatusCode != http.StatusOK || tok == "" {
 				t.Fatalf("bearer sign-in: %d %s", res.StatusCode, body)
@@ -364,7 +380,7 @@ func TestOAuthReauthIDToken_HTTPBearerAndCookie(t *testing.T) {
 			if res := bearer(tok, freshProbeRoute, struct{}{}); res.StatusCode != http.StatusForbidden {
 				t.Fatalf("stale probe: %d", res.StatusCode)
 			}
-			res = bearer(tok, "/auth/oauth/reauthenticate-id-token", oauth.ReauthenticateIDTokenRequest{Provider: "alpha", IDToken: alpha.mint()})
+			res = bearer(tok, "/auth/oauth/reauthenticate-id-token", oauth.ReauthenticateIDTokenRequest{Provider: "alpha", IDToken: alpha.mint(), Nonce: nonce()})
 			body := readAll(t, res)
 			var out auth.Reauthentication
 			if res.StatusCode != http.StatusOK || json.Unmarshal([]byte(body), &out) != nil || !out.Fresh || len(res.Cookies()) != 0 {
@@ -384,11 +400,11 @@ func TestOAuthReauthIDToken_HTTPBearerAndCookie(t *testing.T) {
 			}
 
 			// Cookie mode: the same route from a browser session.
-			if res := web.post(t, "/auth/oauth/alpha/id-token", oauth.IDTokenRequest{IDToken: alpha.mint()}); res.StatusCode != http.StatusOK {
+			if res := web.post(t, "/auth/oauth/alpha/id-token", oauth.IDTokenRequest{IDToken: alpha.mint(), Nonce: nonce()}); res.StatusCode != http.StatusOK {
 				t.Fatalf("cookie sign-in: %d %s", res.StatusCode, readAll(t, res))
 			}
 			e.clock.Advance(staleWindow)
-			res = web.post(t, "/auth/oauth/reauthenticate-id-token", oauth.ReauthenticateIDTokenRequest{Provider: "alpha", IDToken: alpha.mint()})
+			res = web.post(t, "/auth/oauth/reauthenticate-id-token", oauth.ReauthenticateIDTokenRequest{Provider: "alpha", IDToken: alpha.mint(), Nonce: nonce()})
 			if body := readAll(t, res); res.StatusCode != http.StatusOK {
 				t.Fatalf("cookie re-authentication: %d %s", res.StatusCode, body)
 			}
@@ -451,10 +467,29 @@ func TestOAuthReauthIDToken_EveryDatabaseFailureSurfaces(t *testing.T) {
 
 // edSigner is a provider's Ed25519 signing key and the key set that
 // publishes it, so a real *oauth.OAuth2 verifies real signatures.
+//
+// Once bound to an Auth (bind), sign puts a server nonce from it in every
+// token, as a native app passes one to the SDK, and records it in
+// signedNonces, where the helpers find it to send back beside the token.
 type edSigner struct {
 	key ed25519.PrivateKey
 	srv *httptest.Server
+	a   *auth.Auth
 }
+
+// signedNonces maps every token edSigner signed to its nonce claim, "" for
+// none.
+var signedNonces sync.Map
+
+// signedNonce is the nonce claim edSigner put in tok.
+func signedNonce(tok string) string {
+	n, _ := signedNonces.Load(tok)
+	s, _ := n.(string)
+	return s
+}
+
+// bind makes sign fetch a server nonce from a for every token.
+func (s *edSigner) bind(a *auth.Auth) { s.a = a }
 
 const (
 	edKid       = "k1"
@@ -487,6 +522,11 @@ func (s *edSigner) sign(t *testing.T, subject string, over map[string]any) strin
 	t.Helper()
 	now := time.Now()
 	claims := map[string]any{"iss": edIssuer, "sub": subject, "aud": edClientID, "iat": now.Unix(), "exp": now.Add(time.Hour).Unix()}
+	var nonce string
+	if s.a != nil {
+		nonce = must[string](t)((&tokensBrowser{a: s.a}).idTokenNonce(edProviderN))
+		claims["nonce"] = nonce
+	}
 	for k, v := range over {
 		if v == nil {
 			delete(claims, k)
@@ -502,7 +542,10 @@ func (s *edSigner) sign(t *testing.T, subject string, over map[string]any) strin
 		return base64.RawURLEncoding.EncodeToString(raw)
 	}
 	signing := enc(map[string]string{"alg": "EdDSA", "kid": edKid, "typ": "JWT"}) + "." + enc(claims)
-	return signing + "." + base64.RawURLEncoding.EncodeToString(ed25519.Sign(s.key, []byte(signing)))
+	tok := signing + "." + base64.RawURLEncoding.EncodeToString(ed25519.Sign(s.key, []byte(signing)))
+	final, _ := claims["nonce"].(string)
+	signedNonces.Store(tok, final)
+	return tok
 }
 
 // TestOAuthReauthIDToken_RealVerification: the operation verifies with the
@@ -519,6 +562,7 @@ func TestOAuthReauthIDToken_RealVerification(t *testing.T) {
 		s := newEdSigner(t)
 		probe := newFreshProbe()
 		a := e.newAuth(t, nil, e.emailPlugin(), oauth.New(oauth.WithProviders(s.provider())), probe)
+		s.bind(a)
 		ann, bob := &tokensBrowser{a: a}, &tokensBrowser{a: a}
 		must[oauth.CallbackResult](t)(ann.idToken(edProviderN, oauth.IDTokenRequest{IDToken: s.sign(t, "ann", nil)}))
 		bobSignIn := s.sign(t, "bob", nil)
@@ -550,11 +594,11 @@ func TestOAuthReauthIDToken_RealVerification(t *testing.T) {
 		if _, _, err := bob.reauthIDToken(oauth.ReauthenticateIDTokenRequest{Provider: edProviderN, IDToken: bobSignIn}); !errors.Is(err, oauth.ErrIDTokenReplayed) || probe.fresh(t, a, bob.session) {
 			t.Fatalf("the sign-in token used to re-authenticate: %v", err)
 		}
-		good := s.sign(t, "ann", map[string]any{"nonce": "n1"})
-		if _, _, err := ann.reauthIDToken(oauth.ReauthenticateIDTokenRequest{Provider: edProviderN, IDToken: good, Nonce: "n1"}); err != nil || !probe.fresh(t, a, ann.session) {
+		good := s.sign(t, "ann", nil)
+		if _, _, err := ann.reauthIDToken(oauth.ReauthenticateIDTokenRequest{Provider: edProviderN, IDToken: good, Nonce: signedNonce(good)}); err != nil || !probe.fresh(t, a, ann.session) {
 			t.Fatalf("a good token: %v", err)
 		}
-		if _, _, err := bob.reauthIDToken(oauth.ReauthenticateIDTokenRequest{Provider: edProviderN, IDToken: good, Nonce: "n1"}); !errors.Is(err, oauth.ErrIDTokenReplayed) || probe.fresh(t, a, bob.session) {
+		if _, _, err := bob.reauthIDToken(oauth.ReauthenticateIDTokenRequest{Provider: edProviderN, IDToken: good, Nonce: signedNonce(good)}); !errors.Is(err, oauth.ErrIDTokenReplayed) || probe.fresh(t, a, bob.session) {
 			t.Fatalf("Ann's spent token on Bob's session: %v", err)
 		}
 		// A jti makes it another issuance than the sign-in token signed in
@@ -563,7 +607,7 @@ func TestOAuthReauthIDToken_RealVerification(t *testing.T) {
 			t.Fatalf("Ann's fresh token on Bob's session: %v", err)
 		}
 		e.clock.Advance(staleWindow)
-		if _, _, err := ann.reauthIDToken(oauth.ReauthenticateIDTokenRequest{Provider: edProviderN, IDToken: good, Nonce: "n1"}); !errors.Is(err, oauth.ErrIDTokenReplayed) || probe.fresh(t, a, ann.session) {
+		if _, _, err := ann.reauthIDToken(oauth.ReauthenticateIDTokenRequest{Provider: edProviderN, IDToken: good, Nonce: signedNonce(good)}); !errors.Is(err, oauth.ErrIDTokenReplayed) || probe.fresh(t, a, ann.session) {
 			t.Fatalf("the same token again within its lifetime: %v", err)
 		}
 	})

@@ -23,11 +23,12 @@ It creates `oauth-native.db` (SQLite) and serves the app on `http://localhost:80
 
 ### A native app signs in with an ID token
 
-On a phone the provider's SDK signs the person in and hands the app an ID token; the issuer's `/mint` route plays that part here, with the nonce the app chose. The app posts the token in bearer mode and gets a session token in a header, with no browser and no redirect.
+On a phone the provider's SDK signs the person in and hands the app an ID token; the issuer's `/mint` route plays that part here. First the app asks this server for a nonce (single use, ten minutes) and passes it to the SDK, which puts it in the token. Then the app posts the token and the nonce in bearer mode and gets a session token in a header, with no browser and no redirect.
 
 ```sh
-TOKEN=$(curl -s 'localhost:8083/mint?nonce=n-1' | sed -E 's/.*"id_token":"([^"]+)".*/\1/')
-curl -si -X POST localhost:8081/auth/oauth/corp/id-token -H 'Auth-Token-Mode: bearer' -d "{\"idToken\":\"$TOKEN\",\"nonce\":\"n-1\"}"
+NONCE=$(curl -s -X POST localhost:8081/auth/oauth/id-token-nonce -d '{"provider":"corp"}' | sed -E 's/.*"nonce":"([^"]+)".*/\1/')
+TOKEN=$(curl -s "localhost:8083/mint?nonce=$NONCE" | sed -E 's/.*"id_token":"([^"]+)".*/\1/')
+curl -si -X POST localhost:8081/auth/oauth/corp/id-token -H 'Auth-Token-Mode: bearer' -d "{\"idToken\":\"$TOKEN\",\"nonce\":\"$NONCE\"}"
 ```
 
 ```text
@@ -46,8 +47,16 @@ The same subject signing in again is the same user. A wrong nonce, a forged sign
 ```sh
 curl -s -X POST localhost:8081/auth/oauth/corp/id-token -d "{\"idToken\":\"$TOKEN\",\"nonce\":\"other\"}"
 {"error":{"code":"oauth.id_token_invalid","message":"The sign-in token was not accepted."}}
-curl -s -X POST localhost:8081/auth/oauth/corp/id-token -d "{\"idToken\":\"${TOKEN%????}AAAA\",\"nonce\":\"n-1\"}"   # one byte of the signature changed
+curl -s -X POST localhost:8081/auth/oauth/corp/id-token -d "{\"idToken\":\"${TOKEN%????}AAAA\",\"nonce\":\"$NONCE\"}"   # one byte of the signature changed
 {"error":{"code":"oauth.id_token_invalid","message":"The sign-in token was not accepted."}}
+```
+
+A nonce the app made up itself, or one already spent, is refused even when the token carries it, so a token that leaked (a logout URL's `id_token_hint`, another app's flow) cannot sign in here:
+
+```sh
+OWN=$(curl -s 'localhost:8083/mint?nonce=made-up' | sed -E 's/.*"id_token":"([^"]+)".*/\1/')
+curl -s -X POST localhost:8081/auth/oauth/corp/id-token -d "{\"idToken\":\"$OWN\",\"nonce\":\"made-up\"}"
+{"error":{"code":"oauth.nonce_invalid","message":"The sign-in nonce is unknown, expired or already used. Ask for a new one."}}
 ```
 
 ### A failed callback lands on the sign-in page
