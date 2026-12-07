@@ -64,6 +64,11 @@ func (p *Plugin) warnOptIns(a *auth.Auth) {
 	if p.secretCrypt != nil {
 		warn("EncryptClientSecrets", "client secrets are stored recoverable; whoever holds the key and the database holds every secret")
 	}
+	if p.dpopOff {
+		warn("DisableDPoP", "no token is bound to a client's key: a stolen access or refresh token works for whoever holds it until it expires or is revoked")
+	} else if len(p.dpopOffFor) > 0 {
+		warn("DisableDPoPForResources/DisableDPoPWhen", "tokens for the resources they name are not bound to a client's key: a stolen one works for whoever holds it until it expires or is revoked")
+	}
 	if p.replay != nil {
 		warn("RefreshReplay", "issued tokens are stored recoverable for the reuse window")
 	}

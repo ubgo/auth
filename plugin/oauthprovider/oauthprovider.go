@@ -304,6 +304,12 @@ type Plugin struct {
 	// dpopMaxAge is DPoPProofMaxAge; dpopAlgs DPoPSigningAlgorithms.
 	dpopMaxAge time.Duration
 	dpopAlgs   []string
+	// dpopAlgsSet says DPoPSigningAlgorithms was given; dpopOff is
+	// DisableDPoP.
+	dpopAlgsSet, dpopOff bool
+	// dpopOffFor are DisableDPoPForResources and DisableDPoPWhen: DPoP off
+	// for requests whose resources they all name.
+	dpopOffFor []DPoPOffFunc
 	// jwksFetch is ClientJWKSFetch; jwksCache holds fetched client key
 	// sets.
 	jwksFetch JWKSFetcher
@@ -725,6 +731,9 @@ func (p *Plugin) Validate(c *auth.Config) error {
 		return err
 	}
 	if err := p.validateDPoPAlgs(); err != nil {
+		return err
+	}
+	if err := p.validateDPoPOff(); err != nil {
 		return err
 	}
 	if err := p.validateSecretHasher(); err != nil {

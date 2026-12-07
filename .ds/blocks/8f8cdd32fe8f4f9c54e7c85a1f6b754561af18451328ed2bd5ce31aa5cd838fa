@@ -1,0 +1,12 @@
+func DisableDPoPForResources(ids ...string) Option {
+	return func(p *Plugin) {
+		for _, id := range ids {
+			if id == "" || strings.ContainsFunc(id, unicode.IsSpace) {
+				p.optErrs.JoinOptionErr(fmt.Errorf("oauthprovider.DisableDPoPForResources: %q is not one resource identifier", id))
+				return
+			}
+		}
+		set := slices.Clone(ids)
+		p.dpopOffFor = append(p.dpopOffFor, func(_ context.Context, resource string) (bool, error) { return slices.Contains(set, resource), nil })
+	}
+}

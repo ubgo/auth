@@ -1,0 +1,51 @@
+func TestOAuthProvider_DisableDPoPOverBoundState(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		ctx := context.Background()
+		_, signing, _ := ed25519.GenerateKey(rand.Reader)
+		signer := func() *jwt.Plugin {
+			return jwt.New(jwt.WithSigningKey(signing), jwt.Issuer(testBaseURL), jwt.SignOnly())
+		}
+		secret := []auth.Option{auth.WithSecret([]byte(strings.Repeat("s", auth.MinSecretSize)))}
+		on := newOPEnvJWT(t, e, signer(), secret, dpopOffOptions()...)
+		key := newDPoPKey(t, e.clock.Now)
+		tokenURL := testBaseURL + "/oauth2/token"
+		reg := on.client(t, oauthprovider.ClientSpec{SkipConsent: true, ClientMetadata: oauthprovider.ClientMetadata{DPoPBoundAccessTokens: true}})
+		in := authzReq(reg.ClientID)
+		in.Scope = dpopOffScopes
+		req := exchange(reg, on.code(t, in), opVerifier)
+		req.DPoPProof = key.proof(t, "POST", tokenURL, "", 0, nil)
+		bound := must[oauthprovider.TokenResponse](t)(on.op.Token(anon(on.a), req))
+		if bound.TokenType != "DPoP" || bound.RefreshToken == "" {
+			t.Fatalf("bound tokens = %s, refresh %t", bound.TokenType, bound.RefreshToken != "")
+		}
+		must[oauthprovider.Resource](t)(on.op.CreateResource(ctx, oauthprovider.Resource{Identifier: dpopOffStrict, DPoPRequired: true}))
+		must[bool](t)(on.op.LinkClient(ctx, dpopOffStrict, reg.ClientID))
+
+		jw := signer()
+		op := oauthprovider.New(jw, append([]oauthprovider.Option{oauthprovider.Issuer(testBaseURL), oauthprovider.LoginPage("/login"), oauthprovider.ConsentPage("/consent")},
+			dpopOffOptions(oauthprovider.DisableDPoP())...)...)
+		a := e.newAuth(t, secret, e.emailPlugin(), e.passwordPlugin(), jw, op)
+		off := opEnv{e: e, a: a, jw: jw, op: op, user: on.user, token: on.token}
+
+		refresh := func(o opEnv) (oauthprovider.TokenResponse, error) {
+			return o.op.Token(anon(o.a), oauthprovider.TokenRequest{GrantType: "refresh_token", RefreshToken: bound.RefreshToken, ClientID: reg.ClientID, ClientSecret: reg.Secret,
+				ClientAuthMethod: oauthprovider.AuthMethodBasic, DPoPProof: key.proof(t, "POST", tokenURL, "", 0, nil)})
+		}
+		if _, err := refresh(off); !errors.Is(err, oauthprovider.ErrInvalidGrant) {
+			t.Fatalf("a bound refresh token with DPoP off: %v", err)
+		}
+		if res, err := refresh(on); err != nil || res.TokenType != "DPoP" {
+			t.Fatalf("the bound family after the refusal, DPoP on again: %+v %v", res, err)
+		}
+
+		tok := must[oauthprovider.TokenResponse](t)(off.op.Token(anon(off.a), exchange(reg, off.code(t, in), opVerifier)))
+		if tok.TokenType != "Bearer" {
+			t.Fatalf("a client stored with dpop_bound_access_tokens, DPoP off: %s", tok.TokenType)
+		}
+		strict := authzReq(reg.ClientID)
+		strict.Scope, strict.Resource = dpopOffScopes, dpopOffStrict
+		if _, err := off.op.Token(anon(off.a), exchange(reg, off.code(t, strict), opVerifier)); !errors.Is(err, oauthprovider.ErrInvalidTarget) {
+			t.Fatalf("a resource stored with DPoPRequired, DPoP off: %v", err)
+		}
+	})
+}

@@ -1,0 +1,8 @@
+func DisableDPoPWhen(off DPoPOffFunc) Option {
+	return func(p *Plugin) {
+		if p.optErrs.RefuseNil("oauthprovider.DisableDPoPWhen", off) {
+			return
+		}
+		p.dpopOffFor = append(p.dpopOffFor, off)
+	}
+}

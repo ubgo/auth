@@ -179,6 +179,15 @@ func (p *Plugin) redirectWith(redirect, state string, params url.Values) string 
 // 4.1.2.1 requires: the client and redirect URI first, answered directly
 // (ErrBadRedirectTarget), then everything else, answered at the redirect URI.
 func (p *Plugin) validate(ctx context.Context, in AuthorizeRequest) (authzContext, error) {
+	if in.DPoPJKT != "" {
+		off, err := p.dpopOffForResources(ctx, in.Resource)
+		if err != nil {
+			return authzContext{in: in}, err
+		}
+		if off {
+			in.DPoPJKT = "" // a server without DPoP for these resources ignores dpop_jkt (DisableDPoP)
+		}
+	}
 	z := authzContext{in: in}
 	r, err := p.resolveClient(ctx, in.ClientID)
 	if errors.Is(err, ErrClientNotFound) {

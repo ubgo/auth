@@ -1,0 +1,132 @@
+func TestOAuthProvider_DisableDPoPForResources(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		ctx := context.Background()
+		const runtimeMCP = "https://runtime.example.com/mcp"
+		var mu sync.Mutex
+		offAtRunTime := map[string]bool{}
+		var failRule error
+		when := func(_ context.Context, resource string) (bool, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			return offAtRunTime[resource], failRule
+		}
+		o := newOPEnv(t, e, oauthprovider.Scopes("openid", "offline_access", "mcp:tools", "api:read"), oauthprovider.ProtectedResource(dpopOffMCP, "mcp:tools"),
+			oauthprovider.ProtectedResource(dpopOwnAPI, "api:read"), oauthprovider.RegistrationDefaultResources(dpopOffMCP, dpopOwnAPI),
+			oauthprovider.DisableDPoPForResources(dpopOffMCP), oauthprovider.DisableDPoPWhen(when))
+		srv := httptest.NewServer(o.op.Handler())
+		t.Cleanup(srv.Close)
+		for path, want := range map[string]bool{"/.well-known/openid-configuration": true, "/.well-known/oauth-authorization-server": true,
+			"/.well-known/oauth-protected-resource/own": true, "/.well-known/oauth-protected-resource/mcp": false} {
+			if got := getDoc(t, srv.URL+path)["dpop_signing_alg_values_supported"] != nil; got != want {
+				t.Fatalf("%s advertises DPoP = %v, want %v", path, got, want)
+			}
+		}
+
+		key, other := newDPoPKey(t, e.clock.Now), newDPoPKey(t, e.clock.Now)
+		tokenURL := testBaseURL + "/oauth2/token"
+		reg := o.client(t, oauthprovider.ClientSpec{SkipConsent: true, ClientMetadata: oauthprovider.ClientMetadata{DPoPBoundAccessTokens: true}})
+		if !reg.DPoPBoundAccessTokens {
+			t.Fatal("a per-resource switch stripped dpop_bound_access_tokens from a registration")
+		}
+		issue := func(resource, jkt string, k dpopKey) (oauthprovider.TokenResponse, error) {
+			in := authzReq(reg.ClientID)
+			in.Scope, in.Resource, in.DPoPJKT = "openid offline_access mcp:tools api:read", resource, jkt
+			req := exchange(reg, o.code(t, in), opVerifier)
+			req.DPoPProof = k.proof(t, "POST", tokenURL, "", 0, nil)
+			return o.op.Token(anon(o.a), req)
+		}
+		boundTo := func(tok oauthprovider.TokenResponse) string {
+			intro := must[oauthprovider.Introspection](t)(o.op.Introspect(anon(o.a), oauthprovider.IntrospectRequest{Token: tok.AccessToken, ClientID: reg.ClientID, ClientSecret: reg.Secret, ClientAuthMethod: oauthprovider.AuthMethodBasic}))
+			if intro.Confirmation == nil {
+				return ""
+			}
+			return intro.Confirmation.JKT
+		}
+
+		// The MCP server alone: Bearer, dpop_jkt of one key and a proof of
+		// another both ignored, accepted by its ResourceGuard.
+		mcpTok := must[oauthprovider.TokenResponse](t)(issue(dpopOffMCP, key.jkt, other))
+		if mcpTok.TokenType != "Bearer" || boundTo(mcpTok) != "" {
+			t.Fatalf("MCP token = %s bound %q", mcpTok.TokenType, boundTo(mcpTok))
+		}
+		keys := jwt.KeysFromJWKS(o.jw.PublicKeys())
+		guard := oauthprovider.ResourceGuard{Issuer: testBaseURL, Audience: dpopOffMCP, Now: e.clock.Now, Scopes: []string{"mcp:tools"},
+			Keys: func(kid string) (crypto.PublicKey, bool) { k, ok := keys[kid]; return k, ok }}
+		mcp := httptest.NewServer(guard.Middleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })))
+		t.Cleanup(mcp.Close)
+		call := must[*http.Request](t)(http.NewRequest(http.MethodPost, mcp.URL, nil))
+		call.Header.Set("Authorization", "Bearer "+mcpTok.AccessToken)
+		if res := must[*http.Response](t)(http.DefaultClient.Do(call)); res.StatusCode != http.StatusNoContent {
+			t.Fatalf("the MCP server refused the token: %d", res.StatusCode)
+		}
+
+		// The own API, no resource, and the MCP server with the own API: bound.
+		for _, resource := range []string{dpopOwnAPI, "", dpopOffMCP + " " + dpopOwnAPI} {
+			tok := must[oauthprovider.TokenResponse](t)(issue(resource, "", key))
+			if tok.TokenType != "DPoP" || boundTo(tok) != key.jkt {
+				t.Fatalf("resource %q: token = %s bound %q", resource, tok.TokenType, boundTo(tok))
+			}
+		}
+		// The client asked for bound tokens: without a proof, the own API's
+		// token is refused as before; the MCP server's is issued Bearer.
+		in := authzReq(reg.ClientID)
+		in.Scope, in.Resource = "openid offline_access api:read", dpopOwnAPI
+		if _, err := o.op.Token(anon(o.a), exchange(reg, o.code(t, in), opVerifier)); !errors.Is(err, oauthprovider.ErrInvalidDPoPProof) {
+			t.Fatalf("own API without a proof, bound client: %v", err)
+		}
+		in.Scope, in.Resource = "openid offline_access mcp:tools", dpopOffMCP
+		if tok, err := o.op.Token(anon(o.a), exchange(reg, o.code(t, in), opVerifier)); err != nil || tok.TokenType != "Bearer" {
+			t.Fatalf("MCP server without a proof, bound client: %+v %v", tok, err)
+		}
+
+		// The own API's bound refresh token keeps refreshing with its key.
+		own := must[oauthprovider.TokenResponse](t)(issue(dpopOwnAPI, "", key))
+		refreshed := must[oauthprovider.TokenResponse](t)(o.op.Token(anon(o.a), oauthprovider.TokenRequest{GrantType: "refresh_token", RefreshToken: own.RefreshToken,
+			ClientID: reg.ClientID, ClientSecret: reg.Secret, ClientAuthMethod: oauthprovider.AuthMethodBasic, DPoPProof: key.proof(t, "POST", tokenURL, "", 0, nil)}))
+		if refreshed.TokenType != "DPoP" {
+			t.Fatalf("own API refresh = %s", refreshed.TokenType)
+		}
+
+		// The app's own code: no DPoP for the MCP server, DPoP for the own API.
+		if _, err := o.op.IssueTokens(ctx, oauthprovider.IssueRequest{GrantType: "urn:example:test", ClientID: reg.ClientID, UserID: o.user.ID, Scopes: []string{"mcp:tools"},
+			Resource: dpopOffMCP, Confirmation: &oauthprovider.Confirmation{JKT: key.jkt}}); !errors.Is(err, oauthprovider.ErrDPoPDisabled) {
+			t.Fatalf("IssueTokens with a DPoP key for the MCP server: %v", err)
+		}
+		if tok, err := o.op.IssueTokens(ctx, oauthprovider.IssueRequest{GrantType: "urn:example:test", ClientID: reg.ClientID, UserID: o.user.ID, Scopes: []string{"api:read"},
+			Resource: dpopOwnAPI, Confirmation: &oauthprovider.Confirmation{JKT: key.jkt}}); err != nil || tok.TokenType != "DPoP" {
+			t.Fatalf("IssueTokens with a DPoP key for the own API: %+v %v", tok, err)
+		}
+		if _, err := o.op.CreateResource(ctx, oauthprovider.Resource{Identifier: dpopOffMCP, DPoPRequired: true}); !errors.Is(err, oauthprovider.ErrDPoPDisabled) {
+			t.Fatalf("CreateResource with DPoPRequired for the MCP server: %v", err)
+		}
+		must[oauthprovider.Resource](t)(o.op.CreateResource(ctx, oauthprovider.Resource{Identifier: dpopOffStrict, DPoPRequired: true}))
+
+		// A registry resource added at run time, off by DisableDPoPWhen.
+		must[oauthprovider.Resource](t)(o.op.CreateResource(ctx, oauthprovider.Resource{Identifier: runtimeMCP}))
+		must[bool](t)(o.op.LinkClient(ctx, runtimeMCP, reg.ClientID))
+		if tok := must[oauthprovider.TokenResponse](t)(issue(runtimeMCP, "", key)); tok.TokenType != "DPoP" {
+			t.Fatalf("run-time resource before it is off = %s", tok.TokenType)
+		}
+		mu.Lock()
+		offAtRunTime[runtimeMCP] = true
+		mu.Unlock()
+		if tok := must[oauthprovider.TokenResponse](t)(issue(runtimeMCP, "", key)); tok.TokenType != "Bearer" {
+			t.Fatalf("run-time resource once off = %s", tok.TokenType)
+		}
+		if _, err := o.op.PatchResource(ctx, runtimeMCP, oauthprovider.ResourcePatch{DPoPRequired: ptr(true)}); !errors.Is(err, oauthprovider.ErrDPoPDisabled) {
+			t.Fatalf("PatchResource to DPoPRequired on an off resource: %v", err)
+		}
+
+		// A failing rule fails the request; it never decides the binding.
+		in.Resource, in.Scope = runtimeMCP, "openid mcp:tools"
+		code := o.code(t, in)
+		mu.Lock()
+		failRule = errors.New("rule store down")
+		mu.Unlock()
+		req := exchange(reg, code, opVerifier)
+		req.DPoPProof = key.proof(t, "POST", tokenURL, "", 0, nil)
+		if tok, err := o.op.Token(anon(o.a), req); err == nil {
+			t.Fatalf("a failing rule issued a %s token", tok.TokenType)
+		}
+	})
+}

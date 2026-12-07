@@ -76,6 +76,9 @@ func (p *Plugin) IssueTokens(ctx context.Context, in IssueRequest) (TokenRespons
 	is := issuance{grantType: in.GrantType, stage: AccessStageIssueTokens, client: r, userID: in.UserID, sessionID: in.SessionID, scopes: dedupe(in.Scopes),
 		family: family, authTime: in.AuthTime, nonce: in.Nonce, resource: in.Resource, referenceID: in.ReferenceID}
 	if c := in.Confirmation; c != nil {
+		if p.dpopOff && c.JKT != "" {
+			return TokenResponse{}, ErrDPoPDisabled
+		}
 		is.presetJKT = c.JKT
 		if c.X5TS256 != "" {
 			is.client.confirmation = &Confirmation{X5TS256: c.X5TS256}

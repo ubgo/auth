@@ -50,12 +50,21 @@ type ResourceMetadata struct {
 // when it was not declared with ProtectedResource. User scopes (openid,
 // profile, email, offline_access) are never advertised: they are the
 // provider's, not the resource's.
+//
+// A DisableDPoPWhen rule is asked with context.Background(); the handler
+// asks it with the request's context.
 func (p *Plugin) ResourceMetadataFor(resource string) (ResourceMetadata, bool) {
+	return p.resourceMetadata(context.Background(), resource)
+}
+
+// resourceMetadata is ResourceMetadataFor with the context the per-resource
+// DPoP rules are asked with.
+func (p *Plugin) resourceMetadata(ctx context.Context, resource string) (ResourceMetadata, bool) {
 	for _, r := range p.resources {
 		if r.url != resource {
 			continue
 		}
-		m := ResourceMetadata{Resource: r.url, AuthorizationServers: []string{p.issuer}, BearerMethodsSupported: []string{"header"}, DPoPSigningAlgValuesSupported: slices.Clone(p.dpopAlgs)}
+		m := ResourceMetadata{Resource: r.url, AuthorizationServers: []string{p.issuer}, BearerMethodsSupported: []string{"header"}, DPoPSigningAlgValuesSupported: p.resourceDPoPAlgs(ctx, r.url)}
 		for _, s := range r.scopes {
 			if !slices.Contains(userScopes, s) {
 				m.ScopesSupported = append(m.ScopesSupported, s)
@@ -83,7 +92,7 @@ func (p *Plugin) serveResourceMetadata(w http.ResponseWriter, r *http.Request) b
 			continue
 		}
 		if p.allow(w, r, true, http.MethodGet, http.MethodHead) {
-			m, _ := p.ResourceMetadataFor(res.url)
+			m, _ := p.resourceMetadata(r.Context(), res.url)
 			writeJSON(w, http.StatusOK, m)
 		}
 		return true

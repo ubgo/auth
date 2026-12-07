@@ -1,0 +1,80 @@
+func TestOAuthProvider_DisableDPoP(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		ctx := context.Background()
+		o := newOPEnv(t, e, dpopOffOptions(oauthprovider.MCP(), oauthprovider.DisableDPoP())...)
+		srv := httptest.NewServer(o.op.Handler())
+		t.Cleanup(srv.Close)
+		for _, path := range []string{"/.well-known/openid-configuration", "/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource/mcp"} {
+			if doc := getDoc(t, srv.URL+path); doc["dpop_signing_alg_values_supported"] != nil {
+				t.Fatalf("%s advertises DPoP: %v", path, doc["dpop_signing_alg_values_supported"])
+			}
+		}
+
+		// Registration, dynamic or from Go, keeps no DPoP flag.
+		meta := oauthprovider.ClientMetadata{Name: "Tool", RedirectURIs: []string{opRedirect}, AuthMethod: oauthprovider.AuthMethodNone, DPoPBoundAccessTokens: true}
+		dyn := must[oauthprovider.Registration](t)(o.op.Register(anon(o.a), meta))
+		stored := must[oauthprovider.Client](t)(o.op.Client(ctx, dyn.ClientID))
+		if dyn.DPoPBoundAccessTokens || stored.DPoPBoundAccessTokens {
+			t.Fatalf("dynamic registration kept dpop_bound_access_tokens: answer %v, stored %v", dyn.DPoPBoundAccessTokens, stored.DPoPBoundAccessTokens)
+		}
+		reg := o.client(t, oauthprovider.ClientSpec{SkipConsent: true, ClientMetadata: oauthprovider.ClientMetadata{DPoPBoundAccessTokens: true}})
+		if reg.DPoPBoundAccessTokens {
+			t.Fatal("CreateClient kept dpop_bound_access_tokens")
+		}
+
+		// dpop_jkt names one key, the proof is of another: both ignored.
+		key, other := newDPoPKey(t, e.clock.Now), newDPoPKey(t, e.clock.Now)
+		in := authzReq(reg.ClientID)
+		in.Scope, in.Resource, in.DPoPJKT = dpopOffScopes, dpopOffMCP, key.jkt
+		req := exchange(reg, o.code(t, in), opVerifier)
+		req.DPoPProof = other.proof(t, "POST", testBaseURL+"/oauth2/token", "", 0, nil)
+		tok := must[oauthprovider.TokenResponse](t)(o.op.Token(anon(o.a), req))
+		if tok.TokenType != "Bearer" {
+			t.Fatalf("token type with a proof = %s", tok.TokenType)
+		}
+		intro := must[oauthprovider.Introspection](t)(o.op.Introspect(anon(o.a), oauthprovider.IntrospectRequest{Token: tok.AccessToken, ClientID: reg.ClientID, ClientSecret: reg.Secret, ClientAuthMethod: oauthprovider.AuthMethodBasic}))
+		if intro.Confirmation != nil {
+			t.Fatalf("a token bound while DPoP is off: %+v", intro.Confirmation)
+		}
+		keys := jwt.KeysFromJWKS(o.jw.PublicKeys())
+		guard := oauthprovider.ResourceGuard{Issuer: testBaseURL, Audience: dpopOffMCP, Now: e.clock.Now, Scopes: []string{"mcp:tools"},
+			Keys: func(kid string) (crypto.PublicKey, bool) { k, ok := keys[kid]; return k, ok }}
+		mcp := httptest.NewServer(guard.Middleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })))
+		t.Cleanup(mcp.Close)
+		call := must[*http.Request](t)(http.NewRequest(http.MethodPost, mcp.URL, nil))
+		call.Header.Set("Authorization", "Bearer "+tok.AccessToken)
+		if res := must[*http.Response](t)(http.DefaultClient.Do(call)); res.StatusCode != http.StatusNoContent {
+			t.Fatalf("the MCP server refused the token: %d", res.StatusCode)
+		}
+		refreshed := must[oauthprovider.TokenResponse](t)(o.op.Token(anon(o.a), oauthprovider.TokenRequest{GrantType: "refresh_token", RefreshToken: tok.RefreshToken,
+			ClientID: reg.ClientID, ClientSecret: reg.Secret, ClientAuthMethod: oauthprovider.AuthMethodBasic, DPoPProof: other.proof(t, "POST", testBaseURL+"/oauth2/token", "", 0, nil)}))
+		if refreshed.TokenType != "Bearer" {
+			t.Fatalf("refreshed token type = %s", refreshed.TokenType)
+		}
+
+		// The app's own code cannot require or bind DPoP.
+		yes := true
+		if _, err := o.op.CreateResource(ctx, oauthprovider.Resource{Identifier: dpopOffStrict, DPoPRequired: true}); !errors.Is(err, oauthprovider.ErrDPoPDisabled) {
+			t.Fatalf("CreateResource with DPoPRequired: %v", err)
+		}
+		if err := o.op.SeedResources(ctx, oauthprovider.SeedMerge, oauthprovider.ResourceSeed{Identifier: dpopOffStrict, ResourcePatch: oauthprovider.ResourcePatch{DPoPRequired: &yes}}); !errors.Is(err, oauthprovider.ErrDPoPDisabled) {
+			t.Fatalf("SeedResources with DPoPRequired: %v", err)
+		}
+		must[oauthprovider.Resource](t)(o.op.CreateResource(ctx, oauthprovider.Resource{Identifier: dpopOffStrict}))
+		if _, err := o.op.PatchResource(ctx, dpopOffStrict, oauthprovider.ResourcePatch{DPoPRequired: &yes}); !errors.Is(err, oauthprovider.ErrDPoPDisabled) {
+			t.Fatalf("PatchResource to DPoPRequired: %v", err)
+		}
+		if _, err := o.op.IssueTokens(ctx, oauthprovider.IssueRequest{GrantType: "urn:example:test", ClientID: reg.ClientID, UserID: o.user.ID, Scopes: []string{"openid"},
+			Confirmation: &oauthprovider.Confirmation{JKT: key.jkt}}); !errors.Is(err, oauthprovider.ErrDPoPDisabled) {
+			t.Fatalf("IssueTokens with a DPoP key: %v", err)
+		}
+	})
+	eachEngine(t, func(t *testing.T, e *env) {
+		o := newOPEnv(t, e, dpopOffOptions()...)
+		srv := httptest.NewServer(o.op.Handler())
+		t.Cleanup(srv.Close)
+		if doc := getDoc(t, srv.URL+"/.well-known/oauth-authorization-server"); doc["dpop_signing_alg_values_supported"] == nil {
+			t.Fatal("without DisableDPoP discovery no longer advertises DPoP")
+		}
+	})
+}

@@ -333,6 +333,9 @@ func (a *app) newProvider(jw *jwt.Plugin, registration oauthprovider.Registratio
 		oauthprovider.Scopes(append(slices.Clone(oauthprovider.DefaultScopes), scopeMCPTools)...),
 		oauthprovider.RegistrationDefaultResources(docs.url, billing.url),
 		oauthprovider.MCP(),
+		// Both MCP servers check tokens with ResourceGuard, which checks no
+		// DPoP proofs, so the login server issues Bearer tokens only.
+		oauthprovider.DisableDPoP(),
 		oauthprovider.RegistrationPolicy(registration),
 		oauthprovider.AccessRule(oauthprovider.ResourceAllowList(a.allowList)),
 	)

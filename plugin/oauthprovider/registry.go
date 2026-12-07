@@ -228,6 +228,9 @@ func (p *Plugin) CreateResource(ctx context.Context, r Resource) (Resource, erro
 	if !p.checkIdentifier(r.Identifier) {
 		return Resource{}, ErrInvalidTarget
 	}
+	if err := p.checkResourceDPoP(ctx, r); err != nil {
+		return Resource{}, err
+	}
 	if err := p.checkSigningPins(ctx, r); err != nil {
 		return Resource{}, err
 	}
@@ -275,6 +278,9 @@ func (p *Plugin) Resources(ctx context.Context) ([]Resource, error) {
 // UpdateResource replaces a resource's policy; the identifier is the key
 // and never changes.
 func (p *Plugin) UpdateResource(ctx context.Context, r Resource) (Resource, error) {
+	if err := p.checkResourceDPoP(ctx, r); err != nil {
+		return Resource{}, err
+	}
 	if err := p.checkSigningPins(ctx, r); err != nil {
 		return Resource{}, err
 	}
