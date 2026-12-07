@@ -85,6 +85,7 @@ curl -s -b alice.txt localhost:8081/orgs/org_et2i2wnniixzxmung3jz7t7h/scim/conne
 
 - The managed-connection API is Go only (`CreateManagedConnection`, `RotateCredential`, `RevokeCredential`, `ManagedConnections`, `ConnectionEvents`, `DecommissionConnection`); the app puts its own routes over it. Here they live under `/orgs/{org}/scim/connections` and are guarded by `RequireRole(..., organization.RoleOwner)`.
 - Every call passes the organization's id as the provisioning domain, so one customer naming another's connection id gets `404 scim.connection_not_found`, and each customer lists only its own connections.
+- Provisioned addresses are stored unverified: a managed connection is created by a customer's admin, who could name an address in a domain they do not own, so `scim.TrustEmails()` covers only static connections. An app that keeps each customer's verified domains passes `scim.TrustEmail(fn)` and returns true only for an address in those domains.
 - The settings routes are the app's own, so they check the request's origin themselves (`a.TrustsOrigin`); a cross-site POST is `403 auth.origin_not_trusted` before anything is created.
 - `DecommissionConnection` runs to completion here. For a large directory, pass `MaxBatches` and call it again from a worker until the status is `complete`; the cursor survives a crash.
 

@@ -435,6 +435,7 @@ Every method with its route and types: [TypeScript client reference › passkey]
 | Answer | Why | Fix |
 |---|---|---|
 | `passkey.ceremony_invalid` (400) | The handle is unknown, used, older than the TTL, or was begun by another user. | Call begin again and retry the ceremony. |
+| `captcha.missing` (400) on `sign-up-begin` | The captcha plugin is registered: a passkey sign-up creates an account and a software authenticator costs nothing, so `passkey.sign-up-begin` is on the captcha's default list. | Send the captcha token in `X-Captcha-Response` with `sign-up-begin`, or take the route off with `captcha.Unprotect("passkey.sign-up-begin")` and accept that bots can create accounts there ([captcha](captcha.md#step-2--decide-which-operations-are-protected)). |
 | `passkey.invalid` (401) | The device's answer did not parse or verify, was made for another origin, the user handle names nobody, the sign counter went backwards, or the credential is already registered to another account. | For register, try another device or remove the existing passkey first. For login, "this passkey could not be verified"; a counter that went backwards means a cloned credential, which the user should remove. |
 | `passkey.not_found` (404) at remove or rename | The id is not one of the signed-in user's passkeys. | Refresh the list. |
 | `passkey.attachment_invalid` (400) at register-begin | `authenticatorAttachment` is not `platform` or `cross-platform`. | Send one of the two, or leave it out. |
