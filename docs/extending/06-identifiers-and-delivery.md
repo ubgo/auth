@@ -236,7 +236,7 @@ func (p *Plugin) doAdd(ctx context.Context, c *auth.Call, in HandleRequest) (aut
 ```
 <!-- /ds:block hash=018473 -->
 
-Verifying spends the code and marks the identity verified. `CheckCode` counts wrong guesses and spends the code after `maxAttempts`; a code works once even under concurrent requests. `VerifyIdentity` refuses with `auth.ErrIdentityTaken` when another account verified the same value in the meantime, and `SetPrimaryIdentity` makes the verified handle the one messages go to.
+Verifying spends the code and marks the identity verified. `CheckCode` counts wrong guesses and spends the code after `maxAttempts`; a code works once even under concurrent requests, and concurrent guesses cannot pass `maxAttempts`: while one guess is being compared and counted, another guess at the same code in the same process is refused as a wrong code without a comparison. A transaction may check the same code twice (`PeekCode`, then `CheckCode`). `VerifyIdentity` refuses with `auth.ErrIdentityTaken` when another account verified the same value in the meantime, and `SetPrimaryIdentity` makes the verified handle the one messages go to.
 
 <!-- ds:block id=plugin-doverify-29u2jhtd -->
 **Plugin.doVerify** · [`examples/plugin-delivery/chat/chat.go:282-300`](../../examples/plugin-delivery/chat/chat.go#L282-L300)

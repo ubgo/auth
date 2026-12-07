@@ -268,8 +268,11 @@ func derivedCode(key []byte, id string, digits int) string {
 //
 // Every wrong guess is counted after the transaction in ctx ends (AfterTx):
 // the failed operation rolls its transaction back, and a count that a failure
-// rolls back is no count. The success path deletes the row, and a concurrent
-// request that also matched finds nothing to delete, so a code works once.
+// rolls back is no count. Until that count has landed, another guess at the
+// same code in this process is refused without being compared (codeGuard),
+// so guesses fired at once cannot all be compared against the same count. The
+// success path deletes the row, and a concurrent request that also matched
+// finds nothing to delete, so a code works once.
 //
 //ds:def id=core-checkcode-qm6w8n6c owner=@khanakia stability=stable
 func (a *Auth) CheckCode(ctx context.Context, purpose Purpose, subject, code string, maxAttempts int) error {
@@ -302,9 +305,20 @@ func (a *Auth) PeekCode(ctx context.Context, purpose Purpose, subject, code stri
 // matchCode is the lookup and comparison CheckCode and PeekCode share: it
 // returns the matching row's id, or ErrCodeInvalid after counting the wrong
 // attempt.
+//
+// It holds the code's guard (codeGuard) from before the lookup until the
+// transaction in ctx has ended and a wrong guess's count has been written, so
+// in this process each guess is compared against the count every earlier
+// guess left. A guess that finds the guard taken by another call is refused
+// as a wrong code and not counted: it was never compared, so it learned
+// nothing. The transaction that holds the guard may check the code again.
 func (a *Auth) matchCode(ctx context.Context, purpose Purpose, subject, code string, maxAttempts int) (string, error) {
 	if maxAttempts <= 0 {
 		maxAttempts = DefaultCodeMaxAttempts
+	}
+	key := codeGuardKey(purpose, subject)
+	if !a.codes.try(key, txFrom(ctx)) {
+		return "", ErrCodeInvalid
 	}
 	var id string
 	var hash []byte
@@ -313,6 +327,7 @@ func (a *Auth) matchCode(ctx context.Context, purpose Purpose, subject, code str
 			sqlb.Greater(codeExpiresAt, a.now()), sqlb.Less(codeAttempts, maxAttempts)).
 		Limit(1)
 	if err := a.One(ctx, q); err != nil {
+		a.codes.done(key)
 		if errors.Is(err, sqlb.ErrNoRows) {
 			return "", ErrCodeInvalid
 		}
@@ -324,14 +339,21 @@ func (a *Auth) matchCode(ctx context.Context, purpose Purpose, subject, code str
 			Set(sqlb.SetExpr(codeAttempts, sqlb.Add(codeAttempts, sqlb.Literal[int]("1")))).
 			Where(sqlb.Eq(codeID, id))
 		// The ctx AfterTx hands back carries no transaction (the one in
-		// ctx has ended), so Exec writes on the database handle.
+		// ctx has ended), so Exec writes on the database handle. The
+		// guard is released only once the count is written. The write
+		// does not end with the request's context, so a client that hangs
+		// up once its guess was compared does not take the count with it.
 		a.AfterTx(ctx, func(ctx context.Context) {
-			if _, err := a.Exec(ctx, inc); err != nil {
+			defer a.codes.done(key)
+			if _, err := a.Exec(context.WithoutCancel(ctx), inc); err != nil {
 				a.logger.Error("auth: count failed code attempt", "error", err)
 			}
 		})
 		return "", ErrCodeInvalid
 	}
+	// A match keeps the guard until the transaction ends, so CheckCode's
+	// delete is committed (or rolled back) before the next guess looks.
+	a.AfterTx(ctx, func(context.Context) { a.codes.done(key) })
 	return id, nil
 }
 
