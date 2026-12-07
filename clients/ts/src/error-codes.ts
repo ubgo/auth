@@ -295,6 +295,7 @@ export const AUTH_ERROR_CODES = {
   "organization.predefined_role": { status: 400, message: "This role is part of the configuration and cannot be changed here.", plugin: "organization" },
   "organization.public_domain": { status: 400, message: "This is a public email domain and cannot belong to an organization.", plugin: "organization" },
   "organization.request_invalid": { status: 404, message: "This request is not valid any more.", plugin: "organization" },
+  "organization.role_above_yours": { status: 403, message: "You cannot give a role that allows more than your own.", plugin: "organization" },
   "organization.role_in_use": { status: 409, message: "Members still hold this role.", plugin: "organization" },
   "organization.role_not_found": { status: 404, message: "This role does not exist.", plugin: "organization" },
   "organization.role_taken": { status: 409, message: "A role with this name already exists.", plugin: "organization" },

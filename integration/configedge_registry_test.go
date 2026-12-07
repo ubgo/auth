@@ -614,6 +614,7 @@ var edgeRegistry = map[string]any{
 	"organization.WithRoles":                         organization.WithRoles,
 	"organization.WithoutInvitations":                organization.WithoutInvitations,
 	"organization.AddByAddress":                      organization.AddByAddress,
+	"organization.AllowGrantingStrongerRoles":        organization.AllowGrantingStrongerRoles,
 	"organization.FirstOwners":                       organization.FirstOwners,
 	"organization.MemberActions":                     organization.MemberActions,
 	"organization.PreciseRefusals":                   organization.PreciseRefusals,

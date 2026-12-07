@@ -167,7 +167,7 @@ func (p *Plugin) SetRoleFor(ctx context.Context, orgID, userID string, role Role
 		if err != nil {
 			return err
 		}
-		return p.applyRole(ctx, orgID, userID, role, p.creatorRole, theirs)
+		return p.applyRole(ctx, nil, orgID, userID, role, p.creatorRole, theirs)
 	})
 }
 
