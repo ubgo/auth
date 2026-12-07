@@ -97,7 +97,9 @@ Check: a successful sign-in has `actorId` set to the user who signed in — the 
 
 ## Step 3 — Decide what is recorded
 
-Successes are written inside the operation's own transaction: there is no sign-in without its row, and no row for a sign-in that rolled back. Failures are written after the transaction rolled back, because the row must survive it; if that write fails, the operation's own error still reaches the client and the write failure is logged at ERROR.
+Successes are written inside the operation's own transaction: there is no sign-in without its row, and no row for a sign-in that rolled back. Failures are written after the transaction rolled back (after an app's own `a.Tx` too, when the call was made inside one), because the row must survive it; if that write fails, the operation's own error still reaches the client and the write failure is logged at ERROR.
+
+A refusal that names nobody (no signed-in caller, no session, no person the operation was about) is what a client with no account can repeat in a loop: a failed token request, a forged OAuth callback, a sign-in at a made-up address. Those rows are bounded: at most [30](ds:block?id=defaultanonymousrefusallimit-audit-3k8wq5nv) of one operation with one error code from one client address (an IPv6 address by its /64) per [10 minutes](ds:block?id=defaultanonymousrefusalwindow-audit-7p2mx4kd), counted on the core's rate store; the rest cost no write, and the first one dropped in a window is logged at WARN with the operation and code. A person who mistypes a password never comes near it. Successes, refusals that name a person, rate-limit events and Go calls without a client address are never bounded.
 
 | Want | Do |
 |---|---|
@@ -105,6 +107,9 @@ Successes are written inside the operation's own transaction: there is no sign-i
 | Every sign-in, refusals of the read-shaped ones included (an OAuth callback refused because sign-up is closed, a refused sign-in link), without recording every read | [`audit.AllSignIns()`](ds:block?id=allsignins-audit-6q2wm8tk): every operation marked `SignIn` is recorded, success or refusal, whatever its kind. The row's `identifier` is the address the provider vouched for (the OAuth plugin annotates it), so "who was turned away, and why" is one query by type |
 | The account an operation acted on, named in the row, when the input does not carry it | Annotate the call with [`auth.AnnotationIdentifier`](ds:block?id=core-annotationidentifier-4v8nq2wd): `c.Annotate(...)` in the operation, or `auth.Annotate(ctx, ...)` from a hook that has only the context; an input's own `RateIdentifier()` wins |
 | Not this operation | `audit.Skip(auth.EndpointProfile, ...)` |
+| Only the refusals of an operation whose successes are routine and many, such as an OAuth provider's token endpoint, where every refresh is a success | [`audit.FailuresOnly(oauthprovider.EndpointToken, ...)`](ds:block?id=failuresonly-audit-2w7kq9xd): its refusals are recorded whatever its kind, its successes never; `Skip` wins |
+| Another bound on refused anonymous calls | [`audit.AnonymousRefusals(limit, window)`](ds:block?id=anonymousrefusals-audit-5v9nq2wt); a limit or window that is not positive fails `auth.New`. Use a shared rate store (`auth.WithDBRateStore`, `auth.WithRateStore`) when you run more than one instance, or each counts its own |
+| Every refused anonymous call, one row per request, as before the bound | [`audit.UnboundedAnonymousRefusals()`](ds:block?id=unboundedanonymousrefusals-audit-8h3kw6qm); only where every anonymous route sits behind a rate rule tight enough for the table, or with a sink that bounds its own volume |
 | Your own request types to name their subject | Give the input type a `TargetUserID() string` method; no import needed |
 | A live feed of refusals and alerts (rate limits, credential stuffing, two-factor lockouts, geo rules) beside the table, for alerting | The core's [security event stream](../concepts/security-events.md), `auth.WithSecuritySink`: batched, off the request path, and allowed to drop events under pressure, which this log never does |
 | Events in your SIEM, queue or file instead of the table | `audit.To(sink)` with a [`Sink`](ds:block?id=sink-rqqc3xs7); the plugin then declares no table, and a sink that cannot record a **success** refuses the operation, so an app that cannot record a sign-in does not grant it |
@@ -502,7 +507,9 @@ Every method with its route and types: [TypeScript client reference › audit](.
 - An app page that shows another user's events — `Events` does no authorization; set `UserID` from the signed-in user, never from the request.
 - `audit: Severities names the unknown severity` from `auth.New` — a `Severities` value is not `info`, `warn` or `alert`.
 - A failed-sign-in search by address finds nothing after turning on `audit.Redact(audit.MaskPIIRedactor)` — the stored identifier is masked; search by the masked form, or keep the identifier unmasked with a redactor of your own.
-- Many more rows than expected — `audit.Queries()` is on, or a client polls a mutation; `audit.Skip` the operation.
+- Many more rows than expected — `audit.Queries()` is on, or a client polls a mutation; `audit.Skip` the operation, or `audit.FailuresOnly` it when only its refusals matter.
+- `audit: refused anonymous calls from one address are over the bound` at WARN, and fewer refusal rows than requests — one address sent more refusals of one operation and code than [`AnonymousRefusals`](ds:block?id=anonymousrefusals-audit-5v9nq2wt) records per window; the rest were counted, not written. Raise the bound, or set `audit.UnboundedAnonymousRefusals()` if you need every row.
+- `audit.AnonymousRefusals: limit 0 and window … must be positive` from `auth.New` — a zero bound would remove the protection; use `audit.UnboundedAnonymousRefusals()` to turn it off.
 - An event about a user who no longer exists — by design: the table has no foreign key to `auth_user`, because an investigation needs the events of a deleted account and a ban's row must outlive the account it ended.
 
 ## Next
