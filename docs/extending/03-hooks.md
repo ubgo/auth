@@ -70,16 +70,27 @@ Check: the ids are exported constants of the plugin you hook, such as `password.
 
 ## Step 2 — Run before and after an operation
 
-An operation hook is a `Match` list and three optional functions. `Before` runs after the rate limit, the origin check, the session requirement and the decoding of the input, with the `Call`, whose `Input` is the decoded input as `any`: an error stops the call and becomes its error. `After` runs after the operation, with its result as `any`; an error fails the call, and the call's effects are then dropped, so a hook can veto a sign-in after the fact without a cookie leaking out. `Finally` runs once per call after its transaction ended, commit or rollback, with the error the caller gets (nil on success), on every outcome including a refusal before decoding (`c.Input` is nil then); it returns nothing and cannot change the answer, so it is for recording (an audit row for a failed sign-in), never for deciding. An empty `Match` means every operation. An app registers hooks of its own with `auth.WithOperationHooks` and data hooks with `auth.WithDataHooks`, without writing a plugin.
+An operation hook is a `Match` list and four optional functions. `Precheck` runs first, before the operation's transaction opens (with the decoded input, after the rate limit, the origin check and the session requirement): a check that calls another service goes there, so the round trip holds no pool connection, as the captcha plugin's does; its error refuses the call before anything is written. `Before` runs after the rate limit, the origin check, the session requirement and the decoding of the input, with the `Call`, whose `Input` is the decoded input as `any`: an error stops the call and becomes its error. `After` runs after the operation, with its result as `any`; an error fails the call, and the call's effects are then dropped, so a hook can veto a sign-in after the fact without a cookie leaking out. `Finally` runs once per call after its transaction ended, commit or rollback, with the error the caller gets (nil on success), on every outcome including a refusal before decoding (`c.Input` is nil then); it returns nothing and cannot change the answer, so it is for recording (an audit row for a failed sign-in), never for deciding. An empty `Match` means every operation. An app registers hooks of its own with `auth.WithOperationHooks` and data hooks with `auth.WithDataHooks`, without writing a plugin.
 
 <!-- ds:block id=core-operationhook-e9d2av55 -->
-**OperationHook** · [`pipeline.go:30-42`](../../pipeline.go#L30-L42)
+**OperationHook** · [`pipeline.go:30-53`](../../pipeline.go#L30-L53)
 
 ```go
 type OperationHook struct {
-	Match  []EndpointID
-	Before func(ctx context.Context, c *Call) error
-	After  func(ctx context.Context, c *Call, result any) error
+	Match []EndpointID
+	// Precheck runs before the operation's transaction opens: after the
+	// rate limits, the origin check and the session requirement, with
+	// c.Input decoded, and before every Before hook. A check that calls
+	// another service (a captcha provider, a fraud score) belongs here, not
+	// in Before: inside the transaction each such call would hold a pool
+	// connection for the whole round trip, so a flood of requests, which is
+	// what such a check exists to shed, would exhaust the pool and stall
+	// every other request. An error refuses the call before anything is
+	// written. A call the app makes inside its own Auth.Tx still runs inside
+	// that transaction.
+	Precheck func(ctx context.Context, c *Call) error
+	Before   func(ctx context.Context, c *Call) error
+	After    func(ctx context.Context, c *Call, result any) error
 	// Finally runs once per call after the call's transaction has ended,
 	// commit or rollback, before the observer, on every outcome, with the
 	// error the caller gets (nil on success). It returns nothing and cannot
@@ -90,7 +101,7 @@ type OperationHook struct {
 	Finally func(ctx context.Context, c *Call, err error)
 }
 ```
-<!-- /ds:block hash=581e53 -->
+<!-- /ds:block hash=43a9f5 -->
 
 <!-- ds:block id=core-operationhooker-wv2ebtda -->
 **OperationHooker** · [`plugin.go:185-187`](../../plugin.go#L185-L187)
