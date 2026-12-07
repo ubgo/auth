@@ -23,6 +23,7 @@ import (
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
 	"github.com/ubgo/sqlb"
+	"github.com/ubgo/sqlb/contrib/migrate"
 )
 
 // PluginName is the plugin's permanent identity.
@@ -126,7 +127,7 @@ var (
 	_ auth.Initializer       = (*Plugin)(nil)
 	_ auth.TableOwner        = (*Plugin)(nil)
 	_ auth.UserTableOwner    = (*Plugin)(nil)
-	_ auth.TypedMigrator     = (*Plugin)(nil)
+	_ auth.SchemaDeclarer    = (*Plugin)(nil)
 )
 
 // New builds the plugin. Pass Current; auth.New fails with ErrNoVersion
@@ -167,9 +168,53 @@ func (p *Plugin) UserTables() []auth.UserTable {
 	return []auth.UserTable{{Table: TableAcceptance, Column: ColAcceptanceUserID}}
 }
 
-// TypedMigrations creates the history table and backfills it from auth_user; the
-// column migrations run before a plugin's own, so the columns exist by then.
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+// Generation numbers the plugin's declared schema (PluginSchema.Generation).
+// Raise it with every change to Schema.
+const Generation = 1
+
+// statementBackfill names the data step that fills the history from the
+// columns on auth_user, the second statement of migrationHistory.
+const statementBackfill = "backfill_acceptance_history"
+
+// Schema declares the history table and the step that fills it from the
+// columns on auth_user, once: the work of migrationHistory, so a database
+// that ran it records the step without running it again, and one older than
+// it, or a fresh one, runs it (on a fresh one it finds no row). The columns
+// on auth_user are Columns, which the core hands to auto mode as this
+// plugin's extension of that table, applied before the step.
+func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, error) {
+	history, err := p.legacyMigrations(engine, t)
+	if err != nil {
+		return auth.PluginSchema{}, err
+	}
+	d := p.core.Dialect()
+	acceptance := sqlb.Table{Name: TableNameAcceptance}
+	users := sqlb.Table{Name: auth.TableNameUser}
+	version, at := sqlb.Col[string](users, ColVersion), sqlb.Col[*time.Time](users, ColAcceptedAt)
+	backfill := sqlb.NewInsert(d).Into(acceptance).
+		Columns(sqlb.Col[string](acceptance, ColAcceptanceUserID), sqlb.Col[string](acceptance, ColAcceptanceVer), sqlb.Col[time.Time](acceptance, ColAcceptanceAt)).
+		Select(sqlb.NewSelect(d).Exprs(sqlb.Col[string](users, auth.ColUserID), version, at).From(users).
+			Where(sqlb.And(sqlb.NotEq(version, ""), sqlb.IsNotNull(at))))
+	return auth.PluginSchema{
+		Generation: Generation,
+		Tables: []auth.TableSchema{{
+			Table:      TableAcceptance,
+			PrimaryKey: []string{ColAcceptanceUserID, ColAcceptanceVer, ColAcceptanceAt},
+			Columns: []auth.SchemaColumn{
+				{Name: ColAcceptanceUserID, Type: auth.ColumnID},
+				{Name: ColAcceptanceVer, Type: auth.ColumnShortText},
+				{Name: ColAcceptanceAt, Type: auth.ColumnTimestamp},
+			},
+		}},
+		Statements: []migrate.Statement{migrate.Once(statementBackfill, migrate.Write(backfill)).IsMigration(migrationHistory)},
+		History:    history,
+	}, nil
+}
+
+// legacyMigrations is the plugin's one numbered migration, FROZEN as the
+// releases before auto mode ran it: adoption checks the old ledger's row
+// against it. Never edit it; change Schema and raise Generation instead.
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}

@@ -19,14 +19,14 @@ import (
 //
 //ds:def id=core-schemareport-6vm3kq8t owner=@khanakia stability=stable
 type SchemaReport struct {
-	// PendingMigrations are the "owner/name" labels the ledger lacks, in
-	// the order Migrate would apply them.
+	// PendingMigrations are the changes Migrate would make, as
+	// "owner/object", in the order it would make them.
 	PendingMigrations []string
-	// ChangedMigrations are applied migrations whose statements changed
-	// since; Migrate refuses to run while any exists.
+	// ChangedMigrations are recorded hand-written migrations (a plugin still
+	// on Migrator) whose statements changed since they ran; auto mode
+	// reports them and leaves them as they ran.
 	ChangedMigrations []string
-	// MissingTables are tables the migrations create that the database
-	// lacks.
+	// MissingTables are declared tables the database lacks.
 	MissingTables []string
 	// MissingColumns are "table.column" pairs the migrations create that the
 	// database lacks, on tables that exist.
@@ -64,12 +64,10 @@ func (r SchemaReport) Error() string {
 // them.
 var ErrSchemaBehind = errors.New("auth: schema is behind the code")
 
-// CheckSchema compares the database with what this configuration's
-// migrations create: the ledger for pending and changed migrations, the
-// catalogue for the tables and columns. It changes nothing. It reads the
-// expected tables and columns from the migration statements themselves
-// (CREATE TABLE and ALTER TABLE … ADD COLUMN), so a plugin's own table is
-// checked with no declaration beyond its migration.
+// CheckSchema compares the database with what this configuration declares:
+// MigrationStatus for pending changes and changed migrations, the catalogue
+// for the tables and columns every owner declares (expectedTables). It
+// changes nothing.
 //
 //ds:def id=core-checkschema-8xq2nw5r owner=@khanakia stability=stable
 func (a *Auth) CheckSchema(ctx context.Context) (SchemaReport, error) {
@@ -89,11 +87,10 @@ func (a *Auth) CheckSchema(ctx context.Context) (SchemaReport, error) {
 			r.PendingMigrations = append(r.PendingMigrations, s.Owner+"/"+s.Name)
 		}
 	}
-	ms, err := a.Migrations()
+	expected, err := a.expectedTables()
 	if err != nil {
 		return r, err
 	}
-	expected := expectedSchema(ms)
 	live, err := a.listNames(ctx, "list tables", a.tablesQuery())
 	if err != nil {
 		return r, err
@@ -206,3 +203,43 @@ func splitTopLevel(body string) []string {
 // Exported for tools and tests that want the derived schema without a
 // database.
 func ExpectedSchema(ms []Migration) map[string][]string { return expectedSchema(ms) }
+
+// expectedTables is every table this configuration declares, by real name,
+// with its columns in declaration order: each owner's tables, the columns
+// its extensions add to another owner's, and, for a plugin still on
+// Migrator, the tables and columns its migrations create.
+func (a *Auth) expectedTables() (map[string][]string, error) {
+	cs, err := a.Contributions()
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for _, c := range cs {
+		for _, t := range c.Tables {
+			d, err := t.Describe()
+			if err != nil {
+				return nil, err
+			}
+			for _, col := range d.Columns {
+				out[d.Name] = append(out[d.Name], col.Name)
+			}
+		}
+		for _, x := range c.Extend {
+			for _, col := range x.Columns {
+				out[x.Table.Name] = append(out[x.Table.Name], col.ColumnName())
+			}
+		}
+		var ms []Migration
+		for _, m := range c.Migrations {
+			st := make([]string, 0, len(m.Script))
+			for _, s := range m.Script {
+				st = append(st, s.SQL)
+			}
+			ms = append(ms, Migration{Name: m.Name, Statements: st})
+		}
+		for table, cols := range expectedSchema(ms) {
+			out[table] = append(out[table], cols...)
+		}
+	}
+	return out, nil
+}

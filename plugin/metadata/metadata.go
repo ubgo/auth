@@ -286,7 +286,7 @@ var (
 	_ auth.Initializer       = (*Plugin)(nil)
 	_ auth.TableOwner        = (*Plugin)(nil)
 	_ auth.UserTableOwner    = (*Plugin)(nil)
-	_ auth.TypedMigrator     = (*Plugin)(nil)
+	_ auth.SchemaDeclarer    = (*Plugin)(nil)
 	_ auth.OperationProvider = (*Plugin)(nil)
 	_ auth.RateLimiter       = (*Plugin)(nil)
 	_ auth.OptionChecker     = (*Plugin)(nil)
@@ -323,10 +323,15 @@ func (p *Plugin) UserTables() []auth.UserTable {
 	return []auth.UserTable{{Table: TableMetadata, Column: ColUserID}}
 }
 
-// TypedMigrations creates the table. The documents take the engine's Doc
+// legacyMigrations is the plugin's numbered migrations, FROZEN as the
+// releases before auto mode ran them: adoption checks the old ledger's rows
+// against these statements. Never edit one; change Schema and raise
+// Generation instead.
+//
+// It creates the table. The documents take the engine's Doc
 // type (TEXT, MEDIUMTEXT on MySQL), which has no default on MySQL, so every
 // insert writes all three.
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ubgo/sqlb"
+	"github.com/ubgo/sqlb/contrib/migrate"
 )
 
 // The cross-process locks of Migrate and SweepIfDue. Migrate takes one so two
@@ -31,9 +32,11 @@ import (
 type LockKind uint8
 
 // The kinds of lock. MySQL and SQLite have no transaction-level lock, so on
-// them LockTransaction and LockSession are the same lock as before these
-// options existed: MySQL's named lock (GET_LOCK) held for the whole run, and
-// on SQLite none, since SQLite has one writer at a time already.
+// them LockTransaction and LockSession are one lock: MySQL's named lock
+// (GET_LOCK) held for the whole run; on SQLite, for Migrate, contrib/migrate's
+// lock row in the table <name>_lock (SQLite has one writer at a time, but
+// auto mode reads the schema before it writes, so two starts must not
+// interleave), and for SweepIfDue none, since a sweep is idempotent.
 const (
 	// LockTransaction takes Postgres's transaction-level advisory lock
 	// (pg_try_advisory_xact_lock, PostgresXactLock) inside the transaction
@@ -409,10 +412,16 @@ func tryLock(ctx context.Context, q sqlb.DBTX, fn string, key int64) (bool, erro
 	return got, errors.Join(err, rows.Err(), rows.Close())
 }
 
-// WithMigrationLock chooses the lock Migrate takes. The default, without the
-// option, is LockTransaction: on Postgres pg_advisory_xact_lock inside each
-// of Migrate's transactions, safe behind a connection pooler in transaction
-// mode; MySQL's named lock; none on SQLite. New refuses an unknown Kind and
+// WithMigrationLock chooses the lock Migrate takes (contrib/migrate's ledger
+// lock). The default, without the option, is LockTransaction under the name
+// every earlier release took, ubgo_auth_migrate: on Postgres
+// pg_advisory_xact_lock inside each of Migrate's transactions, safe behind a
+// connection pooler in transaction mode; MySQL's named lock, by default the
+// ledger's lock in the connection's database (two databases on one server
+// never wait on each other), plus ubgo_auth_migrate on a database with the
+// old auth_migrations ledger, and a Name given taken as it is, server-wide;
+// on SQLite a lock row in the table <name>_lock, waited for until the
+// context ends or the row is fifteen minutes old. New refuses an unknown Kind and
 // LockTimeoutSkip, since a deploy that skipped its migrations would start on
 // a schema it was not written for.
 //
@@ -470,9 +479,9 @@ func resolveLock(engine string, c LockConfig, defaultName, option string, skipAl
 	case EngineMySQL:
 		return MySQLNamedLock{Name: name, Wait: c.Wait}, nil
 	default:
-		// SQLite has one writer at a time, and each migration runs in its
-		// own transaction, so two processes cannot interleave one; a sweep
-		// is idempotent. No lock, as before.
+		// The sweep on SQLite: one writer at a time, and a sweep is
+		// idempotent, so no lock. Migrate's lock on SQLite is
+		// contrib/migrate's lock row (migrationLockConfig).
 		return nil, nil
 	}
 }
@@ -491,9 +500,11 @@ func (a *Auth) wireLocks(s *settings) error {
 		sc = *s.sweepLock
 	}
 	var err error
-	if a.migrationLock, err = resolveLock(engine, mc, migrationLockName, "WithMigrationLock", false); err != nil {
+	if _, err = resolveLock(engine, mc, migrationLockName, "WithMigrationLock", false); err != nil {
 		return err
 	}
+	a.migrationLockSetting = mc
+	a.migrationLock = migrationLockConfig(engine, mc)
 	if a.sweepLock, err = resolveLock(engine, sc, sweepLockName, "WithSweepLock", true); err != nil {
 		return err
 	}
@@ -514,4 +525,66 @@ func holdLock(ctx context.Context, conn *sql.Conn, l Locker, what string) (func(
 		return nil, fmt.Errorf("auth: take %s lock: %w", what, err)
 	}
 	return func() { _ = l.Unlock(context.WithoutCancel(ctx), conn) }, nil
+}
+
+// migrationLockConfig is WithMigrationLock as contrib/migrate's lock of the
+// ledger, for engine: the same kinds in the same order, and the name given.
+// With no name, Postgres and SQLite take the name every release before auto
+// mode took (an advisory key and a lock table are one database's anyway), so
+// a release still on numbered migrations and this one exclude each other
+// during a rolling deploy. MySQL's GET_LOCK names are the server's, so there
+// the name is left to contrib/migrate, whose default is the ledger's lock in
+// the connection's database (MySQLNamedLock.PerDatabase): two databases on
+// one server never wait on each other. The old server-wide name is then
+// legacyMySQLLock, taken beside it (MigrateConfig's Legacy entries). resolveLock
+// has checked c already.
+func migrationLockConfig(engine string, c LockConfig) migrate.LockConfig {
+	name := c.Name
+	if name == "" && (engine != EngineMySQL || c.Locker != nil || c.Kind == LockNone) {
+		name = migrationLockName
+	}
+	return migrate.LockConfig{Kind: migrate.LockKind(c.Kind), Locker: c.Locker, Name: name, Wait: c.Wait}
+}
+
+// legacyLockConfig is the lock the old ledger's adoption entries carry
+// (migrate.LegacyLedger.Lock): on MySQL with the default lock, the old
+// server-wide name, taken only on a database the numbered releases migrated
+// (legacyMySQLLock); otherwise none, because the ledger's own lock already
+// is the one those releases took.
+func (a *Auth) legacyLockConfig() migrate.LockConfig {
+	c := a.migrationLockSetting
+	if a.Engine() != EngineMySQL || c.Name != "" || c.Locker != nil || c.Kind == LockNone {
+		return migrate.LockConfig{}
+	}
+	return migrate.LockConfig{Locker: legacyMySQLLock{Name: migrationLockName, Wait: c.Wait, Table: a.TableName(TableMigrations)}}
+}
+
+// legacyMySQLLock is GET_LOCK on the server-wide name every auth release
+// before the per-database lock took, held only when the connection's
+// database has the old ledger table, Table. A numbered release starts only
+// on a database it migrated, which has that table, so there the two exclude
+// each other; two databases without it never wait on each other. Unlock
+// releases the name only when this session holds it.
+type legacyMySQLLock struct {
+	Name  string
+	Wait  time.Duration
+	Table string
+}
+
+// Lock takes the old name when the connection's database has Table.
+func (l legacyMySQLLock) Lock(ctx context.Context, conn *sql.Conn) error {
+	var n int
+	if err := conn.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?", l.Table).Scan(&n); err != nil {
+		return fmt.Errorf("auth: look for %s: %w", l.Table, err)
+	}
+	if n == 0 {
+		return nil
+	}
+	return migrate.MySQLNamedLock{Name: l.Name, Wait: l.Wait}.Lock(ctx, conn)
+}
+
+// Unlock releases the old name; RELEASE_LOCK of a name this session does not
+// hold releases nothing.
+func (l legacyMySQLLock) Unlock(ctx context.Context, conn *sql.Conn) error {
+	return migrate.MySQLNamedLock{Name: l.Name}.Unlock(ctx, conn)
 }

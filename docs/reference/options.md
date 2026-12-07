@@ -191,19 +191,21 @@ Each is off by default; `auth.New` logs a warning while the first four are on.
 | A store's single use, rotation and family revoke are one atomic method each (`RedeemCode`, `RotateRefresh`, `RevokeTokens`) | The provider never builds them from a read and a write, so no store can break them by accident; `storetest.Run` pins each with racing callers. Where the state lives is `WithStore` (see Hooks and seams) |
 | The resource registry and the `private_key_jwt` and DPoP replay caches stay on `auth.WithDB` | Operator configuration and short-lived replay records; the provider needs the app's database for users anyway |
 
-## Core: the locks of Migrate and SweepIfDue
+## Core: the ledger and the locks of Migrate and SweepIfDue
+
+`auth.WithMigrationLedger(table)` names the ledger table `Migrate`, `MigrationStatus`, `UnknownMigrations`, `CheckSchema` and `Orphans` use. Default: `sqlb_migrations` (contrib/migrate's `DefaultLedgerTable`) under `WithTablePrefix`; an empty name is the default. A name that is not a plain identifier fails `New` with `auth.ErrBadTableName`. An app whose own `migrate.Auto` keeps its ledger under another name passes that name ([one ledger for the whole application](../concepts/migrations-and-maintenance.md#step-2--one-ledger-for-the-whole-application)).
 
 `auth.WithMigrationLock(auth.LockConfig{...})` and `auth.WithSweepLock(auth.LockConfig{...})`; the guide is [Migrations and maintenance › Choose the locks](../concepts/migrations-and-maintenance.md#choose-the-locks), the reasons [Connection poolers](../concepts/connection-poolers.md). Leaving both out is the default below, which works on a direct connection and behind a connection pooler in transaction mode.
 
 | `LockConfig` field | Default | 0 / empty | What it decides |
 |---|---|---|---|
-| `Kind` | `LockTransaction`: on Postgres `pg_advisory_xact_lock` inside the transaction that does the work; MySQL `GET_LOCK`; SQLite none | the default | `LockSession` is the session lock of v0.1.11 (`pg_advisory_lock` for the whole run, direct connections only); `LockNone` takes no lock |
+| `Kind` | `LockTransaction`: on Postgres `pg_advisory_xact_lock` inside the transaction that does the work; MySQL `GET_LOCK`; SQLite: for `Migrate` a lock row in `<name>_lock`, for the sweep none | the default | `LockSession` is the session lock of v0.1.11 (`pg_advisory_lock` for the whole run, direct connections only); `LockNone` takes no lock |
 | `Locker` | none | a built-in lock | A lock of the app's own (`auth.Locker`, or `auth.TxLocker` for one taken inside the transaction); `Kind`, `Name` and `Wait` are then not read |
-| `Name` | `ubgo_auth_migrate`, `ubgo_auth_sweep` | the default | The lock's name: the advisory key through `auth.AdvisoryKey` (unchanged from earlier releases), or `GET_LOCK`'s name |
-| `Wait` | Postgres: until the context ends; MySQL: 60 seconds | the default | A positive duration gives up after it; `auth.LockNoWait` tries once. A lock not got in time is an error wrapping `auth.ErrLocked` |
+| `Name` | `ubgo_auth_migrate`, `ubgo_auth_sweep`; for `Migrate` on MySQL, the ledger's lock in the connection's database, plus `ubgo_auth_migrate` on a database with the old `auth_migrations` | the default | The lock's name: the advisory key through `auth.AdvisoryKey` (unchanged from earlier releases), `GET_LOCK`'s name (the server's, so a name given is shared by every database on the server), or on SQLite the lock table `<name>_lock` |
+| `Wait` | Postgres: until the context ends; MySQL: 60 seconds when the context has no deadline; SQLite (`Migrate`): until the context ends or the lock row is 15 minutes old | the default | A positive duration gives up after it; `auth.LockNoWait` tries once. A lock not got in time is an error wrapping `auth.ErrLocked` |
 | `OnTimeout` | `LockTimeoutFail` | the default | `LockTimeoutSkip`, for the sweep only, returns `SweepOutcome{Skipped: true}` and no error; `New` refuses it on the migration lock |
 
-Fixed, with the reason: MySQL and SQLite have no transaction-level lock, so every kind but `LockNone` is MySQL's `GET_LOCK` held for the whole run and no lock on SQLite, as before; a migration that skipped on a timeout would start the app on a schema it was not written for, so the migration lock always fails.
+Fixed, with the reason: MySQL and SQLite have no transaction-level lock, so every kind but `LockNone` is MySQL's `GET_LOCK` held for the whole run, and on SQLite contrib/migrate's lock row for `Migrate` (auto mode reads the schema before it writes, so two starts must take turns) and no lock for the idempotent sweep; a migration that skipped on a timeout would start the app on a schema it was not written for, so the migration lock always fails.
 
 ## Core: return URLs
 

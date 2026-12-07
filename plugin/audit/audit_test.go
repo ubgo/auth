@@ -113,7 +113,7 @@ func TestOptions_RetentionAndSink(t *testing.T) {
 		t.Fatalf("retention = %v tables = %v", p.retention, p.Tables())
 	}
 	for _, engine := range []string{auth.EngineSQLite, auth.EnginePostgres, auth.EngineMySQL} {
-		if m, err := p.TypedMigrations(engine, auth.TypesFor(engine)); err != nil || m != nil {
+		if m, err := p.legacyMigrations(engine, auth.TypesFor(engine)); err != nil || m != nil {
 			t.Fatalf("%s: migrations with a sink = %v %v", engine, m, err)
 		}
 	}
@@ -132,7 +132,7 @@ func TestOptions_RetentionAndSink(t *testing.T) {
 	if pg, err := p.Events(context.Background(), Query{Limit: MaxPageSize * 3, Page: 4}); err != nil || pg.Limit != MaxPageSize || pg.Page != 4 || r.got.Limit != MaxPageSize {
 		t.Fatalf("a large limit must be clamped: %+v %v", pg, err)
 	}
-	if _, err := p.TypedMigrations("oracle", auth.TypesFor("oracle")); err == nil {
+	if _, err := p.legacyMigrations("oracle", auth.TypesFor("oracle")); err == nil {
 		t.Fatal("an unknown engine must be refused")
 	}
 	// Without a sink, every engine gets a table with its two indexes, then
@@ -141,7 +141,7 @@ func TestOptions_RetentionAndSink(t *testing.T) {
 	// OAuth client and resources columns (default '').
 	p = newPlugin(t)
 	for _, engine := range []string{auth.EngineSQLite, auth.EnginePostgres, auth.EngineMySQL} {
-		m, err := p.TypedMigrations(engine, auth.TypesFor(engine))
+		m, err := p.legacyMigrations(engine, auth.TypesFor(engine))
 		if err != nil || len(m) != 4 || m[0].Owner != PluginName || !strings.Contains(strings.Join(m[1].Statements, " "), TableNameEvent+orgIndexSuffix) {
 			t.Fatalf("%s: %v %v", engine, m, err)
 		}

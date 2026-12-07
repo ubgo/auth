@@ -41,17 +41,13 @@ func TestWithUserColumns_WrittenByTheAppAndLoaded(t *testing.T) {
 		if err := auth.SetUserColumn(ctx, a, coreStubName, u.ID, appPlan, "x"); !errors.Is(err, auth.ErrNotColumnOwner) {
 			t.Fatalf("a plugin writing the app's column: %v", err)
 		}
-		// The migration is in the ledger under the app's name and applying
-		// again is a no-op.
-		states := must[[]auth.MigrationState](t)(a.MigrationStatus(ctx))
-		var found bool
-		for _, s := range states {
-			if s.Owner == auth.AppName {
-				found = found || s.Applied && !s.Changed
-			}
+		// The column is the core's declaration of auth_user, so nothing is
+		// pending and applying again is a no-op.
+		if states := must[[]auth.MigrationState](t)(a.MigrationStatus(ctx)); len(states) != 0 {
+			t.Fatalf("pending after Migrate: %+v", states)
 		}
-		if !found {
-			t.Fatalf("the app's column migration is not applied: %+v", states)
+		if again := must[[]string](t)(a.Migrate(ctx)); len(again) != 0 {
+			t.Fatalf("Migrate again applied %v", again)
 		}
 	})
 	t.Run("faults", func(t *testing.T) {

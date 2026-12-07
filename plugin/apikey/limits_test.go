@@ -95,7 +95,7 @@ func TestMigrations_LimitsColumnsAreASecondMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, engine := range []string{auth.EngineMySQL, auth.EnginePostgres, auth.EngineSQLite} {
-		ms, err := p.TypedMigrations(engine, auth.TypesFor(engine))
+		ms, err := p.legacyMigrations(engine, auth.TypesFor(engine))
 		if err != nil || len(ms) != 4 || ms[1].Name != migrationKeyLimits || len(ms[1].Statements) != 10 || ms[2].Name != migrationKeyConfig || len(ms[2].Statements) != 4 || ms[3].Name != migrationKeyOrg || len(ms[3].Statements) != 3 {
 			t.Fatalf("%s: %+v %v", engine, ms, err)
 		}

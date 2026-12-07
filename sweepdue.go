@@ -57,11 +57,13 @@ var (
 // call while reporting a schedule.
 var ErrSweepScheduleOff = fmt.Errorf("%w: SweepIfDue needs WithSweepSchedule", ErrBadOperation)
 
-// WithSweepSchedule turns SweepIfDue on: Migrate creates auth_sweep_run, the
-// one-row table that remembers when the sweep last ran and what it removed.
-// Off by default: an app that calls Sweep from its own scheduler, or runs
-// "auth sweep" from cron, needs no table and gets none. New refuses the
-// option without a database.
+// WithSweepSchedule turns SweepIfDue on: it keeps in auth_sweep_run, a
+// one-row table, when the sweep last ran and what it removed. Off by
+// default: an app that calls Sweep from its own scheduler, or runs "auth
+// sweep" from cron, needs neither. The table is declared whatever the
+// option (Migrate creates it, empty, for every app), so turning the option
+// on later needs no schema change. New refuses the option without a
+// database.
 //
 //ds:def id=opt-withsweepschedule-7n4kx2qm owner=@khanakia stability=stable
 func WithSweepSchedule() Option {
@@ -237,16 +239,4 @@ func sortedSweepCounts(r SweepResult) []sweepCount {
 		out = append(out, sweepCount{Owner: k, Deleted: r[k]})
 	}
 	return out
-}
-
-// sweepRunMigration creates auth_sweep_run under its real name.
-func (a *Auth) sweepRunMigration(engine string) Migration {
-	t := a.typesFor(engine)
-	return Migration{Owner: CorePluginName, Name: sweepRunMigrationName, Statements: []string{
-		"CREATE TABLE IF NOT EXISTS " + a.TableName(TableSweepRun) + " (" +
-			colSweepRunName + " " + t.Key + " NOT NULL PRIMARY KEY, " +
-			colSweepRunLastRanAt + " " + t.Timestamp + " NOT NULL, " +
-			colSweepRunDeleted + " " + t.Int + " NOT NULL, " +
-			colSweepRunCounts + " " + t.Doc + " NOT NULL)" + t.TableSuffix,
-	}}
 }

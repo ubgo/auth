@@ -37,7 +37,15 @@ type Info struct {
 	Identifiers    []string          `json:"identifiers"`
 	Operations     []OperationInfo   `json:"operations"`
 	Disabled       []auth.EndpointID `json:"disabled"`
-	Migrations     []MigrationRef    `json:"migrations"`
+	// Owners are the ledger owners this configuration contributes to
+	// contrib/migrate's auto mode, the core's and each plugin's, with the
+	// generation of their declarations: what a support request compares
+	// with the database's ledger.
+	Owners []OwnerRef `json:"owners"`
+	// Migrations are the numbered migrations the ledger of the releases
+	// before auto mode may hold for this configuration (auth.Migrations),
+	// frozen, which adoption checks old rows against.
+	Migrations []MigrationRef `json:"migrations"`
 }
 
 // Duration is a time.Duration that encodes as its String form ("720h0m0s")
@@ -83,6 +91,13 @@ func sessionInfo(c auth.SessionConfig) SessionInfo {
 	}
 }
 
+// OwnerRef is one ledger owner in Info and the generation of its
+// declarations.
+type OwnerRef struct {
+	Owner      string `json:"owner"`
+	Generation int    `json:"generation"`
+}
+
 // MigrationRef names one migration in Info, without its statements.
 type MigrationRef struct {
 	Owner string `json:"owner"`
@@ -98,19 +113,26 @@ type OperationInfo struct {
 }
 
 // InfoOf collects Info for a. It touches no database: everything it reports
-// was settled by auth.New. The error is the one Migrations returns for an
-// engine the core has no DDL for.
+// was settled by auth.New. The error is the one Migrations and Contributions
+// return for an engine the core has no DDL for.
 func InfoOf(a *auth.Auth) (Info, error) {
 	cfg := a.Config()
 	out := Info{
 		Version: moduleVersion(debug.ReadBuildInfo), Engine: a.Engine(), BaseURL: cfg.BaseURL,
 		TrustedOrigins: cfg.TrustedOrigins, FreshWindow: Duration(cfg.FreshWindow), Session: sessionInfo(cfg.Session),
 		Plugins: []string{}, Identifiers: []string{}, Operations: []OperationInfo{}, Disabled: a.DisabledOperations(),
-		Migrations: []MigrationRef{},
+		Owners: []OwnerRef{}, Migrations: []MigrationRef{},
 	}
 	migs, err := a.Migrations()
 	if err != nil {
 		return Info{}, err
+	}
+	cs, err := a.Contributions()
+	if err != nil {
+		return Info{}, err
+	}
+	for _, c := range cs {
+		out.Owners = append(out.Owners, OwnerRef{Owner: c.Owner, Generation: c.Generation})
 	}
 	for _, p := range a.Plugins() {
 		out.Plugins = append(out.Plugins, p.Name())
@@ -187,12 +209,15 @@ func printInfo(in Info, w io.Writer) error {
 	fmt.Fprintf(tw, "version\t%s\nengine\t%s\nbase url\t%s\ntrusted origins\t%d\nfresh window\t%s\n",
 		in.Version, in.Engine, in.BaseURL, len(in.TrustedOrigins), in.FreshWindow)
 	fmt.Fprintf(tw, "session\tidle %s, max %s, refresh after %s\n", in.Session.IdleTimeout, in.Session.MaxLifetime, in.Session.RefreshAfter)
-	fmt.Fprintf(tw, "plugins\t%d\nidentifiers\t%d\nmigrations\t%d\ndisabled operations\t%d\n", len(in.Plugins), len(in.Identifiers), len(in.Migrations), len(in.Disabled))
+	fmt.Fprintf(tw, "plugins\t%d\nidentifiers\t%d\nowners\t%d\nmigrations\t%d\ndisabled operations\t%d\n", len(in.Plugins), len(in.Identifiers), len(in.Owners), len(in.Migrations), len(in.Disabled))
 	for _, p := range in.Plugins {
 		fmt.Fprintf(tw, "plugin\t%s\n", p)
 	}
 	for _, id := range in.Disabled {
 		fmt.Fprintf(tw, "disabled\t%s\n", id)
+	}
+	for _, o := range in.Owners {
+		fmt.Fprintf(tw, "owner\t%s\tgeneration %d\n", o.Owner, o.Generation)
 	}
 	for _, m := range in.Migrations {
 		fmt.Fprintf(tw, "migration\t%s/%s\n", m.Owner, m.Name)

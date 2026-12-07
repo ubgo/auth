@@ -2,6 +2,7 @@ package agentauth
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/ubgo/auth"
@@ -209,9 +210,92 @@ func (p *Plugin) DataHooks() auth.DataHooks {
 	}}
 }
 
-// TypedMigrations creates the tables for engine. A spent JWT id is a primary
-// key, so a second insert of the same one fails on every engine.
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+// Generation numbers the plugin's declared schema (PluginSchema.Generation).
+// Raise it with every change to Schema.
+const Generation = 1
+
+// Schema declares the plugin's tables as its three numbered migrations left
+// them. A spent JWT id is a primary key, so a second insert of the same one
+// fails on every engine.
+func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, error) {
+	history, err := p.legacyMigrations(engine, t)
+	if err != nil {
+		return auth.PluginSchema{}, err
+	}
+	col := func(name string, ct auth.ColumnType) auth.SchemaColumn {
+		return auth.SchemaColumn{Name: name, Type: ct}
+	}
+	null := func(name string, ct auth.ColumnType) auth.SchemaColumn {
+		return auth.SchemaColumn{Name: name, Type: ct, Nullable: true}
+	}
+	// index is the index <table><suffix> over cols, declared by its suffix.
+	index := func(suffix string, cols ...string) auth.SchemaIndex {
+		return auth.SchemaIndex{Name: strings.TrimPrefix(suffix, "_"), Columns: cols}
+	}
+	return auth.PluginSchema{
+		Generation: Generation,
+		Tables: []auth.TableSchema{
+			{
+				Table: TableHost,
+				ID:    ColID,
+				Columns: []auth.SchemaColumn{
+					null(ColName, auth.ColumnShortText), null(ColUserID, auth.ColumnID), col(ColDefaultCapabilities, auth.ColumnDoc),
+					col(ColPublicKey, auth.ColumnDoc), col(ColKid, auth.ColumnKey), col(ColStatus, auth.ColumnKey),
+					null(ColActivatedAt, auth.ColumnTimestamp), null(ColExpiresAt, auth.ColumnTimestamp), null(ColLastUsedAt, auth.ColumnTimestamp),
+					col(ColCreatedAt, auth.ColumnTimestamp), col(ColUpdatedAt, auth.ColumnTimestamp),
+					null(ColJWKSURL, auth.ColumnLong), null(ColEnrollmentHash, auth.ColumnHash), null(ColEnrollmentExpiresAt, auth.ColumnTimestamp),
+				},
+				Indexes: []auth.SchemaIndex{index(idxUser, ColUserID), index(idxKid, ColKid), index(idxEnroll, ColEnrollmentHash)},
+			},
+			{
+				Table: TableAgent,
+				ID:    ColID,
+				Columns: []auth.SchemaColumn{
+					col(ColName, auth.ColumnShortText), null(ColUserID, auth.ColumnID), col(ColHostID, auth.ColumnID),
+					col(ColStatus, auth.ColumnKey), col(ColMode, auth.ColumnKey), col(ColPublicKey, auth.ColumnDoc), null(ColKid, auth.ColumnKey),
+					null(ColLastUsedAt, auth.ColumnTimestamp), null(ColActivatedAt, auth.ColumnTimestamp), null(ColExpiresAt, auth.ColumnTimestamp),
+					null(ColMetadata, auth.ColumnDoc), col(ColCreatedAt, auth.ColumnTimestamp), col(ColUpdatedAt, auth.ColumnTimestamp),
+					null(ColJWKSURL, auth.ColumnLong),
+				},
+				Indexes: []auth.SchemaIndex{index(idxUser, ColUserID), index(idxHost, ColHostID)},
+			},
+			{
+				Table: TableGrant,
+				ID:    ColID,
+				Columns: []auth.SchemaColumn{
+					col(ColAgentID, auth.ColumnID), col(ColCapability, auth.ColumnText), null(ColConstraints, auth.ColumnDoc),
+					null(ColGrantedBy, auth.ColumnID), null(ColDeniedBy, auth.ColumnID), null(ColReason, auth.ColumnLong),
+					col(ColStatus, auth.ColumnKey), null(ColExpiresAt, auth.ColumnTimestamp),
+					col(ColCreatedAt, auth.ColumnTimestamp), col(ColUpdatedAt, auth.ColumnTimestamp),
+				},
+				Indexes: []auth.SchemaIndex{index(idxAgent, ColAgentID), index(idxUser, ColGrantedBy)},
+			},
+			{
+				Table: TableApproval,
+				ID:    ColID,
+				Columns: []auth.SchemaColumn{
+					col(ColMethod, auth.ColumnKey), col(ColAgentID, auth.ColumnID), null(ColHostID, auth.ColumnID), null(ColUserID, auth.ColumnID),
+					col(ColCapabilities, auth.ColumnDoc), col(ColStatus, auth.ColumnKey), null(ColUserCodeHash, auth.ColumnHash),
+					null(ColLoginHint, auth.ColumnShortText), null(ColBindingMessage, auth.ColumnLong), col(ColInterval, auth.ColumnInt),
+					col(ColExpiresAt, auth.ColumnTimestamp), col(ColCreatedAt, auth.ColumnTimestamp), col(ColUpdatedAt, auth.ColumnTimestamp),
+					null(ColKind, auth.ColumnKey),
+				},
+				Indexes: []auth.SchemaIndex{index(idxAgent, ColAgentID), index(idxUser, ColUserID)},
+			},
+			{
+				Table:      TableJTI,
+				PrimaryKey: []string{ColID},
+				Columns:    []auth.SchemaColumn{col(ColID, auth.ColumnKey), col(ColExpiresAt, auth.ColumnTimestamp)},
+			},
+		},
+		History: history,
+	}, nil
+}
+
+// legacyMigrations is the plugin's numbered migrations, FROZEN as the
+// releases before auto mode ran them: adoption checks the old ledger's rows
+// against them. Never edit them; change Schema and raise Generation instead.
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}

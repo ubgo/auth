@@ -1,0 +1,29 @@
+{
+  "_hlc": "2026-12-06T07:33:57.137Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "secrets allow",
+    "git": {
+      "branch": "feat/auth-auto-mode",
+      "commit": "f090ca43da565d8e74d5822e2924bcd161a49d87",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "secret_allows",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "created_at": "2026-12-06T07:33:57.137000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "field": "file",
+  "id": "sal_01a24a4616997ef8a492d49b5da1384f",
+  "match_hash": 1605087042,
+  "path": "examples/plugin-tables/README.md",
+  "reason": "a migration name in sample log output (plugin password, migration 0001_password), not a credential",
+  "row_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "rule_id": "password_pair",
+  "updated_at": "2026-12-06T07:33:57.137000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

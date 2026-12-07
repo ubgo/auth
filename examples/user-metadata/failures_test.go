@@ -157,13 +157,19 @@ func TestMetadata_StorageFailures(t *testing.T) {
 		}
 	})
 	t.Run("unreadable row", func(t *testing.T) {
-		// A table created before the migration, without NOT NULL, holds a
-		// NULL document: the read fails to scan it, for Get, for the user's
-		// own route and inside a write.
+		// A table changed by hand after the migration, without NOT NULL,
+		// holds a NULL document: the read fails to scan it, for Get, for the
+		// user's own route and inside a write. (Migrate itself refuses to
+		// adopt such a table, so it is loosened after the migration.)
 		var h http.Handler
-		db, md, id := newRawApp(t, func(db *sql.DB) {
-			mustExec(t, db, `CREATE TABLE auth_user_metadata (user_id TEXT NOT NULL PRIMARY KEY, public_metadata TEXT, private_metadata TEXT, unsafe_metadata TEXT, updated_at TIMESTAMP NOT NULL)`)
-		}, &h)
+		db, md, id := newRawApp(t, nil, &h)
+		for _, st := range []string{
+			`CREATE TABLE loose_metadata (user_id TEXT NOT NULL PRIMARY KEY, public_metadata TEXT, private_metadata TEXT, unsafe_metadata TEXT, updated_at TIMESTAMP NOT NULL)`,
+			`DROP TABLE auth_user_metadata`,
+			`ALTER TABLE loose_metadata RENAME TO auth_user_metadata`,
+		} {
+			mustExec(t, db, st)
+		}
 		mustExec(t, db, `INSERT INTO auth_user_metadata VALUES (?, NULL, '{}', '{}', CURRENT_TIMESTAMP)`, id)
 		if _, err := md.Get(ctx, id); err == nil {
 			t.Fatal("Get scanned a NULL document")

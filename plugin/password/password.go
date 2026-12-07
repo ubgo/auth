@@ -464,7 +464,7 @@ func CheckBreached(c BreachChecker) Option {
 var (
 	_ auth.SignInMethod      = (*Plugin)(nil)
 	_ auth.OperationProvider = (*Plugin)(nil)
-	_ auth.TypedMigrator     = (*Plugin)(nil)
+	_ auth.SchemaDeclarer    = (*Plugin)(nil)
 	_ auth.TableOwner        = (*Plugin)(nil)
 	_ auth.UserTableOwner    = (*Plugin)(nil)
 	_ auth.RateLimiter       = (*Plugin)(nil)
@@ -632,10 +632,15 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 	return rules
 }
 
-// TypedMigrations creates auth_password for engine, and refuses an engine the core
+// legacyMigrations is the plugin's numbered migrations, FROZEN as the
+// releases before auto mode ran them: adoption checks the old ledger's rows
+// against these statements. Never edit one; change Schema and raise
+// Generation instead.
+//
+// It creates auth_password for engine, and refuses an engine the core
 // does not know. The table is named through the core, which knows what the
 // app called it (auth.RenameTable, auth.WithTablePrefix).
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}

@@ -1,6 +1,6 @@
 # Tables and migrations
 
-You will have a plugin that owns a table of its own: declared to the core, created by a migration the plugin writes once per engine, read and written through typed columns, and recorded in the same ledger as the core's tables.
+You will have a plugin that owns a table of its own: declared to the core once, in portable column types, created and kept current by `sqlb/contrib/migrate`'s auto mode on every engine, read and written through typed columns, and recorded in the same ledger as the core's tables.
 
 ## Before you start
 
@@ -60,44 +60,83 @@ func (p *Plugin) Tables() []sqlb.Table { return []sqlb.Table{TableDevice} }
 
 Check: `auth migrate orphans` on a database that has your table, with the plugin registered, lists nothing. Remove the plugin from the list and it prints a `table` line for `auth_device`.
 
-## Step 3 — Write the migration with TypedMigrator
+## Step 3 — Describe the table with SchemaDeclarer
 
-A migration is a named list of statements with an owner, and the name is its identity for ever. The core asks each plugin for its migrations once per engine, after `Init`, so the plugin writes DDL in the engine's own spellings and names its table through the Auth it was given at `Init`: `a.TableName(TableDevice)`, which is the real name under the app's `auth.WithTablePrefix` or `auth.RenameTable` and the label otherwise. Write no foreign key and no `ON DELETE CASCADE`: the library creates none anywhere (ADR-0002), tables are plain storage, and a user's rows are removed in Go by the declaration in step 4 below. The library's own test suite refuses a plugin source that spells one (`TestGuard_NoForeignKeys`).
+The plugin describes its table and the core does the rest: [`auth.SchemaDeclarer`](ds:block?id=core-schemadeclarer-q7m2kd5w)'s `Schema(engine, t)` returns a [`PluginSchema`](ds:block?id=core-pluginschema-w4n8kp2d), and the core renders each [`auth.TableSchema`](ds:block?id=core-tableschema-8nq2wk6x) in it into the engine's `CREATE TABLE` under the table's real name (the app's `auth.WithTablePrefix` or `auth.RenameTable` applies), in the app's column types ([`auth.WithSQLTypes`](ds:block?id=opt-withsqltypes-8pz4qm2k) applies), and hands it to auto mode as the plugin's own owner, `ubgo/auth/plugin/<name>`. The plugin writes no SQL.
 
-A table that needs only columns and indexes can be described instead of written: [`auth.TableSchema`](ds:block?id=core-tableschema-8nq2wk6x) (a text `ID` primary key, [`SchemaColumn`](ds:block?id=core-schemacolumn-5kq8wn2x)s with a portable `ColumnType`, `Nullable`, `Default`, `Unique`, and [`SchemaIndex`](ds:block?id=core-schemaindex-3wn7kq4d)es), turned into the engine's DDL by [`a.SchemaMigration(engine, owner, name, schema)`](ds:block?id=core-schemamigration-6wq3nk8x): `CREATE TABLE IF NOT EXISTS` under the real table name, indexes named `<table>_<index>` (inside the CREATE TABLE on MySQL, which has no `CREATE INDEX IF NOT EXISTS`). There is no `references`, for the reason above. Hand-written DDL stays the way for anything else.
-
-Implement [`auth.TypedMigrator`](ds:block?id=core-typedmigrator-5rk8wd3n): its `TypedMigrations(engine, t)` is handed the engine's spellings with the app's [`auth.WithSQLTypes`](ds:block?id=opt-withsqltypes-8pz4qm2k) overrides applied, so your `user_id` column gets the same type as the user id it holds. Type every column that holds a generated id or refers to one (your primary key from `a.NewID`, `user_id`) with `t.ID`, and other short indexed text (a status, a kind) with `t.Key`: an app that passes `SQLTypes{ID: "UUID"}` gets UUID ids, and a `Key` column must still hold `"active"`. A column that stores `""` for "none" stays `t.Key`, because a UUID column cannot hold `""`. The older `Migrator`, whose `Migrations(engine)` spells types with `auth.TypesFor`, still works, but `auth.New` refuses `WithSQLTypes` for the app's engine while a plugin implements only it, because its tables would keep the built-in types beside core tables that changed.
-
-<!-- ds:block id=core-migrator-2zu9w44h -->
-**Migrator** · [`migrate.go:55-57`](../../migrate.go#L55-L57)
+<!-- ds:block id=core-schemadeclarer-q7m2kd5w -->
+**SchemaDeclarer** · [`contribute.go:62-64`](../../contribute.go#L62-L64)
 
 ```go
-type Migrator interface {
-	Migrations(engine string) ([]Migration, error)
+type SchemaDeclarer interface {
+	Schema(engine string, t SQLTypes) (PluginSchema, error)
 }
 ```
-<!-- /ds:block hash=b8c468 -->
+<!-- /ds:block hash=b65cb5 -->
 
-<!-- ds:block id=core-migration-jfbu8by8 -->
-**Migration** · [`migrate.go:30-40`](../../migrate.go#L30-L40)
+<!-- ds:block id=core-pluginschema-w4n8kp2d -->
+**PluginSchema** · [`contribute.go:69-87`](../../contribute.go#L69-L87)
 
 ```go
-type Migration struct {
-	// Owner is CorePluginName or the name of the plugin that ships it;
-	// Migrations refuses a plugin migration that names another owner.
-	Owner string
-	// Name orders nothing; it only identifies. Prefix it with a number, as
-	// "0001_tables", so a listing reads in the order it was written.
-	Name string
-	// Statements run in order, one ExecContext each, written for the engine
-	// the migration was generated for.
-	Statements []string
+type PluginSchema struct {
+	// Generation numbers the plugin's definitions, 1 or more, raised with
+	// every change to its tables, statements or column extensions; a release
+	// below the database's changes nothing for the plugin (contrib/migrate's
+	// Contribution.Generation). Zero is 1.
+	Generation int
+	// Tables are the plugin's own tables.
+	Tables []TableSchema
+	// Statements are the plugin's data steps (migrate.Once, OnChange, Step),
+	// run after its tables, each recorded once.
+	Statements []migrate.Statement
+	// History is every numbered migration the plugin shipped before it
+	// declared its tables, with its statements exactly as the release ran
+	// them, for this engine, these types and the app's table names: kept
+	// frozen, never rebuilt. A database those releases migrated is adopted
+	// from it (each row's checksum checked once), and a row it does not list
+	// is reported as one a newer release wrote.
+	History []Migration
 }
 ```
-<!-- /ds:block hash=602f90 -->
+<!-- /ds:block hash=eccd69 -->
+
+A `TableSchema` has a primary key (`ID`, one generated id, or `PrimaryKey` for any other key), [`SchemaColumn`](ds:block?id=core-schemacolumn-5kq8wn2x)s with a portable `ColumnType`, `Nullable`, `Default` and `Unique`, and [`SchemaIndex`](ds:block?id=core-schemaindex-3wn7kq4d)es, each created as `<real table name>_<index>` so two prefixed instances in one Postgres schema never collide. Type a column that holds a generated id or refers to one (your primary key from `a.NewID`, `user_id`) `ColumnID`, and other short indexed text (a status, a kind) `ColumnKey`: an app that passes `SQLTypes{ID: "UUID"}` gets UUID ids, and a `Key` column must still hold `"active"`. A column that stores `""` for "none" stays `ColumnKey`, because a UUID column cannot hold `""`. There is no foreign key and no `ON DELETE CASCADE`: the library creates none anywhere (ADR-0002), tables are plain storage, and a user's rows are removed in Go by the declaration in step 4 below.
+
+<!-- ds:block id=devices-migrations-kn89f6ym -->
+**Plugin.Schema** · [`examples/plugin-tables/devices/devices.go:225-244`](../../examples/plugin-tables/devices/devices.go#L225-L244)
+
+```go
+func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, error) {
+	history, err := p.legacyMigrations(engine, t)
+	if err != nil {
+		return auth.PluginSchema{}, err
+	}
+	return auth.PluginSchema{
+		Generation: Generation,
+		Tables: []auth.TableSchema{{
+			Table: TableDevice,
+			ID:    ColID,
+			Columns: []auth.SchemaColumn{
+				{Name: ColUserID, Type: auth.ColumnID},
+				{Name: ColName, Type: auth.ColumnShortText},
+				{Name: ColCreatedAt, Type: auth.ColumnTimestamp},
+			},
+			Uniques: []auth.SchemaUnique{{Columns: []string{ColUserID, ColName}}},
+		}},
+		History: history,
+	}, nil
+}
+```
+<!-- /ds:block hash=699f54 -->
+
+`Generation` numbers the plugin's declarations: raise it with every change to `Schema` (a column, an index, a data step). Auto mode keeps an older release from undoing a newer one's change by comparing generations, so a change shipped under the old number is a bug; `migratetest.Generations` from `sqlb/contrib/migrate` makes it a test failure, as the integration suite here does for every built-in owner (`TestDDL_GenerationsAreRaisedWithEveryChange`, which records each owner's generation and state per engine in `testdata/generations.txt`). `Statements` are data steps, such as `migrate.Once("fill_x", migrate.Write(q))`, run once after the plugin's tables. A change to a table that shipped is a change to the declaration and a raised generation, never a new migration.
+
+`History` is only for a plugin that shipped numbered migrations before it declared its table: every one of them, frozen exactly as the release ran it, so a database that release migrated is adopted without anything running again (see [Migrations and maintenance](../concepts/migrations-and-maintenance.md)). A new plugin leaves it empty. A data step that lived inside such a migration is `migrate.Once(...).IsMigration("0002_name")`: a database that ran the migration records the step, others run it.
+
+The older interfaces still work for a plugin that writes its own DDL: [`auth.TypedMigrator`](ds:block?id=core-typedmigrator-5rk8wd3n), whose `TypedMigrations(engine, t)` is handed the same types, and [`auth.Migrator`](ds:block?id=core-migrator-2zu9w44h). Their [`Migration`](ds:block?id=core-migration-jfbu8by8)s run in auto mode as the plugin owner's hand-written migrations, each recorded once, and [`a.SchemaMigration`](ds:block?id=core-schemamigration-6wq3nk8x) renders a `TableSchema` as one. `auth.New` refuses `WithSQLTypes` for the app's engine while a plugin implements only `Migrator`, because its tables would keep the built-in types beside core tables that changed.
 
 <!-- ds:block id=core-sqltypes-m9pb5g5x -->
-**SQLTypes** · [`migrate.go:465-499`](../../migrate.go#L465-L499)
+**SQLTypes** · [`migrate.go:275-309`](../../migrate.go#L275-L309)
 
 ```go
 type SQLTypes struct {
@@ -138,30 +177,7 @@ type SQLTypes struct {
 ```
 <!-- /ds:block hash=609c09 -->
 
-Start with `auth.CheckEngine`, so an engine the core has no spellings for is `auth.ErrEngineNotSupported` and not a statement that fails later. Keep constraints inline — `PRIMARY KEY`, `UNIQUE (…)` — because `CREATE INDEX IF NOT EXISTS` exists on Postgres and SQLite but not on MySQL, and end the statement with `t.TableSuffix`, which on MySQL sets the byte-exact collation every text column needs. An index you do create gets a name derived from the real table name (`a.TableName(TableDevice) + "_user_idx"`), because Postgres index names are schema-global and two prefixed instances in one schema would otherwise collide. The migration's `Name` is a ledger key and never changes with the table's name.
-
-<!-- ds:block id=devices-migrations-kn89f6ym -->
-**Plugin.TypedMigrations** · [`examples/plugin-tables/devices/devices.go:217-229`](../../examples/plugin-tables/devices/devices.go#L217-L229)
-
-```go
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
-	if err := auth.CheckEngine(engine); err != nil {
-		return nil, err
-	}
-	return []auth.Migration{{Owner: PluginName, Name: "0001_devices", Statements: []string{
-		"CREATE TABLE IF NOT EXISTS " + p.a.TableName(TableDevice) + " (" +
-			ColID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
-			ColUserID + " " + t.ID + " NOT NULL, " +
-			ColName + " " + t.Text + " NOT NULL, " +
-			ColCreatedAt + " " + t.Timestamp + " NOT NULL, " +
-			"UNIQUE (" + ColUserID + ", " + ColName + "))" + t.TableSuffix,
-	}}}, nil
-}
-```
-<!-- /ds:block hash=89573b -->
-
-
-Check: `go run ./plugin-tables auth migrate sql` prints the statement under `-- devices 0001_devices`. Run it against each engine you support, because the engine is what finds a wrong spelling; the integration suite in this repository is the model.
+Check: `go run ./plugin-tables auth migrate sql` prints `CREATE TABLE "auth_device"` with its key and unique constraint. Run the plugin's tests against each engine you support, because the engine is what finds a type it refuses; the integration suite in this repository is the model.
 
 ## Step 4 — Declare which rows belong to a user
 
@@ -206,32 +222,28 @@ func (p *Plugin) UserTables() []auth.UserTable {
 
 Check: `a.UserTables()` lists `auth_device.user_id`, and the test that deletes a user finds no devices left.
 
-## Step 5 — Apply it: the ledger
+## Step 5 — Apply it: one ledger
 
-The core keeps a ledger, `auth_migrations`, with one row per `owner/name` and the checksum of the statements. `Auth.Migrate` applies every migration not in the ledger, in order — the core's, then each plugin's in list order — and stops with `auth.ErrChecksumMismatch` when a recorded migration's statements changed, because silently skipping or re-running it would both be wrong. One connection holds a lock for the whole run, so two instances starting at once do not race. On Postgres and SQLite each migration and its ledger row commit together; MySQL commits every DDL statement by itself, so a failure part-way leaves earlier statements applied and no row, and the error names the migration for the operator to repair.
+`Auth.Migrate` hands the core's declarations and every plugin's to auto mode in one call: it creates what is missing, records each change in the ledger (`sqlb_migrations`) under its owner, and a second run finds nothing. A lock serializes two instances starting at once. An application that migrates its own modules with auto mode includes the plugin's owner through `a.Contributions()`, with no change to the plugin ([one ledger for the whole application](../concepts/migrations-and-maintenance.md#step-2--one-ledger-for-the-whole-application)).
 
 The app decides when to migrate. The example migrates at start-up; a deployment that wants control hands the arguments to `authcli`, whose `migrate` command knows the app's plugin list:
 
 ```sh
-myapp auth migrate --dry-run   # list what would be applied, change nothing
-myapp auth migrate             # apply, and print each migration applied
-myapp auth migrate sql         # every migration as SQL, for review or another tool
-myapp auth migrate status      # applied, pending or CHANGED, per migration
+myapp auth migrate --dry-run   # list what would be made, change nothing
+myapp auth migrate             # make it, and print each change
+myapp auth migrate sql         # the script that creates every table, for review or another tool
+myapp auth migrate status      # the pending changes and any changed migration
 myapp auth migrate orphans     # tables, columns and owners no registered plugin claims
 ```
 
 ```text
-applied  core      0001_core_tables
-applied  core      0003_session_lifetimes
-applied  email     0000_identity_unique_email_verified
-applied  email     0000_column_auth_user_primary_email
-applied  email     0000_column_auth_user_email_verified_at
-applied  password  0001_password
-applied  devices   0001_devices
-0 pending, 0 changed, 7 total
+applied ubgo/auth: table "auth_user"
+applied ubgo/auth/plugin/email: table "auth_user" column "primary_email"
+applied ubgo/auth/plugin/password: table "auth_password"
+applied ubgo/auth/plugin/devices: table "auth_device"
 ```
 
-Check: a second `auth migrate` prints `nothing to apply`. Change one character of a statement and `status` shows the migration as `CHANGED`; put it back. A change to a table that already shipped is a new migration with a new name, never an edit.
+Check: a second `auth migrate` prints `nothing to apply`. Add a column to `Schema` without raising `Generation` and `migratetest.Generations` fails; raise it and `auth migrate --dry-run` lists the column.
 
 ## Step 6 — Write rows with Exec, read them with One and Each
 
@@ -345,7 +357,7 @@ func (a *Auth) Tx(ctx context.Context, fn func(ctx context.Context, tx *sql.Tx) 
 The add operation counts, inserts, and maps the unique constraint's refusal to its own error with `auth.IsUniqueViolation`, which knows each engine's duplicate-key error:
 
 <!-- ds:block id=devices-doadd-9uz3f877 -->
-**Plugin.doAdd** · [`examples/plugin-tables/devices/devices.go:266-292`](../../examples/plugin-tables/devices/devices.go#L266-L292)
+**Plugin.doAdd** · [`examples/plugin-tables/devices/devices.go:298-324`](../../examples/plugin-tables/devices/devices.go#L298-L324)
 
 ```go
 func (p *Plugin) doAdd(ctx context.Context, c *auth.Call, in AddRequest) (auth.Done, error) {
@@ -381,7 +393,7 @@ func (p *Plugin) doAdd(ctx context.Context, c *auth.Call, in AddRequest) (auth.D
 The list reads rows in a fixed order. Order by a timestamp alone is not fixed: rows created in one clock tick come back in a different order on MySQL than on SQLite, so a second column breaks the tie:
 
 <!-- ds:block id=devices-dolist-z8ny3ckw -->
-**Plugin.doList** · [`examples/plugin-tables/devices/devices.go:298-306`](../../examples/plugin-tables/devices/devices.go#L298-L306)
+**Plugin.doList** · [`examples/plugin-tables/devices/devices.go:330-338`](../../examples/plugin-tables/devices/devices.go#L330-L338)
 
 ```go
 func (p *Plugin) doList(ctx context.Context, c *auth.Call, _ struct{}) (ListResult, error) {
@@ -399,7 +411,7 @@ func (p *Plugin) doList(ctx context.Context, c *auth.Call, _ struct{}) (ListResu
 The remove operation puts the user id in the `WHERE`, which is what keeps deleting by id safe; `Exec` returns how many rows matched, so another user's id is a clean "not found":
 
 <!-- ds:block id=devices-doremove-625naawv -->
-**Plugin.doRemove** · [`examples/plugin-tables/devices/devices.go:312-321`](../../examples/plugin-tables/devices/devices.go#L312-L321)
+**Plugin.doRemove** · [`examples/plugin-tables/devices/devices.go:344-353`](../../examples/plugin-tables/devices/devices.go#L344-L353)
 
 ```go
 func (p *Plugin) doRemove(ctx context.Context, c *auth.Call, in RemoveRequest) (auth.Done, error) {
@@ -436,7 +448,7 @@ type Sweeper interface {
 The devices table has nothing that expires. The tickets plugin in [`examples/plugin-sweeper`](../../examples/plugin-sweeper/README.md) does: each row is a link that opens for [five minutes](ds:block?id=tickets-defaultttl-7kq2wm4n), and its `Sweep` is one `DELETE` on an indexed column, safe to run from several instances at once.
 
 <!-- ds:block id=tickets-sweep-9mw4xq2k -->
-**Plugin.Sweep** · [`examples/plugin-sweeper/tickets/tickets.go:213-215`](../../examples/plugin-sweeper/tickets/tickets.go#L213-L215)
+**Plugin.Sweep** · [`examples/plugin-sweeper/tickets/tickets.go:250-252`](../../examples/plugin-sweeper/tickets/tickets.go#L250-L252)
 
 ```go
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
@@ -464,12 +476,12 @@ Check: `myapp auth sweep` prints one line per table it touched, the core's first
 
 ## What can go wrong
 
-- `auth: engine not supported: "oracle"` — the dialect given to `auth.WithDB` is one the core has no DDL for. `auth.CheckEngine` returns the same error from your `Migrations`.
-- `auth: plugin "devices" migrations: …` — your `Migrations` returned an error; the core wraps it with the plugin's name.
-- `auth: plugin "devices" ships a migration owned by "core"` — every migration a plugin returns must have `Owner` equal to its own name.
+- `auth: engine not supported: "oracle"` — the dialect given to `auth.WithDB` is one the core has no DDL for. `auth.CheckEngine` returns the same error from your `Schema`.
+- `auth: plugin "devices": auth: table schema is not valid: …` — the `TableSchema` names a column twice, an index over a column it does not have, a type that is not a `ColumnType`, or no primary key.
+- `ubgo/auth/plugin/devices: its state on postgres changed under generation 1; raise its Generation` — `migratetest.Generations` found a changed declaration under an old generation. Raise `Generation`, then rewrite the record with `SQLB_UPDATE_GENERATIONS=1`.
 - `auth: table alias conflicts with a registered alias: alias "dv" claimed by plugin "x" and by plugin "devices" (table auth_device)` — two plugins chose one alias; rename yours.
-- `auth: a migration changed after it was applied: devices/0001_devices` — a statement was edited after it ran somewhere. Restore it and add a new migration for the change.
-- `auth: migration devices/0001_devices: …` — a statement failed on the engine. On MySQL the earlier statements of that migration stayed applied; repair by hand before running again.
+- `auth: … a migration changed after it was applied: devices/0001_devices in auth_migrations` — `History` is not the migration exactly as the release ran it; restore it byte for byte. Never edit `History`; change `Schema` and raise `Generation`.
+- `migrate.ErrNotInPhase1` on MySQL — the change to `Schema` adds an entry to `Uniques` (a `UNIQUE` constraint inside `CREATE TABLE`) of a table that exists. Use `SchemaColumn.Unique` or a unique `SchemaIndex`, which is an index added on every engine; `Uniques` is only for tables as earlier releases created them.
 - `auth: plugin writes a column it does not own: "devices" writes "name"` — `auth.SetUserColumn` is for a plugin's own column on `auth_user`; a plugin table is written with `Exec`.
 - `no such table: auth_device` under `auth.WithTablePrefix` or `auth.RenameTable` — a statement named the table by its constant instead of through the Auth. Build it with `sqlb` against `TableDevice`, or name it with `a.TableName(TableDevice)`.
 - `auth: RenameTable names a table that no registered plugin or the core declares: "auth_device"` — the app renamed your table but did not list your plugin, or your plugin does not return the table from `Tables`.

@@ -411,6 +411,7 @@ func TestMigrateAndSweep_BehindATransactionPooler(t *testing.T) {
 				t.Cleanup(func() { _ = a.Close(); _ = db.Close() })
 				auths[i] = a
 			}
+			ms := pendingChanges(t, auths[0])
 			for _, a := range auths {
 				wg.Add(1)
 				go func() {
@@ -430,13 +431,9 @@ func TestMigrateAndSweep_BehindATransactionPooler(t *testing.T) {
 			if len(errs) > 0 {
 				t.Fatalf("round %d: a start failed: %v", round, errs)
 			}
-			ms, err := auths[0].Migrations()
-			if err != nil {
-				t.Fatal(err)
-			}
 			slices.Sort(all)
 			if len(all) != len(ms) || len(slices.Compact(slices.Clone(all))) != len(ms) {
-				t.Fatalf("round %d: the starts applied %d migrations (%v), want each of the %d exactly once", round, len(all), all, len(ms))
+				t.Fatalf("round %d: the starts applied %d changes (%v), want each of the %d exactly once", round, len(all), all, len(ms))
 			}
 			direct := openPG(t, p.dsn(name, false))
 			noAdvisoryLocks(t, direct, fmt.Sprintf("round %d, after the starts", round))
@@ -522,6 +519,18 @@ func TestMigrateAndSweep_BehindATransactionPooler(t *testing.T) {
 	})
 }
 
+// pendingChanges is every change Migrate would make for a, on a database
+// nobody migrated: what concurrent starts must apply exactly once between
+// them.
+func pendingChanges(t *testing.T, a *auth.Auth) []auth.MigrationState {
+	t.Helper()
+	st, err := a.MigrationStatus(context.Background())
+	if err != nil || len(st) == 0 {
+		t.Fatalf("status before the starts: %v, %v", st, err)
+	}
+	return st
+}
+
 // nextStartIsPrompt starts again with the gated migration and the gate free,
 // and requires Migrate to finish within fifteen seconds: no lock was left.
 func nextStartIsPrompt(t *testing.T, pooled string) {
@@ -531,7 +540,7 @@ func nextStartIsPrompt(t *testing.T, pooled string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	got, err := a.Migrate(ctx)
-	if err != nil || !slices.Contains(got, "widgets/0001_gated") {
+	if err != nil || !slices.Contains(got, a.PluginOwnerName("widgets")+`: migration "0001_gated"`) {
 		t.Fatalf("the next start: %v, %v (want the gated migration applied promptly)", got, err)
 	}
 }
@@ -562,6 +571,10 @@ func TestLocks_OnPostgres(t *testing.T) {
 
 	t.Run("the session lock serializes starts on a direct connection", func(t *testing.T) {
 		dsn := p.dsn(freshDatabase(t, admin, "widgets_session"), false)
+		probe, probeDB := poolerAuth(t, dsn, false)
+		ms := pendingChanges(t, probe)
+		_ = probe.Close()
+		_ = probeDB.Close()
 		var wg sync.WaitGroup
 		var mu sync.Mutex
 		total := 0
@@ -582,9 +595,6 @@ func TestLocks_OnPostgres(t *testing.T) {
 			}()
 		}
 		wg.Wait()
-		a, db := poolerAuth(t, dsn, false)
-		defer func() { _ = a.Close(); _ = db.Close() }()
-		ms, _ := a.Migrations()
 		if len(errs) > 0 || total != len(ms) {
 			t.Fatalf("session-locked starts applied %d of %d, errors %v", total, len(ms), errs)
 		}

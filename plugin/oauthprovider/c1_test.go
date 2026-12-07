@@ -99,7 +99,7 @@ func TestC1_TrustedClientsRefused(t *testing.T) {
 func TestC1_MigrationsPerEngine(t *testing.T) {
 	p, _ := wired(t, nil)
 	sqlOf := func(engine string) string {
-		ms, err := p.TypedMigrations(engine, auth.TypesFor(engine))
+		ms, err := p.legacyMigrations(engine, auth.TypesFor(engine))
 		if err != nil {
 			t.Fatalf("%s: %v", engine, err)
 		}
@@ -118,7 +118,7 @@ func TestC1_MigrationsPerEngine(t *testing.T) {
 	if strings.Contains(pg, ", INDEX ") || !strings.Contains(pg, "CREATE INDEX IF NOT EXISTS") {
 		t.Fatalf("Postgres DDL:\n%s", pg)
 	}
-	if _, err := p.TypedMigrations("oracle", auth.TypesFor("oracle")); err == nil {
+	if _, err := p.legacyMigrations("oracle", auth.TypesFor("oracle")); err == nil {
 		t.Fatal("an unknown engine was accepted")
 	}
 }

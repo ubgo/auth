@@ -69,7 +69,7 @@ func (x *app) reward(ctx context.Context, e referral.Event) {
 Every new user gets a code of eight letters and digits, read from `GET /auth/referral/dashboard`. A sign-up brings someone's code in the [`Referral-Code`](ds:block?id=referralheader-dmcrtk6w) header, in any case, or, for an OAuth sign-up whose callback carries no header, through `POST /auth/referral/remember {"code"}` first, which keeps it in the cookie `__Host-auth_referral` for an hour. A code that names nobody refuses the sign-up with `400 referral.invalid_code`:
 
 <!-- ds:block id=plugin-datahooks-h9da73gq -->
-**Plugin.DataHooks** · [`plugin/referral/referral.go:375-397`](../../plugin/referral/referral.go#L375-L397)
+**Plugin.DataHooks** · [`plugin/referral/referral.go:427-449`](../../plugin/referral/referral.go#L427-L449)
 
 ```go
 func (p *Plugin) DataHooks() auth.DataHooks {
@@ -179,7 +179,7 @@ func (x *app) purchase(w http.ResponseWriter, r *http.Request) {
 Recording a step twice changes nothing and runs no callback; the step that completes the referral runs `AfterCompleted` once, after the commit:
 
 <!-- ds:block id=plugin-markstep-sk2dyp6p -->
-**Plugin.MarkStep** · [`plugin/referral/referral.go:556-583`](../../plugin/referral/referral.go#L556-L583)
+**Plugin.MarkStep** · [`plugin/referral/referral.go:608-635`](../../plugin/referral/referral.go#L608-L635)
 
 ```go
 func (p *Plugin) MarkStep(ctx context.Context, referredUserID, step string, metadata map[string]string) (StepResult, error) {

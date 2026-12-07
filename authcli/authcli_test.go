@@ -37,7 +37,7 @@ func TestMain_UsageAndSQL(t *testing.T) {
 		t.Fatalf("extra arg: %d", code)
 	}
 	code, out, _ := run(t, a, "migrate", "sql")
-	if code != authcli.ExitOK || !strings.Contains(out, "CREATE TABLE IF NOT EXISTS auth_user") {
+	if code != authcli.ExitOK || !strings.Contains(out, `CREATE TABLE "auth_user" (`) {
 		t.Fatalf("sql: %d %q", code, out)
 	}
 	// No database: status and migrate fail with a reason, not a panic.
@@ -130,7 +130,7 @@ func TestMain_InfoPrintsTheWiring(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &in); err != nil {
 		t.Fatalf("info --json is not JSON: %v\n%s", err, out)
 	}
-	if in.Engine != "mysql" || in.Version == "" || len(in.Plugins) != 1 || len(in.Operations) == 0 || len(in.Migrations) == 0 || len(in.Disabled) != 1 {
+	if in.Engine != "mysql" || in.Version == "" || len(in.Plugins) != 1 || len(in.Operations) == 0 || len(in.Migrations) == 0 || len(in.Owners) == 0 || in.Owners[0].Owner != auth.CoreOwner || in.Owners[0].Generation != auth.CoreGeneration || len(in.Disabled) != 1 {
 		t.Fatalf("info = %+v", in)
 	}
 	// Lifetimes are readable strings under JSON names, and they decode back

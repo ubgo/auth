@@ -1,0 +1,20 @@
+func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, error) {
+	history, err := p.legacyMigrations(engine, t)
+	if err != nil {
+		return auth.PluginSchema{}, err
+	}
+	return auth.PluginSchema{
+		Generation: Generation,
+		Tables: []auth.TableSchema{{
+			Table: TableDevice,
+			ID:    ColID,
+			Columns: []auth.SchemaColumn{
+				{Name: ColUserID, Type: auth.ColumnID},
+				{Name: ColName, Type: auth.ColumnShortText},
+				{Name: ColCreatedAt, Type: auth.ColumnTimestamp},
+			},
+			Uniques: []auth.SchemaUnique{{Columns: []string{ColUserID, ColName}}},
+		}},
+		History: history,
+	}, nil
+}

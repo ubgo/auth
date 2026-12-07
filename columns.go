@@ -14,18 +14,35 @@ import (
 // engine's spelling in the generated migration.
 type ColumnType string
 
-// Portable column types. Deliberately few: a plugin column is a flag, a
-// timestamp, a short string or a number. Anything larger belongs in the
-// plugin's own table.
+// Portable column types. The first four are what a column on auth_user is:
+// a flag, a timestamp, a short string or a number. The rest name the other
+// SQLTypes fields one for one, so a plugin's own table (TableSchema) is
+// declared in the same types the core's are and keeps them under
+// WithSQLTypes: ColumnText is SQLTypes.Value, the type every release gave a
+// text column of a plugin.
 const (
 	ColumnText      ColumnType = "text"
 	ColumnTimestamp ColumnType = "timestamp"
 	ColumnBool      ColumnType = "bool"
 	ColumnInt       ColumnType = "int"
+	// ColumnID is SQLTypes.ID: a generated row id or a reference to one.
+	ColumnID ColumnType = "id"
+	// ColumnKey is SQLTypes.Key: a short indexed text that is not an id.
+	ColumnKey ColumnType = "key"
+	// ColumnShortText is SQLTypes.Text: a short display string.
+	ColumnShortText ColumnType = "short_text"
+	// ColumnLong is SQLTypes.Long: a URL, a user agent or free text.
+	ColumnLong ColumnType = "long"
+	// ColumnDoc is SQLTypes.Doc: a large unindexed text such as JSON.
+	ColumnDoc ColumnType = "doc"
+	// ColumnHash is SQLTypes.Hash: a 32-byte digest.
+	ColumnHash ColumnType = "hash"
+	// ColumnBytes is SQLTypes.Bytes: a short indexable binary value.
+	ColumnBytes ColumnType = "bytes"
 )
 
 // ColumnTypeValues is the canonical iteration order over column types.
-var ColumnTypeValues = []ColumnType{ColumnText, ColumnTimestamp, ColumnBool, ColumnInt}
+var ColumnTypeValues = []ColumnType{ColumnText, ColumnTimestamp, ColumnBool, ColumnInt, ColumnID, ColumnKey, ColumnShortText, ColumnLong, ColumnDoc, ColumnHash, ColumnBytes}
 
 // ColumnExtension is a column a plugin adds to a core table.
 //

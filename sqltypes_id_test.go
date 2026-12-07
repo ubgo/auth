@@ -13,7 +13,7 @@ import (
 // wins over a Key given beside it.
 func TestWithSQLTypes_IDTypesOnlyIDColumns(t *testing.T) {
 	a, ddl := migrationSQL(t, auth.WithSQLTypes(auth.EnginePostgres, auth.SQLTypes{ID: "UUID"}))
-	for _, want := range []string{auth.ColUserID + " UUID NOT NULL PRIMARY KEY", auth.ColIdentityUserID + " UUID NOT NULL", auth.ColIdentityKind + " TEXT NOT NULL", auth.ColVerificationPurpose + " TEXT NOT NULL"} {
+	for _, want := range []string{`"` + auth.ColUserID + `" UUID NOT NULL`, `"` + auth.ColIdentityUserID + `" UUID NOT NULL`, `"` + auth.ColIdentityKind + `" TEXT NOT NULL`, `"` + auth.ColVerificationPurpose + `" TEXT NOT NULL`} {
 		if !strings.Contains(ddl, want) {
 			t.Errorf("ID override: DDL lacks %q", want)
 		}

@@ -335,42 +335,12 @@ func (a *Auth) sendOutboxRow(ctx context.Context, r outboxRow) error {
 	return d.Deliver(ctx, p.To, p.Message)
 }
 
-// outboxMigration creates the outbox table under its real name.
-func (a *Auth) outboxMigration(engine string) Migration {
-	t := a.typesFor(engine)
-	return Migration{Owner: CorePluginName, Name: outboxMigrationName, Statements: []string{
-		"CREATE TABLE IF NOT EXISTS " + a.TableName(TableDeliveryOutbox) + " (" +
-			colOutboxID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
-			colOutboxPayload + " " + t.Doc + " NOT NULL, " +
-			colOutboxAttempts + " " + t.Int + " NOT NULL, " +
-			colOutboxNextAttemptAt + " " + t.Timestamp + " NOT NULL, " +
-			colOutboxCreatedAt + " " + t.Timestamp + " NOT NULL)" + t.TableSuffix,
-	}}
-}
-
-// sweepOutbox deletes the outbox rows created before cutoff, whenever the
-// ledger records the table (the table outlives the option, as the rate
-// table does). It reports -1 when there is no table, so Sweep leaves the key
-// out.
+// sweepOutbox deletes the outbox rows created before cutoff.
 func (a *Auth) sweepOutbox(ctx context.Context, cutoff time.Time) (int64, error) {
-	migrated, err := a.ledgerHas(ctx, outboxMigrationName)
-	if err != nil || !migrated {
-		return -1, err
-	}
 	q := placeholders(a.Engine(), "DELETE FROM "+a.TableName(TableDeliveryOutbox)+" WHERE "+colOutboxCreatedAt+" < ?")
 	res, err := a.db.ExecContext(ctx, q, cutoff)
 	if err != nil {
 		return 0, err
 	}
 	return res.RowsAffected()
-}
-
-// ledgerHas reports whether the ledger records the core migration name.
-func (a *Auth) ledgerHas(ctx context.Context, name string) (bool, error) {
-	q := placeholders(a.Engine(), "SELECT COUNT(*) FROM "+a.TableName(TableMigrations)+" WHERE owner = ? AND name = ?")
-	var n int
-	if err := a.db.QueryRowContext(ctx, q, CorePluginName, name).Scan(&n); err != nil {
-		return false, fmt.Errorf("auth: read ledger: %w", err)
-	}
-	return n > 0, nil
 }

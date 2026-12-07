@@ -55,18 +55,19 @@ func TestLocks_PostgresConcurrentIndexWithAProcessWaiting(t *testing.T) {
 	}
 }
 
-// migrateRun is the waiting process's Migrate, which must apply everything.
+// migrateRun is the waiting process's Migrate, which must apply everything:
+// it makes changes on the empty database, and nothing is pending after it.
 func migrateRun(ctx context.Context, a *auth.Auth) error {
 	got, err := a.Migrate(ctx)
 	if err != nil {
 		return err
 	}
-	ms, err := a.Migrations()
+	st, err := a.MigrationStatus(ctx)
 	if err != nil {
 		return err
 	}
-	if len(got) != len(ms) {
-		return fmt.Errorf("applied %d of %d migrations", len(got), len(ms))
+	if len(got) == 0 || len(st) != 0 {
+		return fmt.Errorf("applied %d changes, %d still pending", len(got), len(st))
 	}
 	return nil
 }

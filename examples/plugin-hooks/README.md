@@ -18,14 +18,19 @@ It creates `plugin-hooks.db` (SQLite), migrates it, and listens on `http://local
 The plugin's two columns on `auth_user` are migrated by the core, after the plugins it depends on:
 
 ```text
-2026/10/01 09:51:17 migrated core/0001_core_tables
-2026/10/01 09:51:17 migrated core/0003_session_lifetimes
-2026/10/01 09:51:17 migrated email/0000_identity_unique_email_verified
-2026/10/01 09:51:17 migrated email/0000_column_auth_user_primary_email
-2026/10/01 09:51:17 migrated email/0000_column_auth_user_email_verified_at
-2026/10/01 09:51:17 migrated password/0001_password
-2026/10/01 09:51:17 migrated guard/0000_column_auth_user_guard_suspended_at
-2026/10/01 09:51:17 migrated guard/0000_column_auth_user_guard_pin_hash
+2026/12/06 08:29:35 migrated ubgo/auth: table "auth_code"
+2026/12/06 08:29:35 migrated ubgo/auth: table "auth_delivery_outbox"
+2026/12/06 08:29:35 migrated ubgo/auth: table "auth_identity"
+2026/12/06 08:29:35 migrated ubgo/auth: table "auth_rate_limit"
+2026/12/06 08:29:35 migrated ubgo/auth: table "auth_session"
+2026/12/06 08:29:35 migrated ubgo/auth: table "auth_sweep_run"
+2026/12/06 08:29:35 migrated ubgo/auth: table "auth_user"
+2026/12/06 08:29:35 migrated ubgo/auth: table "auth_verification"
+2026/12/06 08:29:35 migrated ubgo/auth/plugin/email: table "auth_user" column "primary_email"
+2026/12/06 08:29:35 migrated ubgo/auth/plugin/email: table "auth_user" column "email_verified_at"
+2026/12/06 08:29:35 migrated ubgo/auth/plugin/guard: table "auth_user" column "guard_suspended_at"
+2026/12/06 08:29:35 migrated ubgo/auth/plugin/guard: table "auth_user" column "guard_pin_hash"
+2026/12/06 08:29:35 migrated ubgo/auth/plugin/password: table "auth_password"
 2026/10/01 09:51:17 listening on http://localhost:8081
 ```
 
@@ -96,14 +101,15 @@ curl -s -b cookies.txt localhost:8081/me
 In the database:
 
 ```sh
-sqlite3 plugin-hooks.db "select name from pragma_table_info('auth_user') where name like 'guard_%'; select owner, name from auth_migrations where owner='guard';"
+sqlite3 plugin-hooks.db "select name from pragma_table_info('auth_user') where name like 'guard_%'; select owner, name from sqlb_migrations where owner='ubgo/auth/plugin/guard';"
 ```
 
 ```text
 guard_suspended_at
 guard_pin_hash
-guard|0000_column_auth_user_guard_pin_hash
-guard|0000_column_auth_user_guard_suspended_at
+ubgo/auth/plugin/guard|change/13
+ubgo/auth/plugin/guard|change/14
+ubgo/auth/plugin/guard|state/15
 ```
 
 ## What the tests pin

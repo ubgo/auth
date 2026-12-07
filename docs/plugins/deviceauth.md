@@ -79,7 +79,7 @@ curl -s -X POST https://app.example.com/auth/device/code -d client_id=my-cli -d 
 The answer is RFC 8628 §3.2's:
 
 <!-- ds:block id=deviceauth-coderesult-8k2xm4wr -->
-**CodeResult** · [`plugin/deviceauth/deviceauth.go:504-511`](../../plugin/deviceauth/deviceauth.go#L504-L511)
+**CodeResult** · [`plugin/deviceauth/deviceauth.go:509-516`](../../plugin/deviceauth/deviceauth.go#L509-L516)
 
 ```go
 type CodeResult struct {
@@ -100,7 +100,7 @@ The user code is [8](ds:block?id=deviceauth-defaultusercodelength-2n7kv4xp) char
 Your page at `/device` reads `user_code` from its query (or asks the user to type it), makes sure the user is signed in, then calls the lookup. A signed-in caller claims a pending code that nobody claimed yet, and only the code's owner sees which client asked and for what:
 
 <!-- ds:block id=deviceauth-verifyresult-5m8qz3wn -->
-**VerifyResult** · [`plugin/deviceauth/deviceauth.go:547-557`](../../plugin/deviceauth/deviceauth.go#L547-L557)
+**VerifyResult** · [`plugin/deviceauth/deviceauth.go:552-562`](../../plugin/deviceauth/deviceauth.go#L552-L562)
 
 ```go
 type VerifyResult struct {
@@ -141,7 +141,7 @@ curl -s -X POST https://app.example.com/auth/device/token \
 Until the user decides it answers `400 {"error":"authorization_pending"}`; a poll inside the interval answers `slow_down` and adds [5 seconds](ds:block?id=deviceauth-slowdownstep-3k8xq2nv) to the interval for every later poll. After the approval, one poll receives the session:
 
 <!-- ds:block id=deviceauth-tokenresult-2v9kt5xq -->
-**TokenResult** · [`plugin/deviceauth/deviceauth.go:528-535`](../../plugin/deviceauth/deviceauth.go#L528-L535)
+**TokenResult** · [`plugin/deviceauth/deviceauth.go:533-540`](../../plugin/deviceauth/deviceauth.go#L533-L540)
 
 ```go
 type TokenResult struct {

@@ -79,7 +79,7 @@ func TestNew_DeclaresItsSurface(t *testing.T) {
 func TestMigrations_EveryEngineAndNoForeignKey(t *testing.T) {
 	p := wire(t)
 	for _, eng := range []string{auth.EnginePostgres, auth.EngineMySQL, auth.EngineSQLite} {
-		m, err := p.TypedMigrations(eng, auth.TypesFor(eng))
+		m, err := p.legacyMigrations(eng, auth.TypesFor(eng))
 		if err != nil || len(m) != 1 || m[0].Owner != PluginName {
 			t.Fatalf("%s: %v %v", eng, m, err)
 		}
@@ -88,7 +88,7 @@ func TestMigrations_EveryEngineAndNoForeignKey(t *testing.T) {
 			t.Fatalf("%s: %s", eng, sql)
 		}
 	}
-	if _, err := p.TypedMigrations("oracle", auth.TypesFor("oracle")); !errors.Is(err, auth.ErrEngineNotSupported) {
+	if _, err := p.legacyMigrations("oracle", auth.TypesFor("oracle")); !errors.Is(err, auth.ErrEngineNotSupported) {
 		t.Fatalf("unknown engine: %v", err)
 	}
 }

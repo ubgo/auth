@@ -3,6 +3,7 @@ package integration
 import (
 	"bytes"
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,38 +13,58 @@ import (
 
 func TestCLI_StatusDryRunMigrate(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
-		a, err := auth.New(e.withDB(), auth.WithBaseURL(testBaseURL), auth.WithRateStore(auth.NewMemoryRateStore(e.clock.Now)),
-			auth.WithPlugins(e.emailPlugin(), e.passwordPlugin()))
-		if err != nil {
-			t.Fatal(err)
+		note := tbl("app_cli_note")
+		app := func(stmt string) *auth.Auth {
+			a, err := auth.New(e.withDB(), auth.WithBaseURL(testBaseURL), auth.WithRateStore(auth.NewMemoryRateStore(e.clock.Now)),
+				auth.WithPlugins(e.emailPlugin(), e.passwordPlugin(), &changedNotes{stmt: stmt}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return a
 		}
-		run := func(args ...string) (int, string) {
+		a := app("CREATE TABLE " + note + " (id TEXT)")
+		run := func(a *auth.Auth, args ...string) (int, string) {
 			var out, errb bytes.Buffer
 			code := authcli.Main(context.Background(), a, args, &out, &errb)
 			return code, out.String() + errb.String()
 		}
-		code, out := run("migrate", "--dry-run")
-		if code != authcli.ExitOK || !strings.Contains(out, "pending  core") || strings.Contains(out, "applied") {
+		code, out := run(a, "migrate", "--dry-run")
+		if code != authcli.ExitOK || !hasLine(out, "pending", a.CoreOwnerName(), `table "`+tbl(auth.TableNameUser)+`"`) || strings.Contains(out, "applied") {
 			t.Fatalf("dry run: %d\n%s", code, out)
 		}
 		if n := countTable(t, e, auth.TableNameUser); n != -1 {
 			t.Fatalf("the dry run created auth_user")
 		}
-		code, out = run("migrate")
-		if code != authcli.ExitOK || !strings.Contains(out, "applied core/0001_core_tables") {
+		code, out = run(a, "migrate")
+		if code != authcli.ExitOK || !strings.Contains(out, "applied "+a.CoreOwnerName()+`: table "`+tbl(auth.TableNameUser)+`"`) {
 			t.Fatalf("migrate: %d\n%s", code, out)
 		}
-		code, out = run("migrate", "status")
+		code, out = run(a, "migrate", "status")
 		if code != authcli.ExitOK || !strings.Contains(out, "0 pending, 0 changed") {
 			t.Fatalf("status: %d\n%s", code, out)
 		}
-		if _, err := e.db.Exec("UPDATE " + tbl(auth.TableNameMigrations) + " SET checksum = 'x' WHERE owner = 'password'"); err != nil {
-			t.Fatal(err)
+		code, out = run(a, "migrate")
+		if code != authcli.ExitOK || !strings.Contains(out, "nothing to apply") {
+			t.Fatalf("second migrate: %d\n%s", code, out)
 		}
-		if code, out = run("migrate", "status"); code != authcli.ExitFailed || !strings.Contains(out, "CHANGED  password") {
-			t.Fatalf("status after tampering: %d\n%s", code, out)
+		// The next release changed the plugin's hand-written migration.
+		b := app("CREATE TABLE " + note + " (id TEXT, body TEXT)")
+		if code, out = run(b, "migrate", "status"); code != authcli.ExitFailed || !hasLine(out, "CHANGED", b.PluginOwnerName("changednotes"), "0001_notes") {
+			t.Fatalf("status after the change: %d\n%s", code, out)
 		}
 	})
+}
+
+// hasLine reports whether out has a line whose whitespace-separated fields
+// start with fields, as the status table prints them.
+func hasLine(out string, fields ...string) bool {
+	want := strings.Fields(strings.Join(fields, " "))
+	for _, l := range strings.Split(out, "\n") {
+		if got := strings.Fields(l); len(got) >= len(want) && slices.Equal(got[:len(want)], want) {
+			return true
+		}
+	}
+	return false
 }
 
 // countTable returns the row count, or -1 when the table does not exist.
