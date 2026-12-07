@@ -1,6 +1,6 @@
 // Package devices is a plugin with a table of its own: each user names the
 // devices they trust. It shows the whole contract for a plugin table —
-// declaring it (TableOwner), writing its DDL per engine (Migrator), reading
+// declaring it (TableOwner), describing its columns once (SchemaDeclarer), reading
 // and writing it through typed columns (Auth.Exec, One, Each) — and three
 // operations of the three requirement levels a signed-in feature uses.
 //
@@ -140,7 +140,7 @@ var (
 	_ auth.Initializer       = (*Plugin)(nil)
 	_ auth.Validator         = (*Plugin)(nil)
 	_ auth.TableOwner        = (*Plugin)(nil)
-	_ auth.TypedMigrator     = (*Plugin)(nil)
+	_ auth.SchemaDeclarer    = (*Plugin)(nil)
 	_ auth.OperationProvider = (*Plugin)(nil)
 	_ auth.RateLimiter       = (*Plugin)(nil)
 )
@@ -201,24 +201,56 @@ func (p *Plugin) UserTables() []auth.UserTable {
 	return []auth.UserTable{{Table: TableDevice, Column: ColUserID}}
 }
 
-// TypedMigrations writes the table for the engine in the types it is handed:
-// each engine's spelling of the types the core uses (auth.TypesFor), with
-// the app's auth.WithSQLTypes overrides applied, so a device's user_id has
-// the same type as the user id it holds. The table is named through
-// the core (TableName), never by concatenating the TableNameDevice constant:
-// the app may have given it another real name with auth.RenameTable or
-// auth.WithTablePrefix, and the constant is only its label. There is no
-// foreign key: UserTables tells the core which column holds the user, and
-// DeleteUser removes a user's devices itself. The UNIQUE constraint is
-// inline, which every engine accepts, so one user cannot name two devices
-// alike.
+// Generation numbers the plugin's declared schema (PluginSchema.Generation).
+// Raise it with every change to Schema, so a database a newer release
+// migrated is never taken back by an older one.
+const Generation = 1
+
+// migrationDevices is the numbered migration the plugin shipped before it
+// declared its table; a database it migrated has it in the ledger.
+const migrationDevices = "0001_devices"
+
+// Schema declares the table once, in portable column types: the core renders
+// it into each engine's CREATE TABLE under the table's real name (the app may
+// have renamed it with auth.RenameTable or auth.WithTablePrefix), in the
+// app's column types (auth.WithSQLTypes applies), so a device's user_id has
+// the same type as the user id it holds. There is no foreign key: UserTables
+// tells the core which column holds the user, and DeleteUser removes a
+// user's devices itself. The UNIQUE constraint keeps one user from naming
+// two devices alike. History is the migration the plugin shipped before it
+// declared its table, so a database that ran it is adopted unchanged; a new
+// plugin has none and leaves History empty.
 //
 //ds:def id=devices-migrations-kn89f6ym owner=@khanakia stability=stable
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, error) {
+	history, err := p.legacyMigrations(engine, t)
+	if err != nil {
+		return auth.PluginSchema{}, err
+	}
+	return auth.PluginSchema{
+		Generation: Generation,
+		Tables: []auth.TableSchema{{
+			Table: TableDevice,
+			ID:    ColID,
+			Columns: []auth.SchemaColumn{
+				{Name: ColUserID, Type: auth.ColumnID},
+				{Name: ColName, Type: auth.ColumnShortText},
+				{Name: ColCreatedAt, Type: auth.ColumnTimestamp},
+			},
+			Uniques: []auth.SchemaUnique{{Columns: []string{ColUserID, ColName}}},
+		}},
+		History: history,
+	}, nil
+}
+
+// legacyMigrations is the migration the plugin shipped before Schema, FROZEN
+// as it ran: adoption checks the ledger's row against it. Never edit it;
+// change Schema and raise Generation instead.
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}
-	return []auth.Migration{{Owner: PluginName, Name: "0001_devices", Statements: []string{
+	return []auth.Migration{{Owner: PluginName, Name: migrationDevices, Statements: []string{
 		"CREATE TABLE IF NOT EXISTS " + p.a.TableName(TableDevice) + " (" +
 			ColID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
 			ColUserID + " " + t.ID + " NOT NULL, " +

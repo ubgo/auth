@@ -111,8 +111,9 @@ func (p *Plugin) validateFields() error {
 	return nil
 }
 
-// fieldMigrations adds each declared column, one ledger entry per field, so
-// declaring one later migrates then.
+// fieldMigrations, part of legacyMigrations, is FROZEN. It added each
+// declared column, one ledger entry per field, so declaring one later
+// migrated then.
 func (p *Plugin) fieldMigrations(t auth.SQLTypes) []auth.Migration {
 	var out []auth.Migration
 	for _, s := range p.fieldSets() {

@@ -125,7 +125,7 @@ func TestSQLTypes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"auth_user (id UUID NOT NULL", "auth_session (id UUID NOT NULL PRIMARY KEY, user_id UUID NOT NULL", "auth_password (user_id UUID NOT NULL"} {
+	for _, want := range []string{`CREATE TABLE "auth_user" ("id" UUID NOT NULL`, `CREATE TABLE "auth_session" ("id" UUID NOT NULL, "user_id" UUID NOT NULL`, `CREATE TABLE "auth_password" ("user_id" UUID NOT NULL`} {
 		if !strings.Contains(typed, want) {
 			t.Fatalf("the typed script lacks %q:\n%s", want, typed)
 		}
@@ -139,7 +139,7 @@ func TestSQLTypes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(builtin, "auth_user (id TEXT NOT NULL") {
+	if !strings.Contains(builtin, `CREATE TABLE "auth_user" ("id" TEXT NOT NULL`) {
 		t.Fatalf("the built-in script does not type ids TEXT:\n%s", builtin)
 	}
 

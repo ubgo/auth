@@ -72,7 +72,7 @@ type RoleProjection struct {
 // ProjectRoles turns role projection on.
 func ProjectRoles(rp RoleProjection) Option { return func(p *Plugin) { p.roles = &rp } }
 
-// grantMigration creates the grant table.
+// grantMigration creates the grant table: part of legacyMigrations, FROZEN.
 func (p *Plugin) grantMigration(t auth.SQLTypes) string {
 	return "CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableGrant) + " (" +
 		ColConnectionID + " " + t.Key + " NOT NULL, " +

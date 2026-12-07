@@ -258,14 +258,19 @@ func TestMigrations_PerEngine(t *testing.T) {
 	if _, err := auth.New(auth.WithBaseURL("https://app.example.com"), auth.WithPlugins(p)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.TypedMigrations("oracle", auth.TypesFor("oracle")); err == nil {
+	// The frozen history, as Schema hands it to adoption.
+	history := func(engine string) ([]auth.Migration, error) {
+		s, err := p.Schema(engine, auth.TypesFor(engine))
+		return s.History, err
+	}
+	if _, err := history("oracle"); err == nil {
 		t.Fatal("an unknown engine must be refused")
 	}
-	my, err := p.TypedMigrations(auth.EngineMySQL, auth.TypesFor(auth.EngineMySQL))
+	my, err := history(auth.EngineMySQL)
 	if err != nil || len(my) != 1 || len(my[0].Statements) != 1 || !strings.Contains(my[0].Statements[0], "INDEX ") {
 		t.Fatalf("mysql declares the index inside CREATE TABLE: %+v, %v", my, err)
 	}
-	pg, err := p.TypedMigrations(auth.EnginePostgres, auth.TypesFor(auth.EnginePostgres))
+	pg, err := history(auth.EnginePostgres)
 	if err != nil || len(pg) != 1 || len(pg[0].Statements) != 2 || !strings.Contains(pg[0].Statements[0], "UNIQUE ("+siwe.ColAddress+", "+siwe.ColChainID+")") {
 		t.Fatalf("postgres: %+v, %v", pg, err)
 	}

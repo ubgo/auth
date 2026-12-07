@@ -46,10 +46,10 @@ func TestMigrations_RefuseAnUnknownEngine(t *testing.T) {
 	if _, err := auth.New(auth.WithPlugins(signIn{}, p)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.TypedMigrations("oracle", auth.TypesFor("oracle")); err == nil {
+	if _, err := p.legacyMigrations("oracle", auth.TypesFor("oracle")); err == nil {
 		t.Fatal("an unknown engine must be refused")
 	}
-	m, err := p.TypedMigrations(auth.EngineMySQL, auth.TypesFor(auth.EngineMySQL))
+	m, err := p.legacyMigrations(auth.EngineMySQL, auth.TypesFor(auth.EngineMySQL))
 	if err != nil || len(m) != 6 || len(m[0].Statements) != 2 || len(m[1].Statements) != 1 || len(m[4].Statements) != 1 || len(m[5].Statements) != 1 {
 		t.Fatalf("mysql migrations = %+v, %v", m, err)
 	}

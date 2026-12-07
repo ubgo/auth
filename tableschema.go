@@ -3,6 +3,7 @@ package auth
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -10,10 +11,12 @@ import (
 )
 
 // Declarative plugin tables: a plugin's `schema` (fields with type,
-// required, unique and table-level indexes). A plugin describes its
-// table once and SchemaMigration writes the DDL for the engine, so it no
-// longer hand-writes three dialects of CREATE TABLE. Writing DDL by hand with
-// TypesFor stays possible for anything the description cannot say.
+// required, unique and table-level indexes). A plugin describes its table
+// once, as a TableSchema in its SchemaDeclarer's PluginSchema, and the core
+// renders it into each engine's CREATE TABLE for contrib/migrate's auto
+// mode, so it never hand-writes three dialects of DDL. SchemaMigration
+// renders the same description as a hand-written migration, for a plugin
+// still on Migrator.
 //
 // There is no `references`/`onDelete`: the library creates no foreign keys
 // (ADR-0002). A table whose rows belong to a user is declared through
@@ -47,24 +50,49 @@ type SchemaIndex struct {
 	Unique  bool
 }
 
-// TableSchema describes a plugin's table: a text primary key named ID, the
-// columns and the indexes.
+// TableSchema describes a plugin's table: its primary key, the columns and
+// the indexes. A SchemaDeclarer returns it, and the core renders it into the
+// engine's CREATE TABLE for auto mode.
 //
 //ds:def id=core-tableschema-8nq2wk6x owner=@khanakia stability=stable
 type TableSchema struct {
-	Table   sqlb.Table
-	ID      string
-	Columns []SchemaColumn
-	Indexes []SchemaIndex
+	Table sqlb.Table
+	// ID names a primary key column of type ColumnID that Columns does not
+	// list: the common case, one generated id. Leave it empty and set
+	// PrimaryKey for any other key.
+	ID string
+	// PrimaryKey is the primary key's columns, each listed in Columns, for
+	// a table keyed otherwise than by one generated id (a composite key, a
+	// key of type ColumnKey). Only one of ID and PrimaryKey is set.
+	PrimaryKey []string
+	Columns    []SchemaColumn
+	Indexes    []SchemaIndex
+	// Uniques are UNIQUE constraints written inside the CREATE TABLE, as
+	// the releases before auto mode wrote some of them: declared the way
+	// they were made, a database those releases made is adopted as it is.
+	// A new table uses SchemaColumn.Unique or a unique SchemaIndex instead.
+	Uniques []SchemaUnique
 }
 
-// ErrBadSchema is a TableSchema SchemaMigration cannot write: a name that is
+// SchemaUnique is a UNIQUE constraint inside a CREATE TABLE. Name is the
+// constraint's name, or empty where each engine named it itself (Postgres
+// <table>_<columns>_key, MySQL after the first column).
+//
+//ds:def id=core-schemaunique-2wq8nd5k owner=@khanakia stability=stable
+type SchemaUnique struct {
+	Name    string
+	Columns []string
+}
+
+// ErrBadSchema is a TableSchema the core cannot render: a name that is
 // not a lower-case identifier, a duplicate column or index, an unknown type,
-// an index naming a column the table does not have, or no ID.
+// an index naming a column the table does not have, or no primary key (ID
+// or PrimaryKey).
 var ErrBadSchema = errors.New("auth: table schema is not valid")
 
-// SchemaMigration writes the migration that creates s for engine, owned by
-// owner and named name, under the table's real name (RenameTable and
+// SchemaMigration writes, as SQL, the migration that creates s for engine,
+// owned by owner and named name, for a plugin still on Migrator (a new
+// plugin declares s through SchemaDeclarer instead), under the table's real name (RenameTable and
 // WithTablePrefix apply). Idempotent like the core's own: CREATE TABLE IF
 // NOT EXISTS, and indexes with IF NOT EXISTS, or inside the CREATE TABLE on
 // MySQL, which has no CREATE INDEX IF NOT EXISTS. It creates no foreign key.
@@ -152,13 +180,19 @@ func (s TableSchema) validate() error {
 	bad := func(format string, args ...any) error {
 		return fmt.Errorf("%w: %s: "+format, append([]any{ErrBadSchema, s.Table.Name}, args...)...)
 	}
-	if !KindNamePattern.MatchString(s.ID) {
+	switch {
+	case s.ID != "" && len(s.PrimaryKey) > 0, s.ID == "" && len(s.PrimaryKey) == 0:
+		return bad("set one of ID and PrimaryKey")
+	case s.ID != "" && !KindNamePattern.MatchString(s.ID):
 		return bad("id column %q", s.ID)
 	}
-	cols := map[string]bool{s.ID: true}
+	cols := map[string]bool{}
+	if s.ID != "" {
+		cols[s.ID] = true
+	}
 	for _, c := range s.Columns {
 		switch {
-		case !KindNamePattern.MatchString(c.Name) || cols[c.Name]:
+		case !sqlIdentifier(c.Name) || cols[c.Name]:
 			return bad("column %q is not a name or is declared twice", c.Name)
 		case !slices.Contains(ColumnTypeValues, c.Type):
 			return bad("column %q has unknown type %q", c.Name, c.Type)
@@ -166,6 +200,21 @@ func (s TableSchema) validate() error {
 			return bad("column %q default %q", c.Name, c.Default)
 		}
 		cols[c.Name] = true
+	}
+	for _, k := range s.PrimaryKey {
+		if !cols[k] {
+			return bad("primary key names column %q, which the table does not have", k)
+		}
+	}
+	for _, u := range s.Uniques {
+		if len(u.Columns) == 0 || (u.Name != "" && !sqlIdentifier(u.Name)) {
+			return bad("unique constraint %q is not a name or has no column", u.Name)
+		}
+		for _, c := range u.Columns {
+			if !cols[c] {
+				return bad("unique constraint names column %q, which the table does not have", c)
+			}
+		}
 	}
 	names := map[string]bool{}
 	for _, i := range s.allIndexes() {
@@ -180,4 +229,47 @@ func (s TableSchema) validate() error {
 		}
 	}
 	return nil
+}
+
+// schemaTable is s declared under its real name in the types t, for auto
+// mode: the table SchemaMigration writes, with its indexes named the same
+// way, <real table name>_<Name>.
+func (a *Auth) schemaTable(t SQLTypes, s TableSchema) (tableDef, error) {
+	if err := s.validate(); err != nil {
+		return tableDef{}, err
+	}
+	table := sqlb.Table{Name: a.TableName(s.Table)}
+	d := tableDef{t: table, pk: s.PrimaryKey}
+	if s.ID != "" {
+		d.pk = []string{s.ID}
+		d.cols = append(d.cols, columnDef{name: s.ID, typ: t.ID, kind: goString})
+	}
+	for _, c := range s.Columns {
+		col, err := extensionColumn(t, c.Name, c.Type, c.Nullable, c.Default)
+		if err != nil {
+			return tableDef{}, fmt.Errorf("%s.%s: %w", s.Table.Name, c.Name, err)
+		}
+		d.cols = append(d.cols, col)
+	}
+	for _, u := range s.Uniques {
+		d.uniques = append(d.uniques, uniqueDef{name: u.Name, cols: u.Columns})
+	}
+	for _, i := range s.allIndexes() {
+		d.indexes = append(d.indexes, indexDef{name: table.Name + "_" + i.Name, cols: i.Columns, unique: i.Unique})
+	}
+	return d, nil
+}
+
+// identifierPattern is a lower-case SQL identifier written without quotes.
+var identifierPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+
+// sqlIdentifier reports whether name is a column or constraint name every
+// engine keeps intact: a lower-case identifier of at most
+// maxIdentifierLength bytes. Column and constraint names are not kind names:
+// releases before auto mode created columns such as
+// backchannel_logout_session_required and constraints named after their
+// full table name, longer than KindNamePattern allows, and the declaration
+// must name them as they are.
+func sqlIdentifier(name string) bool {
+	return len(name) <= maxIdentifierLength && identifierPattern.MatchString(name)
 }

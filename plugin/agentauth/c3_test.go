@@ -18,7 +18,7 @@ import (
 
 func TestMigrations_PerEngine(t *testing.T) {
 	p := presencePlugin(t)
-	my, err := p.TypedMigrations(auth.EngineMySQL, auth.TypesFor(auth.EngineMySQL))
+	my, err := p.legacyMigrations(auth.EngineMySQL, auth.TypesFor(auth.EngineMySQL))
 	if err != nil || len(my) == 0 {
 		t.Fatalf("mysql: %v", err)
 	}
@@ -34,8 +34,14 @@ func TestMigrations_PerEngine(t *testing.T) {
 	if inline == 0 || separate != 0 {
 		t.Fatalf("mysql indexes: %d inline, %d separate", inline, separate)
 	}
-	if _, err := p.TypedMigrations("oracle", auth.TypesFor("oracle")); err == nil {
+	if _, err := p.legacyMigrations("oracle", auth.TypesFor("oracle")); err == nil {
 		t.Fatal("an unknown engine has migrations")
+	}
+	if s, err := p.Schema(auth.EngineMySQL, auth.TypesFor(auth.EngineMySQL)); err != nil || len(s.Tables) != len(p.Tables()) || len(s.History) != 3 {
+		t.Fatalf("schema: %+v %v", s, err)
+	}
+	if _, err := p.Schema("oracle", auth.TypesFor("oracle")); err == nil {
+		t.Fatal("an unknown engine has a schema")
 	}
 }
 

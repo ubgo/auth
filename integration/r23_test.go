@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ubgo/sqlb/contrib/migrate"
+
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/plugin/password"
 	"github.com/ubgo/auth/plugin/phone"
@@ -217,11 +219,11 @@ func TestR23_TermsHistory(t *testing.T) {
 		}
 
 		// A deployment that had the plugin before the table: drop the table
-		// and its ledger row, migrate again, and the latest acceptance is
-		// copied from auth_user.
+		// and every ledger row of the plugin, migrate again, and the latest
+		// acceptance is copied from auth_user.
 		_, err := e.db.Exec("DROP TABLE " + tbl(terms.TableNameAcceptance))
 		must0(t, err)
-		_, err = e.db.Exec("DELETE FROM " + tbl(auth.TableNameMigrations) + " WHERE owner = 'terms' AND name = '0001_terms_acceptance'")
+		_, err = e.db.Exec("DELETE FROM "+tbl(migrate.DefaultLedgerTable)+" WHERE owner = "+placeholder(e, 1), b.PluginOwnerName("terms"))
 		must0(t, err)
 		_, err = b.Migrate(context.Background())
 		must0(t, err)

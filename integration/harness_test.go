@@ -124,14 +124,20 @@ func openSQLite(t testing.TB) (*sql.DB, sqlb.Dialect) {
 }
 
 // testTablePrefixes name the tables a test may create: the library's own
-// (every core and plugin table starts with "auth_", and the audit plugin's
-// with "audit_") and the app tables the examples-in-tests add ("app_"), each
+// (every core and plugin table starts with "auth_", the audit plugin's with
+// "audit_", the webhook plugin's with "webhook_") and the app tables the examples-in-tests add ("app_"), each
 // also under the run's table prefix. Resetting by prefix instead of by a
 // typed list means a table a new plugin adds is dropped too: a typed list
 // went stale in round 2 and left auth_two_factor_device behind, which
 // TestOrphans then reported.
 var testTablePrefixes = func() []string {
-	base := []string{"auth_", "audit_", "app_"}
+	// "sqlb_" is the central ledger contrib/migrate's auto mode keeps
+	// (sqlb_migrations, under the run's prefix too) and "ubgo_" the lock
+	// table it keeps on SQLite.
+	base := []string{"auth_", "audit_", "app_", "sqlb_", "ubgo_", "webhook_"}
+	// "t_" is the prefix the switch tests run under in every run
+	// (switch_test.go), so a plain run resets those tables too.
+	base = append(base, "t_")
 	out := append([]string(nil), base...)
 	if p := tablePrefix(); p != "" {
 		for _, b := range base {

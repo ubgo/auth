@@ -26,6 +26,7 @@ package webhook
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/ubgo/auth"
@@ -225,13 +226,13 @@ type Plugin struct {
 }
 
 var (
-	_ auth.Initializer   = (*Plugin)(nil)
-	_ auth.TableOwner    = (*Plugin)(nil)
-	_ auth.TypedMigrator = (*Plugin)(nil)
-	_ auth.DataHooker    = (*Plugin)(nil)
-	_ auth.Sweeper       = (*Plugin)(nil)
-	_ auth.Maintainer    = (*Plugin)(nil)
-	_ auth.OptionChecker = (*Plugin)(nil)
+	_ auth.Initializer    = (*Plugin)(nil)
+	_ auth.TableOwner     = (*Plugin)(nil)
+	_ auth.SchemaDeclarer = (*Plugin)(nil)
+	_ auth.DataHooker     = (*Plugin)(nil)
+	_ auth.Sweeper        = (*Plugin)(nil)
+	_ auth.Maintainer     = (*Plugin)(nil)
+	_ auth.OptionChecker  = (*Plugin)(nil)
 )
 
 // Option configures the plugin; pass options to New.
@@ -354,10 +355,75 @@ func (p *Plugin) Init(a *auth.Auth) error {
 // Tables declares the endpoint registry and the delivery log.
 func (p *Plugin) Tables() []sqlb.Table { return []sqlb.Table{TableEndpoint, TableDelivery} }
 
-// TypedMigrations creates both tables for engine. No foreign keys, as
-// everywhere in the library (ADR-0002): a delivery outlives a deleted
+// Generation numbers the plugin's declared schema (PluginSchema.Generation).
+// Raise it with every change to Schema.
+const Generation = 1
+
+// Schema declares both tables as migrationName left them. No foreign keys,
+// as everywhere in the library (ADR-0002): a delivery outlives a deleted
 // endpoint so its history can still be read.
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, error) {
+	history, err := p.legacyMigrations(engine, t)
+	if err != nil {
+		return auth.PluginSchema{}, err
+	}
+	// free is a free-text column of the endpoint. On MySQL it is Doc
+	// (MEDIUMTEXT): five Long columns (VARCHAR(4096), 16 KB each in utf8mb4)
+	// pass MySQL's 65,535-byte row limit, so the numbered release's table
+	// could never be created there. Elsewhere Long and Doc are both TEXT.
+	free := auth.ColumnLong
+	if engine == auth.EngineMySQL {
+		free = auth.ColumnDoc
+	}
+	return auth.PluginSchema{
+		Generation: Generation,
+		Tables: []auth.TableSchema{
+			{
+				Table: TableEndpoint,
+				ID:    ColID,
+				Columns: []auth.SchemaColumn{
+					{Name: ColURL, Type: auth.ColumnLong},
+					{Name: ColSecret, Type: free},
+					{Name: ColPrevSecret, Type: free},
+					{Name: ColPrevUntil, Type: auth.ColumnTimestamp, Nullable: true},
+					{Name: ColEvents, Type: free},
+					{Name: ColDesc, Type: free},
+					{Name: ColEnabled, Type: auth.ColumnBool},
+					{Name: ColDisabledBy, Type: auth.ColumnKey},
+					{Name: ColCreatedAt, Type: auth.ColumnTimestamp},
+					{Name: ColUpdatedAt, Type: auth.ColumnTimestamp},
+				},
+			},
+			{
+				Table: TableDelivery,
+				ID:    ColID,
+				Columns: []auth.SchemaColumn{
+					{Name: ColMessageID, Type: auth.ColumnKey},
+					{Name: ColEndpointID, Type: auth.ColumnID},
+					{Name: ColEventType, Type: auth.ColumnKey},
+					{Name: ColPayload, Type: auth.ColumnDoc},
+					{Name: ColStatus, Type: auth.ColumnKey},
+					{Name: ColAttempts, Type: auth.ColumnInt},
+					{Name: ColNextAttempt, Type: auth.ColumnTimestamp},
+					{Name: ColLastStatus, Type: auth.ColumnInt},
+					{Name: ColLastError, Type: auth.ColumnLong},
+					{Name: ColCreatedAt, Type: auth.ColumnTimestamp},
+					{Name: ColFinishedAt, Type: auth.ColumnTimestamp, Nullable: true},
+				},
+				Indexes: []auth.SchemaIndex{
+					{Name: strings.TrimPrefix(dueIndexSuffix, "_"), Columns: []string{ColStatus, ColNextAttempt}},
+					{Name: strings.TrimPrefix(endpointIndexSuffix, "_"), Columns: []string{ColEndpointID, ColCreatedAt}},
+				},
+			},
+		},
+		History: history,
+	}, nil
+}
+
+// legacyMigrations is the plugin's one numbered migration, FROZEN as the
+// releases before auto mode ran it: adoption checks the old ledger's row
+// against it. Never edit it; change Schema and raise Generation instead.
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}

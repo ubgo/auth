@@ -101,7 +101,7 @@ A plugin is any value with a `Name() string` method. Everything else is an optio
 | Run code before or after any operation | `OperationHooker` |
 | React to users, identities or sessions being created or changed | `DataHooker` |
 | Add columns to `auth_user` | `ColumnExtender` |
-| Own tables, created for each engine | `TableOwner` and `Migrator` |
+| Own tables, declared once for every engine | `TableOwner` and `SchemaDeclarer` |
 | Add an identifier kind | `IdentifierProvider` |
 | Send mail, SMS or anything else | `Deliverer` |
 | Count as a way to sign in | `SignInMethod` |

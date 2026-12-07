@@ -121,7 +121,7 @@ func me(w http.ResponseWriter, r *http.Request) {
 
 ## Step 5 — Migrate and listen
 
-`a.Migrate` creates the tables the wired plugins need and records each migration in `auth_migrations`; running it again is a no-op. For a single process, migrating at start-up is fine; with several instances, run `auth migrate` once from a deploy job instead ([production](production.md)).
+`a.Migrate` creates the tables the core and the wired plugins declare and records each change in the ledger, `sqlb_migrations`; running it again is a no-op. For a single process, migrating at start-up is fine; with several instances, run `auth migrate` once from a deploy job instead ([production](production.md)).
 
 <!-- ds:block id=main-7mrnbhrx -->
 **main** · [`examples/quickstart/main.go:73-92`](../../examples/quickstart/main.go#L73-L92)

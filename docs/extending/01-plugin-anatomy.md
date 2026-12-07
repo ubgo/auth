@@ -46,12 +46,12 @@ var (
 	_ auth.Initializer       = (*Plugin)(nil)
 	_ auth.Validator         = (*Plugin)(nil)
 	_ auth.TableOwner        = (*Plugin)(nil)
-	_ auth.TypedMigrator     = (*Plugin)(nil)
+	_ auth.SchemaDeclarer    = (*Plugin)(nil)
 	_ auth.OperationProvider = (*Plugin)(nil)
 	_ auth.RateLimiter       = (*Plugin)(nil)
 )
 ```
-<!-- /ds:block hash=d2adb8 -->
+<!-- /ds:block hash=49ec0b -->
 
 The interfaces, by what they let a plugin do. Each one has its own guide.
 
@@ -65,7 +65,7 @@ The interfaces, by what they let a plugin do. Each one has its own guide.
 | `auth.OperationHooker` | runs before and after other plugins' operations | [Hooks](03-hooks.md) |
 | `auth.DataHooker` | runs around writes to the core tables | [Hooks](03-hooks.md) |
 | `auth.ColumnExtender` | adds columns to `auth_user` | [Hooks](03-hooks.md) |
-| `auth.TableOwner`, `auth.TypedMigrator` (or the older `auth.Migrator`), `auth.Sweeper` | owns tables of its own | [Tables and migrations](05-tables-and-migrations.md) |
+| `auth.TableOwner`, `auth.SchemaDeclarer` (or, with hand-written DDL, `auth.TypedMigrator` and the older `auth.Migrator`), `auth.Sweeper` | owns tables of its own | [Tables and migrations](05-tables-and-migrations.md) |
 | `auth.SessionChecker`, `auth.SecondFactor` | adds conditions to every session, or a second step to sign-in | [Session rules](07-session-rules.md) |
 | `auth.IdentifierProvider`, `auth.Deliverer`, `auth.SignInMethod` | registers an identifier kind (email, phone, handle), delivers messages to it, signs users in | [Identifiers and delivery](06-identifiers-and-delivery.md), with [`examples/plugin-delivery`](../../examples/plugin-delivery) |
 | `auth.TokenResolver`, `auth.OriginTruster`, `auth.CredentialCounter`, `auth.Closer` | owns bearer tokens with a prefix, trusts extra origins, counts ways into an account, releases resources at shutdown | the shipped `plugin/apikey` and `plugin/oauth` are the reference |

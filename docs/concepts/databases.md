@@ -20,7 +20,7 @@ Postgres, MySQL and SQLite are supported the same way; the library's own tests r
 The core module depends on sqlb and the standard library only, so the driver is yours to choose and import; the dialect tells the library how to render placeholders and quoting.
 
 <!-- ds:block id=opt-withdb-6nvjnp2w -->
-**WithDB** · [`auth.go:480-487`](../../auth.go#L480-L487)
+**WithDB** · [`auth.go:490-497`](../../auth.go#L490-L497)
 
 ```go
 func WithDB(db *sql.DB, d sqlb.Dialect) Option {
@@ -102,7 +102,9 @@ Check: on SQLite, two concurrent sign-ups succeed instead of one failing with `d
 | `auth_verification` | single-use tokens: links, OAuth states (empty under `auth.WithVerificationStore`, which keeps them in Redis or another key-value store; see [Configuration](configuration.md)) | many, swept |
 | `auth_code` | one-time codes with attempt counts; `code_sealed` holds a reusable generated code, sealed (`CodeOptions.Reuse`) | few, swept |
 | `auth_rate_limit` | counters, with `WithDBRateStore` | not per user |
-| `auth_migrations` | the ledger of applied migrations | none |
+| `sqlb_migrations` | the ledger `sqlb/contrib/migrate`'s auto mode keeps: one row per change, per owner (`auth.WithMigrationLedger` names another table) | none |
+| `auth_migrations` | the ledger of the numbered releases up to v0.1.15, adopted at the first start of a later release and never written again; absent on a database those releases never migrated | none |
+| `ubgo_auth_migrate_lock` | SQLite only: the one-row lock two starts take turns on | none |
 
 Plugins add tables with the same prefix (`auth_password`, `auth_two_factor`, `auth_api_key`, …); each plugin's README documents them.
 
@@ -188,11 +190,11 @@ func RenameTable(t sqlb.Table, realName string) Option {
 ```
 <!-- /ds:block hash=842c0f -->
 
-`WithTablePrefix` prepends to every table the core and the registered plugins declare, the migration ledger and the rate-limit table included; `RenameTable` names one table and takes it out of the prefix. The table argument is a declared table value, never a string: a hand-built `sqlb.Table{Name: "x"}`, or a plugin's table whose plugin is not in `WithPlugins`, fails `auth.New` with `auth.ErrUnknownTable`, so a rename cannot sit in the configuration doing nothing. `auth.New` also refuses two tables mapped to one real name or a name another table already has (`auth.ErrTableNameConflict`), a name or prefix that is not a plain identifier or that makes a derived index name longer than 63 bytes (`auth.ErrBadTableName`), and, under renaming, a column named exactly like a table label, because the renderer could not tell them apart.
+`WithTablePrefix` prepends to every table the core and the registered plugins declare, the ledgers and the rate-limit table included; `RenameTable` names one table and takes it out of the prefix. The table argument is a declared table value, never a string: a hand-built `sqlb.Table{Name: "x"}`, or a plugin's table whose plugin is not in `WithPlugins`, fails `auth.New` with `auth.ErrUnknownTable`, so a rename cannot sit in the configuration doing nothing. `auth.New` also refuses two tables mapped to one real name or a name another table already has (`auth.ErrTableNameConflict`), a name or prefix that is not a plain identifier or that makes a derived index name longer than 63 bytes (`auth.ErrBadTableName`), and, under renaming, a column named exactly like a table label, because the renderer could not tell them apart.
 
-Everything that names a table follows: every statement the library renders, every `CREATE TABLE`, `ALTER TABLE` and index (`billing_auth_identity_user_idx`), the ledger, `a.CheckSchema`, `a.Orphans` and the `auth migrate` commands. Only the names change: columns keep theirs, and the migration names in the ledger (`0000_column_auth_user_primary_email`) and the `Sweep` result keys (`core.auth_session`) keep the labels, so an app that reads them sees the same keys in every deployment.
+Everything that names a table follows: every statement the library renders, every `CREATE TABLE`, `ALTER TABLE` and index (`billing_auth_identity_user_idx`), the ledger, `a.CheckSchema`, `a.Orphans` and the `auth migrate` commands. Only the names change: columns keep theirs, the ledger's owners end in `@billing_` (`ubgo/auth@billing_`) so two instances in one database never share rows, and the `Sweep` result keys (`core.auth_session`) keep the labels, so an app that reads them sees the same keys in every deployment.
 
-**Decide before the first deploy.** The ledger records which migrations ran, not what the tables were called, so changing a prefix or a rename on a database that exists makes `a.CheckSchema` report every table as missing and `Migrate` create a second set. Renaming later is an `ALTER TABLE old RENAME TO new` per table (and per index on Postgres), run by you, before the new configuration starts.
+**Decide before the first deploy.** `Migrate` compares the database with the names configured now, so changing a prefix or a rename on a database that exists makes `a.CheckSchema` report every renamed table as missing and `Migrate` create a second set. Renaming later is an `ALTER TABLE old RENAME TO new` per table (and per index on Postgres), run by you, before the new configuration starts.
 
 **SQL you write by hand** names a table through `a.TableName`, which returns the real name of any declared table and leaves an undeclared one (your own) unchanged:
 
@@ -215,7 +217,7 @@ Check: `a.TableName(auth.TableUser)` returns `members` in the example above, `a.
 The types are the same few on every engine, spelled per engine by `auth.TypesFor`:
 
 <!-- ds:block id=core-sqltypes-m9pb5g5x -->
-**SQLTypes** · [`migrate.go:465-499`](../../migrate.go#L465-L499)
+**SQLTypes** · [`migrate.go:275-309`](../../migrate.go#L275-L309)
 
 ```go
 type SQLTypes struct {
@@ -262,7 +264,7 @@ Use this when a column type the library picks does not match your schema: native
 
 It does not add a fourth engine. The upserts, the unique-violation check and the index statements are written per engine, and sqlb renders only the three dialects, so `auth.WithSQLTypes("sqlserver", …)` fails `auth.New` with `auth.ErrEngineNotSupported`.
 
-`examples/core-options` gives Postgres native UUID ids, generated by its [own id function](configuration.md#your-own-ids-withids), and renders the migrations without a database, because `auth.WithDialect` names the engine and [`a.MigrationSQL()`](ds:block?id=core-migrationsql-8w4m33nv) only renders:
+`examples/core-options` gives Postgres native UUID ids, generated by its [own id function](configuration.md#your-own-ids-withids), and renders the script that creates its tables without a database, because `auth.WithDialect` names the engine and [`a.MigrationSQL()`](ds:block?id=core-migrationsql-8w4m33nv) only renders:
 
 <!-- ds:block id=postgrestypes-6wq9xn3d -->
 **postgresTypes** · [`examples/core-options/main.go:235`](../../examples/core-options/main.go#L235-L235)
@@ -296,17 +298,17 @@ func postgresMigrationSQL() (string, error) {
 Try it:
 
 ```sh
-go run ./core-options sql | grep -E 'TABLE IF NOT EXISTS auth_(user|password) '
+go run ./core-options sql | grep -E 'CREATE TABLE "auth_(user|password)"'
 ```
 
 ```sql
-CREATE TABLE IF NOT EXISTS auth_user (id UUID NOT NULL PRIMARY KEY, name TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL, updated_at TIMESTAMPTZ NOT NULL);
-CREATE TABLE IF NOT EXISTS auth_password (user_id UUID NOT NULL PRIMARY KEY, hash TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL);
+CREATE TABLE "auth_password" ("user_id" UUID NOT NULL, "hash" TEXT NOT NULL, "updated_at" TIMESTAMPTZ NOT NULL, PRIMARY KEY ("user_id"));
+CREATE TABLE "auth_user" ("id" UUID NOT NULL, "name" TEXT NOT NULL DEFAULT '', "image" TEXT NOT NULL DEFAULT '', "created_at" TIMESTAMPTZ NOT NULL, "updated_at" TIMESTAMPTZ NOT NULL, "sessions_valid_after" TIMESTAMPTZ, PRIMARY KEY ("id"));
 ```
 
-Without the override the same column is `id TEXT`. The password plugin's table follows because it implements [`auth.TypedMigrator`](ds:block?id=core-typedmigrator-5rk8wd3n) and writes `t.ID` for its user id; a plugin that writes a literal type keeps it. The override must still store what the core writes, so an id column typed `UUID` needs `WithIDs` to generate UUIDs. Set the types before the first migration: a migration's checksum covers its rendered statements, so changing a type on a database that already ran them stops the next `Migrate` with [`auth.ErrChecksumMismatch`](ds:block?id=core-errchecksum-brj9fryp), and altering the column is then a migration of your own. Check: `TestSQLTypes` in `examples/core-options` finds `UUID` with the override, `TEXT` without, and `auth.ErrEngineNotSupported` for `"sqlserver"`.
+Without the override the same column is `id TEXT`. The password plugin's table follows because it declares its user id `ColumnID` ([`auth.SchemaDeclarer`](ds:block?id=core-schemadeclarer-q7m2kd5w)), and so does a plugin still on [`auth.TypedMigrator`](ds:block?id=core-typedmigrator-5rk8wd3n) that writes `t.ID`; a plugin that writes a literal type keeps it. The override must still store what the core writes, so an id column typed `UUID` needs `WithIDs` to generate UUIDs. Set the types before the first migration: on a database that exists, a changed type is a change of column type, which auto mode makes only where `contrib/migrate` judges it safe and refuses otherwise, and a database the numbered releases migrated with other types refuses adoption with [`auth.ErrChecksumMismatch`](ds:block?id=core-errchecksum-brj9fryp); altering the column is then a change of your own. Check: `TestSQLTypes` in `examples/core-options` finds `UUID` with the override, `TEXT` without, and `auth.ErrEngineNotSupported` for `"sqlserver"`.
 
-Check: `select owner, name from auth_migrations` lists who created what.
+Check: `select owner, name from sqlb_migrations` lists who created what.
 
 ## Step 4 — Load the composite user in one statement
 
@@ -335,7 +337,7 @@ func (u *appUser) Bindings() []sqlb.Binding {
 <!-- /ds:block hash=e65fd4 -->
 
 <!-- ds:block id=core-scannable-ub3d9d7d -->
-**Scannable** · [`columns.go:166-168`](../../columns.go#L166-L168)
+**Scannable** · [`columns.go:183-185`](../../columns.go#L183-L185)
 
 ```go
 type Scannable interface {
@@ -345,7 +347,7 @@ type Scannable interface {
 <!-- /ds:block hash=c250bc -->
 
 <!-- ds:block id=core-joiner-27twn9va -->
-**Joiner** · [`columns.go:174-176`](../../columns.go#L174-L176)
+**Joiner** · [`columns.go:191-193`](../../columns.go#L191-L193)
 
 ```go
 type Joiner interface {
@@ -355,7 +357,7 @@ type Joiner interface {
 <!-- /ds:block hash=73e369 -->
 
 <!-- ds:block id=core-loaduser-j69m8w4a -->
-**Auth.LoadUser** · [`columns.go:182-188`](../../columns.go#L182-L188)
+**Auth.LoadUser** · [`columns.go:199-205`](../../columns.go#L199-L205)
 
 ```go
 func (a *Auth) LoadUser(ctx context.Context, id string, dst Scannable) error {

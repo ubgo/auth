@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-06T08:37:01.261Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "feat/auth-auto-mode",
+      "commit": "3e0c55bc2ffa9acbbfd47b10bbb476529e75de1d",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "Decided 2026-12-06 (PR #37, session 2). No release could create webhook_endpoint on MySQL: five VARCHAR(4096) utf8mb4 columns exceed MySQL's 65,535-byte row limit (error 1118). The secret, previous secret, events and description columns are declared ColumnDoc (MEDIUMTEXT) on MySQL only; Postgres and SQLite keep ColumnLong (both TEXT, so no change there). The frozen history keeps the original statement; the switch test leaves webhook out of the MySQL legacy install and expects the switch to create both tables.",
+  "created_at": "2026-12-06T08:37:01.261000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a24a7fd45d7e4e816262ea7b34cb8e",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "plugin/webhook declares free-text columns as Doc on MySQL",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-06T08:37:01.261000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

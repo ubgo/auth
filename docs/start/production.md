@@ -179,7 +179,7 @@ Check: start the app with each key variable unset in turn; the ones above warn o
 
 ## Step 3 — Migrate from the deploy, not from the server
 
-`a.Migrate` is idempotent and safe for one process. With several instances, let the deploy job run the migrations once and have each server refuse to start against an old schema. `authcli` gives your binary the commands; your `main` routes a word of its choosing to it:
+`a.Migrate` is idempotent and safe for one process. With several instances, let the deploy job run the migrations once and have each server refuse to start against an old schema. An app whose own modules already migrate with `sqlb/contrib/migrate` puts auth's tables in its own release job's `migrate.Auto` instead, on one ledger ([examples/one-ledger](../../examples/one-ledger)). `authcli` gives your binary the commands; your `main` routes a word of its choosing to it:
 
 <!-- ds:block id=command-5hg2hb73 -->
 **command** · [`examples/cli/main.go:115-120`](../../examples/cli/main.go#L115-L120)
@@ -203,9 +203,9 @@ func command(ctx context.Context, a *auth.Auth, args []string, stdout, stderr io
        auth maintain [--dry-run]   run the plugins' scheduled jobs (mail to dormant accounts,
                                      deletion of the ones that never answered);
                                      --dry-run counts them and changes nothing
-       auth migrate [--dry-run]    apply pending migrations
-       auth migrate sql              print every migration as SQL, change nothing
-       auth migrate status           list migrations and whether each is applied
+       auth migrate [--dry-run]    bring the database to the declared tables (--dry-run lists the changes)
+       auth migrate sql              print the script that creates every table, change nothing
+       auth migrate status           list the pending changes and any changed migration
        auth migrate orphans          list tables, columns and owners no plugin claims now
        auth migrate check            fail unless the database holds every table, column and migration the code needs
        auth generate                 the same as auth migrate sql
@@ -230,7 +230,7 @@ examples:
   myapp auth admin create --email root@example.com --dry-run --json
 `
 ```
-<!-- /ds:block hash=be83bd -->
+<!-- /ds:block hash=7dc15c -->
 
 The server then checks the schema before it listens:
 
@@ -332,7 +332,7 @@ A message lost to a provider outage or a deploy that killed the process is only 
 `auth.WithLogger(*slog.Logger)` sets where the core logs: a failed delivery (`auth: delivery failed`, with the kind and the purpose), a failed outbox write, and the start-up and first-request warnings. The `auth operation failed` line for an internal error, with the operation id and the error, is written by the transport, so give `authhttp.Logger(l)` the same logger (the gin, echo and fiber adapters take the same `authhttp` options); both default to `slog.Default()`. Internal errors never reach a response (`500 auth.internal` carries no detail), and secrets are redacted in every format: a token, a password or a code prints as `[redacted]` even in a logged request struct.
 
 <!-- ds:block id=opt-withlogger-pbykcub2 -->
-**WithLogger** · [`auth.go:590-597`](../../auth.go#L590-L597)
+**WithLogger** · [`auth.go:600-607`](../../auth.go#L600-L607)
 
 ```go
 func WithLogger(l *slog.Logger) Option {

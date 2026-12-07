@@ -81,7 +81,7 @@ document.getElementById("add").onclick = run(async () => {
 `register-finish` takes the ceremony handle, the credential as `PublicKeyCredential.toJSON()` serialises it, and optionally a name for the settings list, cut to 64 characters:
 
 <!-- ds:block id=finishrequest-ghejkurt -->
-**FinishRequest** · [`plugin/passkey/passkey.go:614-619`](../../plugin/passkey/passkey.go#L614-L619)
+**FinishRequest** · [`plugin/passkey/passkey.go:619-624`](../../plugin/passkey/passkey.go#L619-L624)
 
 ```go
 type FinishRequest struct {
@@ -159,7 +159,7 @@ Every other refusal is `passkey.invalid`: a signature that does not verify, a us
 From Go, the result carries the user and the raw session token for Go callers:
 
 <!-- ds:block id=plugin-loginfinish-f3wwymqp -->
-**Plugin.LoginFinish** · [`plugin/passkey/passkey.go:707-709`](../../plugin/passkey/passkey.go#L707-L709)
+**Plugin.LoginFinish** · [`plugin/passkey/passkey.go:712-714`](../../plugin/passkey/passkey.go#L712-L714)
 
 ```go
 func (p *Plugin) LoginFinish(ctx context.Context, in FinishRequest) (SignInResult, error) {

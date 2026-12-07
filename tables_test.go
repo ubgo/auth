@@ -106,10 +106,16 @@ func TestTableNames_PrefixAndRenameResolve(t *testing.T) {
 	if strings.Contains(all, " auth_user") || strings.Contains(all, " auth_identity") || strings.Contains(all, " auth_code") {
 		t.Fatalf("a label leaked into the DDL:\n%s", all)
 	}
-	if ledger := ledgerDDL(TypesFor(EnginePostgres), a.TableName(TableMigrations)); !strings.HasPrefix(ledger, "CREATE TABLE IF NOT EXISTS schema_log (") {
-		t.Fatalf("ledger DDL = %q", ledger)
+	// The renamed old ledger is the one adoption reads; the central ledger
+	// auto mode keeps takes the prefix.
+	cfg, err := a.MigrateConfig()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if ratel := a.rateLimitMigration(EnginePostgres).Statements[0]; !strings.HasPrefix(ratel, "CREATE TABLE IF NOT EXISTS t_auth_rate_limit (") {
+	if cfg.Legacy[0].Table != "schema_log" || cfg.Ledger.Table != "t_sqlb_migrations" {
+		t.Fatalf("old ledger %q, central ledger %q", cfg.Legacy[0].Table, cfg.Ledger.Table)
+	}
+	if ratel := a.legacyRateLimitMigration(EnginePostgres).Statements[0]; !strings.HasPrefix(ratel, "CREATE TABLE IF NOT EXISTS t_auth_rate_limit (") {
 		t.Fatalf("rate limit DDL = %q", ratel)
 	}
 }

@@ -3,7 +3,6 @@ package auth
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -11,20 +10,21 @@ import (
 	"time"
 
 	"github.com/ubgo/sqlb"
+	"github.com/ubgo/sqlb/contrib/migrate"
 	"github.com/ubgo/sqlb/render"
 )
 
-// Migration is one named change owned by the core or a plugin.
+// Migration is one named change owned by the core or a plugin, as the
+// releases before auto mode shipped them and as a plugin still on Migrator
+// writes them.
 //
-// Name is its identity for ever: the ledger remembers it by Owner and Name,
-// and a Statement changed after it ran stops the next Migrate with
-// ErrChecksumMismatch instead of being silently skipped or run again.
-//
-// Why the core has its own ledger rather than sqlb's contrib/migrate: when
-// this was written that module required a sqlb tag that did not exist yet, and
-// the core module still depends on the standard library and sqlb only, so
-// importing contrib/migrate would add a requirement every consumer inherits.
-// This ledger is deliberately small.
+// Name is its identity for ever. Every numbered migration the core and the
+// built-in plugins shipped is kept frozen (Migrations), only so that an old
+// ledger row can be checked against it when it is adopted; a third-party
+// plugin's migrations run as its owner's hand-written migrations in
+// contrib/migrate's auto mode, which records each once and reports one whose
+// statements changed after it ran (MigrationStatus) instead of running it
+// again.
 //
 //ds:def id=core-migration-jfbu8by8 owner=@khanakia stability=stable
 type Migration struct {
@@ -39,8 +39,14 @@ type Migration struct {
 	Statements []string
 }
 
-// Migrator is a plugin that ships migrations of its own tables. The statements
-// must be written for the dialect it is given; a plugin that supports an engine
+// Migrator is a plugin that ships hand-written migrations of its own
+// tables, the way every plugin did before auto mode. A new plugin declares
+// its tables instead (SchemaDeclarer); a plugin that implements both is
+// taken as a SchemaDeclarer. Its migrations run in auto mode as the plugin
+// owner's hand-written migrations (contrib/migrate's
+// Contribution.Migrations), each recorded once, and an install that ran them
+// under an earlier release keeps them through adoption. The statements must
+// be written for the dialect it is given; a plugin that supports an engine
 // it cannot write for returns ErrEngineNotSupported.
 //
 // The core calls Migrations only on an initialised plugin (after Init), and
@@ -73,87 +79,67 @@ const (
 // Engine returns the engine name of the configured dialect.
 func (a *Auth) Engine() string { return render.DialectName(a.cfg.Dialect) }
 
-// Migrations returns every migration in the order Migrate applies them: the
-// core's, then for each plugin in list order its identity indexes, its column
-// extensions and its own migrations.
+// Migrations returns the numbered migrations the old ledger,
+// <prefix>auth_migrations, may hold for this configuration, frozen as the
+// releases before the switch to auto mode ran them: the core's, the identity
+// index of each unique kind, every column extension, and each plugin's own.
+// Nothing runs them any more; LegacyLedgers checks each row of the old
+// ledger against them once, when it adopts the row. Owner is the name the
+// old ledger recorded (CorePluginName, AppName or the plugin's name), and the
+// order is the one the last numbered release applied them in, the optional
+// core tables included.
 //
 // It refuses an engine the core cannot write DDL for with
-// ErrEngineNotSupported, once, here; every generator below may then assume a
-// supported engine.
+// ErrEngineNotSupported.
+//
+//ds:def id=core-migrations-legacy-4q8xnw2k owner=@khanakia stability=stable
 func (a *Auth) Migrations() ([]Migration, error) {
 	engine := a.Engine()
 	if err := supported(engine); err != nil {
 		return nil, err
 	}
-	out := a.coreMigrations(engine)
-	if a.dbRates {
-		out = append(out, a.rateLimitMigration(engine))
-	}
-	if a.outbox != nil {
-		out = append(out, a.outboxMigration(engine))
-	}
-	if a.sweepSchedule {
-		out = append(out, a.sweepRunMigration(engine))
-	}
-	for _, p := range a.plugins {
-		if prov, ok := p.(IdentifierProvider); ok {
-			for _, k := range prov.Identifiers() {
-				if !k.Unique {
-					continue
-				}
-				out = append(out, a.identityIndexMigration(engine, p.Name(), k))
-			}
-		}
-		for _, c := range a.columns {
-			if c.owner != p.Name() {
-				continue
-			}
-			out = append(out, a.columnMigration(engine, c))
-		}
-		if ms, ok, err := a.pluginMigrations(engine, p); ok {
-			if err != nil {
-				return nil, fmt.Errorf("auth: plugin %q migrations: %w", p.Name(), err)
-			}
-			for _, m := range ms {
-				if m.Owner != p.Name() {
-					return nil, fmt.Errorf("auth: plugin %q ships a migration owned by %q", p.Name(), m.Owner)
-				}
-			}
-			out = append(out, ms...)
-		}
-	}
-	// The app's own columns come last, after every plugin's, as the app is
-	// the last to be wired.
-	for _, c := range a.columns {
-		if c.owner == AppName {
-			out = append(out, a.columnMigration(engine, c))
-		}
-	}
-	return out, nil
+	return a.legacyMigrationList(engine)
 }
 
-// MigrationSQL returns every migration's statements as one script, for review
-// or for an app that applies SQL with its own tool.
+// MigrationSQL returns the script that creates every table of this
+// configuration on an empty database, in the order auto mode creates them
+// (migrate.Install), then the migrations of any plugin still on Migrator,
+// for review or for an app that applies SQL with its own tool. A database
+// that already has tables is brought to its declarations by Migrate, which
+// plans against what it finds.
 //
 //ds:def id=core-migrationsql-8w4m33nv owner=@khanakia stability=stable
 func (a *Auth) MigrationSQL() (string, error) {
-	ms, err := a.Migrations()
+	cs, err := a.Contributions()
+	if err != nil {
+		return "", err
+	}
+	script, err := migrate.Install(cs...)
 	if err != nil {
 		return "", err
 	}
 	var b strings.Builder
-	for _, m := range ms {
-		fmt.Fprintf(&b, "-- %s %s\n", m.Owner, m.Name)
-		for _, st := range m.Statements {
-			b.WriteString(st)
-			b.WriteString(";\n")
+	for _, st := range script {
+		b.WriteString(st.SQL)
+		b.WriteString(";\n")
+	}
+	// A plugin still on Migrator has hand-written migrations, which Install
+	// does not render; auto mode runs them as they are.
+	for _, c := range cs {
+		for _, m := range c.Migrations {
+			fmt.Fprintf(&b, "\n-- %s %s\n", c.Owner, m.Name)
+			for _, st := range m.Script {
+				b.WriteString(st.SQL)
+				b.WriteString(";\n")
+			}
 		}
-		b.WriteString("\n")
 	}
 	return b.String(), nil
 }
 
-// Checksum is a migration's identity in the ledger.
+// Checksum is a migration's identity in the old ledger: SHA-256 over each
+// statement followed by a NUL byte, the algorithm every release before the
+// switch recorded, against which adoption checks each old row.
 func (m Migration) Checksum() string {
 	h := sha256.New()
 	for _, st := range m.Statements {
@@ -163,12 +149,12 @@ func (m Migration) Checksum() string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// migrationLockName serializes Migrate across processes.
+// migrationLockName is the lock Migrate takes by default, the one every
+// release before the switch took, so during a rolling deploy the release
+// still on numbered migrations and the one on auto mode exclude each other.
 const migrationLockName = "ubgo_auth_migrate"
 
-// ledgerTimeLayout is how applied_at is written. The ledger column is text on
-// every engine (SQLTypes.Key), so the layout is fixed here instead of being
-// left to each driver's rendering of a time.Time.
+// ledgerTimeLayout is how the old ledger wrote applied_at.
 const ledgerTimeLayout = time.DateTime
 
 // mysqlLockTimeoutSeconds is how long MySQL's GET_LOCK waits for another
@@ -176,290 +162,114 @@ const ledgerTimeLayout = time.DateTime
 // lock's Wait says otherwise.
 const mysqlLockTimeoutSeconds = 60
 
-// Migrate applies every migration not yet in the ledger and returns their
-// "owner/name" labels in order.
+// Migrate brings the database to every table this configuration declares,
+// through contrib/migrate's auto mode: one migrate.Auto call over
+// Contributions with MigrateConfig, which adopts the old ledger's rows
+// first. It returns a label per change applied, "<owner>: <object>", in
+// order; a second run with nothing to do returns none.
 //
-// One connection is pinned for the whole run. On Postgres and SQLite each
-// migration and its ledger row commit together, in a transaction of their
-// own, so a failure keeps the migrations before it applied and leaves the
-// failed one neither applied nor recorded. MySQL commits every DDL statement
-// on its own, so a failure part way through a migration there leaves its
-// earlier statements applied and no ledger row; the error names the
-// migration, and the operator repairs it by hand before running Migrate
-// again.
-//
-// Two processes migrating at once are serialized by the migration lock
-// (WithMigrationLock). The default on Postgres is pg_advisory_xact_lock,
-// tried as the first statement of every transaction Migrate opens: one that
-// creates and reads the ledger, then one per pending migration, which reads
-// the ledger again and skips the migration if the other process applied it
-// meanwhile. The server ends the lock with each transaction, so it works
-// behind a connection pooler in transaction mode as well as directly, and a
-// process killed mid-migration takes its lock with it. A process that finds
-// the key held waits between single tries (pg_try_advisory_xact_lock in a
-// transaction rolled back at once), with nothing open between them, so a
-// CREATE INDEX CONCURRENTLY another process runs under the same key never
-// waits for it and cannot deadlock with it. MySQL holds its named
-// lock on the pinned connection for the whole run, as does LockSession on
-// Postgres; SQLite takes none. A lock not got in time is an error wrapping
-// ErrLocked, before anything is applied.
+// Each change runs in a transaction of its own with its ledger row where the
+// engine allows it, under the migration lock (WithMigrationLock), which is
+// the lock every earlier release took, so a release on numbered migrations
+// and this one never run at once. A failure stops the run with every change
+// before it applied and recorded; the error is contrib/migrate's (ErrRefused
+// for a change it will not make, ErrNotInPhase1 for the one change MySQL
+// cannot make, a UNIQUE constraint added inside an existing table, and
+// ErrChecksumMismatch for an old ledger row that does not match the
+// migration as it ran).
 //
 //ds:def id=core-migrate-p4m2kwpk owner=@khanakia stability=stable
 func (a *Auth) Migrate(ctx context.Context) ([]string, error) {
-	ms, conn, err := a.migrationConn(ctx)
+	cfg, cs, err := a.autoArgs()
 	if err != nil {
 		return nil, err
 	}
-	defer conn.Close()
-
-	engine := a.Engine()
-	ledger := a.TableName(TableMigrations)
-	t := a.typesFor(engine)
-	if tl, ok := a.migrationLock.(TxLocker); ok && engine != EngineMySQL {
-		return a.migrateTx(ctx, conn, tl, ms, engine, ledger, t)
+	res, err := migrate.Auto(ctx, a.db, cfg, cs...)
+	done := make([]string, 0, len(res.Applied))
+	for _, c := range res.Applied {
+		done = append(done, c.Owner+": "+c.Object)
 	}
-	unlock, err := holdLock(ctx, conn, a.migrationLock, "migration")
-	if err != nil {
-		return nil, err
-	}
-	defer unlock()
-
-	applied, err := readLedger(ctx, conn, t, ledger)
-	if err != nil {
-		return nil, err
-	}
-
-	var done []string
-	for _, m := range ms {
-		key := m.Owner + "/" + m.Name
-		if sum, ok := applied[key]; ok {
-			if sum != m.Checksum() {
-				return done, fmt.Errorf("%w: %s", ErrChecksumMismatch, key)
-			}
-			continue
-		}
-		if err := applyOne(ctx, conn, engine, ledger, m, a.now().Format(ledgerTimeLayout)); err != nil {
-			return done, fmt.Errorf("auth: migration %s: %w", key, err)
-		}
-		done = append(done, key)
+	switch {
+	case errors.Is(err, migrate.ErrLocked):
+		// The lock not got in time is auth's ErrLocked too, as it was
+		// before auto mode, so a caller that tests for it keeps working.
+		return done, fmt.Errorf("auth: migrate: %w: %w", ErrLocked, err)
+	case err != nil:
+		return done, fmt.Errorf("auth: migrate: %w", err)
 	}
 	return done, nil
 }
 
-// MigrationState is one migration and whether the ledger has it.
+// autoArgs is what every auto-mode call of Migrate's takes: the config with
+// the migration lock, and the contributions.
+func (a *Auth) autoArgs() (migrate.Config, []migrate.Contribution, error) {
+	if a.db == nil {
+		return migrate.Config{}, nil, ErrNoDatabase
+	}
+	cfg, err := a.MigrateConfig()
+	if err != nil {
+		return migrate.Config{}, nil, err
+	}
+	cs, err := a.Contributions()
+	if err != nil {
+		return migrate.Config{}, nil, err
+	}
+	return cfg, cs, nil
+}
+
+// MigrationState is one change the database lacks, or one recorded
+// migration whose script changed, for one owner.
 //
 //ds:def id=core-migrationstate-49ja73xz owner=@khanakia stability=stable
 type MigrationState struct {
 	Owner string
-	Name  string
-	// Applied is true when the ledger has a row for Owner and Name.
+	// Name is the object a pending change makes ("table \"auth_user\" column
+	// \"x\""), or the name of a recorded migration.
+	Name string
+	// Applied is false for a pending change and true for a recorded
+	// migration.
 	Applied bool
-	// Changed is true when the ledger has the migration with another
-	// checksum: the next Migrate stops with ErrChecksumMismatch.
+	// Changed is true for a recorded hand-written migration whose script
+	// differs from the one this release lists; auto mode reports it and
+	// leaves it as it ran.
 	Changed bool
 }
 
-// MigrationStatus compares every migration with the ledger without changing
-// anything. A missing ledger means nothing is applied yet.
+// MigrationStatus compares the database with this configuration's
+// declarations without changing anything (migrate.Inspect): every pending
+// change, and every recorded migration whose script changed. A database
+// never migrated lists every table as pending. An owner Migrate would refuse
+// is the error.
 //
 //ds:def id=core-migrationstatus-um9ygmfn owner=@khanakia stability=stable
 func (a *Auth) MigrationStatus(ctx context.Context) ([]MigrationState, error) {
-	ms, conn, err := a.migrationConn(ctx)
+	cfg, cs, err := a.autoArgs()
 	if err != nil {
 		return nil, err
 	}
-	defer conn.Close()
-	applied, err := readLedger(ctx, conn, a.typesFor(a.Engine()), a.TableName(TableMigrations))
+	sts, err := migrate.Inspect(ctx, a.db, cfg, cs...)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]MigrationState, 0, len(ms))
-	for _, m := range ms {
-		sum, ok := applied[m.Owner+"/"+m.Name]
-		out = append(out, MigrationState{Owner: m.Owner, Name: m.Name, Applied: ok, Changed: ok && sum != m.Checksum()})
+	var out []MigrationState
+	for _, st := range sts {
+		if st.Refusal != nil {
+			return out, st.Refusal
+		}
+		for _, c := range st.Pending {
+			out = append(out, MigrationState{Owner: st.Owner, Name: c.Object})
+		}
+		for _, name := range st.Changed {
+			out = append(out, MigrationState{Owner: st.Owner, Name: name, Applied: true, Changed: true})
+		}
 	}
 	return out, nil
 }
 
-// migrateTx is Migrate under a TxLocker (the default on Postgres): no lock
-// is held between transactions. Each transaction takes the lock as its first
-// statement and reads the ledger after it, so what it decides is decided on
-// rows no other process can change until it commits.
-func (a *Auth) migrateTx(ctx context.Context, conn *sql.Conn, tl TxLocker, ms []Migration, engine, ledger string, t SQLTypes) ([]string, error) {
-	var applied map[string]string
-	err := lockedTx(ctx, conn, tl, func(tx *sql.Tx) error {
-		var err error
-		applied, err = readLedger(ctx, tx, t, ledger)
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-	var done []string
-	for _, m := range ms {
-		key := m.Owner + "/" + m.Name
-		if sum, ok := applied[key]; ok {
-			if sum != m.Checksum() {
-				return done, fmt.Errorf("%w: %s", ErrChecksumMismatch, key)
-			}
-			continue
-		}
-		ran := false
-		var refused error
-		err := lockedTx(ctx, conn, tl, func(tx *sql.Tx) error {
-			// Another process may have applied m since the first read.
-			now, err := readLedgerRows(ctx, tx, ledger)
-			if err != nil {
-				return err
-			}
-			if sum, ok := now[key]; ok {
-				if sum != m.Checksum() {
-					refused = fmt.Errorf("%w: %s", ErrChecksumMismatch, key)
-					return refused
-				}
-				return nil
-			}
-			if err := applyStatements(ctx, tx, engine, ledger, m, a.now().Format(ledgerTimeLayout)); err != nil {
-				return err
-			}
-			ran = true
-			return nil
-		})
-		switch {
-		case refused != nil:
-			return done, refused
-		case err != nil:
-			return done, fmt.Errorf("auth: migration %s: %w", key, err)
-		}
-		if ran {
-			done = append(done, key)
-		}
-	}
-	return done, nil
-}
-
-// lockedTx opens a transaction on conn that holds tl's lock (beginLocked:
-// waiting between single tries, never inside a transaction), runs fn and
-// commits; any failure rolls back, which ends the lock.
-func lockedTx(ctx context.Context, conn *sql.Conn, tl TxLocker, fn func(tx *sql.Tx) error) error {
-	tx, err := beginLocked(ctx, conn, tl)
-	if err != nil {
-		return fmt.Errorf("auth: take migration lock: %w", err)
-	}
-	if err := fn(tx); err != nil {
-		_ = tx.Rollback()
-		return err
-	}
-	return tx.Commit()
-}
-
-// applyOne runs one migration's statements and writes its ledger row: in one
-// transaction where DDL is transactional, one statement at a time on MySQL,
-// where every DDL statement commits by itself (see Migrate). ledger is the
-// ledger table's real name.
-func applyOne(ctx context.Context, conn *sql.Conn, engine, ledger string, m Migration, at string) error {
-	if engine == EngineMySQL {
-		return applyStatements(ctx, conn, engine, ledger, m, at)
-	}
-	tx, err := conn.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	if err := applyStatements(ctx, tx, engine, ledger, m, at); err != nil {
-		_ = tx.Rollback()
-		return err
-	}
-	return tx.Commit()
-}
-
-// applyStatements runs m's statements and its ledger row on q, a transaction
-// or, on MySQL, the connection.
-func applyStatements(ctx context.Context, q sqlb.DBTX, engine, ledger string, m Migration, at string) error {
-	for _, st := range m.Statements {
-		if _, err := q.ExecContext(ctx, st); err != nil {
-			return err
-		}
-	}
-	insert := placeholders(engine, "INSERT INTO "+ledger+" (owner, name, checksum, applied_at) VALUES (?, ?, ?, ?)")
-	_, err := q.ExecContext(ctx, insert, m.Owner, m.Name, m.Checksum(), at)
-	return err
-}
-
-// migrationConn is the start Migrate and MigrationStatus share: every
-// migration of this configuration, and one connection pinned for the run. The
-// caller closes the connection.
-func (a *Auth) migrationConn(ctx context.Context) ([]Migration, *sql.Conn, error) {
-	if a.db == nil {
-		return nil, nil, ErrNoDatabase
-	}
-	ms, err := a.Migrations()
-	if err != nil {
-		return nil, nil, err
-	}
-	conn, err := a.db.Conn(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	return ms, conn, nil
-}
-
-// readLedger creates the ledger when it is missing, then returns the checksum
-// of every applied migration by "owner/name". ledger is the ledger table's
-// real name.
-func readLedger(ctx context.Context, conn sqlb.DBTX, t SQLTypes, ledger string) (map[string]string, error) {
-	if _, err := conn.ExecContext(ctx, ledgerDDL(t, ledger)); err != nil {
-		return nil, fmt.Errorf("auth: create ledger: %w", err)
-	}
-	return readLedgerRows(ctx, conn, ledger)
-}
-
-// readLedgerRows returns the checksum of every applied migration by
-// "owner/name", from a ledger that exists.
-func readLedgerRows(ctx context.Context, conn sqlb.DBTX, ledger string) (map[string]string, error) {
-	rows, err := conn.QueryContext(ctx, "SELECT owner, name, checksum FROM "+ledger)
-	if err != nil {
-		return nil, fmt.Errorf("auth: read ledger: %w", err)
-	}
-	defer rows.Close()
-	out := map[string]string{}
-	for rows.Next() {
-		var owner, name, sum string
-		if err := rows.Scan(&owner, &name, &sum); err != nil {
-			return nil, err
-		}
-		out[owner+"/"+name] = sum
-	}
-	return out, rows.Err()
-}
-
-// placeholders rewrites "?" to "$n" for Postgres. It is used only on the
-// ledger's own fixed statements, which contain no "?" other than parameters.
-func placeholders(engine, q string) string {
-	if engine != EnginePostgres {
-		return q
-	}
-	var b strings.Builder
-	n := 0
-	for _, r := range q {
-		if r == '?' {
-			n++
-			fmt.Fprintf(&b, "$%d", n)
-			continue
-		}
-		b.WriteRune(r)
-	}
-	return b.String()
-}
-
-// ledgerDDL creates the ledger table under its real name, in the types of
-// the app's engine (typesFor).
-func ledgerDDL(t SQLTypes, ledger string) string {
-	return "CREATE TABLE IF NOT EXISTS " + ledger + " (owner " + t.Key + " NOT NULL, name " + t.Key +
-		" NOT NULL, checksum " + t.Key + " NOT NULL, applied_at " + t.Key + " NOT NULL, PRIMARY KEY (owner, name))" + t.TableSuffix
-}
-
-// SQLTypes is each engine's spelling of the few types auth tables use, so a
-// plugin writing its own migration uses the same spellings as the core.
+// SQLTypes is each engine's spelling of the few types auth tables use: the
+// core declares its tables in them, renders a plugin's TableSchema in them,
+// and hands them to a plugin that writes its own DDL, so every table uses the
+// same spellings.
 //
 //ds:def id=core-sqltypes-m9pb5g5x owner=@khanakia stability=stable
 type SQLTypes struct {
@@ -498,9 +308,9 @@ type SQLTypes struct {
 	TableSuffix string
 }
 
-// TypesFor returns the built-in spellings for engine. A plugin writing DDL
-// should implement TypedMigrator and use the types it is handed instead,
-// which carry the app's WithSQLTypes overrides.
+// TypesFor returns the built-in spellings for engine. A plugin uses the
+// types it is handed (SchemaDeclarer.Schema, TypedMigrator) instead, which
+// carry the app's WithSQLTypes overrides.
 func TypesFor(engine string) SQLTypes {
 	switch engine {
 	case EngineMySQL:
@@ -520,8 +330,9 @@ func TypesFor(engine string) SQLTypes {
 	}
 }
 
-// TypedMigrator is the upgrade of Migrator for a plugin whose DDL spells
-// every type through the SQLTypes it is handed, which are TypesFor(engine)
+// TypedMigrator is the upgrade of Migrator for a plugin still on
+// hand-written migrations whose DDL spells every type through the SQLTypes it
+// is handed, which are TypesFor(engine)
 // with the app's WithSQLTypes overrides applied. When a plugin implements
 // it, Migrations calls it instead of Migrator's method. New refuses
 // WithSQLTypes for the app's engine while any plugin implements only
@@ -535,7 +346,8 @@ type TypedMigrator interface {
 }
 
 // WithSQLTypes overrides column types for engine, for every table the core
-// writes and every plugin that implements TypedMigrator: UUID ids on
+// declares, every plugin's declared tables and every plugin that implements
+// TypedMigrator: UUID ids on
 // Postgres (SQLTypes{ID: "UUID"}, with WithIDs generating UUIDs), a wider
 // Long on MySQL, a dialect-compatible spelling for an
 // engine that speaks one of the three (CockroachDB as Postgres, MariaDB as
@@ -651,8 +463,8 @@ const (
 	indexSuffixLookup  = "_lookup_idx"
 	indexSuffixSubject = "_subject_idx"
 	// indexSuffixPreviousToken names the index of the rotated-token lookup
-	// (WithTokenRotation), created by its own migration, not coreIndexes:
-	// the first migration's checksum is in every deployed ledger.
+	// (WithTokenRotation), declared on auth_session; not in coreIndexes,
+	// because the numbered releases created it in a migration of its own.
 	indexSuffixPreviousToken = "_previous_token_idx"
 )
 
@@ -687,150 +499,6 @@ func (a *Auth) coreIndexNames() []string {
 	}
 	return append(out, a.TableName(TableSession)+indexSuffixPreviousToken)
 }
-
-// coreMigrations creates the core tables. Written per engine rather than
-// through a portable builder, because primary keys, foreign keys and partial
-// indexes are engine constructs in sqlb today; the column names come from the
-// same constants the queries use, and the integration tests run every core
-// query against the result on all three engines, which is what catches drift.
-// engine is one supported() accepts; Migrations checks that first. Every
-// table is written under its real name (TableName).
-func (a *Auth) coreMigrations(engine string) []Migration {
-	t := a.typesFor(engine)
-	ine := "IF NOT EXISTS "
-	user, identity, session, verification, code := a.TableName(TableUser), a.TableName(TableIdentity), a.TableName(TableSession), a.TableName(TableVerification), a.TableName(TableCode)
-	// mysqlIdx declares a table's indexes inside its CREATE TABLE: MySQL has
-	// no CREATE INDEX IF NOT EXISTS. The other engines get them as separate
-	// statements below.
-	mysqlIdx := func(table sqlb.Table) string {
-		if engine != EngineMySQL {
-			return ""
-		}
-		var b strings.Builder
-		for _, i := range coreIndexes {
-			if i.table.Name == table.Name {
-				b.WriteString(", INDEX " + a.coreIndexName(i) + " (" + i.cols + ")")
-			}
-		}
-		return b.String()
-	}
-
-	st := []string{
-		"CREATE TABLE " + ine + user + " (" +
-			ColUserID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
-			ColUserName + " " + t.Text + " NOT NULL DEFAULT '', " +
-			ColUserImage + " " + t.Long + " NOT NULL DEFAULT '', " +
-			ColUserCreatedAt + " " + t.Timestamp + " NOT NULL, " +
-			ColUserUpdatedAt + " " + t.Timestamp + " NOT NULL)" + t.TableSuffix,
-
-		"CREATE TABLE " + ine + identity + " (" +
-			ColIdentityID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
-			ColIdentityUserID + " " + t.ID + " NOT NULL, " +
-			ColIdentityKind + " " + t.Key + " NOT NULL, " +
-			ColIdentityValue + " " + t.Value + " NOT NULL, " +
-			ColIdentityValueRaw + " " + t.Value + " NOT NULL DEFAULT '', " +
-			ColIdentityVerifiedAt + " " + t.Timestamp + " NULL, " +
-			ColIdentityIsPrimary + " " + t.Bool + " NOT NULL DEFAULT FALSE, " +
-			ColIdentityScopeID + " " + t.Key + " NULL, " +
-			ColIdentityCreatedAt + " " + t.Timestamp + " NOT NULL" + mysqlIdx(TableIdentity) + ")" + t.TableSuffix,
-
-		"CREATE TABLE " + ine + session + " (" +
-			ColSessionID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
-			ColSessionUserID + " " + t.ID + " NOT NULL, " +
-			ColSessionTokenHash + " " + t.Hash + " NOT NULL UNIQUE, " +
-			ColSessionExpiresAt + " " + t.Timestamp + " NOT NULL, " +
-			ColSessionLastSeenAt + " " + t.Timestamp + " NOT NULL, " +
-			ColSessionIP + " " + t.Text + " NOT NULL DEFAULT '', " +
-			ColSessionUserAgent + " " + t.Long + " NOT NULL DEFAULT '', " +
-			ColSessionCreatedAt + " " + t.Timestamp + " NOT NULL, " +
-			ColSessionFactorPending + " " + t.Bool + " NOT NULL DEFAULT FALSE, " +
-			ColSessionImpersonator + " " + t.ID + " NULL, " +
-			ColSessionTransient + " " + t.Bool + " NOT NULL DEFAULT FALSE" + mysqlIdx(TableSession) + ")" + t.TableSuffix,
-
-		"CREATE TABLE " + ine + verification + " (" +
-			ColVerificationID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
-			ColVerificationIdentifier + " " + t.Key + " NOT NULL, " +
-			ColVerificationPurpose + " " + t.Key + " NOT NULL, " +
-			ColVerificationTokenHash + " " + t.Hash + " NOT NULL UNIQUE, " +
-			ColVerificationExpiresAt + " " + t.Timestamp + " NOT NULL, " +
-			ColVerificationConsumedAt + " " + t.Timestamp + " NULL, " +
-			ColVerificationMeta + " " + t.Long + " NOT NULL DEFAULT '', " +
-			ColVerificationCreatedAt + " " + t.Timestamp + " NOT NULL" + mysqlIdx(TableVerification) + ")" + t.TableSuffix,
-	}
-	st = append(st, "CREATE TABLE "+ine+code+" ("+
-		colCodeID+" "+t.ID+" NOT NULL PRIMARY KEY, "+
-		colCodeSubject+" "+t.Value+" NOT NULL, "+
-		colCodePurpose+" "+t.Key+" NOT NULL, "+
-		colCodeHash+" "+t.Hash+" NOT NULL, "+
-		colCodeAttempts+" "+t.Int+" NOT NULL DEFAULT 0, "+
-		colCodeExpiresAt+" "+t.Timestamp+" NOT NULL, "+
-		colCodeCreatedAt+" "+t.Timestamp+" NOT NULL"+mysqlIdx(TableCode)+")"+t.TableSuffix)
-	if engine != EngineMySQL {
-		for _, i := range coreIndexes {
-			st = append(st, "CREATE INDEX "+ine+a.coreIndexName(i)+" ON "+a.TableName(i.table)+" ("+i.cols+")")
-		}
-	}
-	return []Migration{
-		{Owner: CorePluginName, Name: coreTablesMigrationName, Statements: st},
-		// A second migration rather than wider CREATE TABLEs: the first one's
-		// checksum is in every deployed ledger, and changing its statements
-		// would stop Migrate with ErrChecksumMismatch everywhere.
-		{Owner: CorePluginName, Name: sessionLifetimesMigrationName, Statements: []string{
-			"ALTER TABLE " + session + " ADD COLUMN " + ColSessionIdleSeconds + " " + t.Int + " NOT NULL DEFAULT 0",
-			"ALTER TABLE " + session + " ADD COLUMN " + ColSessionRefreshSeconds + " " + t.Int + " NOT NULL DEFAULT 0",
-			"ALTER TABLE " + session + " ADD COLUMN " + ColSessionMaxExpiresAt + " " + t.Timestamp + " NULL",
-			"ALTER TABLE " + user + " ADD COLUMN " + ColUserSessionsValidAfter + " " + t.Timestamp + " NULL",
-		}},
-		{Owner: CorePluginName, Name: sessionRevokedMigrationName, Statements: []string{
-			"ALTER TABLE " + session + " ADD COLUMN " + ColSessionRevokedAt + " " + t.Timestamp + " NULL",
-		}},
-		{Owner: CorePluginName, Name: sessionDataMigrationName, Statements: []string{
-			"ALTER TABLE " + session + " ADD COLUMN " + ColSessionData + " " + t.Doc + " NULL",
-		}},
-		{Owner: CorePluginName, Name: codeSealedMigrationName, Statements: []string{
-			"ALTER TABLE " + code + " ADD COLUMN " + colCodeSealed + " " + t.Long + " NULL",
-		}},
-		{Owner: CorePluginName, Name: sessionReauthMigrationName, Statements: []string{
-			"ALTER TABLE " + session + " ADD COLUMN " + ColSessionReauthenticatedAt + " " + t.Timestamp + " NULL",
-		}},
-		{Owner: CorePluginName, Name: sessionTasksMigrationName, Statements: []string{
-			"ALTER TABLE " + session + " ADD COLUMN " + ColSessionTasks + " " + t.Text + " NOT NULL DEFAULT ''",
-		}},
-		{Owner: CorePluginName, Name: sessionPreviousTokenMigrationName, Statements: []string{
-			"ALTER TABLE " + session + " ADD COLUMN " + ColSessionPreviousTokenHash + " " + t.Hash + " NULL",
-			"ALTER TABLE " + session + " ADD COLUMN " + ColSessionPreviousValidUntil + " " + t.Timestamp + " NULL",
-			"CREATE INDEX " + a.TableName(TableSession) + indexSuffixPreviousToken + " ON " + session + " (" + ColSessionPreviousTokenHash + ")",
-		}},
-	}
-}
-
-// Names of the core's migrations. They are ledger keys, so they never change.
-const (
-	coreTablesMigrationName = "0001_core_tables"
-	// sessionLifetimesMigrationName adds the per-session lifetime columns and
-	// auth_user.sessions_valid_after (the sessions build, 2026-09-30).
-	sessionLifetimesMigrationName = "0003_session_lifetimes"
-	// sessionRevokedMigrationName adds auth_session.revoked_at for
-	// WithSessionArchive (round 2 of the feature work, 2026-10-02).
-	sessionRevokedMigrationName = "0004_session_revoked_at"
-	// sessionDataMigrationName adds auth_session.data for per-session app
-	// data (owner decision, 2026-10-03).
-	sessionDataMigrationName = "0005_session_data"
-	// codeSealedMigrationName adds auth_code.code_sealed for reusable
-	// generated codes (CodeOptions.Reuse with Generate, round 20,
-	// 2026-10-07).
-	codeSealedMigrationName = "0006_code_sealed"
-	// sessionReauthMigrationName adds auth_session.reauthenticated_at, so a
-	// session becomes fresh again without a new sign-in (Reauthenticate,
-	// 2026-10-12).
-	sessionReauthMigrationName = "0007_session_reauthenticated_at"
-	// sessionTasksMigrationName adds auth_session.pending_tasks for session
-	// tasks (SessionTasker, 2026-10-13).
-	sessionTasksMigrationName = "0008_session_tasks"
-	// sessionPreviousTokenMigrationName adds the previous token hash and its
-	// grace end for WithTokenRotation's reuse detection (2026-10-13).
-	sessionPreviousTokenMigrationName = "0009_session_previous_token"
-)
 
 // The parts of an identity uniqueness index name,
 // "<identity table>_<kind>_<mode>_uniq". Named because maxKindNameLength is
@@ -878,84 +546,7 @@ func (a *Auth) identityIndexName(k IdentifierKind) string {
 	return a.TableName(TableIdentity) + identitySep + string(k.Name) + identitySep + uniqueMode(k) + identityIndexSuffix
 }
 
-// identityIndexMigration enforces one kind's uniqueness.
-//
-// Postgres and SQLite get a partial unique index: WHERE kind = '<kind>', plus
-// verified_at IS NOT NULL when only verified rows must be unique. MySQL has no
-// partial index, so it gets a stored generated column that holds the value
-// only for rows that must be unique and NULL otherwise, with a plain unique
-// index on it; NULLs never collide, which gives the same rule.
-//
-// The migration's name encodes the mode, so changing a kind from "unique among
-// verified" to "unique among all" is a new migration and not an edited one.
-// The name is a ledger key and stays the same whatever the table is called;
-// the index and the table in the statements take their real names.
-func (a *Auth) identityIndexMigration(engine, owner string, k IdentifierKind) Migration {
-	mode := uniqueMode(k)
-	name := "0000_identity_unique_" + string(k.Name) + "_" + mode
-	idxName := a.identityIndexName(k)
-	identity := a.TableName(TableIdentity)
-	cond := ColIdentityKind + " = '" + string(k.Name) + "'"
-	if k.UniqueOnlyVerified {
-		cond += " AND " + ColIdentityVerifiedAt + " IS NOT NULL"
-	}
-	cols := ColIdentityValue
-	if k.ScopedByTenant {
-		cols = ColIdentityScopeID + ", " + ColIdentityValue
-	}
-
-	if engine == EngineMySQL {
-		gen := string(k.Name) + "_" + mode + "_uniq_value"
-		t := a.typesFor(engine)
-		keyCols := gen
-		if k.ScopedByTenant {
-			keyCols = ColIdentityScopeID + ", " + gen
-		}
-		return Migration{Owner: owner, Name: name, Statements: []string{
-			"ALTER TABLE " + identity + " ADD COLUMN " + gen + " " + t.Value +
-				" GENERATED ALWAYS AS (CASE WHEN " + cond + " THEN " + ColIdentityValue + " END) STORED",
-			"CREATE UNIQUE INDEX " + idxName + " ON " + identity + " (" + keyCols + ")",
-		}}
-	}
-	return Migration{Owner: owner, Name: name, Statements: []string{
-		"CREATE UNIQUE INDEX IF NOT EXISTS " + idxName + " ON " + identity + " (" + cols + ") WHERE " + cond,
-	}}
-}
-
 // columnKeyIndexName is the real name of a unique column extension's index.
 func (a *Auth) columnKeyIndexName(c ColumnExtension) string {
 	return a.realTableName(c.Table) + "_" + c.Name + "_key"
-}
-
-// columnMigration adds one plugin column to a core table. c.Type is one of
-// ColumnTypeValues: New refuses any other (collectColumns). c.Table is the
-// table's label: the migration name keeps it, as a ledger key must, and the
-// statements take the real name.
-func (a *Auth) columnMigration(engine string, c ColumnExtension) Migration {
-	t := a.typesFor(engine)
-	table := a.realTableName(c.Table)
-	var typ string
-	switch c.Type {
-	case ColumnText:
-		typ = t.Value
-	case ColumnTimestamp:
-		typ = t.Timestamp
-	case ColumnBool:
-		typ = t.Bool
-	case ColumnInt:
-		typ = t.Int
-	}
-	def := ""
-	if c.Default != "" {
-		def = " DEFAULT " + c.Default
-	}
-	null := " NOT NULL"
-	if c.Nullable {
-		null = " NULL"
-	}
-	st := []string{"ALTER TABLE " + table + " ADD COLUMN " + c.Name + " " + typ + null + def}
-	if c.Unique {
-		st = append(st, "CREATE UNIQUE INDEX "+a.columnKeyIndexName(c)+" ON "+table+" ("+c.Name+")")
-	}
-	return Migration{Owner: c.owner, Name: "0000_column_" + c.Table + "_" + c.Name, Statements: st}
 }

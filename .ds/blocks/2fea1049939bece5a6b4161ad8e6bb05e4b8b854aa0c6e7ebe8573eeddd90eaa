@@ -1,0 +1,3 @@
+func WithMigrationLedger(table string) Option {
+	return func(s *settings) { s.migrationLedger = table }
+}

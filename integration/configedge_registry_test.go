@@ -191,6 +191,7 @@ var edgeRegistry = map[string]any{
 	"auth.WithLogger":                                auth.WithLogger,
 	"auth.WithLoopbackReturn":                        auth.WithLoopbackReturn,
 	"auth.WithMessages":                              auth.WithMessages,
+	"auth.WithMigrationLedger":                       auth.WithMigrationLedger,
 	"auth.WithMigrationLock":                         auth.WithMigrationLock,
 	"auth.WithMultiSession":                          auth.WithMultiSession,
 	"auth.WithObserver":                              auth.WithObserver,

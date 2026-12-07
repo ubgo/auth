@@ -1,0 +1,12 @@
+func (a *Auth) MigrateConfig() (migrate.Config, error) {
+	legacy, err := a.LegacyLedgers()
+	if err != nil {
+		return migrate.Config{}, err
+	}
+	return migrate.Config{
+		Dialect: a.cfg.Dialect,
+		Ledger:  migrate.LedgerConfig{Table: a.tablePrefix + migrate.DefaultLedgerTable, Lock: a.migrationLock},
+		Legacy:  legacy,
+		Clock:   a.now,
+	}, nil
+}

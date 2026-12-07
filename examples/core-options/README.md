@@ -74,18 +74,18 @@ curl -s -X POST localhost:8098/auth/password/sign-in -H 'Origin: https://evil.ex
 {"user":{"id":"01a11eb2-af40-7c96-b9d8-c359961a046c","name":"","image":""},"verificationRequired":false,"secondFactorRequired":false}
 ```
 
-The Postgres migrations with the UUID type, rendered without a database:
+The Postgres tables with the UUID type, rendered without a database:
 
 ```sh
-go run ./core-options sql | grep -E 'TABLE IF NOT EXISTS auth_(user|password) '
+go run ./core-options sql | grep -E 'CREATE TABLE "auth_(user|password)"'
 ```
 
 ```sql
-CREATE TABLE IF NOT EXISTS auth_user (id UUID NOT NULL PRIMARY KEY, name TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL, updated_at TIMESTAMPTZ NOT NULL);
-CREATE TABLE IF NOT EXISTS auth_password (user_id UUID NOT NULL PRIMARY KEY, hash TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL);
+CREATE TABLE "auth_password" ("user_id" UUID NOT NULL, "hash" TEXT NOT NULL, "updated_at" TIMESTAMPTZ NOT NULL, PRIMARY KEY ("user_id"));
+CREATE TABLE "auth_user" ("id" UUID NOT NULL, "name" TEXT NOT NULL DEFAULT '', "image" TEXT NOT NULL DEFAULT '', "created_at" TIMESTAMPTZ NOT NULL, "updated_at" TIMESTAMPTZ NOT NULL, "sessions_valid_after" TIMESTAMPTZ, PRIMARY KEY ("id"));
 ```
 
-Without the override the same column is `id TEXT`. The password plugin's table follows because it implements `auth.TypedMigrator`.
+Without the override the same column is `id TEXT`. The password plugin's table follows because it declares its user id `auth.ColumnID` (`auth.SchemaDeclarer`).
 
 ## The code
 

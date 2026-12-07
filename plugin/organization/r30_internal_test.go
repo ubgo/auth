@@ -169,7 +169,7 @@ func TestOptionalTablesOperationsAndMigrations(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, e := range []string{auth.EnginePostgres, auth.EngineMySQL, auth.EngineSQLite} {
-		ms, err := full.TypedMigrations(e, auth.TypesFor(e))
+		ms, err := full.legacyMigrations(e, auth.TypesFor(e))
 		if err != nil || len(ms) != 6 || ms[5].Name != migrationIdentifier {
 			t.Fatalf("%s: %d %v", e, len(ms), err)
 		}
@@ -179,8 +179,12 @@ func TestOptionalTablesOperationsAndMigrations(t *testing.T) {
 		if e != auth.EngineMySQL && len(ms[2].Statements) != 2 {
 			t.Fatal("the active index is a separate statement")
 		}
+		// Teams and roles add three tables to the four declared always.
+		if s, err := full.Schema(e, auth.TypesFor(e)); err != nil || len(s.Tables) != 7 || len(s.Statements) != 2 || len(s.History) != 6 {
+			t.Fatalf("%s schema: %d tables, %d statements: %v", e, len(s.Tables), len(s.Statements), err)
+		}
 	}
-	if _, err := full.TypedMigrations("oracle", auth.TypesFor("oracle")); err == nil {
+	if _, err := full.legacyMigrations("oracle", auth.TypesFor("oracle")); err == nil {
 		t.Fatal("unsupported engine accepted")
 	}
 }

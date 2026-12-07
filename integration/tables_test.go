@@ -15,6 +15,7 @@ import (
 	"github.com/ubgo/auth/plugin/apikey"
 	"github.com/ubgo/auth/plugin/password"
 	"github.com/ubgo/sqlb"
+	"github.com/ubgo/sqlb/contrib/migrate"
 )
 
 // The real names TestTables_RenameTableEndToEnd gives three tables. They start
@@ -55,8 +56,9 @@ func listTables(t *testing.T, e *env) []string {
 	return out
 }
 
-// TestTables_RenameTableEndToEnd: an app renames three tables and prefixes the
-// rest, migrates, signs up, signs in, runs a plugin query and the session
+// TestTables_RenameTableEndToEnd: an app renames three tables (the old
+// ledger among them) and prefixes the rest, switches an install the last
+// numbered release made under those names to auto mode, signs up, signs in, runs a plugin query and the session
 // join, reads with raw SQL through a.TableName, and every maintenance surface
 // (schema check, orphans, sweep, the CLI) sees the real names. No label
 // reaches the database.
@@ -77,19 +79,22 @@ func TestTables_RenameTableEndToEnd(t *testing.T) {
 		}
 		t.Cleanup(func() { _ = a.Close() })
 		ctx := context.Background()
+		hist := legacyInstall(t, ctx, e.db, a)
 		if _, err := a.Migrate(ctx); err != nil {
 			t.Fatalf("migrate: %v", err)
 		}
-		// Every table has its real name and no table has a label.
+		// Every table has its real name and no table has a label. The
+		// central ledger takes the prefix; the renamed old ledger stays.
 		live := listTables(t, e)
-		for _, want := range []string{renamedUsers, renamedPasswords, renamedLedger, renamePrefix + auth.TableNameIdentity,
+		centralLedger := renamePrefix + migrate.DefaultLedgerTable
+		for _, want := range []string{renamedUsers, renamedPasswords, renamedLedger, centralLedger, renamePrefix + auth.TableNameIdentity,
 			renamePrefix + auth.TableNameSession, renamePrefix + auth.TableNameVerification, renamePrefix + auth.TableNameCode,
 			renamePrefix + auth.TableNameRateLimit, renamePrefix + apikey.TableNameKey} {
 			if !slices.Contains(live, want) {
 				t.Errorf("table %s missing; have %v", want, live)
 			}
 		}
-		for _, label := range []string{auth.TableNameUser, auth.TableNameIdentity, auth.TableNameMigrations, password.TableNamePassword, apikey.TableNameKey} {
+		for _, label := range []string{auth.TableNameUser, auth.TableNameIdentity, auth.TableNameMigrations, password.TableNamePassword, apikey.TableNameKey, migrate.DefaultLedgerTable} {
 			if slices.Contains(live, label) {
 				t.Errorf("label %s reached the database", label)
 			}
@@ -156,29 +161,33 @@ func TestTables_RenameTableEndToEnd(t *testing.T) {
 			t.Fatalf("status: %s", out)
 		}
 		script := run("migrate", "sql")
-		for _, want := range []string{"CREATE TABLE IF NOT EXISTS " + renamedUsers + " (", "CREATE TABLE IF NOT EXISTS " + renamedPasswords + " (",
-			"CREATE TABLE IF NOT EXISTS " + renamePrefix + apikey.TableNameKey + " ("} {
-			if !strings.Contains(script, want) {
-				t.Errorf("migrate sql lacks %q", want)
+		for _, want := range []string{renamedUsers, renamedPasswords, renamePrefix + apikey.TableNameKey} {
+			if !strings.Contains(script, "CREATE TABLE "+e.d.QuoteIdent(want)+" (") {
+				t.Errorf("migrate sql lacks the table %s", want)
 			}
 		}
-		if strings.Contains(script, " "+auth.TableNameUser+" ") || strings.Contains(script, " "+password.TableNamePassword+" ") {
-			t.Fatalf("migrate sql names a label:\n%s", script)
+		for _, label := range []string{auth.TableNameUser, password.TableNamePassword} {
+			if strings.Contains(script, e.d.QuoteIdent(label)) {
+				t.Fatalf("migrate sql names the label %s:\n%s", label, script)
+			}
 		}
 		if out := run("migrate", "orphans"); !strings.Contains(out, "0 orphan") {
 			t.Fatalf("orphans: %s", out)
 		}
-		// The ledger lives under its real name, with every migration.
-		if err := e.db.QueryRow("SELECT COUNT(*) FROM " + renamedLedger).Scan(&n); err != nil || n == 0 {
-			t.Fatalf("ledger rows = %d %v", n, err)
+		// The old ledger, under its real name, was adopted row by row into
+		// the central one and is never written again.
+		if err := e.db.QueryRow("SELECT COUNT(*) FROM " + renamedLedger).Scan(&n); err != nil || n != len(hist) {
+			t.Fatalf("old ledger rows = %d %v, want %d", n, err, len(hist))
+		}
+		if err := e.db.QueryRow("SELECT COUNT(*) FROM " + centralLedger).Scan(&n); err != nil || n < len(hist) {
+			t.Fatalf("central ledger rows = %d %v, want at least the %d adopted", n, err, len(hist))
 		}
 
 		// Renaming is decided before the first deploy: a second configuration
 		// that names the user table differently finds its tables missing, and
 		// the error names what it looked for.
 		other, err := auth.New(auth.WithDB(e.db, e.d), auth.WithBaseURL(testBaseURL), auth.WithTablePrefix(renamePrefix),
-			auth.RenameTable(auth.TableUser, "app_people"), auth.RenameTable(auth.TableMigrations, renamedLedger),
-			auth.WithPlugins(e.emailPlugin(), e.passwordPlugin()))
+			auth.RenameTable(auth.TableUser, "app_people"), auth.WithPlugins(e.emailPlugin(), e.passwordPlugin()))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -189,6 +198,18 @@ func TestTables_RenameTableEndToEnd(t *testing.T) {
 		}
 		if err := other.RequireSchema(ctx); !errors.Is(err, auth.ErrSchemaBehind) || !strings.Contains(err.Error(), "app_people") {
 			t.Fatalf("RequireSchema = %v", err)
+		}
+		// Reading the same old ledger, it would have migrated other tables
+		// than the ones its rows record: the adoption refuses, naming the row.
+		third, err := auth.New(auth.WithDB(e.db, e.d), auth.WithBaseURL(testBaseURL), auth.WithTablePrefix(renamePrefix),
+			auth.RenameTable(auth.TableUser, renamedUsers), auth.RenameTable(auth.TableMigrations, renamedLedger),
+			auth.WithPlugins(e.emailPlugin(), e.passwordPlugin()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = third.Close() })
+		if _, err := third.CheckSchema(ctx); !errors.Is(err, auth.ErrChecksumMismatch) || !strings.Contains(err.Error(), "password/0001_password") {
+			t.Fatalf("CheckSchema of a configuration the old ledger contradicts = %v", err)
 		}
 	})
 }

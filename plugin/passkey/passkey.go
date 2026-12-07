@@ -354,7 +354,7 @@ func AllowCredentialsForSession() Option { return func(p *Plugin) { p.allowForSe
 var (
 	_ auth.SignInMethod      = (*Plugin)(nil)
 	_ auth.OperationProvider = (*Plugin)(nil)
-	_ auth.TypedMigrator     = (*Plugin)(nil)
+	_ auth.SchemaDeclarer    = (*Plugin)(nil)
 	_ auth.TableOwner        = (*Plugin)(nil)
 	_ auth.UserTableOwner    = (*Plugin)(nil)
 	_ auth.CredentialCounter = (*Plugin)(nil)
@@ -527,11 +527,16 @@ func validSelection(s Selection) bool {
 	return false
 }
 
-// TypedMigrations creates auth_passkey and its user index for engine, then
+// legacyMigrations is the plugin's numbered migrations, FROZEN as the
+// releases before auto mode ran them: adoption checks the old ledger's rows
+// against these statements. Never edit one; change Schema and raise
+// Generation instead.
+//
+// It creates auth_passkey and its user index for engine, then
 // the security-key table (securitykey.go). MySQL has no
 // CREATE INDEX IF NOT EXISTS, so there the index is declared inside the
 // CREATE TABLE, which already has IF NOT EXISTS.
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}

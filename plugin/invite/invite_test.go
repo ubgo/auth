@@ -74,12 +74,12 @@ func TestWiring(t *testing.T) {
 		t.Fatalf("UserTables = %+v", ut)
 	}
 	for _, engine := range []string{auth.EnginePostgres, auth.EngineMySQL, auth.EngineSQLite} {
-		ms, err := p.TypedMigrations(engine, auth.TypesFor(engine))
+		ms, err := schemaHistory(p.Schema(engine, auth.TypesFor(engine)))
 		if err != nil || len(ms) != 1 || len(ms[0].Statements) != 2 || !strings.Contains(ms[0].Statements[1], "PRIMARY KEY") {
 			t.Fatalf("%s migrations = %+v %v", engine, ms, err)
 		}
 	}
-	if _, err := p.TypedMigrations("oracle", auth.TypesFor("oracle")); !errors.Is(err, auth.ErrEngineNotSupported) {
+	if _, err := schemaHistory(p.Schema("oracle", auth.TypesFor("oracle"))); !errors.Is(err, auth.ErrEngineNotSupported) {
 		t.Fatalf("unknown engine = %v", err)
 	}
 	if n := len(p.Operations()); n != 6 {
@@ -102,3 +102,7 @@ func TestDefaultText(t *testing.T) {
 		t.Fatalf("anonymous = %q", got)
 	}
 }
+
+// schemaHistory is the frozen numbered migrations a Schema carries, which
+// these tests read as the plugin's SQL for each engine.
+func schemaHistory(s auth.PluginSchema, err error) ([]auth.Migration, error) { return s.History, err }

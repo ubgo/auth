@@ -465,7 +465,8 @@ func (p *Plugin) newConn(id, domain string, managed bool, creationReq *string, a
 	}
 }
 
-// managedMigration creates the connection-state tables.
+// managedMigration creates the connection-state tables: part of
+// legacyMigrations, FROZEN.
 func (p *Plugin) managedMigration(t auth.SQLTypes) []string {
 	return []string{
 		"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableConnection) + " (" +

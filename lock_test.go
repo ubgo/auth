@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ubgo/sqlb"
+	"github.com/ubgo/sqlb/contrib/migrate"
 )
 
 // TestLocks_DefaultsPerEngine pins what New resolves with no option: the
@@ -17,18 +18,33 @@ import (
 // earlier releases, MySQL's named lock, and no lock on SQLite.
 func TestLocks_DefaultsPerEngine(t *testing.T) {
 	pg := newScriptAuth(t, &script{}, sqlb.PostgresDialect{}, WithSweepSchedule())
-	if pg.migrationLock != (PostgresXactLock{Key: -6714336731565089748}) {
+	// Migrate's lock is contrib/migrate's ledger lock under the name every
+	// earlier release locked, which AdvisoryKey turns into the same key.
+	if pg.migrationLock != (migrate.LockConfig{Name: "ubgo_auth_migrate"}) || migrate.AdvisoryKey("ubgo_auth_migrate") != -6714336731565089748 {
 		t.Fatalf("Postgres migration lock = %#v", pg.migrationLock)
 	}
 	if pg.sweepLock != (PostgresXactLock{Key: -6077625230550549587}) {
 		t.Fatalf("Postgres sweep lock = %#v", pg.sweepLock)
 	}
 	my := newScriptAuth(t, &script{}, sqlb.MySQLDialect{}, WithSweepSchedule())
-	if my.migrationLock != (MySQLNamedLock{Name: "ubgo_auth_migrate"}) || my.sweepLock != (MySQLNamedLock{Name: "ubgo_auth_sweep"}) {
+	// On MySQL the ledger's default lock is contrib/migrate's, its own
+	// database's (no name here), and the old server-wide name goes on the
+	// old ledger's adoption, taken where that ledger exists.
+	if my.migrationLock != (migrate.LockConfig{}) || my.sweepLock != (MySQLNamedLock{Name: "ubgo_auth_sweep"}) {
 		t.Fatalf("MySQL locks = %#v, %#v", my.migrationLock, my.sweepLock)
 	}
+	if got := my.legacyLockConfig(); got != (migrate.LockConfig{Locker: legacyMySQLLock{Name: "ubgo_auth_migrate", Table: "auth_migrations"}}) {
+		t.Fatalf("MySQL old-ledger lock = %#v", got)
+	}
+	named := newScriptAuth(t, &script{}, sqlb.MySQLDialect{}, WithMigrationLock(LockConfig{Name: "app_migrate"}))
+	if named.migrationLock != (migrate.LockConfig{Name: "app_migrate"}) || named.legacyLockConfig() != (migrate.LockConfig{}) {
+		t.Fatalf("an explicit MySQL lock name is taken as given: %#v, %#v", named.migrationLock, named.legacyLockConfig())
+	}
+	if pg.legacyLockConfig() != (migrate.LockConfig{}) {
+		t.Fatalf("Postgres needs no old-ledger lock: %#v", pg.legacyLockConfig())
+	}
 	lite := newScriptAuth(t, &script{}, sqlb.SQLiteDialect{}, WithSweepSchedule())
-	if lite.migrationLock != nil || lite.sweepLock != nil {
+	if lite.migrationLock != (migrate.LockConfig{Name: "ubgo_auth_migrate"}) || lite.sweepLock != nil {
 		t.Fatalf("SQLite takes no lock: %#v, %#v", lite.migrationLock, lite.sweepLock)
 	}
 	if AdvisoryKey("ubgo_auth_migrate") != -6714336731565089748 {
@@ -43,15 +59,14 @@ func TestLocks_Options(t *testing.T) {
 	for _, tc := range []struct {
 		d    sqlb.Dialect
 		c    LockConfig
-		want Locker
+		want migrate.LockConfig
 	}{
-		{sqlb.PostgresDialect{}, LockConfig{Name: "widgets", Wait: wait}, PostgresXactLock{Key: AdvisoryKey("widgets"), Wait: wait}},
-		{sqlb.PostgresDialect{}, LockConfig{Kind: LockSession, Name: "widgets", Wait: wait}, PostgresAdvisoryLock{Key: AdvisoryKey("widgets"), Wait: wait}},
-		{sqlb.PostgresDialect{}, LockConfig{Kind: LockNone}, nil},
-		{sqlb.MySQLDialect{}, LockConfig{Kind: LockSession, Name: "widgets", Wait: LockNoWait}, MySQLNamedLock{Name: "widgets", Wait: LockNoWait}},
-		{sqlb.MySQLDialect{}, LockConfig{Name: "widgets"}, MySQLNamedLock{Name: "widgets"}},
-		{sqlb.SQLiteDialect{}, LockConfig{Kind: LockSession}, nil},
-		{sqlb.PostgresDialect{}, LockConfig{Locker: MySQLNamedLock{Name: "acme"}, Kind: LockSession}, MySQLNamedLock{Name: "acme"}},
+		{sqlb.PostgresDialect{}, LockConfig{Name: "widgets", Wait: wait}, migrate.LockConfig{Name: "widgets", Wait: wait}},
+		{sqlb.PostgresDialect{}, LockConfig{Kind: LockSession, Name: "widgets", Wait: wait}, migrate.LockConfig{Kind: migrate.LockSession, Name: "widgets", Wait: wait}},
+		{sqlb.PostgresDialect{}, LockConfig{Kind: LockNone}, migrate.LockConfig{Kind: migrate.LockNone, Name: "ubgo_auth_migrate"}},
+		{sqlb.MySQLDialect{}, LockConfig{Kind: LockSession, Name: "widgets", Wait: LockNoWait}, migrate.LockConfig{Kind: migrate.LockSession, Name: "widgets", Wait: LockNoWait}},
+		{sqlb.SQLiteDialect{}, LockConfig{Kind: LockSession}, migrate.LockConfig{Kind: migrate.LockSession, Name: "ubgo_auth_migrate"}},
+		{sqlb.PostgresDialect{}, LockConfig{Locker: MySQLNamedLock{Name: "acme"}, Kind: LockSession}, migrate.LockConfig{Kind: migrate.LockSession, Locker: MySQLNamedLock{Name: "acme"}, Name: "ubgo_auth_migrate"}},
 	} {
 		a := newScriptAuth(t, &script{}, tc.d, WithMigrationLock(tc.c))
 		if a.migrationLock != tc.want {
@@ -79,18 +94,6 @@ func TestLocks_Options(t *testing.T) {
 		if v.String() != want {
 			t.Errorf("%d.String() = %q", v, v.String())
 		}
-	}
-}
-
-// TestMigrate_LockNoneTakesNoLock pins LockNone: no lock statement at all.
-func TestMigrate_LockNoneTakesNoLock(t *testing.T) {
-	s := &script{}
-	a := newScriptAuth(t, s, sqlb.PostgresDialect{}, WithMigrationLock(LockConfig{Kind: LockNone}))
-	if _, err := a.Migrate(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if indexOf(s.statements(), "advisory") >= 0 {
-		t.Fatalf("LockNone took a lock: %v", s.statements())
 	}
 }
 
@@ -147,69 +150,6 @@ func (r *recordingTxLock) TxWait() time.Duration {
 		return LockNoWait
 	}
 	return 0
-}
-
-// TestMigrate_CustomLockers pins LockConfig.Locker: a plain Locker wraps the
-// run once; a TxLocker is taken first in each transaction, never as a
-// session; a busy one fails with ErrLocked before any DDL.
-func TestMigrate_CustomLockers(t *testing.T) {
-	plain := &recordingLock{}
-	a := newScriptAuth(t, &script{}, sqlb.PostgresDialect{}, WithMigrationLock(LockConfig{Locker: plain}))
-	if _, err := a.Migrate(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if plain.seen() != "lock,unlock" {
-		t.Fatalf("a plain Locker saw %q", plain.seen())
-	}
-
-	s := &script{}
-	tx := &recordingTxLock{}
-	a = newScriptAuth(t, s, sqlb.PostgresDialect{}, WithMigrationLock(LockConfig{Locker: tx}))
-	done, err := a.Migrate(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, want := strings.Count(tx.seen(), "locktx"), len(done)+1; got != want || strings.Contains(tx.seen(), "unlock") {
-		t.Fatalf("a TxLocker saw %q, want %d locktx and nothing else", tx.seen(), want)
-	}
-	log := s.statements()
-	for i, q := range log {
-		if q == scriptBegin && (i+1 >= len(log) || log[i+1] != "SELECT acme_lock()") {
-			t.Fatalf("statement %d: the custom lock must come first in its transaction: %v", i, log)
-		}
-	}
-
-	// Held for two tries: each try is a transaction of its own, the lock
-	// its first statement, and the run goes on once it is free.
-	s = &script{}
-	held := &recordingTxLock{heldFor: 2}
-	a = newScriptAuth(t, s, sqlb.PostgresDialect{}, WithMigrationLock(LockConfig{Locker: held}))
-	done, err = a.Migrate(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, want := strings.Count(held.seen(), "locktx"), len(done)+1+2; got != want {
-		t.Fatalf("a TxLocker held for two tries saw %q, want %d tries", held.seen(), want)
-	}
-	log = s.statements()
-	if begins := strings.Count(strings.Join(log, "\n"), scriptBegin+"\n"); begins != len(done)+1+2 {
-		t.Fatalf("%d transactions, want one per try (%d): %v", begins, len(done)+1+2, log)
-	}
-	for i, q := range log {
-		if q == scriptBegin && (i+1 >= len(log) || log[i+1] != "SELECT acme_lock()") {
-			t.Fatalf("statement %d: every try must be a transaction of its own, the lock first: %v", i, log)
-		}
-	}
-
-	s = &script{}
-	busy := &recordingTxLock{recordingLock: recordingLock{busy: true}}
-	a = newScriptAuth(t, s, sqlb.PostgresDialect{}, WithMigrationLock(LockConfig{Locker: busy}))
-	if _, err := a.Migrate(context.Background()); !errors.Is(err, ErrLocked) {
-		t.Fatalf("a busy lock: %v, want ErrLocked", err)
-	}
-	if indexOf(s.statements(), "CREATE TABLE IF NOT EXISTS "+TableNameUser) >= 0 {
-		t.Fatal("DDL ran without the lock")
-	}
 }
 
 // TestSweepIfDue_LockTimeout pins what a sweep does when another process

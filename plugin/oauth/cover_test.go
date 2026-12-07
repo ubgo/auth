@@ -62,10 +62,10 @@ func TestMigrations_PerEngine(t *testing.T) {
 		t.Fatal(err)
 	}
 	accountUserIndex := TableNameAccount + accountUserIndexSuffix
-	if _, err := p.TypedMigrations("oracle", auth.TypesFor("oracle")); err == nil {
+	if _, err := p.legacyMigrations("oracle", auth.TypesFor("oracle")); err == nil {
 		t.Fatal("an unknown engine must be refused")
 	}
-	my, err := p.TypedMigrations(auth.EngineMySQL, auth.TypesFor(auth.EngineMySQL))
+	my, err := p.legacyMigrations(auth.EngineMySQL, auth.TypesFor(auth.EngineMySQL))
 	if err != nil || len(my) != 4 || len(my[0].Statements) != 1 || !strings.Contains(my[0].Statements[0], "INDEX "+accountUserIndex) {
 		t.Fatalf("mysql = %+v %v", my, err)
 	}
@@ -81,7 +81,7 @@ func TestMigrations_PerEngine(t *testing.T) {
 	if my[1].Name != migrationAccountIDToken || len(my[1].Statements) != 1 || !strings.Contains(my[1].Statements[0], "ADD COLUMN "+ColAccountIDToken+" MEDIUMTEXT NULL") {
 		t.Fatalf("mysql 0002 = %+v", my[1])
 	}
-	lite, err := p.TypedMigrations(auth.EngineSQLite, auth.TypesFor(auth.EngineSQLite))
+	lite, err := p.legacyMigrations(auth.EngineSQLite, auth.TypesFor(auth.EngineSQLite))
 	if err != nil || len(lite[0].Statements) != 2 || !strings.HasPrefix(lite[0].Statements[1], "CREATE INDEX IF NOT EXISTS "+accountUserIndex) {
 		t.Fatalf("sqlite = %+v %v", lite, err)
 	}

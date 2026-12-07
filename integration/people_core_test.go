@@ -496,18 +496,14 @@ func (f *failingSweeper) Sweep(context.Context, time.Time) (int64, error) {
 	return 0, f.err
 }
 
-// TestSweepIfDue_Off: without WithSweepSchedule there is no table and
-// SweepIfDue refuses; the option without a database is refused at start-up.
+// TestSweepIfDue_Off: without WithSweepSchedule SweepIfDue refuses (the
+// table is declared whatever the option, and stays empty); the option
+// without a database is refused at start-up.
 func TestSweepIfDue_Off(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		a := e.newAuth(t, nil, e.emailPlugin(), e.passwordPlugin())
 		if _, err := a.SweepIfDue(context.Background(), time.Hour, time.Hour); !errors.Is(err, auth.ErrSweepScheduleOff) || !errors.Is(err, auth.ErrBadOperation) {
 			t.Fatalf("without the option: %v", err)
-		}
-		for _, m := range must[[]auth.Migration](t)(a.Migrations()) {
-			if strings.Contains(strings.Join(m.Statements, " "), auth.TableNameSweepRun) {
-				t.Fatalf("migration %s creates the sweep table without the option", m.Name)
-			}
 		}
 	})
 	_, err := auth.New(auth.WithSweepSchedule(), auth.WithSecret(parityAppSecret), auth.WithBaseURL(testBaseURL),

@@ -176,7 +176,7 @@ var homePage = template.Must(template.New("home").Parse(`<!doctype html>
 The input the start route reads from the query string:
 
 <!-- ds:block id=startrequest-q2z8uxqk -->
-**StartRequest** · [`plugin/oauth/oauth.go:1429-1464`](../../plugin/oauth/oauth.go#L1429-L1464)
+**StartRequest** · [`plugin/oauth/oauth.go:1434-1469`](../../plugin/oauth/oauth.go#L1434-L1469)
 
 ```go
 type StartRequest struct {
@@ -310,7 +310,7 @@ The callback decides whose account this is, in this order. It never guesses from
 The result of a callback, which the Go API returns and the HTTP transport turns into a redirect:
 
 <!-- ds:block id=callbackresult-2a98g7rq -->
-**CallbackResult** · [`plugin/oauth/oauth.go:1508-1536`](../../plugin/oauth/oauth.go#L1508-L1536)
+**CallbackResult** · [`plugin/oauth/oauth.go:1513-1541`](../../plugin/oauth/oauth.go#L1513-L1541)
 
 ```go
 type CallbackResult struct {
@@ -426,7 +426,7 @@ curl -s -b cookies.txt localhost:8081/tokens
 From Go, for the signed-in user of the request in `ctx`:
 
 <!-- ds:block id=plugin-unlink-x4mcynf2 -->
-**Plugin.Unlink** · [`plugin/oauth/oauth.go:2655-2658`](../../plugin/oauth/oauth.go#L2655-L2658)
+**Plugin.Unlink** · [`plugin/oauth/oauth.go:2660-2663`](../../plugin/oauth/oauth.go#L2660-L2663)
 
 ```go
 func (p *Plugin) Unlink(ctx context.Context, provider string) error {
@@ -439,7 +439,7 @@ func (p *Plugin) Unlink(ctx context.Context, provider string) error {
 And for any user, for an admin page:
 
 <!-- ds:block id=plugin-accounts-2c9y8gse -->
-**Plugin.Accounts** · [`plugin/oauth/oauth.go:2536-2547`](../../plugin/oauth/oauth.go#L2536-L2547)
+**Plugin.Accounts** · [`plugin/oauth/oauth.go:2541-2552`](../../plugin/oauth/oauth.go#L2541-L2552)
 
 ```go
 func (p *Plugin) Accounts(ctx context.Context, userID string) ([]Account, error) {
@@ -595,7 +595,7 @@ func StoreTokens(key ...[]byte) Option {
 When the key must stay in a key service (Vault transit, AWS KMS), seal through an [`auth.Sealer`](ds:block?id=core-sealer-4kw9vn2t) instead: [`oauth.StoreTokensWith(s)`](ds:block?id=storetokenswith-8vk2nq5d) for this plugin, or `auth.WithSealer(s)` for every plugin that keeps secrets. The order is a `StoreTokens` key, then `StoreTokensWith`, then `auth.WithSealer`, then the key derived from `auth.WithSecret`. Each token is sealed with the account id as additional data; a seal error fails the sign-in that would have stored it, and an open error comes back from `Tokens` rather than an empty token. See [Security](../concepts/security.md#keys-in-a-kms-the-sealer).
 
 <!-- ds:block id=plugin-tokens-ue968772 -->
-**Plugin.Tokens** · [`plugin/oauth/oauth.go:2371-2384`](../../plugin/oauth/oauth.go#L2371-L2384)
+**Plugin.Tokens** · [`plugin/oauth/oauth.go:2376-2389`](../../plugin/oauth/oauth.go#L2376-L2389)
 
 ```go
 func (p *Plugin) Tokens(ctx context.Context, userID, provider string) (TokenSet, error) {

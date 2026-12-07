@@ -379,7 +379,7 @@ var (
 	_ auth.Dependent         = (*Plugin)(nil)
 	_ auth.TableOwner        = (*Plugin)(nil)
 	_ auth.UserTableOwner    = (*Plugin)(nil)
-	_ auth.TypedMigrator     = (*Plugin)(nil)
+	_ auth.SchemaDeclarer    = (*Plugin)(nil)
 	_ auth.ColumnExtender    = (*Plugin)(nil)
 	_ auth.SessionChecker    = (*Plugin)(nil)
 	_ auth.OperationProvider = (*Plugin)(nil)
@@ -490,8 +490,118 @@ func (p *Plugin) SessionPredicates() []sqlb.Predicate {
 	return []sqlb.Predicate{sqlb.IsNull(DeactivatedAt)}
 }
 
-// TypedMigrations creates the three tables.
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+// Generation numbers the plugin's declared schema (PluginSchema.Generation).
+// Raise it with every change to Schema.
+const Generation = 1
+
+// Schema declares the plugin's eight tables as migrationName left them: the
+// provisioned users, groups and memberships, the managed connections, their
+// credentials and events, the tombstones and the role grants.
+func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, error) {
+	history, err := p.legacyMigrations(engine, t)
+	if err != nil {
+		return auth.PluginSchema{}, err
+	}
+	col := func(name string, ct auth.ColumnType) auth.SchemaColumn {
+		return auth.SchemaColumn{Name: name, Type: ct}
+	}
+	null := func(name string, ct auth.ColumnType) auth.SchemaColumn {
+		return auth.SchemaColumn{Name: name, Type: ct, Nullable: true}
+	}
+	unique := func(cols ...string) auth.SchemaUnique { return auth.SchemaUnique{Columns: cols} }
+	return auth.PluginSchema{
+		Generation: Generation,
+		Tables: []auth.TableSchema{
+			{
+				Table: TableUser,
+				ID:    ColID,
+				Columns: []auth.SchemaColumn{
+					col(ColConnectionID, auth.ColumnKey), col(ColUserID, auth.ColumnID), null(ColIdentityID, auth.ColumnID),
+					col(ColUserName, auth.ColumnLong), col(ColUserNameKey, auth.ColumnKey), null(ColExternalID, auth.ColumnLong),
+					null(ColExternalIDKey, auth.ColumnKey), col(ColActive, auth.ColumnBool), col(ColPrimaryEmail, auth.ColumnText),
+					col(ColResource, auth.ColumnDoc), col(ColCreatedAt, auth.ColumnTimestamp), col(ColUpdatedAt, auth.ColumnTimestamp),
+					col(ColRevision, auth.ColumnInt),
+				},
+				Uniques: []auth.SchemaUnique{
+					unique(ColConnectionID, ColUserNameKey), unique(ColConnectionID, ColExternalIDKey), unique(ColConnectionID, ColUserID),
+				},
+			},
+			{
+				Table: TableGroup,
+				ID:    ColID,
+				Columns: []auth.SchemaColumn{
+					col(ColConnectionID, auth.ColumnKey), col(ColDisplayName, auth.ColumnLong), col(ColDisplayNameKey, auth.ColumnKey),
+					null(ColExternalID, auth.ColumnLong), null(ColExternalIDKey, auth.ColumnKey),
+					col(ColCreatedAt, auth.ColumnTimestamp), col(ColUpdatedAt, auth.ColumnTimestamp),
+				},
+				Uniques: []auth.SchemaUnique{unique(ColConnectionID, ColDisplayNameKey), unique(ColConnectionID, ColExternalIDKey)},
+			},
+			{
+				Table:      TableMember,
+				PrimaryKey: []string{ColGroupID, ColSCIMUserID},
+				Columns: []auth.SchemaColumn{
+					col(ColGroupID, auth.ColumnID), col(ColSCIMUserID, auth.ColumnID), col(ColConnectionID, auth.ColumnKey),
+					col(ColUserID, auth.ColumnID), col(ColCreatedAt, auth.ColumnTimestamp),
+				},
+			},
+			{
+				Table:      TableConnection,
+				PrimaryKey: []string{ColID},
+				Columns: []auth.SchemaColumn{
+					col(ColID, auth.ColumnKey), col(ColProvisioningDomain, auth.ColumnKey), col(ColManaged, auth.ColumnBool),
+					col(ColStatus, auth.ColumnKey), null(ColCreationRequestID, auth.ColumnKey), col(ColCreatedBy, auth.ColumnKey),
+					col(ColCreatedAt, auth.ColumnTimestamp), null(ColDecomStartedAt, auth.ColumnTimestamp),
+					null(ColDecommissionedAt, auth.ColumnTimestamp), col(ColDecomCursor, auth.ColumnKey),
+					col(ColReconciledUsers, auth.ColumnInt), col(ColBatches, auth.ColumnInt),
+				},
+				Uniques: []auth.SchemaUnique{unique(ColCreationRequestID)},
+			},
+			{
+				Table:      TableCredential,
+				PrimaryKey: []string{ColID},
+				Columns: []auth.SchemaColumn{
+					col(ColID, auth.ColumnKey), col(ColConnectionID, auth.ColumnKey), col(ColDigest, auth.ColumnHash),
+					col(ColStatus, auth.ColumnKey), col(ColScopes, auth.ColumnShortText), null(ColExpiresAt, auth.ColumnTimestamp),
+					col(ColCreatedAt, auth.ColumnTimestamp), col(ColCreatedBy, auth.ColumnKey), null(ColLastUsedAt, auth.ColumnTimestamp),
+					null(ColRevokedAt, auth.ColumnTimestamp), null(ColRevokedBy, auth.ColumnKey),
+				},
+			},
+			{
+				Table: TableEvent,
+				ID:    ColID,
+				Columns: []auth.SchemaColumn{
+					col(ColConnectionID, auth.ColumnKey), col(ColSequence, auth.ColumnInt), col(ColEventType, auth.ColumnKey),
+					col(ColActorID, auth.ColumnKey), null(ColCredentialID, auth.ColumnKey), col(ColCreatedAt, auth.ColumnTimestamp),
+				},
+				Uniques: []auth.SchemaUnique{unique(ColConnectionID, ColSequence)},
+			},
+			{
+				Table:      TableTombstone,
+				PrimaryKey: []string{ColConnectionID, ColExternalIDKey},
+				Columns: []auth.SchemaColumn{
+					col(ColConnectionID, auth.ColumnKey), col(ColExternalIDKey, auth.ColumnKey), col(ColUserID, auth.ColumnID),
+					null(ColIdentityID, auth.ColumnID), col(ColDeletedAt, auth.ColumnTimestamp),
+				},
+			},
+			{
+				Table:      TableGrant,
+				PrimaryKey: []string{ColGroupID, ColSCIMUserID, ColRole},
+				Columns: []auth.SchemaColumn{
+					col(ColConnectionID, auth.ColumnKey), col(ColGroupID, auth.ColumnID), col(ColSCIMUserID, auth.ColumnID),
+					col(ColUserID, auth.ColumnID), col(ColRole, auth.ColumnKey), col(ColCreatedAt, auth.ColumnTimestamp),
+				},
+			},
+		},
+		History: history,
+	}, nil
+}
+
+// legacyMigrations is the plugin's one numbered migration, FROZEN as the
+// releases before auto mode ran it (with managedMigration,
+// tombstoneMigration and grantMigration, frozen with it): adoption checks
+// the old ledger's row against it. Never edit them; change Schema and raise
+// Generation instead.
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}

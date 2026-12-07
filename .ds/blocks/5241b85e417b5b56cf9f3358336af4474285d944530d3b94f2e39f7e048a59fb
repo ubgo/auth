@@ -1,0 +1,7 @@
+func (a *Auth) Migrations() ([]Migration, error) {
+	engine := a.Engine()
+	if err := supported(engine); err != nil {
+		return nil, err
+	}
+	return a.legacyMigrationList(engine)
+}

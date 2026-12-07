@@ -131,7 +131,8 @@ type FormerSlug struct {
 	RetiredAt time.Time `json:"retiredAt"`
 }
 
-// formerSlugMigration creates the record of former slugs. MySQL has no
+// formerSlugMigration, part of legacyMigrations, is FROZEN. It created the
+// record of former slugs. MySQL has no
 // CREATE INDEX IF NOT EXISTS, so there the index is declared inside the
 // CREATE TABLE.
 func (p *Plugin) formerSlugMigration(engine string, t auth.SQLTypes) auth.Migration {

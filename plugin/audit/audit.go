@@ -305,7 +305,7 @@ func (p *Plugin) OptionErr() error { return p.optErrs.OptionErr() }
 var (
 	_ auth.Initializer       = (*Plugin)(nil)
 	_ auth.TableOwner        = (*Plugin)(nil)
-	_ auth.TypedMigrator     = (*Plugin)(nil)
+	_ auth.SchemaDeclarer    = (*Plugin)(nil)
 	_ auth.OperationHooker   = (*Plugin)(nil)
 	_ auth.Sweeper           = (*Plugin)(nil)
 	_ auth.OperationProvider = (*Plugin)(nil)
@@ -398,10 +398,15 @@ func (p *Plugin) Tables() []sqlb.Table {
 	return []sqlb.Table{TableEvent}
 }
 
-// TypedMigrations creates the events table for engine. No foreign key to
+// legacyMigrations is the plugin's numbered migrations, FROZEN as the
+// releases before auto mode ran them: adoption checks the old ledger's rows
+// against these statements. Never edit one; change Schema and raise
+// Generation instead.
+//
+// It creates the events table for engine. No foreign key to
 // auth_user: an event about a deleted user is exactly what an investigation
 // needs to keep, and a ban's row must outlive the account it ended.
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}

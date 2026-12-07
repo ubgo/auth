@@ -325,7 +325,7 @@ func Chains(ids ...int64) Option {
 var (
 	_ auth.SignInMethod      = (*Plugin)(nil)
 	_ auth.OperationProvider = (*Plugin)(nil)
-	_ auth.TypedMigrator     = (*Plugin)(nil)
+	_ auth.SchemaDeclarer    = (*Plugin)(nil)
 	_ auth.TableOwner        = (*Plugin)(nil)
 	_ auth.UserTableOwner    = (*Plugin)(nil)
 	_ auth.CredentialCounter = (*Plugin)(nil)
@@ -398,11 +398,44 @@ func (p *Plugin) Init(a *auth.Auth) error {
 	return nil
 }
 
-// TypedMigrations creates auth_siwe_wallet: (address, chain_id) is unique, so
-// one wallet on one chain belongs to one user, and user_id is indexed for
-// the list. MySQL has no CREATE INDEX IF NOT EXISTS, so there the index is
-// declared inside CREATE TABLE.
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+// Generation numbers the plugin's declared schema (PluginSchema.Generation).
+// Raise it with every change to Schema.
+const Generation = 1
+
+// Schema declares auth_siwe_wallet as migrationWallet left it: (address,
+// chain_id) is unique, so one wallet on one chain belongs to one user, and
+// user_id is indexed for the list.
+func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, error) {
+	history, err := p.legacyMigrations(engine, t)
+	if err != nil {
+		return auth.PluginSchema{}, err
+	}
+	return auth.PluginSchema{
+		Generation: Generation,
+		Tables: []auth.TableSchema{{
+			Table: TableWallet,
+			ID:    ColID,
+			Columns: []auth.SchemaColumn{
+				{Name: ColUserID, Type: auth.ColumnID},
+				{Name: ColAddress, Type: auth.ColumnKey},
+				{Name: ColChainID, Type: auth.ColumnInt},
+				{Name: ColPrimary, Type: auth.ColumnBool},
+				{Name: ColCreatedAt, Type: auth.ColumnTimestamp},
+				{Name: ColLastUsed, Type: auth.ColumnTimestamp, Nullable: true},
+			},
+			Indexes: []auth.SchemaIndex{{Name: strings.TrimPrefix(indexUserSuffix, "_"), Columns: []string{ColUserID}}},
+			Uniques: []auth.SchemaUnique{{Name: p.core.TableName(TableWallet) + uniqueAddrSuffix, Columns: []string{ColAddress, ColChainID}}},
+		}},
+		History: history,
+	}, nil
+}
+
+// legacyMigrations is the plugin's one numbered migration, FROZEN as the
+// releases before auto mode ran it: adoption checks the old ledger's row
+// against it. Never edit it; change Schema and raise Generation instead.
+// MySQL has no CREATE INDEX IF NOT EXISTS, so there the index was declared
+// inside CREATE TABLE.
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}

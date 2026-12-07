@@ -15,7 +15,11 @@ import (
 // has it in its dependency graph. The same test keeps features that are not
 // authentication out of the core: plugin/organization is its own module, so
 // the core could import it only by requiring it here, which this map refuses.
-var coreAllowedModules = map[string]bool{"github.com/ubgo/sqlb": true}
+// sqlb's contrib/migrate is sqlb's own module and requires nothing but sqlb:
+// it is how the core declares its tables and migrates them (auto mode), and
+// an app that migrates its other modules with it puts auth's tables on the
+// same ledger.
+var coreAllowedModules = map[string]bool{"github.com/ubgo/sqlb": true, "github.com/ubgo/sqlb/contrib/migrate": true}
 
 var requireLine = regexp.MustCompile(`^\s*(?:require\s+)?([a-zA-Z0-9.\-_/]+\.[a-zA-Z0-9.\-_/]+)\s+v\S+`)
 

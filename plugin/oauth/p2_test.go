@@ -240,7 +240,7 @@ func TestVK_RefreshSendsDeviceID(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, engine := range []string{auth.EngineSQLite, auth.EnginePostgres, auth.EngineMySQL} {
-		ms, err := p.TypedMigrations(engine, auth.TypesFor(engine))
+		ms, err := p.legacyMigrations(engine, auth.TypesFor(engine))
 		if err != nil || ms[3].Name != migrationAccountRefreshParams || !strings.Contains(ms[3].Statements[0], "ADD COLUMN "+ColAccountRefreshParams) {
 			t.Fatalf("%s: %+v %v", engine, ms, err)
 		}

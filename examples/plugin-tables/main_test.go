@@ -95,15 +95,16 @@ func TestDevices_GoAPIRunsTheSamePipeline(t *testing.T) {
 	}
 }
 
-// TestDevices_MigrationAndLedger: the plugin's DDL comes out of the one
-// schema command with the core's, and the ledger lists it as applied.
+// TestDevices_MigrationAndLedger: the plugin's declared table comes out of
+// the one schema command with the core's, and after Migrate nothing is
+// pending.
 func TestDevices_MigrationAndLedger(t *testing.T) {
 	a := newTestAuth(t)
 	var out, errb bytes.Buffer
 	if code := authcli.Main(context.Background(), a, []string{"migrate", "sql"}, &out, &errb); code != authcli.ExitOK {
 		t.Fatalf("migrate sql: %d %s", code, errb.String())
 	}
-	for _, want := range []string{"-- devices 0001_devices", "CREATE TABLE IF NOT EXISTS auth_device", "UNIQUE (user_id, name)"} {
+	for _, want := range []string{`CREATE TABLE "auth_device"`, `("user_id", "name")`} {
 		if !strings.Contains(out.String(), want) {
 			t.Fatalf("schema lacks %q:\n%s", want, out.String())
 		}
@@ -112,8 +113,8 @@ func TestDevices_MigrationAndLedger(t *testing.T) {
 	if code := authcli.Main(context.Background(), a, []string{"migrate", "status"}, &out, &errb); code != authcli.ExitOK {
 		t.Fatalf("migrate status: %d %s", code, errb.String())
 	}
-	if !strings.Contains(out.String(), "applied  devices   0001_devices") {
-		t.Fatalf("status lacks the plugin's migration:\n%s", out.String())
+	if !strings.Contains(out.String(), "0 pending") {
+		t.Fatalf("status after Migrate lists pending work:\n%s", out.String())
 	}
 }
 

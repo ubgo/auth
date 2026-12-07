@@ -5,7 +5,7 @@ You will have your plugin in a Go module of its own that any app can `go get`, d
 ## Before you start
 
 - A plugin that builds and has tests ([the testing guide](09-testing-plugins.md)).
-- The two rules this guide follows, which are the library's own. First, the core module `github.com/ubgo/auth` depends on the standard library and `github.com/ubgo/sqlb` only, and a test ([deps_test.go](../../deps_test.go)) fails if its `go.mod` gains another requirement, because everything the core depends on becomes a dependency every consumer inherits forever. Second, a package that needs a third-party module is its own module, so an app downloads that module only when it imports the package: `plugin/password` for `golang.org/x/crypto`, `plugin/passkey` for WebAuthn, `contrib/redis` for the Redis client.
+- The two rules this guide follows, which are the library's own. First, the core module `github.com/ubgo/auth` depends on the standard library and `github.com/ubgo/sqlb` only (with sqlb's own `contrib/migrate`, which requires nothing but sqlb), and a test ([deps_test.go](../../deps_test.go)) fails if its `go.mod` gains another requirement, because everything the core depends on becomes a dependency every consumer inherits forever. Second, a package that needs a third-party module is its own module, so an app downloads that module only when it imports the package: `plugin/password` for `golang.org/x/crypto`, `plugin/passkey` for WebAuthn, `contrib/redis` for the Redis client.
 
 ## Step 1 — One module per plugin
 

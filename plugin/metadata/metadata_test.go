@@ -106,7 +106,7 @@ func TestWiring(t *testing.T) {
 	}
 	for _, engine := range []string{auth.EnginePostgres, auth.EngineMySQL, auth.EngineSQLite} {
 		types := auth.TypesFor(engine)
-		ms, err := p.TypedMigrations(engine, types)
+		ms, err := schemaHistory(p.Schema(engine, types))
 		if err != nil || len(ms) != 1 || len(ms[0].Statements) != 1 {
 			t.Fatalf("%s migrations = %+v, %v", engine, ms, err)
 		}
@@ -117,7 +117,7 @@ func TestWiring(t *testing.T) {
 			}
 		}
 	}
-	if _, err := p.TypedMigrations("oracle", auth.TypesFor("oracle")); !errors.Is(err, auth.ErrEngineNotSupported) {
+	if _, err := schemaHistory(p.Schema("oracle", auth.TypesFor("oracle"))); !errors.Is(err, auth.ErrEngineNotSupported) {
 		t.Fatalf("unknown engine = %v", err)
 	}
 }
@@ -129,3 +129,7 @@ func TestSessionExtras_SignedOut(t *testing.T) {
 		t.Fatalf("= %v, %v", v, err)
 	}
 }
+
+// schemaHistory is the frozen numbered migrations a Schema carries, which
+// these tests read as the plugin's SQL for each engine.
+func schemaHistory(s auth.PluginSchema, err error) ([]auth.Migration, error) { return s.History, err }

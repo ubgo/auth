@@ -35,13 +35,13 @@ func newAuth(db *sql.DB, m email.Mailer) (*auth.Auth, error) {
 | `auth.WithDB(db, dialect)` | The `*sql.DB` every statement runs on and the sqlb dialect that renders them (`sqlb.PostgresDialect{}`, `sqlb.MySQLDialect{}`, `sqlb.SQLiteDialect{}`). The app may use the same handle; `a.Tx` lets both write in one transaction. | none; without it every database call is `auth: no database configured; pass auth.WithDB` | always, except to only print the schema |
 | `auth.WithDialect(dialect)` | Only the dialect, for building statements and migrations without a database. | Postgres | a tool that prints `MigrationSQL()` for an engine |
 | `auth.WithDBAuto(db)` | `WithDB` with the dialect found by `auth.DetectDialect(ctx, db)`, inferred from the pool you pass: by the driver's package first (pgx, lib/pq, go-sql-driver/mysql, modernc.org/sqlite, mattn/go-sqlite3, ncruces/go-sqlite3), at no cost, and for a driver it does not know by type (a tracing wrapper such as otelsql) by up to three probe queries inside `auth.New`, bounded by [five seconds](ds:block?id=core-detecttimeout-2wq8nd5k): `sqlite_version()` answers only on SQLite, `version()` names PostgreSQL only on Postgres, `@@version` answers only on MySQL and MariaDB. Anything else fails `auth.New` with `auth.ErrUnknownDialect`, never a guess. | none | you would rather not name the dialect; keep `WithDB` when `auth.New` must run no query |
-| `auth.WithTablePrefix(prefix)` | The real name of every table, the core's and every plugin's, is `prefix` + its label (`billing_auth_user`), except a table `RenameTable` names. Every statement, every migration, every index and foreign key, the ledger, the schema check and `auth migrate orphans` use the real names; the Go constants (`auth.TableNameUser`) stay the labels, and `a.TableName(auth.TableUser)` gives the real name for SQL you write by hand. The prefix must be a plain identifier start; it is written verbatim. | none: the labels are the names | two apps, or two instances of one app, share one database or schema |
+| `auth.WithTablePrefix(prefix)` | The real name of every table, the core's and every plugin's, is `prefix` + its label (`billing_auth_user`), except a table `RenameTable` names. Every statement, every table and index auto mode creates, the ledgers, the schema check and `auth migrate orphans` use the real names; the Go constants (`auth.TableNameUser`) stay the labels, and `a.TableName(auth.TableUser)` gives the real name for SQL you write by hand. The prefix must be a plain identifier start; it is written verbatim. | none: the labels are the names | two apps, or two instances of one app, share one database or schema |
 | `auth.RenameTable(table, name)` | One table's real name, used as given (no prefix). `table` is a declared table value — `auth.TableUser`, `auth.TableSession`, `apikey.TableKey`, any plugin's exported `Table…` — never a hand-built `sqlb.Table`: `auth.New` refuses a table that the core or a registered plugin does not declare (`auth.ErrUnknownTable`), two tables mapped to one name or a name another table already has (`auth.ErrTableNameConflict`), a name that is not a plain identifier or that makes a derived index name longer than 63 bytes (`auth.ErrBadTableName`), and, under renaming, a column named exactly like a table label. Decide before the first deploy: renaming a table that exists is an `ALTER TABLE … RENAME` you run yourself, because the ledger records what was created, not what it was called. | the label, or the prefixed label | a schema whose naming rules forbid `auth_`, or a table name your other tools expect |
 | `auth.WithPlugins(p...)` | The plugins, in order. Calls accumulate, so a shared base list and a per-app list compose. | none; at least one sign-in method is required | always |
 | `auth.WithBaseURL(url)` | The app's public URL. Its origin is trusted for cookie-authenticated mutations, and plugins build the links they mail from it. | empty: no origin is trusted and links are relative | always, in production |
 
 <!-- ds:block id=opt-withdb-6nvjnp2w -->
-**WithDB** · [`auth.go:480-487`](../../auth.go#L480-L487)
+**WithDB** · [`auth.go:490-497`](../../auth.go#L490-L497)
 
 ```go
 func WithDB(db *sql.DB, d sqlb.Dialect) Option {
@@ -56,7 +56,7 @@ func WithDB(db *sql.DB, d sqlb.Dialect) Option {
 <!-- /ds:block hash=e383a8 -->
 
 <!-- ds:block id=opt-withplugins-37cf99g2 -->
-**WithPlugins** · [`auth.go:505-512`](../../auth.go#L505-L512)
+**WithPlugins** · [`auth.go:515-522`](../../auth.go#L515-L522)
 
 ```go
 func WithPlugins(ps ...Plugin) Option {
@@ -71,7 +71,7 @@ func WithPlugins(ps ...Plugin) Option {
 <!-- /ds:block hash=652572 -->
 
 <!-- ds:block id=opt-withbaseurl-zkfj99z8 -->
-**WithBaseURL** · [`auth.go:517`](../../auth.go#L517-L517)
+**WithBaseURL** · [`auth.go:527`](../../auth.go#L527-L527)
 
 ```go
 func WithBaseURL(u string) Option { return func(s *settings) { s.cfg.BaseURL = u } }
@@ -79,7 +79,7 @@ func WithBaseURL(u string) Option { return func(s *settings) { s.cfg.BaseURL = u
 <!-- /ds:block hash=592126 -->
 
 <!-- ds:block id=opt-withdialect-xuerha78 -->
-**WithDialect** · [`auth.go:492-499`](../../auth.go#L492-L499)
+**WithDialect** · [`auth.go:502-509`](../../auth.go#L502-L509)
 
 ```go
 func WithDialect(d sqlb.Dialect) Option {
@@ -247,7 +247,7 @@ func (a *Auth) BaseURL(ctx context.Context) string {
 <!-- /ds:block hash=b8092b -->
 
 <!-- ds:block id=opt-withtrustedorigins-78h3s8tt -->
-**WithTrustedOrigins** · [`auth.go:523-525`](../../auth.go#L523-L525)
+**WithTrustedOrigins** · [`auth.go:533-535`](../../auth.go#L533-L535)
 
 ```go
 func WithTrustedOrigins(origins ...string) Option {
@@ -257,7 +257,7 @@ func WithTrustedOrigins(origins ...string) Option {
 <!-- /ds:block hash=396633 -->
 
 <!-- ds:block id=opt-withfreshwindow-9d7339p8 -->
-**WithFreshWindow** · [`auth.go:532`](../../auth.go#L532-L532)
+**WithFreshWindow** · [`auth.go:542`](../../auth.go#L542-L542)
 
 ```go
 func WithFreshWindow(d time.Duration) Option { return func(s *settings) { s.cfg.FreshWindow = d } }
@@ -512,7 +512,7 @@ type MultiSessionConfig struct {
 <!-- /ds:block hash=5122b6 -->
 
 <!-- ds:block id=opt-withsession-3xdevfcb -->
-**WithSession** · [`auth.go:540`](../../auth.go#L540-L540)
+**WithSession** · [`auth.go:550`](../../auth.go#L550-L550)
 
 ```go
 func WithSession(c SessionConfig) Option { return func(s *settings) { s.cfg.Session = c } }
@@ -568,7 +568,7 @@ func WithStatelessVersion(n int) Option { return func(s *settings) { s.stateless
 <!-- /ds:block hash=f01bff -->
 
 <!-- ds:block id=opt-withpendingsessionttl-6ngzx4pw -->
-**WithPendingSessionTTL** · [`auth.go:548-550`](../../auth.go#L548-L550)
+**WithPendingSessionTTL** · [`auth.go:558-560`](../../auth.go#L558-L560)
 
 ```go
 func WithPendingSessionTTL(d time.Duration) Option {
@@ -674,7 +674,7 @@ type RateExemptFunc func(ctx context.Context, c *Call) bool
 <!-- /ds:block hash=42ec38 -->
 
 <!-- ds:block id=opt-withratestore-8wytkptr -->
-**WithRateStore** · [`auth.go:603-610`](../../auth.go#L603-L610)
+**WithRateStore** · [`auth.go:613-620`](../../auth.go#L613-L620)
 
 ```go
 func WithRateStore(r RateStore) Option {
@@ -896,7 +896,7 @@ type MessageCatalog interface {
 <!-- /ds:block hash=118215 -->
 
 <!-- ds:block id=opt-withcodelength-9rp4wvmt -->
-**WithCodeLength** · [`auth.go:560`](../../auth.go#L560-L560)
+**WithCodeLength** · [`auth.go:570`](../../auth.go#L570-L570)
 
 ```go
 func WithCodeLength(digits int) Option { return func(s *settings) { s.cfg.CodeLength = digits } }
@@ -904,7 +904,7 @@ func WithCodeLength(digits int) Option { return func(s *settings) { s.cfg.CodeLe
 <!-- /ds:block hash=1eea46 -->
 
 <!-- ds:block id=opt-withclock-7jfkrht9 -->
-**WithClock** · [`auth.go:565-572`](../../auth.go#L565-L572)
+**WithClock** · [`auth.go:575-582`](../../auth.go#L575-L582)
 
 ```go
 func WithClock(now func() time.Time) Option {
@@ -919,7 +919,7 @@ func WithClock(now func() time.Time) Option {
 <!-- /ds:block hash=bb63a1 -->
 
 <!-- ds:block id=opt-withids-cwqcmudc -->
-**WithIDs** · [`auth.go:578-585`](../../auth.go#L578-L585)
+**WithIDs** · [`auth.go:588-595`](../../auth.go#L588-L595)
 
 ```go
 func WithIDs(gen func(prefix string) (string, error)) Option {

@@ -30,7 +30,8 @@ var (
 	TombDeletedAt   = sqlb.Col[time.Time](TableTombstone, ColDeletedAt)
 )
 
-// tombstoneMigration creates the tombstone table.
+// tombstoneMigration creates the tombstone table: part of legacyMigrations,
+// FROZEN.
 func (p *Plugin) tombstoneMigration(t auth.SQLTypes) string {
 	return "CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableTombstone) + " (" +
 		ColConnectionID + " " + t.Key + " NOT NULL, " +

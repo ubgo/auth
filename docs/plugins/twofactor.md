@@ -159,7 +159,7 @@ A pending session lives [10 minutes](ds:block?id=pendingsessionttl-p4sajtqx) by 
 From Go, with the pending session's context:
 
 <!-- ds:block id=plugin-verify-c25qunwp -->
-**Plugin.Verify** · [`plugin/twofactor/twofactor.go:1164-1167`](../../plugin/twofactor/twofactor.go#L1164-L1167)
+**Plugin.Verify** · [`plugin/twofactor/twofactor.go:1169-1172`](../../plugin/twofactor/twofactor.go#L1169-L1172)
 
 ```go
 func (p *Plugin) Verify(ctx context.Context, code string) error {

@@ -1,0 +1,21 @@
+func (a *Auth) UnknownMigrations(ctx context.Context) ([]string, error) {
+	cfg, cs, err := a.autoArgs()
+	if err != nil {
+		return nil, err
+	}
+	sts, err := migrate.Inspect(ctx, a.db, cfg, cs...)
+	if err != nil {
+		return nil, err
+	}
+	out := []string{}
+	for _, st := range sts {
+		for _, m := range st.Unknown {
+			out = append(out, st.Owner+"/"+m.Name)
+		}
+		if st.Recorded > int64(st.Generation) {
+			out = append(out, st.Owner+"/"+unknownGenerationPrefix+strconv.FormatInt(st.Recorded, 10))
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}

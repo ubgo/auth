@@ -20,11 +20,11 @@ var Code = sqlb.Col[*string](auth.TableUser, ColCode)
 ```
 <!-- /ds:block hash=b47c92 -->
 
-Check: the name is also used by the migration, so pick it with the plugin's name in it (`referral_code`, not `code`); two plugins cannot both add a column with one name, and a bare name is how that happens.
+Check: the name is also the column's name in the database, so pick it with the plugin's name in it (`referral_code`, not `code`); two plugins cannot both add a column with one name, and a bare name is how that happens.
 
 ## Step 2 — Tell the core about the column
 
-`Columns()` is the optional interface `auth.ColumnExtender`. The core writes the migration for every engine, with the right type spelling for each, and records it under the plugin's name; the plugin writes no DDL. Only `auth_user` can be extended, because it is the one row every request loads.
+`Columns()` is the optional interface `auth.ColumnExtender`. The core declares the column for every engine, with the right type spelling for each, as the plugin's extension of `auth_user` (`Contribution.Extend` in `sqlb/contrib/migrate`'s auto mode), recorded under the plugin's owner, `ubgo/auth/plugin/<name>`; the plugin writes no DDL. Only `auth_user` can be extended, because it is the one row every request loads.
 
 <!-- ds:block id=plugin-columns-2szmrbsf -->
 **Plugin.Columns** · [`examples/custom-plugin/referral/referral.go:91-93`](../../examples/custom-plugin/referral/referral.go#L91-L93)
@@ -38,10 +38,10 @@ func (p *Plugin) Columns() []auth.ColumnExtension {
 
 A `NOT NULL` column needs a `Default`, so rows created before the plugin was added can be filled. `Unique: true` adds a unique index.
 
-An app with no plugin to write adds its own columns the same way with `auth.WithUserColumns(cols...)`: the same `ColumnExtension` (`Table` may be left empty), the same checks, migrated under the owner [`app`](ds:block?id=core-appname-3kq8vz2m), and written through `auth.SetUserColumn(ctx, a, auth.AppName, userID, col, value)`. A column a plugin also adds fails `auth.New`, and no plugin may be named `app`.
+An app with no plugin to write adds its own columns the same way with `auth.WithUserColumns(cols...)`: the same `ColumnExtension` (`Table` may be left empty), the same checks, declared by the core with `auth_user` (owner `ubgo/auth`; the releases before auto mode recorded them under [`app`](ds:block?id=core-appname-3kq8vz2m)), and written through `auth.SetUserColumn(ctx, a, auth.AppName, userID, col, value)`. A column a plugin also adds fails `auth.New`, and no plugin may be named `app`.
 
 <!-- ds:block id=opt-withusercolumns-7mt4wq9k -->
-**WithUserColumns** · [`columns.go:75-77`](../../columns.go#L75-L77)
+**WithUserColumns** · [`columns.go:92-94`](../../columns.go#L92-L94)
 
 ```go
 func WithUserColumns(cols ...ColumnExtension) Option {
@@ -63,8 +63,8 @@ func TestReferral_MigrationIsWrittenByTheCore(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"ALTER TABLE auth_user ADD COLUMN referral_code",
-		"CREATE UNIQUE INDEX auth_user_referral_code_key ON auth_user (referral_code)",
+		`ALTER TABLE "auth_user" ADD COLUMN "referral_code"`,
+		`CREATE UNIQUE INDEX "auth_user_referral_code_key" ON "auth_user" ("referral_code")`,
 	} {
 		if !strings.Contains(ddl, want) {
 			t.Fatalf("migration SQL lacks %q:\n%s", want, ddl)
@@ -72,13 +72,15 @@ func TestReferral_MigrationIsWrittenByTheCore(t *testing.T) {
 	}
 }
 ```
-<!-- /ds:block hash=1313ee -->
+<!-- /ds:block hash=579747 -->
 
 What the database holds after `a.Migrate` (from the example's README, run on SQLite):
 
 ```text
-CREATE UNIQUE INDEX auth_user_referral_code_key ON auth_user (referral_code)
-referral|0000_column_auth_user_referral_code
+CREATE UNIQUE INDEX "auth_user_referral_code_key" ON "auth_user" ("referral_code")
+ubgo/auth/plugin/referral|change/15
+ubgo/auth/plugin/referral|change/16
+ubgo/auth/plugin/referral|state/17
 ```
 
 ## Step 3 — Write the column through SetUserColumn

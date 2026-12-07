@@ -390,9 +390,73 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 	return rules
 }
 
-// TypedMigrations creates both tables for engine. provider_id is UNIQUE;
-// (provider_id, subject) is UNIQUE: one IdP account belongs to one user.
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+var _ auth.SchemaDeclarer = (*Plugin)(nil)
+
+// Generation numbers the plugin's declared schema (PluginSchema.Generation).
+// Raise it with every change to Schema.
+const Generation = 1
+
+// sqlEmpty and sqlFalse are the SQL literal defaults the tables' NOT NULL
+// columns were created with.
+const (
+	sqlEmpty = "''"
+	sqlFalse = "false"
+)
+
+// Schema declares both tables as the three numbered migrations left them.
+// provider_id is UNIQUE; (provider_id, subject) is UNIQUE: one IdP account
+// belongs to one user.
+func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, error) {
+	history, err := p.legacyMigrations(engine, t)
+	if err != nil {
+		return auth.PluginSchema{}, err
+	}
+	return auth.PluginSchema{
+		Generation: Generation,
+		Tables: []auth.TableSchema{
+			{
+				Table: TableProvider,
+				ID:    ColID,
+				Columns: []auth.SchemaColumn{
+					{Name: ColProviderID, Type: auth.ColumnKey},
+					{Name: ColIssuer, Type: auth.ColumnLong},
+					{Name: ColDomain, Type: auth.ColumnLong},
+					{Name: ColOrganizationID, Type: auth.ColumnKey, Default: sqlEmpty},
+					{Name: ColUserID, Type: auth.ColumnKey, Default: sqlEmpty},
+					{Name: ColOIDCConfig, Type: auth.ColumnDoc},
+					{Name: ColSAMLConfig, Type: auth.ColumnDoc},
+					{Name: ColDomainVerified, Type: auth.ColumnBool, Default: sqlFalse},
+					{Name: ColCreatedAt, Type: auth.ColumnTimestamp},
+					{Name: ColUpdatedAt, Type: auth.ColumnTimestamp},
+					{Name: ColDomainToken, Type: auth.ColumnText, Default: sqlEmpty},
+					{Name: ColDomainTokenExpires, Type: auth.ColumnTimestamp, Nullable: true},
+					{Name: ColFields, Type: auth.ColumnDoc, Nullable: true},
+				},
+				Uniques: []auth.SchemaUnique{{Columns: []string{ColProviderID}}},
+			},
+			{
+				Table: TableAccount,
+				ID:    ColID,
+				Columns: []auth.SchemaColumn{
+					{Name: ColUserID, Type: auth.ColumnID},
+					{Name: ColProviderID, Type: auth.ColumnKey},
+					{Name: ColIssuer, Type: auth.ColumnLong},
+					{Name: ColSubject, Type: auth.ColumnKey},
+					{Name: ColEmail, Type: auth.ColumnText, Default: sqlEmpty},
+					{Name: ColCreatedAt, Type: auth.ColumnTimestamp},
+				},
+				Indexes: []auth.SchemaIndex{{Name: strings.TrimPrefix(accountUserIndex, "_"), Columns: []string{ColUserID}}},
+				Uniques: []auth.SchemaUnique{{Columns: []string{ColProviderID, ColSubject}}},
+			},
+		},
+		History: history,
+	}, nil
+}
+
+// legacyMigrations is the plugin's numbered migrations, FROZEN as the
+// releases before auto mode ran them: adoption checks the old ledger's rows
+// against them. Never edit them; change Schema and raise Generation instead.
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}

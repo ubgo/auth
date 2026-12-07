@@ -1,0 +1,19 @@
+type PluginSchema struct {
+	// Generation numbers the plugin's definitions, 1 or more, raised with
+	// every change to its tables, statements or column extensions; a release
+	// below the database's changes nothing for the plugin (contrib/migrate's
+	// Contribution.Generation). Zero is 1.
+	Generation int
+	// Tables are the plugin's own tables.
+	Tables []TableSchema
+	// Statements are the plugin's data steps (migrate.Once, OnChange, Step),
+	// run after its tables, each recorded once.
+	Statements []migrate.Statement
+	// History is every numbered migration the plugin shipped before it
+	// declared its tables, with its statements exactly as the release ran
+	// them, for this engine, these types and the app's table names: kept
+	// frozen, never rebuilt. A database those releases migrated is adopted
+	// from it (each row's checksum checked once), and a row it does not list
+	// is reported as one a newer release wrote.
+	History []Migration
+}

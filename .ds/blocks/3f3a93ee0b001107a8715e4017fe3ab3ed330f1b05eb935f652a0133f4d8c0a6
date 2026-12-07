@@ -1,0 +1,23 @@
+func (a *Auth) MigrationStatus(ctx context.Context) ([]MigrationState, error) {
+	cfg, cs, err := a.autoArgs()
+	if err != nil {
+		return nil, err
+	}
+	sts, err := migrate.Inspect(ctx, a.db, cfg, cs...)
+	if err != nil {
+		return nil, err
+	}
+	var out []MigrationState
+	for _, st := range sts {
+		if st.Refusal != nil {
+			return out, st.Refusal
+		}
+		for _, c := range st.Pending {
+			out = append(out, MigrationState{Owner: st.Owner, Name: c.Object})
+		}
+		for _, name := range st.Changed {
+			out = append(out, MigrationState{Owner: st.Owner, Name: name, Applied: true, Changed: true})
+		}
+	}
+	return out, nil
+}

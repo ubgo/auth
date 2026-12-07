@@ -141,11 +141,10 @@ func TestWithDeliveryOutbox_Refusals(t *testing.T) {
 	if _, err := off.SendOutbox(context.Background()); !errors.Is(err, ErrBadOperation) {
 		t.Errorf("SendOutbox without the option: %v", err)
 	}
-	ms, _ := off.Migrations()
-	for _, mg := range ms {
-		if mg.Name == outboxMigrationName {
-			t.Error("the outbox table is migrated without the option")
-		}
+	// The outbox table is declared whatever the option (schema_core.go), so
+	// a sweep finds it even when the process that filled it is another.
+	if sql, err := off.MigrationSQL(); err != nil || !strings.Contains(sql, `CREATE TABLE "auth_delivery_outbox"`) {
+		t.Errorf("the outbox table is not declared without the option: %v", err)
 	}
 }
 
@@ -297,28 +296,17 @@ func TestSendOutbox_SendsClaimsAndReportsEveryFailure(t *testing.T) {
 	}
 }
 
-// TestSweepOutbox_OnlyWhenTheLedgerHasTheTable: no ledger row is no key in
-// the result; with one, old rows are deleted; a failure is returned.
-func TestSweepOutbox_OnlyWhenTheLedgerHasTheTable(t *testing.T) {
+// TestSweepOutbox_DeletesOldRows: the outbox table is declared whatever the
+// option, so old rows are always deleted; a failure is returned.
+func TestSweepOutbox_DeletesOldRows(t *testing.T) {
 	ctx := context.Background()
-	ledger := func(n int64) scriptAnswer {
-		return scriptAnswer{match: "auth_migrations", cols: []string{"n"}, rows: [][]driver.Value{{n}}}
-	}
-	a := outboxAuth(t, &script{answers: []scriptAnswer{ledger(0)}}, sqlb.SQLiteDialect{}, &outboxMail{})
-	if n, err := a.sweepOutbox(ctx, time.Now()); n != -1 || err != nil {
-		t.Fatalf("no table: %d %v", n, err)
-	}
-	s := &script{answers: []scriptAnswer{ledger(1)}}
+	s := &script{}
 	b := outboxAuth(t, s, sqlb.SQLiteDialect{}, &outboxMail{})
-	if n, err := b.sweepOutbox(ctx, time.Now()); n != 1 || err != nil || indexOf(s.statements(), "DELETE FROM auth_delivery_outbox WHERE created_at < ?") < 0 {
-		t.Fatalf("with the table: %d %v %q", n, err, s.statements())
+	if _, err := b.sweepOutbox(ctx, time.Now()); err != nil || indexOf(s.statements(), "DELETE FROM auth_delivery_outbox WHERE created_at < ?") < 0 {
+		t.Fatalf("sweep: %v %q", err, s.statements())
 	}
-	c := outboxAuth(t, &script{answers: []scriptAnswer{ledger(1)}, failOn: "DELETE FROM auth_delivery_outbox"}, sqlb.SQLiteDialect{}, &outboxMail{})
+	c := outboxAuth(t, &script{failOn: "DELETE FROM auth_delivery_outbox"}, sqlb.SQLiteDialect{}, &outboxMail{})
 	if _, err := c.sweepOutbox(ctx, time.Now()); !errors.Is(err, errScript) {
 		t.Fatalf("a failed delete: %v", err)
-	}
-	d := outboxAuth(t, &script{answers: []scriptAnswer{{match: "auth_migrations", err: errScript}}}, sqlb.SQLiteDialect{}, &outboxMail{})
-	if _, err := d.sweepOutbox(ctx, time.Now()); !errors.Is(err, errScript) {
-		t.Fatalf("a failed ledger read: %v", err)
 	}
 }

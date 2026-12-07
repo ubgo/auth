@@ -1477,14 +1477,19 @@ func TestC2_SingleLogoutRecords(t *testing.T) {
 func TestC2_MigrationsPerEngine(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		w := c2Build(t, e)
-		if _, err := w.p.TypedMigrations("oracle", auth.TypesFor("oracle")); err == nil {
+		// The frozen numbered migrations, as Schema hands them to adoption.
+		history := func(engine string) ([]auth.Migration, error) {
+			s, err := w.p.Schema(engine, auth.TypesFor(engine))
+			return s.History, err
+		}
+		if _, err := history("oracle"); err == nil {
 			t.Fatal("an unknown engine got migrations")
 		}
 		for _, c := range []struct {
 			engine string
 			stmts  int
 		}{{auth.EngineMySQL, 1}, {auth.EnginePostgres, 2}, {auth.EngineSQLite, 2}} {
-			ms, err := w.p.TypedMigrations(c.engine, auth.TypesFor(c.engine))
+			ms, err := history(c.engine)
 			if err != nil || len(ms) != 3 || len(ms[1].Statements) != c.stmts {
 				t.Fatalf("%s: %+v %v", c.engine, ms, err)
 			}

@@ -1,0 +1,21 @@
+type Info struct {
+	Version        string            `json:"version"`
+	Engine         string            `json:"engine"`
+	BaseURL        string            `json:"baseUrl"`
+	TrustedOrigins []string          `json:"trustedOrigins"`
+	FreshWindow    Duration          `json:"freshWindow"`
+	Session        SessionInfo       `json:"session"`
+	Plugins        []string          `json:"plugins"`
+	Identifiers    []string          `json:"identifiers"`
+	Operations     []OperationInfo   `json:"operations"`
+	Disabled       []auth.EndpointID `json:"disabled"`
+	// Owners are the ledger owners this configuration contributes to
+	// contrib/migrate's auto mode, the core's and each plugin's, with the
+	// generation of their declarations: what a support request compares
+	// with the database's ledger.
+	Owners []OwnerRef `json:"owners"`
+	// Migrations are the numbered migrations the ledger of the releases
+	// before auto mode may hold for this configuration (auth.Migrations),
+	// frozen, which adoption checks old rows against.
+	Migrations []MigrationRef `json:"migrations"`
+}

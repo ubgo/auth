@@ -34,12 +34,18 @@ The dry run lists what would be applied and changes nothing:
 ```
 
 ```text
-pending  core      0001_core_tables
-pending  email     0000_identity_unique_email_verified
-pending  email     0000_column_auth_user_primary_email
-pending  email     0000_column_auth_user_email_verified_at
-pending  password  0001_password
-5 pending, 0 changed, 5 total
+pending  ubgo/auth                  table "auth_code"
+pending  ubgo/auth                  table "auth_delivery_outbox"
+pending  ubgo/auth                  table "auth_identity"
+pending  ubgo/auth                  table "auth_rate_limit"
+pending  ubgo/auth                  table "auth_session"
+pending  ubgo/auth                  table "auth_sweep_run"
+pending  ubgo/auth                  table "auth_user"
+pending  ubgo/auth                  table "auth_verification"
+pending  ubgo/auth/plugin/email     table "auth_user" column "primary_email"
+pending  ubgo/auth/plugin/email     table "auth_user" column "email_verified_at"
+pending  ubgo/auth/plugin/password  table "auth_password"
+11 pending, 0 changed, 11 total
 ```
 
 Apply them. A second run has nothing to do, so it is safe in every deploy:
@@ -50,27 +56,28 @@ Apply them. A second run has nothing to do, so it is safe in every deploy:
 ```
 
 ```text
-applied core/0001_core_tables
-applied email/0000_identity_unique_email_verified
-applied email/0000_column_auth_user_primary_email
-applied email/0000_column_auth_user_email_verified_at
-applied password/0001_password
+applied ubgo/auth: table "auth_code"
+applied ubgo/auth: table "auth_delivery_outbox"
+applied ubgo/auth: table "auth_identity"
+applied ubgo/auth: table "auth_rate_limit"
+applied ubgo/auth: table "auth_session"
+applied ubgo/auth: table "auth_sweep_run"
+applied ubgo/auth: table "auth_user"
+applied ubgo/auth: table "auth_verification"
+applied ubgo/auth/plugin/email: table "auth_user" column "primary_email"
+applied ubgo/auth/plugin/email: table "auth_user" column "email_verified_at"
+applied ubgo/auth/plugin/password: table "auth_password"
 nothing to apply
 ```
 
-Every migration and its state. A migration whose recorded checksum no longer matches shows as `CHANGED`, and the command exits 1:
+What is still to do. A hand-written migration of a plugin still on `auth.Migrator` whose statements changed since it ran shows as `CHANGED`, and the command exits 1:
 
 ```sh
 ./myapp auth migrate status
 ```
 
 ```text
-applied  core      0001_core_tables
-applied  email     0000_identity_unique_email_verified
-applied  email     0000_column_auth_user_primary_email
-applied  email     0000_column_auth_user_email_verified_at
-applied  password  0001_password
-0 pending, 0 changed, 5 total
+0 pending, 0 changed, 0 total
 ```
 
 The schema as SQL for this engine, for a review or a DBA, without touching the database (first lines shown):
@@ -80,9 +87,9 @@ The schema as SQL for this engine, for a review or a DBA, without touching the d
 ```
 
 ```text
--- core 0001_core_tables
-CREATE TABLE IF NOT EXISTS auth_user (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '', created_at TIMESTAMP NOT NULL, updated_at TIMESTAMP NOT NULL);
-CREATE TABLE IF NOT EXISTS auth_identity (id TEXT NOT NULL PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, value TEXT NOT NULL, value_raw TEXT NOT NULL DEFAULT '', verified_at TIMESTAMP NULL, is_primary BOOLEAN NOT NULL DEFAULT FALSE, scope_id TEXT NULL, created_at TIMESTAMP NOT NULL);
+CREATE TABLE "auth_code" ("id" TEXT NOT NULL, "subject" TEXT NOT NULL, "purpose" TEXT NOT NULL, "code_hash" BLOB NOT NULL, "attempts" INTEGER NOT NULL DEFAULT 0, "expires_at" TIMESTAMP NOT NULL, "created_at" TIMESTAMP NOT NULL, "code_sealed" TEXT, PRIMARY KEY ("id"));
+CREATE INDEX "auth_code_subject_idx" ON "auth_code" ("subject", "purpose");
+CREATE TABLE "auth_delivery_outbox" ("id" TEXT NOT NULL, "payload" TEXT NOT NULL, "attempts" INTEGER NOT NULL, "next_attempt_at" TIMESTAMP NOT NULL, "created_at" TIMESTAMP NOT NULL, PRIMARY KEY ("id"));
 ```
 
 The sweep deletes expired sessions, spent tokens and finished rate-limit windows, and prints how many rows it deleted per table. The library runs no background workers, so schedule this (cron, a Kubernetes CronJob, your job runner). On a fresh database there is nothing to delete:
@@ -147,21 +154,21 @@ AUTH_SESSION_IDLE=7d ./myapp auth info; echo "exit $?"
 exit 1
 ```
 
-A rollback is the other way round: the deploy job migrated with a newer release, its check failed, and this release is started again on that database. The schema is not behind, so the server starts, and it says which ledger rows it does not know. Played here by adding the row a newer core would have written:
+A rollback is the other way round: the deploy job migrated with a newer release, its check failed, and this release is started again on that database. The schema is not behind, so the server starts, and it says which owner the database is newer for. Played here by recording the higher generation a newer core would have written:
 
 ```sh
-sqlite3 cli.db "INSERT INTO auth_migrations (owner, name, checksum, applied_at) VALUES ('core', '0099_future', 'x', '2027-01-01 00:00:00')"
+sqlite3 cli.db "UPDATE sqlb_migrations SET generation = 99 WHERE owner = 'ubgo/auth'"
 go run ./cli 2>&1 | grep -v 'config AUTH_'
 go run ./cli auth migrate status 2>/dev/null | tail -1
 ```
 
 ```text
-2026/12/02 07:50:15 auth tables are newer than this release: [core/0099_future]
-2026/12/02 07:50:15 listening on http://localhost:8081
-0 pending, 0 changed, 12 total
+2026/12/06 08:30:15 auth tables are newer than this release: [ubgo/auth/generation 99]
+2026/12/06 08:30:15 listening on http://localhost:8081
+0 pending, 0 changed, 0 total
 ```
 
-`auth migrate status` lists only the migrations this release knows, which is why the server asks `a.UnknownMigrations` itself.
+`auth migrate status` lists only what this release would change, which is why the server asks `a.UnknownMigrations` itself.
 
 ## The code
 
@@ -176,7 +183,7 @@ func command(ctx context.Context, a *auth.Auth, args []string, stdout, stderr io
 }
 ```
 
-The server checks the ledger instead of migrating by itself, so with several instances the deploy job migrates once and an instance started against an old schema fails at once rather than at its first query:
+The server checks the database against its declarations instead of migrating by itself, so with several instances the deploy job migrates once and an instance started against an old schema fails at once rather than at its first query:
 
 ```go
 states, err := a.MigrationStatus(ctx)

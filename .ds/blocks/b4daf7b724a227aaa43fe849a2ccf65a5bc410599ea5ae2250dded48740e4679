@@ -1,0 +1,18 @@
+type TableSchema struct {
+	Table sqlb.Table
+	// ID names a primary key column of type ColumnID that Columns does not
+	// list: the common case, one generated id. Leave it empty and set
+	// PrimaryKey for any other key.
+	ID string
+	// PrimaryKey is the primary key's columns, each listed in Columns, for
+	// a table keyed otherwise than by one generated id (a composite key, a
+	// key of type ColumnKey). Only one of ID and PrimaryKey is set.
+	PrimaryKey []string
+	Columns    []SchemaColumn
+	Indexes    []SchemaIndex
+	// Uniques are UNIQUE constraints written inside the CREATE TABLE, as
+	// the releases before auto mode wrote some of them: declared the way
+	// they were made, a database those releases made is adopted as it is.
+	// A new table uses SchemaColumn.Unique or a unique SchemaIndex instead.
+	Uniques []SchemaUnique
+}

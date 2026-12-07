@@ -3,6 +3,7 @@ package integration
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/ubgo/auth"
@@ -31,33 +32,37 @@ func TestMigrate_CreatesEverythingAndIsIdempotent(t *testing.T) {
 		if len(again) != 0 {
 			t.Fatalf("second migrate applied %v, want nothing", again)
 		}
-		var n int
-		if err := e.db.QueryRow("SELECT COUNT(*) FROM " + tbl(auth.TableNameMigrations)).Scan(&n); err != nil {
-			t.Fatal(err)
-		}
-		ms, _ := a.Migrations()
-		if n != len(ms) {
-			t.Fatalf("ledger has %d rows, want %d", n, len(ms))
+		if st, err := a.MigrationStatus(ctx); err != nil || len(st) != 0 {
+			t.Fatalf("status after Migrate: %v, %v", st, err)
 		}
 	})
 }
 
+// TestMigrate_ChangedMigrationStopsTheRun: a row of the old ledger whose
+// checksum is not the one the migration had when it ran is refused at
+// adoption, and nothing of its owner is adopted.
 func TestMigrate_ChangedMigrationStopsTheRun(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		ctx := context.Background()
-		a := e.newAuth(t, nil, e.emailPlugin(), e.passwordPlugin())
+		a, err := auth.New(e.withDB(), auth.WithBaseURL(testBaseURL), auth.WithRateStore(auth.NewMemoryRateStore(e.clock.Now)),
+			auth.WithPlugins(e.emailPlugin(), e.passwordPlugin()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		legacyInstall(t, ctx, e.db, a)
 		if _, err := e.db.Exec("UPDATE " + tbl(auth.TableNameMigrations) + " SET checksum = 'tampered' WHERE owner = 'password'"); err != nil {
 			t.Fatal(err)
 		}
-		_, err := a.Migrate(ctx)
-		if !errors.Is(err, auth.ErrChecksumMismatch) {
+		if _, err := a.Migrate(ctx); !errors.Is(err, auth.ErrChecksumMismatch) {
 			t.Fatalf("err = %v, want ErrChecksumMismatch", err)
 		}
 	})
 }
 
 // TestMigrate_PluginAddedLater is the app that runs for a year and then adds
-// a plugin: only the new plugin's migrations run.
+// a plugin: only what the new plugin needs is made, the username uniqueness
+// index on the core's identity table, on every engine (contrib/migrate adds
+// an index to an existing table on SQLite and MySQL since v0.1.10).
 func TestMigrate_PluginAddedLater(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		ctx := context.Background()
@@ -71,8 +76,15 @@ func TestMigrate_PluginAddedLater(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(applied) != 1 || applied[0] != "username/0000_identity_unique_username_all" {
-			t.Fatalf("applied %v, want only the username index", applied)
+		// On MySQL the index is on a generated column of the identity table,
+		// added first.
+		var want []string
+		if e.engine == auth.EngineMySQL {
+			want = append(want, later.CoreOwnerName()+`: table "`+tbl(auth.TableNameIdentity)+`" column "username_all_uniq_value"`)
+		}
+		want = append(want, later.CoreOwnerName()+`: table "`+tbl(auth.TableNameIdentity)+`" index "`+tbl(auth.TableNameIdentity)+`_username_all_uniq"`)
+		if !slices.Equal(applied, want) {
+			t.Fatalf("applied %v, want only %v", applied, want)
 		}
 	})
 }

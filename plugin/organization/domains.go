@@ -607,7 +607,45 @@ func (p *Plugin) maxDomains() int {
 	return DefaultMaxDomains
 }
 
-// domainMigration creates the two tables. verified_domain is UNIQUE and NULL
+// domainTables declares the two tables as domainMigration made them.
+// verified_domain is UNIQUE and NULL until verified, so many organizations
+// may claim a domain and only the first to prove it gets it.
+func (p *Plugin) domainTables() []auth.TableSchema {
+	col := func(name string, ct auth.ColumnType) auth.SchemaColumn {
+		return auth.SchemaColumn{Name: name, Type: ct}
+	}
+	null := func(name string, ct auth.ColumnType) auth.SchemaColumn {
+		return auth.SchemaColumn{Name: name, Type: ct, Nullable: true}
+	}
+	return []auth.TableSchema{
+		{
+			Table: TableDomain,
+			ID:    ColDomainID,
+			Columns: []auth.SchemaColumn{
+				col(ColDomainOrgID, auth.ColumnID), col(ColDomainName, auth.ColumnText), null(ColDomainVerified, auth.ColumnText),
+				col(ColDomainEnrollment, auth.ColumnKey), col(ColDomainRole, auth.ColumnKey), col(ColDomainToken, auth.ColumnKey),
+				col(ColDomainCreatedBy, auth.ColumnID), null(ColDomainVerifiedAt, auth.ColumnTimestamp), col(ColDomainCreatedAt, auth.ColumnTimestamp),
+			},
+			Uniques: []auth.SchemaUnique{
+				{Columns: []string{ColDomainVerified}},
+				{Name: p.core.TableName(TableDomain) + domainUniqueSuffix, Columns: []string{ColDomainOrgID, ColDomainName}},
+			},
+		},
+		{
+			Table: TableDomainRequest,
+			ID:    ColRequestID,
+			Columns: []auth.SchemaColumn{
+				col(ColRequestOrgID, auth.ColumnID), col(ColRequestUserID, auth.ColumnID), col(ColRequestDomainID, auth.ColumnID),
+				col(ColRequestStatus, auth.ColumnKey), col(ColRequestCreatedAt, auth.ColumnTimestamp),
+				null(ColRequestDecidedAt, auth.ColumnTimestamp), null(ColRequestDecidedBy, auth.ColumnID),
+			},
+			Uniques: []auth.SchemaUnique{{Name: p.core.TableName(TableDomainRequest) + requestUniqueSuffix, Columns: []string{ColRequestOrgID, ColRequestUserID}}},
+		},
+	}
+}
+
+// domainMigration, part of legacyMigrations, is FROZEN. It created the two
+// tables. verified_domain is UNIQUE and NULL
 // until verified: every engine allows many NULLs under a unique constraint,
 // so many organizations may claim a domain and only the first to prove it
 // gets it.

@@ -124,7 +124,7 @@ Each value must have its column's JSON type: a string for `text`, an integer for
 The optional `image` field sets the user's picture (`auth_user.image`), and `remember: false` makes the sign-up session end with the browser, exactly as on sign-in. Two fields of the answer matter to a frontend. `verificationRequired` is true when the identifier's plugin was given `RequireVerified()`: the account exists but no session was issued, and the next screen is "check your inbox". `secondFactorRequired` is true when the user has [two-factor](twofactor.md) on: the session is pending until the code is given.
 
 <!-- ds:block id=signinresult-ucfp8fef -->
-**SignInResult** · [`plugin/password/password.go:746-756`](../../plugin/password/password.go#L746-L756)
+**SignInResult** · [`plugin/password/password.go:751-761`](../../plugin/password/password.go#L751-L761)
 
 ```go
 type SignInResult struct {
@@ -225,7 +225,7 @@ Content-Length: 131
 ```
 
 <!-- ds:block id=signinrequest-w2xepzbx -->
-**SignInRequest** · [`plugin/password/password.go:728-734`](../../plugin/password/password.go#L728-L734)
+**SignInRequest** · [`plugin/password/password.go:733-739`](../../plugin/password/password.go#L733-L739)
 
 ```go
 type SignInRequest struct {
@@ -271,7 +271,7 @@ The real owner is slowed too while someone guesses; that is the cost of stopping
 From Go:
 
 <!-- ds:block id=plugin-signin-25e2758f -->
-**Plugin.SignIn** · [`plugin/password/password.go:834-836`](../../plugin/password/password.go#L834-L836)
+**Plugin.SignIn** · [`plugin/password/password.go:839-841`](../../plugin/password/password.go#L839-L841)
 
 ```go
 func (p *Plugin) SignIn(ctx context.Context, in SignInRequest) (SignInResult, error) {
@@ -342,7 +342,7 @@ curl -s -b cookies.txt localhost:8081/me
 A user who has no password yet, because the account was created by a social sign-in or a magic link, sets the first one through the same route with `current` left empty. `HasPassword` tells a settings page which label to show:
 
 <!-- ds:block id=plugin-haspassword-t7q6avak -->
-**Plugin.HasPassword** · [`plugin/password/password.go:979-985`](../../plugin/password/password.go#L979-L985)
+**Plugin.HasPassword** · [`plugin/password/password.go:984-990`](../../plugin/password/password.go#L984-L990)
 
 ```go
 func (p *Plugin) HasPassword(ctx context.Context, userID string) (bool, error) {

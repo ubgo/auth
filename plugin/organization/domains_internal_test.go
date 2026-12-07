@@ -167,7 +167,7 @@ func TestDomains_OnDeclaresEverything(t *testing.T) {
 		t.Fatal("no enrollment hooks")
 	}
 	for _, e := range []string{auth.EnginePostgres, auth.EngineMySQL, auth.EngineSQLite} {
-		ms, err := p.TypedMigrations(e, auth.TypesFor(e))
+		ms, err := p.legacyMigrations(e, auth.TypesFor(e))
 		if err != nil {
 			t.Fatal(err)
 		}

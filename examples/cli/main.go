@@ -141,12 +141,12 @@ func requireMigrated(ctx context.Context, a *auth.Auth) error {
 	return nil
 }
 
-// reportNewerSchema says in the log when the database holds migrations a
-// newer release of the library, or of a configured plugin, wrote, and
-// returns them as owner/name. That is the state of a service moved back to
-// its previous release after a failed upgrade: Migrate and MigrationStatus
-// skip rows they were not given and say nothing, so without this call the
-// service could not tell. UnknownMigrations only reads. This example keeps
+// reportNewerSchema says in the log when the database holds changes a newer
+// release of the library, or of a configured plugin, made, and returns them
+// as "owner/generation N" or "owner/name". That is the state of a service
+// moved back to its previous release after a failed upgrade: Migrate changes
+// nothing for such an owner and MigrationStatus lists only what this release
+// would change, so without this call the service could not tell. UnknownMigrations only reads. This example keeps
 // serving, because it treats an older release on a newer schema as a state
 // to report; an app that must not run that way returns an error here
 // instead.

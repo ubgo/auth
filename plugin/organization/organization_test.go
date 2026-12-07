@@ -92,9 +92,9 @@ func TestMigrations_EveryEngine(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, e := range []string{auth.EnginePostgres, auth.EngineMySQL, auth.EngineSQLite} {
-		ms, err := p.TypedMigrations(e, auth.TypesFor(e))
-		if err != nil || len(ms[0].Statements) != 3 {
-			t.Fatalf("%s: %+v %v", e, ms, err)
+		s, err := p.Schema(e, auth.TypesFor(e))
+		if ms := s.History; err != nil || len(ms[0].Statements) != 3 || len(s.Tables) != 4 {
+			t.Fatalf("%s: %+v %v", e, s, err)
 		}
 	}
 }

@@ -1,6 +1,6 @@
 # Migrations and maintenance
 
-The library creates and upgrades its own tables, keeps a ledger of what it applied, and leaves the scheduling to you: running the sweep that deletes what expired, and the maintenance jobs some plugins have. This page explains `Migrate`, the operator's commands, the sweep, `Maintain`, and how upgrades of the library reach your database.
+The library declares its tables, the core's and each plugin's, and hands them to `sqlb/contrib/migrate`'s auto mode, which creates them, adds what a newer release declares and keeps one ledger of what it did; the scheduling of the sweep that deletes what expired, and of the maintenance jobs some plugins have, is left to you. This page explains `Migrate`, how an application that migrates its own modules with auto mode takes auth onto its one ledger, how a database the numbered releases migrated switches, the operator's commands, the sweep, `Maintain`, and how upgrades of the library reach your database.
 
 ## Before you start
 
@@ -9,125 +9,135 @@ The library creates and upgrades its own tables, keeps a ledger of what it appli
 
 ## Step 1 — Apply migrations
 
-`a.Migrate(ctx)` applies every migration not yet in the ledger — the core's, then each plugin's in list order — and returns their names. Run it at start-up, as most examples do, or from a deploy step with `authcli`. A second run finds nothing to do, so it is safe in every deploy.
+`a.Migrate(ctx)` is one `migrate.Auto` call over every table this configuration declares: it compares each owner's declarations with the database, makes what is missing (a table, a column, an index), records each change in the ledger, and returns one label per change. Run it at start-up, as most examples do, or from a deploy step with `authcli`. A second run finds nothing to do, so it is safe in every deploy.
 
 <!-- ds:block id=core-migrate-p4m2kwpk -->
-**Auth.Migrate** · [`migrate.go:208-247`](../../migrate.go#L208-L247)
+**Auth.Migrate** · [`migrate.go:182-201`](../../migrate.go#L182-L201)
 
 ```go
 func (a *Auth) Migrate(ctx context.Context) ([]string, error) {
-	ms, conn, err := a.migrationConn(ctx)
+	cfg, cs, err := a.autoArgs()
 	if err != nil {
 		return nil, err
 	}
-	defer conn.Close()
-
-	engine := a.Engine()
-	ledger := a.TableName(TableMigrations)
-	t := a.typesFor(engine)
-	if tl, ok := a.migrationLock.(TxLocker); ok && engine != EngineMySQL {
-		return a.migrateTx(ctx, conn, tl, ms, engine, ledger, t)
+	res, err := migrate.Auto(ctx, a.db, cfg, cs...)
+	done := make([]string, 0, len(res.Applied))
+	for _, c := range res.Applied {
+		done = append(done, c.Owner+": "+c.Object)
 	}
-	unlock, err := holdLock(ctx, conn, a.migrationLock, "migration")
-	if err != nil {
-		return nil, err
-	}
-	defer unlock()
-
-	applied, err := readLedger(ctx, conn, t, ledger)
-	if err != nil {
-		return nil, err
-	}
-
-	var done []string
-	for _, m := range ms {
-		key := m.Owner + "/" + m.Name
-		if sum, ok := applied[key]; ok {
-			if sum != m.Checksum() {
-				return done, fmt.Errorf("%w: %s", ErrChecksumMismatch, key)
-			}
-			continue
-		}
-		if err := applyOne(ctx, conn, engine, ledger, m, a.now().Format(ledgerTimeLayout)); err != nil {
-			return done, fmt.Errorf("auth: migration %s: %w", key, err)
-		}
-		done = append(done, key)
+	switch {
+	case errors.Is(err, migrate.ErrLocked):
+		// The lock not got in time is auth's ErrLocked too, as it was
+		// before auto mode, so a caller that tests for it keeps working.
+		return done, fmt.Errorf("auth: migrate: %w: %w", ErrLocked, err)
+	case err != nil:
+		return done, fmt.Errorf("auth: migrate: %w", err)
 	}
 	return done, nil
 }
 ```
-<!-- /ds:block hash=1df59d -->
+<!-- /ds:block hash=5fc710 -->
 
 ```text
-2026/10/01 09:48:00 migrated core/0001_core_tables
-2026/10/01 09:48:00 migrated core/0003_session_lifetimes
-2026/10/01 09:48:00 migrated email/0000_identity_unique_email_verified
-2026/10/01 09:48:00 migrated email/0000_column_auth_user_primary_email
-2026/10/01 09:48:00 migrated email/0000_column_auth_user_email_verified_at
-2026/10/01 09:48:00 migrated password/0001_password
+2026/12/06 09:48:00 migrated ubgo/auth: table "auth_code"
+2026/12/06 09:48:00 migrated ubgo/auth: table "auth_identity"
+2026/12/06 09:48:00 migrated ubgo/auth: table "auth_session"
+2026/12/06 09:48:00 migrated ubgo/auth: table "auth_user"
+2026/12/06 09:48:00 migrated ubgo/auth/plugin/email: table "auth_user" column "primary_email"
+2026/12/06 09:48:00 migrated ubgo/auth/plugin/password: table "auth_password"
 ```
 
-Two instances starting at once do not race: a cross-process lock serializes them. On Postgres it is the transaction-level advisory lock [`pg_advisory_xact_lock`](ds:block?id=core-postgresxactlock-4k8nds3w), taken as the first statement of every transaction `Migrate` opens (one that creates and reads the ledger, then one per pending migration, which reads the ledger again and skips what the other instance applied meanwhile) and ended by the server with that transaction, so it works behind a connection pooler in transaction mode as well as directly ([connection poolers](connection-poolers.md)); an instance that finds it held waits between single tries with nothing open, so it never deadlocks with a `CREATE INDEX CONCURRENTLY` another process runs under the same key; on MySQL a named lock held for the whole run; SQLite has one writer anyway. [Choose the locks](#choose-the-locks) for another kind, a wait, or a lock of your own. On Postgres and SQLite each migration and its ledger row commit together, in a transaction of their own; MySQL commits every DDL statement by itself, so a failure part-way leaves earlier statements applied and no row, and the error names the migration for you to repair before running again.
+Each owner is a name in the ledger: the core is `ubgo/auth`, each plugin with tables or columns `ubgo/auth/plugin/<name>`, and under `auth.WithTablePrefix("billing_")` both end in `@billing_`, so two prefixed instances in one database never share ledger rows. A plugin's columns on `auth_user` are its extension of the core's table (`Contribution.Extend`), recorded under the plugin. The ledger is the table `sqlb_migrations` (under the table prefix), [`auth.WithMigrationLedger`](ds:block?id=opt-withmigrationledger-5kw8qz3n) names another.
 
-Check: `select owner, name from auth_migrations` lists every applied migration; running `Migrate` again returns an empty list.
+Two instances starting at once do not race: a cross-process lock serializes them. On Postgres and SQLite it is under the name every earlier release took, `ubgo_auth_migrate`, so a release still on numbered migrations and this one exclude each other during a rolling deploy. On Postgres it is the transaction-level advisory lock [`pg_advisory_xact_lock`](ds:block?id=core-postgresxactlock-4k8nds3w), taken as the first statement of every transaction `Migrate` opens and ended by the server with that transaction, so it works behind a connection pooler in transaction mode as well as directly ([connection poolers](connection-poolers.md)); an instance that finds it held waits between single tries with nothing open. On MySQL it is a named lock held for the whole run, waited for a minute when the context has no deadline; MySQL's lock names belong to the server, so the default is the ledger's lock in the connection's own database (contrib/migrate's per-database `GET_LOCK`), and two databases on one server never wait on each other. The old server-wide name `ubgo_auth_migrate` is taken beside it only on a database that has the old ledger, `auth_migrations`, which is where a numbered release could still start. A name given with `WithMigrationLock` is taken as it is, server-wide. On SQLite it is a lock row in the table `ubgo_auth_migrate_lock`, which a start waits on until its context ends or the row is fifteen minutes old (a process killed while holding it). [Choose the locks](#choose-the-locks) for another kind, a wait, or a lock of your own. On Postgres and SQLite each change and its ledger row commit together, in a transaction of their own; MySQL commits every DDL statement by itself, so a failure part-way leaves earlier changes applied and recorded and the error names the change that failed.
 
-## Step 2 — The ledger and the checksum
+What auto mode makes on each engine: every kind of change on Postgres, SQLite and MySQL (`contrib/migrate` v0.1.12 and later; SQLite by rebuilding the table where it has no `ALTER`), with one exception: a `UNIQUE` constraint written inside `CREATE TABLE` added to a MySQL table that exists, which is refused with `migrate.ErrNotInPhase1` before anything changes (declare it as a unique index instead). auth's own history needs none of that: it is tables created, columns and indexes added and rows copied.
 
-The ledger, `auth_migrations`, records each migration by `owner/name` with the checksum of its statements. A migration whose statements changed after it ran stops `Migrate` with `auth: a migration changed after it was applied`, because silently skipping it or running it again would both be wrong. This is also why a plugin never edits a shipped migration: a change is a new migration with a new name.
+Check: `myapp auth migrate status` prints `0 pending, 0 changed`; running `Migrate` again returns an empty list.
+
+## Step 2 — One ledger for the whole application
+
+An application that already migrates its own modules with `contrib/migrate`'s auto mode does not call `a.Migrate`: it passes auth's owners into its own `migrate.Auto` call, so every table of the database is on one ledger, under one lock, behind one status gate. [`a.Contributions()`](ds:block?id=core-contributions-h3k9wq4z) returns the core's contribution and one per plugin with tables or columns, and [`a.MigrateConfig()`](ds:block?id=core-migrateconfig-6vq2nw8d) the configuration `Migrate` would use, whose `Legacy` entries the application copies into its own `Config` so a database the numbered releases migrated switches (Step 3):
+
+<!-- ds:block id=oneledger-migrateall-3kq8wn5d -->
+**migrateAll** · [`examples/one-ledger/main.go:109-130`](../../examples/one-ledger/main.go#L109-L130)
+
+```go
+func migrateAll(ctx context.Context, db *sql.DB, a *auth.Auth) error {
+	authCfg, err := a.MigrateConfig()
+	if err != nil {
+		return err
+	}
+	authOwners, err := a.Contributions()
+	if err != nil {
+		return err
+	}
+	cfg := migrate.Config{
+		Dialect: sqlb.SQLiteDialect{},
+		Ledger:  migrate.LedgerConfig{Table: appLedger, Lock: migrate.LockConfig{Name: appLock}},
+		Legacy:  authCfg.Legacy,
+	}
+	res, err := migrate.Auto(ctx, db, cfg, append([]migrate.Contribution{shopContribution()}, authOwners...)...)
+	for _, c := range res.Applied {
+		if c.Script != nil {
+			log.Printf("migrated %s: %s", c.Owner, c.Object)
+		}
+	}
+	return err
+}
+```
+<!-- /ds:block hash=576ff8 -->
+
+When the application's ledger has another name than `sqlb_migrations`, pass it to auth as well, `auth.WithMigrationLedger("app_schema")`, so `CheckSchema`, `RequireSchema`, `MigrationStatus`, `UnknownMigrations` and `Orphans` read the ledger the application's `Auto` writes. The lock is the application's own (its `Config.Ledger.Lock`); `auth.WithMigrationLock` applies only to `a.Migrate`.
+
+The whole program is [`examples/one-ledger`](../../examples/one-ledger). Check: `go run ./one-ledger` twice from `examples/` creates everything once and prints `schema ok` both times; `TestSwitch_OneAutoForTheWholeApplication` in the integration suite runs the same call on SQLite, Postgres and MySQL: the application's module is on its ledger, auth's tables were made by the last numbered release, the one `Auto` adopts every old row and changes nothing, a second start writes nothing, and auth's status and checks on the application's ledger find nothing pending.
+
+## Step 3 — Switch a database the numbered releases migrated
+
+Every release up to v0.1.15 migrated with numbered migrations recorded in its own ledger, `auth_migrations` (under the table prefix or its `RenameTable` name). The first start of a release on auto mode adopts that ledger owner by owner before it changes anything: each row is checked against the migration exactly as the release ran it, kept frozen in the library for that purpose ([`a.Migrations()`](ds:block?id=core-migrations-legacy-4q8xnw2k)), and recorded in the central ledger as already done, so nothing runs again. [`a.LegacyLedgers()`](ds:block?id=core-legacyledgers-p8x3vk2q) is the list of those adoptions, one per owner; `MigrateConfig` puts it in `Config.Legacy`.
+
+- A row whose checksum is not the one the migration had when it ran stops the start with `auth.ErrChecksumMismatch`, naming the row, and nothing of its owner is adopted: the database was migrated by a configuration that wrote other statements (other column types through `WithSQLTypes`, other table names), and the configuration must be put back.
+- A row of a configuration the app no longer has (an identity index of a uniqueness mode it changed, a column a plugin no longer adds, a plugin it removed) is left in the old table and judged by nobody: what it made is either declared now or left in place for `orphans` to report.
+- A data step inside a numbered migration (the organization plugin's two `UPDATE`s, the terms plugin's backfill) is a `migrate.Once(...).IsMigration(name)` step now: a database that ran the migration records the step without running it, an older or a fresh one runs it.
+- A third-party plugin still on `auth.Migrator` keeps its migrations: they run in auto mode as its owner's hand-written migrations, and its old rows are adopted as they are.
+
+The old table is never written again and may be dropped once every instance runs a release on auto mode. Switching from the last numbered release changes nothing in the schema on any engine. A database still on an older numbered release gets the indexes the later releases added (`auth_session_previous_token_idx`, the API key and audit indexes, the agent auth enrollment index) as ordinary index additions, on every engine.
+
+Check: before its first start, `myapp auth migrate --dry-run` with the new binary lists nothing on a database the last numbered release migrated: the rows the start will adopt count as applied, the organization and terms plugins' data steps (`statement "invite_status_accepted"`, `statement "backfill_acceptance_history"`) among them, so `RequireSchema` and `myapp auth migrate check` pass as a status gate before the first start. `TestSwitch_AnInstallOfTheLastNumberedReleaseIsAdoptedUnchanged` (and its `SwitchA`, `SwitchB` variants for every built-in plugin and option) builds that database on each engine, plain and prefixed, and requires nothing pending before the first start (`MigrationStatus`, `RequireSchema`, `migrate.Check`), every row adopted, no change, no finding and a silent second start; `TestDDL_DefaultIsByteIdentical` pins the frozen history byte for byte to the SQL the numbered releases printed.
+
+## Step 4 — Status, and a database a newer release migrated
+
+[`a.MigrationStatus(ctx)`](ds:block?id=core-migrationstatus-um9ygmfn) compares the database with the declarations without changing anything (`migrate.Inspect`): every pending change, and every recorded hand-written migration (a plugin still on `Migrator`) whose statements changed since it ran, which auto mode reports and leaves as it ran.
+
+<!-- ds:block id=core-migrationstate-49ja73xz -->
+**MigrationState** · [`migrate.go:224-236`](../../migrate.go#L224-L236)
+
+```go
+type MigrationState struct {
+	Owner string
+	// Name is the object a pending change makes ("table \"auth_user\" column
+	// \"x\""), or the name of a recorded migration.
+	Name string
+	// Applied is false for a pending change and true for a recorded
+	// migration.
+	Applied bool
+	// Changed is true for a recorded hand-written migration whose script
+	// differs from the one this release lists; auto mode reports it and
+	// leaves it as it ran.
+	Changed bool
+}
+```
+<!-- /ds:block hash=a3abdf -->
 
 <!-- ds:block id=core-errchecksum-brj9fryp -->
-**ErrChecksumMismatch** · [`migrate.go:62`](../../migrate.go#L62-L62)
+**ErrChecksumMismatch** · [`migrate.go:68`](../../migrate.go#L68-L68)
 
 ```go
 	ErrChecksumMismatch   = errors.New("auth: a migration changed after it was applied")
 ```
 <!-- /ds:block hash=9c6fab -->
 
-<!-- ds:block id=core-migrationstate-49ja73xz -->
-**MigrationState** · [`migrate.go:252-260`](../../migrate.go#L252-L260)
-
-```go
-type MigrationState struct {
-	Owner string
-	Name  string
-	// Applied is true when the ledger has a row for Owner and Name.
-	Applied bool
-	// Changed is true when the ledger has the migration with another
-	// checksum: the next Migrate stops with ErrChecksumMismatch.
-	Changed bool
-}
-```
-<!-- /ds:block hash=a3abdf -->
-
-<!-- ds:block id=core-migrationstatus-um9ygmfn -->
-**Auth.MigrationStatus** · [`migrate.go:266-282`](../../migrate.go#L266-L282)
-
-```go
-func (a *Auth) MigrationStatus(ctx context.Context) ([]MigrationState, error) {
-	ms, conn, err := a.migrationConn(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer conn.Close()
-	applied, err := readLedger(ctx, conn, a.typesFor(a.Engine()), a.TableName(TableMigrations))
-	if err != nil {
-		return nil, err
-	}
-	out := make([]MigrationState, 0, len(ms))
-	for _, m := range ms {
-		sum, ok := applied[m.Owner+"/"+m.Name]
-		out = append(out, MigrationState{Owner: m.Owner, Name: m.Name, Applied: ok, Changed: ok && sum != m.Checksum()})
-	}
-	return out, nil
-}
-```
-<!-- /ds:block hash=29196b -->
-
-Check: `a.MigrationStatus(ctx)` lists every migration with `Applied` and `Changed`; nothing is `Changed` on a healthy database.
-
-### A database a newer release migrated
-
-`Migrate` skips ledger rows it was not given and says nothing, so an app moved back to its previous release after a failed upgrade cannot tell that the database holds changes its code was never written for. [`a.UnknownMigrations(ctx)`](ds:block?id=core-unknownmigrations-fd9xwjf6) returns those rows as `owner/name`, sorted, and changes nothing (no lock; a missing ledger table is an empty list, not a table created). Only rows of the core and of the plugins configured now are judged; the core's optional migrations (the database rate limit store, the delivery outbox, the sweep schedule) count as known whether or not they are on, and migrations derived from configuration (identity indexes, column extensions) are never judged, so a change of configuration is never taken for a newer release. An app that runs its older release on a newer database on purpose, because every change only adds, uses it to report what the newer release added and to leave such a ledger alone instead of calling `Migrate`.
+A database a newer release migrated is told by its generation: every owner states one (the core's is `auth.CoreGeneration`, each plugin's its `PluginSchema.Generation`), raised with every change to its tables, and the ledger records it. A release older than the database changes nothing for that owner, and starts when every newer change only adds (contrib/migrate's `NewerRefuseBreaking`), so a rollback across additive changes works. [`a.UnknownMigrations(ctx)`](ds:block?id=core-unknownmigrations-fd9xwjf6) names what the code was never written for, as `owner/generation N` for a newer generation and `owner/name` for a migration a ledger records and this release does not list, sorted, and changes nothing (no lock; a missing ledger is an empty list, not a table created). Rows of a former configuration are never taken for a newer release. An app that runs its older release on a newer database on purpose uses it to report what the newer release added.
 
 The cli example calls it at start, after it has refused a schema that is behind, and keeps serving:
 
@@ -148,11 +158,11 @@ func reportNewerSchema(ctx context.Context, a *auth.Auth) ([]string, error) {
 ```
 <!-- /ds:block hash=1806e4 -->
 
-Check: `TestCLI_ReportsMigrationsOfANewerRelease` in [examples/cli](../../examples/cli) adds a ledger row a newer core would have written: the server may still start, the call returns `core/0099_future`, and `auth migrate` has nothing to apply. `TestUnknownMigrations_NamesWhatANewerReleaseWrote` in the integration suite pins the rules above on every engine.
+Check: `TestCLI_ReportsMigrationsOfANewerRelease` in [examples/cli](../../examples/cli) records a higher generation of the core, as a newer release would: the server may still start, the call returns `ubgo/auth/generation 99`, and `auth migrate` has nothing to apply. `TestUnknownMigrations_NamesWhatANewerReleaseWrote` and `TestUnknownMigrations_NamesANewerGeneration` in the integration suite pin the rules above on every engine.
 
-## Step 3 — Give the operator the commands
+## Step 5 — Give the operator the commands
 
-`authcli` is a package, not a binary, because only your app knows its plugin list and the plugin list decides the migrations. Your `main` hands it the arguments after a word of your choosing:
+`authcli` is a package, not a binary, because only your app knows its plugin list and the plugin list decides the tables. Your `main` hands it the arguments after a word of your choosing:
 
 ```go
 if len(os.Args) > 1 && os.Args[1] == "auth" {
@@ -162,36 +172,37 @@ if len(os.Args) > 1 && os.Args[1] == "auth" {
 
 | Command | Does | Changes the database |
 | --- | --- | --- |
-| `myapp auth migrate` | applies pending migrations, prints each | yes |
-| `myapp auth migrate --dry-run` | lists pending and changed migrations | no |
-| `myapp auth migrate status` | every migration: `applied`, `pending` or `CHANGED` | no |
-| `myapp auth migrate sql` | every migration as SQL, for review or another tool | no |
+| `myapp auth migrate` | brings the database to the declared tables, prints each change | yes |
+| `myapp auth migrate --dry-run` | lists the pending changes and any changed migration | no |
+| `myapp auth migrate status` | the same list, with `0 pending, 0 changed` on a current database | no |
+| `myapp auth migrate sql` | the script that creates every table on an empty database, for review or another tool | no |
 | `myapp auth migrate orphans` | tables, columns and owners no registered plugin claims | no |
-| `myapp auth migrate check` | fails (exit 1) unless the database holds every migration, table and column the code needs; `schema ok` otherwise | no |
+| `myapp auth migrate check` | fails (exit 1) unless the database holds every table and column the code needs and nothing is pending; `schema ok` otherwise | no |
 | `myapp auth sweep [--retention 168h]` | deletes expired rows (delivery outbox rows past the retention among them); with `auth.WithDeliveryOutbox`, then sends the outbox's due messages and prints `outbox.sent` and `outbox.failed` | yes |
 | `myapp auth maintain [--dry-run]` | runs every plugin's scheduled job (`plugin/stale`'s mail to dormant accounts and, if turned on, their deletion; `plugin/webhook`'s retries of failed sends) and prints its counters; `--dry-run` counts and changes nothing | yes, without `--dry-run` |
 | `myapp auth info [--json]` | version, engine, plugins, routes, migrations, lifetimes, for a support request | no |
 
 ```text
-pending  core      0001_core_tables
-pending  email     0000_identity_unique_email_verified
-pending  email     0000_column_auth_user_primary_email
-pending  email     0000_column_auth_user_email_verified_at
-pending  password  0001_password
-5 pending, 0 changed, 5 total
+pending  ubgo/auth                  table "auth_code"
+pending  ubgo/auth                  table "auth_identity"
+pending  ubgo/auth                  table "auth_session"
+pending  ubgo/auth                  table "auth_user"
+pending  ubgo/auth/plugin/email     table "auth_user" column "primary_email"
+pending  ubgo/auth/plugin/password  table "auth_password"
+6 pending, 0 changed, 6 total
 ```
 
-Exit codes are [0](ds:block?id=exitok-gnrts3ej) for success, [1](ds:block?id=exitfailed-ssu2cn9e) for a command that ran and failed (the reason is on stderr) and [2](ds:block?id=exitusage-d43sp75x) for a usage error, so a script can tell them apart. The example's server refuses to start while migrations are pending, which is the strict choice for a deployment with a separate migrate step:
+Exit codes are [0](ds:block?id=exitok-gnrts3ej) for success, [1](ds:block?id=exitfailed-ssu2cn9e) for a command that ran and failed (the reason is on stderr) and [2](ds:block?id=exitusage-d43sp75x) for a usage error, so a script can tell them apart. The example's server refuses to start while changes are pending, which is the strict choice for a deployment with a separate migrate step:
 
 ```text
 2026/09/29 13:48:13 auth migrations are pending; run "auth migrate" first
 exit 1
 ```
 
-The schema check goes further than the ledger: `a.CheckSchema(ctx)` compares the tables and columns the migrations create (read from the `CREATE TABLE` and `ALTER TABLE … ADD COLUMN` statements themselves, a plugin's included) with what the database's catalogue reports, besides listing pending and changed migrations, so a column dropped by hand is found although every migration is recorded as applied. `a.RequireSchema(ctx)` is the start-up form: an app calls it after `auth.New` and before serving, and a deploy that forgot to migrate fails to start with `auth.ErrSchemaBehind` naming what is missing, instead of failing its users one request at a time. `myapp auth migrate check` is the same for a deploy script: `myapp auth migrate check && myapp serve`.
+The schema check goes further than the ledger: `a.CheckSchema(ctx)` lists the pending changes and changed migrations, and compares the tables and columns every owner declares with what the database's catalogue reports, so a column dropped by hand is found and is the one change `Migrate` would make. `a.RequireSchema(ctx)` is the start-up form: an app calls it after `auth.New` and before serving, and a deploy that forgot to migrate fails to start with `auth.ErrSchemaBehind` naming what is missing, instead of failing its users one request at a time. `myapp auth migrate check` is the same for a deploy script: `myapp auth migrate check && myapp serve`.
 
 <!-- ds:block id=core-requireschema-2tk9vp7m -->
-**Auth.RequireSchema** · [`schemacheck.go:135-144`](../../schemacheck.go#L135-L144)
+**Auth.RequireSchema** · [`schemacheck.go:132-141`](../../schemacheck.go#L132-L141)
 
 ```go
 func (a *Auth) RequireSchema(ctx context.Context) error {
@@ -212,14 +223,14 @@ func (a *Auth) RequireSchema(ctx context.Context) error {
 
 ```go
 type SchemaReport struct {
-	// PendingMigrations are the "owner/name" labels the ledger lacks, in
-	// the order Migrate would apply them.
+	// PendingMigrations are the changes Migrate would make, as
+	// "owner/object", in the order it would make them.
 	PendingMigrations []string
-	// ChangedMigrations are applied migrations whose statements changed
-	// since; Migrate refuses to run while any exists.
+	// ChangedMigrations are recorded hand-written migrations (a plugin still
+	// on Migrator) whose statements changed since they ran; auto mode
+	// reports them and leaves them as they ran.
 	ChangedMigrations []string
-	// MissingTables are tables the migrations create that the database
-	// lacks.
+	// MissingTables are declared tables the database lacks.
 	MissingTables []string
 	// MissingColumns are "table.column" pairs the migrations create that the
 	// database lacks, on tables that exist.
@@ -230,32 +241,43 @@ type SchemaReport struct {
 
 Check: `myapp auth migrate --dry-run` on production before a deploy shows exactly what the deploy will apply, and `myapp auth migrate check` exits 1 until it has.
 
-## Step 4 — Review the SQL, or apply it with your own tool
+## Step 6 — Review the SQL, or apply it with your own tool
 
-`a.MigrationSQL()` and `myapp auth migrate sql` print every migration as one script in the engine's dialect. A team that applies schema changes through its own migration tool reviews or imports it; the ledger is then not written, so `Migrate` must not run as well, or it would apply everything again.
+`a.MigrationSQL()` and `myapp auth migrate sql` print, in the engine's dialect, the script that creates every declared table on an empty database, in the order auto mode creates them (`migrate.Install`), then the migrations of any plugin still on `Migrator`. A team that applies schema changes through its own tool reviews or imports it; the ledger is then not written, and a later `Migrate` finds the tables as declared and records them without changing them. A database that already has tables is brought to its declarations by `Migrate`, which plans against what it finds; `migrate --dry-run` lists that plan.
 
 <!-- ds:block id=core-migrationsql-8w4m33nv -->
-**Auth.MigrationSQL** · [`migrate.go:139-154`](../../migrate.go#L139-L154)
+**Auth.MigrationSQL** · [`migrate.go:112-138`](../../migrate.go#L112-L138)
 
 ```go
 func (a *Auth) MigrationSQL() (string, error) {
-	ms, err := a.Migrations()
+	cs, err := a.Contributions()
+	if err != nil {
+		return "", err
+	}
+	script, err := migrate.Install(cs...)
 	if err != nil {
 		return "", err
 	}
 	var b strings.Builder
-	for _, m := range ms {
-		fmt.Fprintf(&b, "-- %s %s\n", m.Owner, m.Name)
-		for _, st := range m.Statements {
-			b.WriteString(st)
-			b.WriteString(";\n")
+	for _, st := range script {
+		b.WriteString(st.SQL)
+		b.WriteString(";\n")
+	}
+	// A plugin still on Migrator has hand-written migrations, which Install
+	// does not render; auto mode runs them as they are.
+	for _, c := range cs {
+		for _, m := range c.Migrations {
+			fmt.Fprintf(&b, "\n-- %s %s\n", c.Owner, m.Name)
+			for _, st := range m.Script {
+				b.WriteString(st.SQL)
+				b.WriteString(";\n")
+			}
 		}
-		b.WriteString("\n")
 	}
 	return b.String(), nil
 }
 ```
-<!-- /ds:block hash=0cbe0a -->
+<!-- /ds:block hash=317d55 -->
 
 It needs no database: `auth.WithDialect` names the engine, so CI can print the Postgres script from a build that never reaches a server. `examples/core-options` does exactly that, with the column types it overrides:
 
@@ -281,22 +303,22 @@ func postgresMigrationSQL() (string, error) {
 <!-- /ds:block hash=e3d9fe -->
 
 ```sh
-go run ./core-options sql | grep -E 'TABLE IF NOT EXISTS auth_(user|password) '
+go run ./core-options sql | grep -E 'CREATE TABLE "auth_(user|password)"'
 ```
 
 ```sql
-CREATE TABLE IF NOT EXISTS auth_user (id UUID NOT NULL PRIMARY KEY, name TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL, updated_at TIMESTAMPTZ NOT NULL);
-CREATE TABLE IF NOT EXISTS auth_password (user_id UUID NOT NULL PRIMARY KEY, hash TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL);
+CREATE TABLE "auth_password" ("user_id" UUID NOT NULL, "hash" TEXT NOT NULL, "updated_at" TIMESTAMPTZ NOT NULL, PRIMARY KEY ("user_id"));
+CREATE TABLE "auth_user" ("id" UUID NOT NULL, "name" TEXT NOT NULL DEFAULT '', "image" TEXT NOT NULL DEFAULT '', "created_at" TIMESTAMPTZ NOT NULL, "updated_at" TIMESTAMPTZ NOT NULL, "sessions_valid_after" TIMESTAMPTZ, PRIMARY KEY ("id"));
 ```
 
-Check: the script starts with `-- core 0001_core_tables` and ends with the last plugin's migration; `TestSQLTypes` in `examples/core-options` reads the same script.
+Check: the script creates every table of `migrate status`'s list on an empty database; `TestSQLTypes` in `examples/core-options` reads the same script, and `TestDDL_DefaultIsByteIdentical` pins it per engine in `integration/testdata/ddl/auto`.
 
-## Step 5 — Find what a removed plugin left
+## Step 7 — Find what a removed plugin left
 
-Removing a plugin from the list removes its routes and its migrations from `Migrations()`, but not its tables, its columns on `auth_user` or its ledger rows: the library never drops user data because configuration changed. `myapp auth migrate orphans` lists them, by kind (`owner`, `table`, `column`) and name, and you decide what to drop.
+Removing a plugin from the list removes its routes and its declarations, but not its tables, its columns on `auth_user` or its ledger rows: the library never drops user data because configuration changed. `myapp auth migrate orphans` lists them, by kind (`owner`, `table`, `column`) and name, and you decide what to drop. Owners are read from the central ledger and, while it is there, from the old `auth_migrations`.
 
 <!-- ds:block id=core-orphan-5rmbmqxz -->
-**Orphan** · [`orphans.go:33-36`](../../orphans.go#L33-L36)
+**Orphan** · [`orphans.go:34-37`](../../orphans.go#L34-L37)
 
 ```go
 type Orphan struct {
@@ -309,7 +331,7 @@ type Orphan struct {
 Under `auth.WithTablePrefix` the library's tables carry the prefix, so a removed plugin's table is reported when it carries the prefix too (`billing_auth_account`); a table that plugin had been given with `auth.RenameTable` cannot be told from the app's own and is not reported.
 
 <!-- ds:block id=core-orphans-fmffsrbr lines=1-8 -->
-**Auth.Orphans** · [`orphans.go:50-57`](../../orphans.go#L50-L57)
+**Auth.Orphans** · [`orphans.go:51-58`](../../orphans.go#L51-L58)
 
 ```go
 func (a *Auth) Orphans(ctx context.Context) ([]Orphan, error) {
@@ -321,11 +343,11 @@ func (a *Auth) Orphans(ctx context.Context) ([]Orphan, error) {
 	tables := map[string]bool{}
 	for _, t := range a.declaredTables() {
 ```
-<!-- /ds:block hash=18fefe -->
+<!-- /ds:block hash=de5e0e -->
 
 Check: remove a plugin, run `orphans`, and its table and ledger owner appear; add it back and the list is empty.
 
-## Step 6 — Schedule the sweep
+## Step 8 — Schedule the sweep
 
 Expired sessions, spent or expired tokens older than the retention, expired codes and finished rate-limit windows are useless rows. `a.Sweep(ctx, retention)` deletes them and reports how many per table (a verification store outside the database, `auth.WithVerificationStore`, reports 0: its records expire by themselves); each plugin with rows of its own (phone codes, organization invitations) adds its own count. The default retention is [seven days](ds:block?id=defaultsweepretention-shqfpbr3), because a support person may want to see that a reset link was used and when. The library runs no background workers, so schedule the sweep — cron, a Kubernetes CronJob, your job runner — daily is plenty; it is idempotent and safe from several instances at once.
 
@@ -344,7 +366,7 @@ func (a *Auth) Sweep(ctx context.Context, retention time.Duration) (SweepResult,
 	out := SweepResult{}
 	d := a.cfg.Dialect
 ```
-<!-- /ds:block hash=5c29ea -->
+<!-- /ds:block hash=1dac14 -->
 
 ```text
 core.auth_code	0
@@ -356,7 +378,7 @@ Check: after a day with sign-ins and a few expired sessions, `myapp auth sweep` 
 
 ### Once a day, whichever process looks
 
-An app without cron (a single binary, several copies of it behind a load balancer) wants the sweep to run once a day whichever copy looks first, and to know when it last ran. [`auth.WithSweepSchedule()`](ds:block?id=opt-withsweepschedule-7n4kx2qm) creates the one-row table `auth_sweep_run`, and `a.SweepIfDue(ctx, every, retention)` runs `Sweep` when the last run was `every` ago or longer, or never, and records it:
+An app without cron (a single binary, several copies of it behind a load balancer) wants the sweep to run once a day whichever copy looks first, and to know when it last ran. [`auth.WithSweepSchedule()`](ds:block?id=opt-withsweepschedule-7n4kx2qm) keeps the last run in the one-row table `auth_sweep_run`, and `a.SweepIfDue(ctx, every, retention)` runs `Sweep` when the last run was `every` ago or longer, or never, and records it:
 
 <!-- ds:block id=membersonly-sweeponce-9q3tk6wm -->
 **sweepOnce** · [`examples/members-only/main.go:220-222`](../../examples/members-only/main.go#L220-L222)
@@ -373,7 +395,7 @@ Call it from your own loop, at any interval shorter than `every`; the library st
 - The decision and the run happen under a lock: of several callers at once exactly one sweeps and the others find it done. Within a process it is a mutex; across processes the sweep lock, under a name of its own so a sweep never makes a deployment's `Migrate` wait. On Postgres it is `pg_advisory_xact_lock` in a transaction of the sweep's own, which reads the last run, stays open while `Sweep` runs on other connections, and records the run before it commits, so it works behind a connection pooler in transaction mode and ends the moment a killed process's connection does; a caller that finds it held tries again in short transactions with nothing open between tries; on MySQL it is `GET_LOCK`. The lock holds a connection of its own for the run, so the pool needs a second one for the sweep itself. On SQLite there is no cross-process lock, as for `Migrate`: two processes on one file may both sweep, which is harmless, since `Sweep` is idempotent. On MySQL a caller that has waited a minute for another process's sweep gives up with an error and looks again at its next turn. [`auth.WithSweepLock`](ds:block?id=opt-withsweeplock-2d7kfm9s) changes the wait and can make a caller skip instead of failing (below).
 - The run is recorded only after `Sweep` succeeded. A failed sweep leaves the last run as it was, and the next call tries again.
 - An `every` of zero or less is always due. The time is the library's clock (`auth.WithClock` in tests).
-- Without the option `SweepIfDue` answers [`auth.ErrSweepScheduleOff`](ds:block?id=core-sweepifdue-8k3wm5tq) and no migration creates the table: an app that sweeps from cron needs neither.
+- Without the option `SweepIfDue` answers [`auth.ErrSweepScheduleOff`](ds:block?id=core-sweepifdue-8k3wm5tq) and the table, which `Migrate` creates for every app so the option can be turned on later with no schema change, stays empty: an app that sweeps from cron needs neither.
 
 ### Choose the locks
 
@@ -456,17 +478,17 @@ type Maintainer interface {
 
 It is kept apart from `Sweep` on purpose. A sweep only deletes what already stopped mattering and is safe to run on a whim; a maintenance job can send mail and delete accounts, so it is asked for by name, and [`auth.MaintainOptions{DryRun: true}`](ds:block?id=core-maintainoptions-4qv7nx2k) reports what it would do, in the same counters, without sending, writing or deleting anything. The counters come back in the same shape as a sweep's, each prefixed with the plugin's name (`stale.warned`, `stale.deleted`). A failing plugin stops the run after recording what it had done, so a later plugin never works on an earlier one's half-finished state, and the error names the plugin. With no `Maintainer` registered the result is empty.
 
-As with the sweep, nothing runs by itself: schedule `myapp auth maintain` (Step 3) daily, or call `a.Maintain` from a job of your own. A job must be idempotent, because a scheduler may run it twice, and a second run right after the first finds nothing left to do.
+As with the sweep, nothing runs by itself: schedule `myapp auth maintain` (Step 5) daily, or call `a.Maintain` from a job of your own. A job must be idempotent, because a scheduler may run it twice, and a second run right after the first finds nothing left to do.
 
 Check: `myapp auth maintain --dry-run` with `plugin/stale` registered prints `stale.warned 0` and the other counters on a fresh database.
 
-## Step 7 — Upgrade the library
+## Step 9 — Upgrade the library
 
-A new version of the library may ship new migrations; it never changes a shipped one. Upgrading is `go get`, deploy, and `Migrate` applies what is new; the start-up log or `migrate status` shows it. For example, the pluggable-sessions release added `core/0003_session_lifetimes`, which adds three columns to `auth_session` and one to `auth_user` with `ALTER TABLE`, and left `0001_core_tables` untouched so every existing ledger still matched. Read the CHANGELOG entry for anything marked breaking before upgrading across a major version.
+A new version of the library may declare more: a table, a column, an index, a data step. It raises the owner's generation with each such change, and `Migrate` makes what is new; the start-up log or `migrate status` shows it. Upgrading is `go get`, deploy, and the next start applies it. An older release started on the upgraded database changes nothing for that owner and starts while the newer changes only add, so a rollback works. Read the CHANGELOG entry for anything marked breaking before upgrading across a major version.
 
-Check: `myapp auth migrate --dry-run` with the new binary lists the new migrations and no `CHANGED` ones.
+Check: `myapp auth migrate --dry-run` with the new binary lists the new changes and no `CHANGED` ones.
 
-## Step 8 — Import users from another system
+## Step 10 — Import users from another system
 
 `a.ImportUsers(ctx, users)` moves accounts in through the same core API every sign-up uses, so the uniqueness rules, the plugins' data hooks and the column extensions all apply and no core table is written by hand. Each user is its own transaction: a row that fails (an id or address already taken, a malformed value, a hook's refusal) leaves nothing behind and is reported in its result while the rest land; the call returns `auth.ErrImportFailed` when any did. Ids and creation times can be kept (`ImportUser.ID`, `CreatedAt`), so the app's own rows keep their foreign keys; identities the other system had verified are imported verified, the rest as claims the user still proves here. No message goes out: the context is `auth.Quiet`, which makes `Deliver` drop everything, because a verify link sent during a migration of ten thousand accounts is ten thousand confused users. Passwords and other credentials follow through their plugin's own import, with the user ids the results carry.
 
@@ -531,16 +553,18 @@ Check: after an import, `select count(*) from auth_identity where verified_at is
 
 ## What can go wrong
 
-- `auth: a migration changed after it was applied: core/0001_core_tables` — the ledger's checksum differs from the code's. Either the database was migrated by a different version of a plugin that edited a migration (fix the plugin: new migration, not an edit), or someone edited `auth_migrations` by hand.
-- `auth: migration password/0001_password: …` — a statement failed on the engine. On MySQL the earlier statements of that migration stayed applied; repair by hand, then run again.
-- `auth: take migration lock: …` or `auth: another process holds the migration lock` — another instance is migrating; wait and retry. MySQL waits a minute before giving up.
+- `auth: migrate: adopting auth_migrations: …: auth: a migration changed after it was applied: password/0001_password in auth_migrations` — a row of the old ledger does not match the migration as the release ran it for this configuration: the database was migrated with other column types (`WithSQLTypes`) or other table names (`WithTablePrefix`, `RenameTable`) than the app has now. Put the configuration back; nothing of that owner was adopted.
+- `auth: migrate: migrate: the database has a migration this code does not know` (`migrate.ErrUnknownMigration`) — a newer release of a plugin still on `Migrator` ran a migration this one does not know. Run the newer release, or remove the plugin's row by hand if it was undone.
+- `auth: migrate: migrate: the database is newer than this release` (`migrate.ErrNewerDatabase`) — the database holds a breaking change of a newer generation; this release would fail on it. Run the newer release.
+- `migrate.ErrNotInPhase1` on MySQL — a declaration adds a `UNIQUE` constraint inside `CREATE TABLE` to a table that exists; declare it as a unique index. No auth release declares one.
+- an error wrapping `auth.ErrLocked` from `Migrate` — another instance is migrating and the wait ran out; wait and retry. MySQL waits a minute, SQLite until the context ends or the lock row is fifteen minutes old.
 - `auth migrations are pending; run "auth migrate" first` — the example's strict start; run the migrate step.
 - `auth: no database configured; pass auth.WithDB` — `Migrate` or `Sweep` without `WithDB`.
-- `auth: schema is behind the code: 1 missing column(s): auth_user.sessions_valid_after` — `RequireSchema` or `migrate check` found the database lacks something the code writes, with every migration applied: a hand-edited schema, or a database migrated by another tool from an older script. Apply the missing DDL (`migrate sql` prints it) and run the check again.
+- `auth: schema is behind the code: 1 pending migration(s): ubgo/auth/table "auth_user" column "sessions_valid_after"; 1 missing column(s): auth_user.sessions_valid_after` — `RequireSchema` or `migrate check` found the database lacks something the code writes: a hand-edited schema, or a database created by another tool from an older script. `Migrate` makes it.
 - `auth: engine not supported: "…"` — the dialect is not Postgres, MySQL or SQLite.
 - A table that `orphans` reports although its plugin is registered — the plugin owns the table but does not list it in `Tables()`; that is the plugin's bug.
 
 ## Next
 
 - [Databases](databases.md): what the tables hold and how to read them.
-- [Tables and migrations](../extending/05-tables-and-migrations.md): how a plugin writes a migration.
+- [Tables and migrations](../extending/05-tables-and-migrations.md): how a plugin declares its tables.

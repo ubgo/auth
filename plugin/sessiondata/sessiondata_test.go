@@ -42,7 +42,7 @@ func TestPlugin_MigrationsPerEngine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.TypedMigrations("oracle", auth.TypesFor("oracle")); !errors.Is(err, auth.ErrEngineNotSupported) {
+	if _, err := p.legacyMigrations("oracle", auth.TypesFor("oracle")); !errors.Is(err, auth.ErrEngineNotSupported) {
 		t.Fatalf("an unknown engine = %v, want ErrEngineNotSupported", err)
 	}
 	for engine, wantIndex := range map[string]string{
@@ -50,7 +50,7 @@ func TestPlugin_MigrationsPerEngine(t *testing.T) {
 		auth.EnginePostgres: "CREATE INDEX IF NOT EXISTS " + TableNameData + indexUserSuffix,
 		auth.EngineSQLite:   "CREATE INDEX IF NOT EXISTS " + TableNameData + indexUserSuffix,
 	} {
-		ms, err := p.TypedMigrations(engine, auth.TypesFor(engine))
+		ms, err := p.legacyMigrations(engine, auth.TypesFor(engine))
 		if err != nil || len(ms) != 1 || ms[0].Owner != PluginName || ms[0].Name != migrationTable {
 			t.Fatalf("%s: Migrations = %+v, %v", engine, ms, err)
 		}

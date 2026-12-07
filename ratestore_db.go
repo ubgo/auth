@@ -90,24 +90,3 @@ func (s *dbRateStore) Sweep(ctx context.Context) (int64, error) {
 // rateLimitMigrationName names the migration that creates auth_rate_limit;
 // the ledger row with this name is how Sweep knows the table exists.
 const rateLimitMigrationName = "0002_rate_limit"
-
-// rateTableMigrated reports whether the ledger records the rate-limit table.
-//
-// Why the ledger and not a.dbRates: the table outlives the option. An app
-// that ran WithDBRateStore once, or whose web process uses it while its sweep
-// job builds a plain Auth, still has rows that only a sweep ever deletes.
-func (a *Auth) rateTableMigrated(ctx context.Context) (bool, error) {
-	return a.ledgerHas(ctx, rateLimitMigrationName)
-}
-
-// rateLimitMigration creates the table of the database rate store, under its
-// real name.
-func (a *Auth) rateLimitMigration(engine string) Migration {
-	t := a.typesFor(engine)
-	return Migration{Owner: CorePluginName, Name: rateLimitMigrationName, Statements: []string{
-		"CREATE TABLE IF NOT EXISTS " + a.TableName(TableRateLimit) + " (" +
-			colRateKeyHash + " " + t.Hash + " NOT NULL PRIMARY KEY, " +
-			colRateHits + " " + t.Int + " NOT NULL, " +
-			colRateExpiresAt + " " + t.Timestamp + " NOT NULL)" + t.TableSuffix,
-	}}
-}

@@ -87,12 +87,16 @@ func TestWiring(t *testing.T) {
 		t.Fatal("wiring counts")
 	}
 	for _, engine := range []string{auth.EnginePostgres, auth.EngineMySQL, auth.EngineSQLite} {
-		ms, err := p.TypedMigrations(engine, auth.TypesFor(engine))
+		ms, err := p.legacyMigrations(engine, auth.TypesFor(engine))
 		if err != nil || len(ms) != 1 || len(ms[0].Statements) != 3 || !strings.Contains(ms[0].Statements[1], ColReferred+" ") {
 			t.Fatalf("%s migrations = %+v %v", engine, ms, err)
 		}
+		s, err := p.Schema(engine, auth.TypesFor(engine))
+		if err != nil || s.Generation != Generation || len(s.Tables) != 3 || len(s.History) != 1 {
+			t.Fatalf("%s schema = %+v %v", engine, s, err)
+		}
 	}
-	if _, err := p.TypedMigrations("oracle", auth.TypesFor("oracle")); !errors.Is(err, auth.ErrEngineNotSupported) {
+	if _, err := p.Schema("oracle", auth.TypesFor("oracle")); !errors.Is(err, auth.ErrEngineNotSupported) {
 		t.Fatalf("unknown engine = %v", err)
 	}
 	if p.DataHooks().User.AfterCreate == nil {

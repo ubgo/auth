@@ -128,7 +128,7 @@ Check: `curl localhost:8081/api/orders` with no header answers `401`.
 The person signs in, then `POST /auth/apikey/create`. Creating needs a fresh sign-in (one made within the last [10 minutes](ds:block?id=defaultfreshwindow-5mt8jqw7), or `auth.WithFreshWindow`): a key outlives the session that made it, so the person proves it is really them. `expiresInDays` is optional; `0` means never. `expiresIn` gives the expiry in seconds instead (not both: `400 apikey.expiry_conflict`). The per-key limits (`remaining`, refill, rate limit) and `permissions` are server-only: a client cannot send them, and `CreateFor` sets them from Go (Step 7; permissions in Step 10).
 
 <!-- ds:block id=createrequest-mk3ab34c -->
-**CreateRequest** · [`plugin/apikey/apikey.go:459-492`](../../plugin/apikey/apikey.go#L459-L492)
+**CreateRequest** · [`plugin/apikey/apikey.go:464-497`](../../plugin/apikey/apikey.go#L464-L497)
 
 ```go
 type CreateRequest struct {
@@ -185,7 +185,7 @@ curl -s -b ck.txt -X POST localhost:8081/auth/apikey/create -H 'Origin: http://l
 The answer is the only time the key is shown. Store `secret` where the script will read it; the `hint` is what lists show later.
 
 <!-- ds:block id=createresult-94drbcpc -->
-**CreateResult** · [`plugin/apikey/apikey.go:498-501`](../../plugin/apikey/apikey.go#L498-L501)
+**CreateResult** · [`plugin/apikey/apikey.go:503-506`](../../plugin/apikey/apikey.go#L503-L506)
 
 ```go
 type CreateResult struct {
@@ -208,7 +208,7 @@ curl -s -b ck.txt -X POST localhost:8081/auth/apikey/create -H 'Origin: http://l
 From Go, for the signed-in user of the request in `ctx`:
 
 <!-- ds:block id=plugin-create-frxwwt3z -->
-**Plugin.Create** · [`plugin/apikey/apikey.go:595-597`](../../plugin/apikey/apikey.go#L595-L597)
+**Plugin.Create** · [`plugin/apikey/apikey.go:600-602`](../../plugin/apikey/apikey.go#L600-L602)
 
 ```go
 func (p *Plugin) Create(ctx context.Context, in CreateRequest) (CreateResult, error) {
@@ -266,7 +266,7 @@ Check: a request with the key reaches the route as the key's owner (`authhttp.Mu
 The owner's list shows every key without its secret, with `lastUsedAt`, which is written at most once a [minute](ds:block?id=usedevery-h6p3zwfn) per key so a busy key does not write on every request:
 
 <!-- ds:block id=key-7qag4n8t -->
-**Key** · [`plugin/apikey/apikey.go:506-536`](../../plugin/apikey/apikey.go#L506-L536)
+**Key** · [`plugin/apikey/apikey.go:511-541`](../../plugin/apikey/apikey.go#L511-L541)
 
 ```go
 type Key struct {
@@ -328,7 +328,7 @@ curl -s localhost:8081/api/orders -H 'Authorization: Bearer ubk_SU8VcaGQaBXbfbpv
 From Go:
 
 <!-- ds:block id=plugin-list-ybrwtmbe -->
-**Plugin.List** · [`plugin/apikey/apikey.go:602-605`](../../plugin/apikey/apikey.go#L602-L605)
+**Plugin.List** · [`plugin/apikey/apikey.go:607-610`](../../plugin/apikey/apikey.go#L607-L610)
 
 ```go
 func (p *Plugin) List(ctx context.Context) ([]Key, error) {
@@ -339,7 +339,7 @@ func (p *Plugin) List(ctx context.Context) ([]Key, error) {
 <!-- /ds:block hash=1becf6 -->
 
 <!-- ds:block id=plugin-revoke-6h36sj58 -->
-**Plugin.Revoke** · [`plugin/apikey/apikey.go:626-629`](../../plugin/apikey/apikey.go#L626-L629)
+**Plugin.Revoke** · [`plugin/apikey/apikey.go:631-634`](../../plugin/apikey/apikey.go#L631-L634)
 
 ```go
 func (p *Plugin) Revoke(ctx context.Context, id string) error {
@@ -354,7 +354,7 @@ Check: after the revoke, the API answers `401 auth.signed_out` to the old key.
 A settings page with many keys pages and sorts the list: `GET /auth/apikey/list?limit=20&offset=40&sortBy=name&sort=desc` answers `{"keys": […], "total": 57, "limit": 20, "offset": 40}`; `sortBy` is one of `createdAt`, `name`, `lastUsedAt`, `expiresAt`, `sort` is `asc` or `desc`, and a bad value is `400 apikey.bad_list`. Without options the list is the whole set, oldest first, and the Go `List(ctx)` keeps returning the plain slice; `ListKeys(ctx, ListRequest)` returns the page:
 
 <!-- ds:block id=listrequest-h6wn3kqt -->
-**ListRequest** · [`plugin/apikey/apikey.go:543-558`](../../plugin/apikey/apikey.go#L543-L558)
+**ListRequest** · [`plugin/apikey/apikey.go:548-563`](../../plugin/apikey/apikey.go#L548-L563)
 
 ```go
 type ListRequest struct {
@@ -607,7 +607,7 @@ Check: `TestLifecycle_TestKeysAreThrottled` and `TestLifecycle_ProvisionedKeyHas
 Not every key arrives in an `Authorization` header: a webhook signs its payload with one, a websocket message carries one, a CLI passes one as a flag. `Plugin.Verify(ctx, secret, scopes...)` checks such a key from Go, through the same resolution a bearer request gets, so the key's expiry, disabled flag, rate limit, quota and its owner's standing all apply and the use is counted:
 
 <!-- ds:block id=verification-k9zr4wtm -->
-**Verification** · [`plugin/apikey/apikey.go:1248-1256`](../../plugin/apikey/apikey.go#L1248-L1256)
+**Verification** · [`plugin/apikey/apikey.go:1253-1261`](../../plugin/apikey/apikey.go#L1253-L1261)
 
 ```go
 type Verification struct {

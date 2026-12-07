@@ -680,7 +680,7 @@ var (
 	_ auth.SecondFactorForSignIn = (*Plugin)(nil)
 	_ auth.OperationProvider     = (*Plugin)(nil)
 	_ auth.ColumnExtender        = (*Plugin)(nil)
-	_ auth.TypedMigrator         = (*Plugin)(nil)
+	_ auth.SchemaDeclarer        = (*Plugin)(nil)
 	_ auth.TableOwner            = (*Plugin)(nil)
 	_ auth.UserTableOwner        = (*Plugin)(nil)
 	_ auth.Validator             = (*Plugin)(nil)
@@ -855,9 +855,14 @@ func (p *Plugin) Columns() []auth.ColumnExtension {
 	return []auth.ColumnExtension{{Table: auth.TableNameUser, Name: ColEnabled, Type: auth.ColumnBool, Default: enabledDefault}}
 }
 
-// TypedMigrations creates the two tables for engine, and refuses an engine the core
+// legacyMigrations is the plugin's numbered migrations, FROZEN as the
+// releases before auto mode ran them: adoption checks the old ledger's rows
+// against these statements. Never edit one; change Schema and raise
+// Generation instead.
+//
+// It creates the two tables for engine, and refuses an engine the core
 // does not know.
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}

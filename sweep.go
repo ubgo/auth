@@ -90,29 +90,22 @@ func (a *Auth) Sweep(ctx context.Context, retention time.Duration) (SweepResult,
 	if err := run(sweepKey(CorePluginName, TableNameCode), sqlb.NewDelete(d).From(TableCode).Where(sqlb.Less(codeExpiresAt, cutoff))); err != nil {
 		return out, err
 	}
-	rates := a.dbRates
-	if !rates {
-		var err error
-		if rates, err = a.rateTableMigrated(ctx); err != nil {
-			return out, err
-		}
+	// The database rate store's table and the delivery outbox are declared
+	// whatever the options (schema_core.go), so they are swept whatever the
+	// options: an app that ran WithDBRateStore or WithDeliveryOutbox once,
+	// or whose web process uses them while its sweep job builds a plain
+	// Auth, still has rows only a sweep deletes.
+	n, err = (&dbRateStore{a: a}).Sweep(ctx)
+	if err != nil {
+		return out, fmt.Errorf("auth: sweep %s: %w", sweepKey(CorePluginName, TableNameRateLimit), err)
 	}
-	if rates {
-		n, err := (&dbRateStore{a: a}).Sweep(ctx)
-		if err != nil {
-			return out, fmt.Errorf("auth: sweep %s: %w", sweepKey(CorePluginName, TableNameRateLimit), err)
-		}
-		out[sweepKey(CorePluginName, TableNameRateLimit)] = n
-	}
-	// The delivery outbox, whenever the ledger records it: rows past the
-	// retention were sent long ago or will never be.
+	out[sweepKey(CorePluginName, TableNameRateLimit)] = n
+	// Outbox rows past the retention were sent long ago or will never be.
 	n, err = a.sweepOutbox(ctx, cutoff)
 	if err != nil {
 		return out, fmt.Errorf("auth: sweep %s: %w", sweepKey(CorePluginName, TableNameDeliveryOutbox), err)
 	}
-	if n >= 0 {
-		out[sweepKey(CorePluginName, TableNameDeliveryOutbox)] = n
-	}
+	out[sweepKey(CorePluginName, TableNameDeliveryOutbox)] = n
 	for _, p := range a.plugins {
 		if sw, ok := p.(Sweeper); ok {
 			n, err := sw.Sweep(ctx, cutoff)

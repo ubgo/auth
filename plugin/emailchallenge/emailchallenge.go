@@ -252,7 +252,7 @@ var (
 	_ auth.Validator         = (*Plugin)(nil)
 	_ auth.Initializer       = (*Plugin)(nil)
 	_ auth.TableOwner        = (*Plugin)(nil)
-	_ auth.TypedMigrator     = (*Plugin)(nil)
+	_ auth.SchemaDeclarer    = (*Plugin)(nil)
 	_ auth.Sweeper           = (*Plugin)(nil)
 )
 
@@ -374,9 +374,14 @@ func deliverable(a *auth.Auth) map[auth.IdentifierKindName]bool {
 // Tables declares the challenge table.
 func (p *Plugin) Tables() []sqlb.Table { return []sqlb.Table{TableChallenge} }
 
-// TypedMigrations creates the challenge table. Both token hashes are unique: a
+// legacyMigrations is the plugin's numbered migrations, FROZEN as the
+// releases before auto mode ran them: adoption checks the old ledger's rows
+// against these statements. Never edit one; change Schema and raise
+// Generation instead.
+//
+// It creates the challenge table. Both token hashes are unique: a
 // lookup by either finds one row.
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}

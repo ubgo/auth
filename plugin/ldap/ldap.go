@@ -238,7 +238,7 @@ func UntrustedEmail() Option { return func(p *Plugin) { p.untrustedEmail = true 
 var (
 	_ auth.SignInMethod      = (*Plugin)(nil)
 	_ auth.OperationProvider = (*Plugin)(nil)
-	_ auth.TypedMigrator     = (*Plugin)(nil)
+	_ auth.SchemaDeclarer    = (*Plugin)(nil)
 	_ auth.TableOwner        = (*Plugin)(nil)
 	_ auth.UserTableOwner    = (*Plugin)(nil)
 	_ auth.CredentialCounter = (*Plugin)(nil)
@@ -298,10 +298,15 @@ func (p *Plugin) Init(a *auth.Auth) error {
 	return nil
 }
 
-// TypedMigrations creates auth_ldap_account: subject is unique, user_id
+// legacyMigrations is the plugin's numbered migrations, FROZEN as the
+// releases before auto mode ran them: adoption checks the old ledger's rows
+// against these statements. Never edit one; change Schema and raise
+// Generation instead.
+//
+// It creates auth_ldap_account: subject is unique, user_id
 // indexed. MySQL declares the index inside CREATE TABLE, having no CREATE
 // INDEX IF NOT EXISTS.
-func (p *Plugin) TypedMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
+func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}

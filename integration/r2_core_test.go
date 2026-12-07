@@ -723,12 +723,14 @@ func TestCheckSchema_FindsWhatTheDatabaseLacks(t *testing.T) {
 			t.Fatalf("RequireSchema after migrate: %v", err)
 		}
 		// A hand-edited schema: a dropped column is found although the
-		// ledger says every migration ran.
+		// ledger records the table, and it is the one change Migrate would
+		// make (auto mode compares the live schema, not the ledger).
 		if _, err := e.db.ExecContext(ctx, "ALTER TABLE "+tbl(auth.TableNameUser)+" DROP COLUMN "+auth.ColUserSessionsValidAfter); err != nil {
 			t.Fatalf("drop column: %v", err)
 		}
 		r = must[auth.SchemaReport](t)(fresh.CheckSchema(ctx))
-		if r.OK() || len(r.PendingMigrations) != 0 || !slices.Contains(r.MissingColumns, tbl(auth.TableNameUser)+"."+auth.ColUserSessionsValidAfter) {
+		wantPending := fresh.CoreOwnerName() + `/table "` + tbl(auth.TableNameUser) + `" column "` + auth.ColUserSessionsValidAfter + `"`
+		if r.OK() || !slices.Equal(r.PendingMigrations, []string{wantPending}) || !slices.Contains(r.MissingColumns, tbl(auth.TableNameUser)+"."+auth.ColUserSessionsValidAfter) {
 			t.Fatalf("after dropping a column: %+v", r)
 		}
 		if _, err := e.db.ExecContext(ctx, "DROP TABLE "+tbl(auth.TableNameVerification)); err != nil {
@@ -981,19 +983,35 @@ func TestMultiSession_RevokeTheSecondOfTwoOthersAndCapWithoutARequest(t *testing
 	}
 }
 
+// changedNotes is a third-party plugin still on Migrator: one hand-written
+// migration whose statement the test changes between two releases.
+type changedNotes struct{ stmt string }
+
+func (p *changedNotes) Name() string          { return "changednotes" }
+func (p *changedNotes) Init(*auth.Auth) error { return nil }
+func (p *changedNotes) Migrations(string) ([]auth.Migration, error) {
+	return []auth.Migration{{Owner: "changednotes", Name: "0001_notes", Statements: []string{p.stmt}}}, nil
+}
+
+// TestCheckSchema_ReportsAChangedMigration: a hand-written migration whose
+// statement changed after it ran is reported by CheckSchema and by
+// "auth migrate check", and Migrate leaves it as it ran.
 func TestCheckSchema_ReportsAChangedMigration(t *testing.T) {
 	e := newFaultEnv(t)
-	a := coreAuth(t, e.env, nil)
-	if _, err := e.db.Exec("UPDATE " + tbl(auth.TableNameMigrations) + " SET checksum = 'edited' WHERE name = '0001_core_tables'"); err != nil {
-		t.Fatal(err)
-	}
+	note := tbl("app_changed_note")
+	e.newAuth(t, nil, e.emailPlugin(), e.passwordPlugin(), &changedNotes{stmt: "CREATE TABLE " + note + " (id TEXT)"})
+	a := e.newAuth(t, nil, e.emailPlugin(), e.passwordPlugin(), &changedNotes{stmt: "CREATE TABLE " + note + " (id TEXT, body TEXT)"})
+	want := a.PluginOwnerName("changednotes") + "/0001_notes"
 	r := must[auth.SchemaReport](t)(a.CheckSchema(context.Background()))
-	if r.OK() || len(r.ChangedMigrations) != 1 || r.ChangedMigrations[0] != auth.CorePluginName+"/0001_core_tables" {
+	if r.OK() || len(r.ChangedMigrations) != 1 || r.ChangedMigrations[0] != want {
 		t.Fatalf("report = %+v", r)
 	}
 	var out, errb bytes.Buffer
-	if code := authcli.Main(context.Background(), a, []string{"migrate", "check"}, &out, &errb); code != authcli.ExitFailed || !strings.Contains(out.String(), "CHANGED\tcore/0001_core_tables") {
+	if code := authcli.Main(context.Background(), a, []string{"migrate", "check"}, &out, &errb); code != authcli.ExitFailed || !strings.Contains(out.String(), "CHANGED\t"+want) {
 		t.Fatalf("migrate check: %d %s%s", code, out.String(), errb.String())
+	}
+	if done, err := a.Migrate(context.Background()); err != nil || len(done) != 0 {
+		t.Fatalf("Migrate over a changed migration: %v, %v", done, err)
 	}
 }
 

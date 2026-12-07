@@ -105,7 +105,7 @@ func postgresMigrationSQL() (string, error) {
 ```
 <!-- /ds:block hash=e3d9fe -->
 
-Check: the poc output starts with `wired plugins:` and a list of routes; `go run ./core-options sql` prints `CREATE TABLE IF NOT EXISTS auth_user …` without a database.
+Check: the poc output starts with `wired plugins:` and a list of routes; `go run ./core-options sql` prints `CREATE TABLE "auth_user" …` without a database.
 
 ## What can go wrong
 
