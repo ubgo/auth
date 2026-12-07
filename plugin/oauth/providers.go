@@ -228,8 +228,13 @@ var microsoftMultiTenant = []string{"common", "organizations", "consumers"}
 // endpoints are static rather than discovered because the multi-tenant
 // aliases publish a templated issuer the discovery check would refuse. The
 // subject is the oid claim. Graph's userinfo has no email_verified, so the
-// email is unverified: name the provider in TrustedProviders to link by it.
-// With a single tenant the preset also accepts ID tokens (MSAL on mobile).
+// email is unverified and never links to an existing account by itself.
+// Never trust it on a multi-tenant alias (common, organizations,
+// consumers): anyone can create an Entra tenant, set a user's mail to a
+// victim's address and sign in (nOAuth), so auth.New refuses
+// TrustedProviders naming such a provider (ErrTrustedAnyTenant). With a
+// single tenant, whose directory is yours, TrustedProviders is your call;
+// the preset also accepts ID tokens then (MSAL on mobile).
 //
 //ds:def id=microsoft-r5wk8xqn owner=@khanakia stability=stable
 func Microsoft(tenant, clientID, clientSecret string) *OAuth2 {
@@ -239,7 +244,8 @@ func Microsoft(tenant, clientID, clientSecret string) *OAuth2 {
 		Scopes:       openIDScopes(),
 		FetchProfile: UserInfoProfile(MicrosoftUserInfoURL, microsoftSubjectClaim),
 	}
-	if !containsFold(microsoftMultiTenant, tenant) {
+	o.anyTenantEmail = containsFold(microsoftMultiTenant, tenant)
+	if !o.anyTenantEmail {
 		o.IDToken = IDTokenConfig{JWKSURL: fmt.Sprintf(MicrosoftJWKSURLFormat, tenant), Issuers: []string{fmt.Sprintf(MicrosoftIssuerFormat, tenant)}}
 	}
 	return o

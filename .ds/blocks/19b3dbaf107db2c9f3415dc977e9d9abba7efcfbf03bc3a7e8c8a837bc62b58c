@@ -1,0 +1,13 @@
+func Microsoft(tenant, clientID, clientSecret string) *OAuth2 {
+	o := &OAuth2{
+		ID: "microsoft", DisplayName: "Microsoft", ClientID: clientID, ClientSecret: clientSecret,
+		AuthURL: fmt.Sprintf(MicrosoftAuthURLFormat, tenant), TokenURL: fmt.Sprintf(MicrosoftTokenURLFormat, tenant),
+		Scopes:       openIDScopes(),
+		FetchProfile: UserInfoProfile(MicrosoftUserInfoURL, microsoftSubjectClaim),
+	}
+	o.anyTenantEmail = containsFold(microsoftMultiTenant, tenant)
+	if !o.anyTenantEmail {
+		o.IDToken = IDTokenConfig{JWKSURL: fmt.Sprintf(MicrosoftJWKSURLFormat, tenant), Issuers: []string{fmt.Sprintf(MicrosoftIssuerFormat, tenant)}}
+	}
+	return o
+}

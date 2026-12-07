@@ -339,8 +339,14 @@ var (
 	// account id.
 	ErrImportSubject = errors.New("oauth: ImportAccount needs a user id and a provider account id")
 
-	ErrNoProviders   = errors.New("oauth: no providers")
-	ErrNoCallbackURL = errors.New("oauth: callback URLs need auth.WithBaseURL or oauth.CallbackURL")
+	ErrNoProviders = errors.New("oauth: no providers")
+	// ErrTrustedAnyTenant fails auth.New (and drops a provider a source
+	// gives) when TrustedProviders names a provider any tenant can sign in
+	// through and return any address with, a multi-tenant Microsoft
+	// preset: trusting its address hands an account to whoever sets that
+	// address in a tenant of their own.
+	ErrTrustedAnyTenant = errors.New("oauth: TrustedProviders names a multi-tenant Microsoft provider, whose address any Entra tenant can set (nOAuth); configure a single tenant or leave it out of TrustedProviders")
+	ErrNoCallbackURL    = errors.New("oauth: callback URLs need auth.WithBaseURL or oauth.CallbackURL")
 )
 
 // flowMeta is stored with the state and read back once at the callback.
@@ -946,6 +952,14 @@ func TrustedProviders(providers ...string) Option {
 	return func(p *Plugin) { p.trusted = append(p.trusted, providers...) }
 }
 
+// checkTrust refuses a trusted provider whose address no one can trust.
+func (p *Plugin) checkTrust(prov Provider) error {
+	if o, ok := prov.(*OAuth2); ok && o.anyTenantEmail && slices.Contains(p.trusted, prov.Name()) {
+		return fmt.Errorf("%w: provider %q", ErrTrustedAnyTenant, prov.Name())
+	}
+	return nil
+}
+
 // RequireSameEmailOnLink refuses a link flow whose provider account carries
 // an address that is not one of the signed-in user's identities
 // (ErrEmailMismatch), so a settings page cannot attach a stranger's account
@@ -1185,6 +1199,9 @@ func (p *Plugin) Validate(c *auth.Config) error {
 	}
 	for _, prov := range p.providers {
 		err := ValidateProvider(prov)
+		if err == nil {
+			err = p.checkTrust(prov)
+		}
 		switch {
 		case err == nil:
 		case p.skipBroken:
