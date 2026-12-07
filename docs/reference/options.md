@@ -123,6 +123,7 @@ Options go to `oauthprovider.New`; the CIMD options go to `ClientIDMetadataDocum
 | [`SweepIdleClients(ttl)`](ds:block?id=oauthprovider-sweepidleclients-8nv4kd2q) | off | off; under one hour, or not longer than the write interval, refused | The same for a client whose last token is older than `ttl`; held back while no self-registered client was used within `ttl` |
 | [`MaxUnusedRegistrations(n)`](ds:block?id=oauthprovider-maxunusedregistrations-3nv8kq2w) | off | no budget; negative refused | Self-registered clients nobody owns that never got a token, across every instance; at the budget an anonymous registration evicts the oldest (the address's own first), and is `ErrRegistrationLimit` when none can go |
 | [`MaxUnusedRegistrationsPerSource(n)`](ds:block?id=oauthprovider-maxunusedregistrationspersource-7kd2wm5q) | off | no budget; negative refused; needs `auth.WithSecret` | The same per registering address (IPv6 per `auth.WithIPv6Prefix` block, a /64 by default), kept as a keyed tag only |
+| [`MaxNewRegistrations(n, window)`](ds:block?id=oauthprovider-maxnewregistrations-8rk3vq5m) | off | no cap; negative `n`, or a positive `n` without a positive window, refused | Self-registered clients nobody owns registered within the last window, used or not (a daily total with `24*time.Hour`); at the cap the window's oldest never-used client is evicted (the address's own first), and the registration is `ErrRegistrationLimit` when every client of the window is used or in use |
 
 ### Hooks and seams
 

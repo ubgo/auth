@@ -193,6 +193,9 @@ func clientWhere(f ClientFilter) []sqlb.Predicate {
 	if f.CreatedBefore != nil {
 		where = append(where, sqlb.Less(ClientCreated, *f.CreatedBefore))
 	}
+	if f.CreatedSince != nil {
+		where = append(where, sqlb.GreaterEq(ClientCreated, *f.CreatedSince))
+	}
 	if f.UsedBefore != nil {
 		where = append(where, sqlb.Less(ClientLastUsed, f.UsedBefore))
 	}

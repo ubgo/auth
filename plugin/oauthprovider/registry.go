@@ -454,7 +454,11 @@ type ClientResourceLink struct {
 }
 
 // ClientResourceLinks lists the resources a client is linked to, with each
-// link's metadata.
+// link's metadata. A link names its resource by the resource's row, or by a
+// ProtectedResource declared in this process; a link to a resource that has
+// neither (another process declared it, or its row is not made yet) is
+// listed with an empty Resource: ClientLinked tells whether a client is
+// linked to a given identifier in every case.
 func (p *Plugin) ClientResourceLinks(ctx context.Context, clientID string) ([]ClientResourceLink, error) {
 	var (
 		l        ClientResourceLink
@@ -521,6 +525,18 @@ func (p *Plugin) LinkClientWithMetadata(ctx context.Context, identifier, clientI
 		return true, nil
 	}
 	return false, err
+}
+
+// ClientLinked reports whether client clientID is linked to the resource
+// identifier, whether or not the resource has a row or is declared in this
+// process: a link stored by another process (one that declared the
+// resource in code, like an earlier release of the app) is reported before
+// the resource is registered here. It only reads; ClientResourceLinks
+// lists a client's links by resource.
+//
+//ds:def id=oauthprovider-clientlinked-5tq8wn2v owner=@khanakia stability=stable
+func (p *Plugin) ClientLinked(ctx context.Context, clientID, identifier string) (bool, error) {
+	return p.linked(ctx, clientID, identifier)
 }
 
 // UnlinkClient removes a client-resource link.

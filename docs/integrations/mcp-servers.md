@@ -356,6 +356,7 @@ The login server (`oauthprovider.New`):
 | `LoopbackLocalhostAnyPort()` | off: any port on `127.0.0.1` and `[::1]` only | A registered `http://localhost/callback` also matches `http://localhost:<any port>/callback`, for desktop MCP clients that declare no port ([registration](#registration-and-client-id-metadata-documents)) |
 | `AllowDynamicRegistration()`, `AllowUnauthenticatedRegistration()` | off | Open `/oauth2/register` to signed-in callers, or to anyone |
 | `RegistrationPolicy(fn)`, `ConnectorRegistrationPolicy(cfg)` | none | What a registration may ask for ([a ready-made policy for connectors](#a-ready-made-policy-for-connectors)) |
+| `MaxNewRegistrations(n, window)` | 0: no cap | How many self-registered clients may be registered within a window (a daily total), used or not; the window's oldest never-used one makes room ([budgets](#budgets-last-use-and-clean-up-of-the-connectors-that-register-themselves)) |
 | `MaxUnusedRegistrationsPerSource(n)`, `MaxUnusedRegistrations(n)` | 0: no budget | How many never-used self-registered clients may wait, per address and in all ([budgets](#budgets-last-use-and-clean-up-of-the-connectors-that-register-themselves)) |
 | `SweepNeverUsedClients(ttl)`, `SweepIdleClients(ttl)`, `OnClientSwept(fn)` | off | `auth.Sweep` deletes self-registered clients nobody uses, and tells you each one |
 | `RegistrationDefaultResources(urls...)` | none | Links every new client to these resources; without a link, authorize is `invalid_target` |

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/plugin/jwt"
@@ -277,6 +278,9 @@ func TestRegistrationBudget_OptionsAreChecked(t *testing.T) {
 			want   error
 		}{
 			"negative total":           {[]oauthprovider.Option{oauthprovider.MaxUnusedRegistrations(-1)}, true, oauthprovider.ErrBadRegistrationBudget},
+			"negative new total":       {[]oauthprovider.Option{oauthprovider.MaxNewRegistrations(-1, time.Hour)}, true, oauthprovider.ErrBadRegistrationBudget},
+			"new total, no window":     {[]oauthprovider.Option{oauthprovider.MaxNewRegistrations(5, 0)}, true, oauthprovider.ErrBadRegistrationBudget},
+			"new total, own store":     {[]oauthprovider.Option{oauthprovider.MaxNewRegistrations(5, time.Hour), oauthprovider.WithStore(notUseStore{storetest.NewMemoryStore()})}, true, oauthprovider.ErrRegistrationBudgetStore},
 			"per source, no secret":    {[]oauthprovider.Option{oauthprovider.MaxUnusedRegistrationsPerSource(3)}, false, oauthprovider.ErrNoSecret},
 			"a store of the app's own": {[]oauthprovider.Option{oauthprovider.MaxUnusedRegistrations(3), oauthprovider.WithStore(notUseStore{storetest.NewMemoryStore()})}, true, oauthprovider.ErrRegistrationBudgetStore},
 		} {
