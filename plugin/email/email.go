@@ -291,6 +291,8 @@ type Plugin struct {
 	optErrs  auth.OptionErrors
 	kind     auth.IdentifierKind
 	multiple bool
+	// staleAdd is AddWithoutFreshSignIn: add needs only SignedIn.
+	staleAdd bool
 	codes    bool
 	welcome  bool
 	codeUp   bool
@@ -408,6 +410,16 @@ func Welcome() Option { return func(p *Plugin) { p.welcome = true } }
 //
 //ds:def id=multiple-epxe5zae
 func Multiple() Option { return func(p *Plugin) { p.multiple = true } }
+
+// AddWithoutFreshSignIn lets a session past the fresh window add an address,
+// as before this default changed: add needed only SignedIn. By default add
+// is a FreshSignIn operation, because a verified address is a way into the
+// account (a code, a magic link, a password reset), and whoever holds a
+// session left open must not add one of their own. An admin acting as the
+// user is refused either way.
+//
+//ds:def id=email-addwithoutfreshsignin-7d3kq9vx owner=@khanakia stability=stable
+func AddWithoutFreshSignIn() Option { return func(p *Plugin) { p.staleAdd = true } }
 
 // WithMailer sets how mail is sent. Required unless NoMail is given:
 // auth.New fails with ErrNoMailer without it, because an address the app
@@ -677,7 +689,11 @@ func New(opts ...Option) *Plugin {
 	p.verifyLink = auth.Define(auth.OpInfo{ID: EndpointVerifyLink, Kind: auth.Query, Require: auth.Public, Path: verifyLinkPath, SignIn: p.signInOnVerify}, p.doVerifyLink)
 	p.resend = auth.Define(auth.OpInfo{ID: EndpointResend, Kind: auth.Mutation, Require: auth.Public, Path: "/resend"}, p.doResend)
 	p.list = auth.Define(auth.OpInfo{ID: EndpointList, Kind: auth.Query, Require: auth.SignedIn, Path: "/list"}, p.doList)
-	p.add = auth.Define(auth.OpInfo{ID: EndpointAdd, Kind: auth.Mutation, Require: auth.SignedIn, Path: "/add"}, p.doAdd)
+	addRequire := auth.FreshSignIn
+	if p.staleAdd {
+		addRequire = auth.SignedIn
+	}
+	p.add = auth.Define(auth.OpInfo{ID: EndpointAdd, Kind: auth.Mutation, Require: addRequire, Path: "/add"}, p.doAdd)
 	p.makePrimary = auth.Define(auth.OpInfo{ID: EndpointMakePrimary, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/make-primary"}, p.doMakePrimary)
 	p.remove = auth.Define(auth.OpInfo{ID: EndpointRemove, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/remove"}, p.doRemove)
 	p.change = auth.Define(auth.OpInfo{ID: EndpointChange, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/change"}, p.doChange)
@@ -1562,6 +1578,11 @@ func (p *Plugin) doList(ctx context.Context, c *auth.Call, _ struct{}) (ListResu
 }
 
 func (p *Plugin) doAdd(ctx context.Context, c *auth.Call, in AddressRequest) (auth.Done, error) {
+	// An admin acting as the user never adds a way in, under
+	// AddWithoutFreshSignIn too: FreshSignIn refuses it already.
+	if c.Session.ImpersonatedBy != nil {
+		return auth.Done{}, auth.ErrImpersonationRefused
+	}
 	if !p.multiple {
 		ids, err := p.emailsOf(ctx, c.User.ID)
 		if err != nil {

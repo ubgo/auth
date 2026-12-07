@@ -47,6 +47,12 @@ type IDTokenRequest struct {
 	// SignUp says the person meant to sign up, which ExplicitSignUp
 	// requires before a user is created.
 	SignUp bool `json:"signUp,omitempty"`
+	// Link links the provider account to the signed-in caller instead of
+	// signing in, as StartRequest.Link does for a redirect flow; the caller
+	// must hold a fresh session of their own (auth.CheckFresh). Without it
+	// a signed-in caller is not linked: the token signs in like any other,
+	// unless LinkIDTokenWhenSignedIn is set.
+	Link bool `json:"link,omitempty"`
 	// AccessToken is the access token the native SDK received with the ID
 	// token. It is taken only when the ID token binds it: an at_hash claim
 	// (OpenID Connect Core 3.1.3.6) equal to the hash of this value, so a
@@ -139,7 +145,10 @@ func (c IDTokenConfig) validate() error {
 
 // doIDToken signs in with a verified ID token. The resolution is the
 // callback's: a linked account signs in, a verified address links, a
-// signed-in caller links the provider, otherwise a user is created. No
+// caller who asked for it (IDTokenRequest.Link, or any signed-in caller
+// under LinkIDTokenWhenSignedIn) links the provider, otherwise a user is
+// created. A link needs the caller's own fresh session, which resolve
+// checks. No
 // provider tokens are stored unless the request carries an access token the
 // ID token binds (IDTokenRequest.AccessToken); the app holds the SDK's
 // refresh token, never this server. The token is checked by verifyNative.
@@ -149,7 +158,13 @@ func (p *Plugin) doIDToken(ctx context.Context, c *auth.Call, prov IDTokenVerifi
 		return CallbackResult{}, err
 	}
 	meta := flowMeta{SignUp: in.SignUp}
-	if c.User != nil {
+	switch {
+	case in.Link:
+		if err := c.Auth.CheckFresh(c); err != nil {
+			return CallbackResult{}, err
+		}
+		meta.LinkUser = c.User.ID
+	case c.User != nil && p.implicitIDTokenLink:
 		meta.LinkUser = c.User.ID
 	}
 	if meta.Server, err = p.runServerContext(ctx, c, prov.Name()); err != nil {

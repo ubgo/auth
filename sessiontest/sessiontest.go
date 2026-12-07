@@ -79,6 +79,26 @@ var cases = map[string]func(t T, s auth.SessionStore){
 			t.Fatalf("Find of an unknown hash = %v, want ErrSessionNotFound", err)
 		}
 	},
+	"Insert keeps a ReauthenticatedAt the session starts with, earlier than its creation": func(t T, s auth.SessionStore) {
+		// A session handed off from another one starts with the source's
+		// freshness (auth.SessionOptions.FreshAt); a store that dropped it
+		// would make the new session fresh, which every FreshSignIn
+		// operation accepts.
+		ctx := context.Background()
+		want := session("s1", "u1", now)
+		at := now.Add(-2 * time.Hour)
+		want.ReauthenticatedAt = &at
+		if err := s.Insert(ctx, want, hash("t1")); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.Find(ctx, hash("t1"), now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !equal(got, want) {
+			t.Fatalf("Find = %+v, want %+v", got, want)
+		}
+	},
 	"an expired session is not found": func(t T, s auth.SessionStore) {
 		ctx := context.Background()
 		sess := session("s1", "u1", now)

@@ -132,7 +132,7 @@ Enable with `email()`; call as `client.email.<method>`. Plugin guide: [email](..
 
 | Method | Route | Requirement | Input | Output |
 |---|---|---|---|---|
-| `email.add` | `POST /auth/email/add` | `signed_in` | `EmailAddressRequest` | `AuthDone` |
+| `email.add` | `POST /auth/email/add` | `fresh_sign_in` | `EmailAddressRequest` | `AuthDone` |
 | `email.change` | `POST /auth/email/change` | `fresh_sign_in` | `EmailAddressRequest` | `AuthDone` |
 | `email.checkCode` | `POST /auth/email/check-code` | `public` | `EmailCheckCodeRequest` | `AuthDone` |
 | `email.confirmChange` | `POST /auth/email/confirm-change` | `public` | `EmailTokenRequest` | `EmailVerifyResult` |
@@ -353,7 +353,7 @@ Enable with `phone()`; call as `client.phone.<method>`. Plugin guide: [phone](..
 
 | Method | Route | Requirement | Input | Output |
 |---|---|---|---|---|
-| `phone.add` | `POST /auth/phone/add` | `signed_in` | `PhoneNumberRequest` | `AuthDone` |
+| `phone.add` | `POST /auth/phone/add` | `fresh_sign_in` | `PhoneNumberRequest` | `AuthDone` |
 | `phone.change` | `POST /auth/phone/change` | `fresh_sign_in` | `PhoneNumberRequest` | `AuthDone` |
 | `phone.confirmChange` | `POST /auth/phone/confirm-change` | `signed_in` | `PhoneCodeRequest` | `PhoneChangeResult` |
 | `phone.list` | `GET /auth/phone/list` | `signed_in` | `EmptyInput` | `PhoneListResult` |

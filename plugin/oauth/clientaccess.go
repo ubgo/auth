@@ -113,9 +113,24 @@ var ErrExposeNeedsStoreTokens = errors.New("oauth: ExposeAccessTokens needs Stor
 // origin (one XSS) can then read it and call the provider as the user until it
 // expires. The refresh token is never sent; the route needs a signed-in session
 // and the origin check, and requires StoreTokens (ErrExposeNeedsStoreTokens).
+// An admin acting as the user is refused (auth.ErrImpersonationRefused): the
+// provider token would let them act as the user at the provider, outside the
+// app's audit log.
 //
 //ds:def id=exposeaccesstokens-m3xw8nqk owner=@khanakia stability=stable
 func ExposeAccessTokens() Option { return func(p *Plugin) { p.exposeTokens = true } }
+
+// LinkIDTokenWhenSignedIn links the provider account of an ID token posted by
+// a signed-in caller to that caller, as the native route did before
+// IDTokenRequest.Link existed. By default a signed-in caller is linked only
+// when the request asks for it (Link), so a second person's One Tap on a
+// shared device signs that person in rather than attaching their account to
+// whoever was signed in. Either way a link needs the caller's own fresh
+// session (auth.CheckFresh): a stale session, an API key or an admin acting
+// as the user is refused.
+//
+//ds:def id=oauth-linkidtokenwhensignedin-6p2xv9kd owner=@khanakia stability=stable
+func LinkIDTokenWhenSignedIn() Option { return func(p *Plugin) { p.implicitIDTokenLink = true } }
 
 // AccessTokenRequest names the provider whose token the signed-in user wants.
 type AccessTokenRequest struct {
@@ -144,6 +159,9 @@ type AccessTokenResult struct {
 // Tokens, which refreshes it when due; a provider the user never linked, or
 // one with no stored token, is ErrNoTokens.
 func (p *Plugin) doAccessToken(ctx context.Context, c *auth.Call, in AccessTokenRequest) (AccessTokenResult, error) {
+	if c.Session.ImpersonatedBy != nil {
+		return AccessTokenResult{}, auth.ErrImpersonationRefused
+	}
 	if p.provider(ctx, in.Provider) == nil {
 		return AccessTokenResult{}, ErrNoTokens
 	}

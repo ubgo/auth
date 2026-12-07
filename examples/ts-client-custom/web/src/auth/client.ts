@@ -197,7 +197,7 @@ export function createAuthClient<const P extends readonly AnyPlugin[] = [], E = 
 
 /** The operations of the email plugin. */
 export type EmailOps = {
-  /** `POST /email/add` (email.add), requires signed_in. */
+  /** `POST /email/add` (email.add), requires fresh_sign_in. */
   readonly add: Op<EmailAddressRequest, AuthDone>;
   /** `POST /email/change` (email.change), requires fresh_sign_in. */
   readonly change: Op<EmailAddressRequest, AuthDone>;

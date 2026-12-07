@@ -1,0 +1,16 @@
+type SessionOptions struct {
+	// Transient is "remember me" unticked.
+	Transient bool
+	// SingleFactor reports that this sign-in proved one factor whatever its
+	// operation, such as a passkey whose authenticator did not verify the
+	// user (possession only). It reaches SecondFactorForSignIn plugins as
+	// SignInAttempt.SingleFactor, so a policy that skips the factor for the
+	// method's other sign-ins can still ask for it here.
+	SingleFactor bool
+	// FreshAt, when set, is the freshness the session starts with instead
+	// of its creation: the FreshAt of the session it was made from, for a
+	// session handed over from another one (plugin/handoff). A FreshSignIn
+	// operation then needs that time within the window, so a new session
+	// is never fresher than its source. A time after now is ignored.
+	FreshAt time.Time
+}

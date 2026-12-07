@@ -140,7 +140,7 @@ Check: sign up twice with the same address without verifying; the second sign-up
 A verify link, a reset link and an OAuth state are single-use tokens: 32 random bytes whose hash is stored in `auth_verification` with a purpose, an expiry and what the token is about. Consuming one is a single `UPDATE` that matches only an unspent row, so of two requests with the same token exactly one continues. `auth.WithVerificationStore` moves them to Redis or another key-value store, where an atomic get-and-delete gives the same once-only rule (see [Configuration](configuration.md)). A wrong, spent, expired or wrong-purpose token is `auth.token_invalid`, all alike.
 
 <!-- ds:block id=core-verification-rxkcq64t -->
-**Verification** · [`types.go:161-179`](../../types.go#L161-L179)
+**Verification** · [`types.go:163-181`](../../types.go#L163-L181)
 
 ```go
 type Verification struct {

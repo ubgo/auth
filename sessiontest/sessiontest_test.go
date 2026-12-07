@@ -136,17 +136,18 @@ type withoutReauth struct{ auth.SessionStore }
 
 // Case names, so a test names the rule it expects to catch it.
 const (
-	caseFind       = "Find returns what Insert saved, by token hash"
-	caseExpired    = "an expired session is not found"
-	caseTouch      = "Touch moves the expiry only forward and reports it"
-	caseList       = "List is the user's live, non-pending sessions, newest first, ties by id descending"
-	caseDelete     = "Delete ends one session, and another user's id matches nothing"
-	caseDeleteUser = "DeleteUser ends every session but the excepted one"
-	caseSweep      = "Sweep deletes only what has expired"
-	caseSetData    = "SetData replaces the data and nothing else, and an unknown id is no error"
-	caseReauth     = "SetReauthenticatedAt records the time and nothing else, when the store supports it"
-	caseRotate     = "RotateToken moves the session to a new hash and FindRotated finds the replaced one, when the store supports it"
-	caseRotatedExp = "FindRotated does not find an expired session"
+	caseFind        = "Find returns what Insert saved, by token hash"
+	caseExpired     = "an expired session is not found"
+	caseTouch       = "Touch moves the expiry only forward and reports it"
+	caseList        = "List is the user's live, non-pending sessions, newest first, ties by id descending"
+	caseDelete      = "Delete ends one session, and another user's id matches nothing"
+	caseDeleteUser  = "DeleteUser ends every session but the excepted one"
+	caseSweep       = "Sweep deletes only what has expired"
+	caseSetData     = "SetData replaces the data and nothing else, and an unknown id is no error"
+	caseReauth      = "SetReauthenticatedAt records the time and nothing else, when the store supports it"
+	caseRotate      = "RotateToken moves the session to a new hash and FindRotated finds the replaced one, when the store supports it"
+	caseRotatedExp  = "FindRotated does not find an expired session"
+	caseReauthStart = "Insert keeps a ReauthenticatedAt the session starts with, earlier than its creation"
 )
 
 func TestSuite_PassesAConformingStore(t *testing.T) {
@@ -158,8 +159,8 @@ func TestSuite_PassesAConformingStore(t *testing.T) {
 	if failures := run(func() auth.SessionStore { return withoutReauth{auth.NewMemorySessionStore()} }); len(failures) != 0 {
 		t.Fatalf("a store without SessionReauthStore failed: %v", failures)
 	}
-	if len(cases) != 11 {
-		t.Fatalf("%d cases; the constants above name 11", len(cases))
+	if len(cases) != 12 {
+		t.Fatalf("%d cases; the constants above name 12", len(cases))
 	}
 }
 
@@ -169,7 +170,7 @@ func TestSuite_PassesAConformingStore(t *testing.T) {
 func TestSuite_CatchesEachBrokenRule(t *testing.T) {
 	stamp := time.Date(2026, 9, 30, 12, 0, 0, 0, time.UTC)
 	all := map[string]string{caseFind: errBroken.Error(), caseExpired: errBroken.Error(), caseTouch: errBroken.Error(), caseList: errBroken.Error(),
-		caseDelete: errBroken.Error(), caseDeleteUser: errBroken.Error(), caseSweep: errBroken.Error(), caseSetData: errBroken.Error(), caseReauth: errBroken.Error()}
+		caseDelete: errBroken.Error(), caseDeleteUser: errBroken.Error(), caseSweep: errBroken.Error(), caseSetData: errBroken.Error(), caseReauth: errBroken.Error(), caseReauthStart: errBroken.Error()}
 	for name, tc := range map[string]struct {
 		wire func(b *broken)
 		want map[string]string
@@ -217,7 +218,13 @@ func TestSuite_CatchesEachBrokenRule(t *testing.T) {
 		}, map[string]string{caseDeleteUser: errBroken.Error()}},
 		"Find fails": {func(b *broken) {
 			b.find = func(context.Context, []byte, time.Time) (auth.Session, error) { return auth.Session{}, errBroken }
-		}, map[string]string{caseReauth: "after SetReauthenticatedAt", caseFind: errBroken.Error(), caseExpired: "expiry is exclusive", caseTouch: errBroken.Error(), caseDelete: "u1 deleting u2's", caseDeleteUser: "another user's session", caseSweep: "took a live", caseSetData: "after SetData"}},
+		}, map[string]string{caseReauth: "after SetReauthenticatedAt", caseReauthStart: errBroken.Error(), caseFind: errBroken.Error(), caseExpired: "expiry is exclusive", caseTouch: errBroken.Error(), caseDelete: "u1 deleting u2's", caseDeleteUser: "another user's session", caseSweep: "took a live", caseSetData: "after SetData"}},
+		"Insert drops the starting ReauthenticatedAt": {func(b *broken) {
+			b.insert = func(ctx context.Context, s auth.Session, h []byte) error {
+				s.ReauthenticatedAt = nil
+				return b.SessionStore.Insert(ctx, s, h)
+			}
+		}, map[string]string{caseReauthStart: "Find ="}},
 		"Find expires a second early": {func(b *broken) {
 			b.find = func(ctx context.Context, h []byte, now time.Time) (auth.Session, error) {
 				return b.SessionStore.Find(ctx, h, now.Add(time.Second))
@@ -229,7 +236,7 @@ func TestSuite_CatchesEachBrokenRule(t *testing.T) {
 				s.UserID = "someone else"
 				return s, err
 			}
-		}, map[string]string{caseReauth: "after SetReauthenticatedAt", caseFind: "Find =", caseTouch: "data included", caseSetData: "after SetData"}},
+		}, map[string]string{caseReauth: "after SetReauthenticatedAt", caseReauthStart: "Find =", caseFind: "Find =", caseTouch: "data included", caseSetData: "after SetData"}},
 		"Find reports unknown with a plain error": {func(b *broken) {
 			b.find = func(ctx context.Context, h []byte, now time.Time) (auth.Session, error) {
 				s, err := b.SessionStore.Find(ctx, h, now)
@@ -392,13 +399,13 @@ func TestSuite_CatchesEachBrokenRule(t *testing.T) {
 				s.Data = nil
 				return b.SessionStore.Insert(ctx, s, h)
 			}
-		}, map[string]string{caseReauth: "after SetReauthenticatedAt", caseFind: "Find =", caseTouch: "data included"}},
+		}, map[string]string{caseReauth: "after SetReauthenticatedAt", caseReauthStart: "Find =", caseFind: "Find =", caseTouch: "data included"}},
 		"Insert re-encodes the data": {func(b *broken) {
 			b.insert = func(ctx context.Context, s auth.Session, h []byte) error {
 				s.Data = auth.AppData(strings.ReplaceAll(string(s.Data), ",", ", "))
 				return b.SessionStore.Insert(ctx, s, h)
 			}
-		}, map[string]string{caseReauth: "after SetReauthenticatedAt", caseFind: "Find =", caseTouch: "data included"}},
+		}, map[string]string{caseReauth: "after SetReauthenticatedAt", caseReauthStart: "Find =", caseFind: "Find =", caseTouch: "data included"}},
 		"Touch drops the data": {func(b *broken) {
 			b.touch = func(ctx context.Context, id string, exp, seen time.Time) (bool, error) {
 				moved, err := b.SessionStore.Touch(ctx, id, exp, seen)

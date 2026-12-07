@@ -48,7 +48,7 @@ Every mutation is a `POST` with a JSON body; every query is a `GET` with its inp
 | `POST` | `/auth/device/deny` | `signed_in` | `device.deny` | [device](../plugins/deviceauth.md) |
 | `POST` | `/auth/device/token` | `public` | `device.token` | [device](../plugins/deviceauth.md) |
 | `GET` | `/auth/device/verify` | `public` | `device.verify` | [device](../plugins/deviceauth.md) |
-| `POST` | `/auth/email/add` | `signed_in` | `email.add` | [email](../plugins/email.md) |
+| `POST` | `/auth/email/add` | `fresh_sign_in` | `email.add` | [email](../plugins/email.md) |
 | `POST` | `/auth/email/change` | `fresh_sign_in` | `email.change` | [email](../plugins/email.md) |
 | `POST` | `/auth/email/check-code` | `public` | `email.check-code` | [email](../plugins/email.md) |
 | `POST` | `/auth/email/confirm-change` | `public` | `email.confirm-change` | [email](../plugins/email.md) |
@@ -178,7 +178,7 @@ Every mutation is a `POST` with a JSON body; every query is a `GET` with its inp
 | `POST` | `/auth/password/sign-in` | `public` | `password.sign-in` | [password](../plugins/password.md) |
 | `POST` | `/auth/password/sign-up` | `public` | `password.sign-up` | [password](../plugins/password.md) |
 | `POST` | `/auth/password/verify` | `signed_in` | `password.verify` | [password](../plugins/password.md) |
-| `POST` | `/auth/phone/add` | `signed_in` | `phone.add` | [phone](../plugins/phone.md) |
+| `POST` | `/auth/phone/add` | `fresh_sign_in` | `phone.add` | [phone](../plugins/phone.md) |
 | `POST` | `/auth/phone/change` | `fresh_sign_in` | `phone.change` | [phone](../plugins/phone.md) |
 | `POST` | `/auth/phone/confirm-change` | `signed_in` | `phone.confirm-change` | [phone](../plugins/phone.md) |
 | `GET` | `/auth/phone/list` | `signed_in` | `phone.list` | [phone](../plugins/phone.md) |

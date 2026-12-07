@@ -45,6 +45,8 @@ const DefaultTransientIdleTimeout = 12 * time.Hour
 
 // SessionOptions are the per-sign-in choices a sign-in method passes to
 // CreateSessionWithOptions.
+//
+//ds:def id=core-sessionoptions-freshat-8wq3nk5d owner=@khanakia stability=stable
 type SessionOptions struct {
 	// Transient is "remember me" unticked.
 	Transient bool
@@ -54,6 +56,12 @@ type SessionOptions struct {
 	// SignInAttempt.SingleFactor, so a policy that skips the factor for the
 	// method's other sign-ins can still ask for it here.
 	SingleFactor bool
+	// FreshAt, when set, is the freshness the session starts with instead
+	// of its creation: the FreshAt of the session it was made from, for a
+	// session handed over from another one (plugin/handoff). A FreshSignIn
+	// operation then needs that time within the window, so a new session
+	// is never fresher than its source. A time after now is ignored.
+	FreshAt time.Time
 }
 
 // DefaultSessionConfig: 7 days idle, 30 days at most, refreshed at most daily.
@@ -120,7 +128,7 @@ func (a *Auth) CreateSessionWithOptions(ctx context.Context, userID string, clie
 	if err != nil {
 		return Session{}, "", err
 	}
-	return a.createSessionFull(ctx, userID, client, sessionSeed{pending: pending, transient: o.Transient})
+	return a.createSessionFull(ctx, userID, client, sessionSeed{pending: pending, transient: o.Transient, freshAt: o.FreshAt})
 }
 
 // CreateMultiFactorSession starts a full session without asking SecondFactor
@@ -130,6 +138,14 @@ func (a *Auth) CreateSessionWithOptions(ctx context.Context, userID string, clie
 // CreateSession instead, or a user who turned on two-factor loses it.
 func (a *Auth) CreateMultiFactorSession(ctx context.Context, userID string, client Client) (Session, Token, error) {
 	return a.createSession(ctx, userID, client, false)
+}
+
+// CreateMultiFactorSessionWithOptions is CreateMultiFactorSession with the
+// sign-in's choices; SingleFactor is ignored, since no SecondFactor plugin is
+// asked. A session made from another session of the user (a hand-off) passes
+// that session's FreshAt, so it is not fresher than its source.
+func (a *Auth) CreateMultiFactorSessionWithOptions(ctx context.Context, userID string, client Client, o SessionOptions) (Session, Token, error) {
+	return a.createSessionFull(ctx, userID, client, sessionSeed{transient: o.Transient, freshAt: o.FreshAt})
 }
 
 // MaxImpersonationTTL caps an impersonation session: long enough to reproduce
@@ -301,6 +317,9 @@ type sessionSeed struct {
 	// unknown-device mail goes out for a sign-in that already sent one.
 	continued bool
 	tasks     SessionTasks
+	// freshAt is SessionOptions.FreshAt: zero for a session as fresh as its
+	// creation.
+	freshAt time.Time
 }
 
 func (a *Auth) createSessionFull(ctx context.Context, userID string, client Client, seed sessionSeed) (Session, Token, error) {
@@ -331,6 +350,12 @@ func (a *Auth) createSessionFull(ctx context.Context, userID string, client Clie
 		UserAgent:           client.UserAgent,
 		SecondFactorPending: seed.pending, ImpersonatedBy: seed.impersonator, Transient: seed.transient,
 		Data: seed.data, Tasks: tasks,
+	}
+	if !seed.freshAt.IsZero() && seed.freshAt.Before(now) {
+		// Session.FreshAt reads it: the source's freshness, earlier than
+		// this session's creation.
+		at := seed.freshAt
+		s.ReauthenticatedAt = &at
 	}
 	if a.trackIP {
 		s.IP = client.IP

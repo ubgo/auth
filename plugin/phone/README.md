@@ -43,6 +43,7 @@ With no options, a number is unique among verified rows and can be verified, but
 | `ScopedByTenant()` | Numbers unique per tenant (`auth.WithScope`) | global |
 | `RequireVerified()` | Refuse sign-in through an unverified number | off |
 | [`Multiple()`](ds:block?id=phone-multiple-5rk2pw8c) | Several numbers per user, one primary: `add` accepts another, `verify` makes a number primary only when there is no verified primary, `confirm-change` keeps the old numbers, and `list` and `make-primary` are registered | one number per user |
+| [`AddWithoutFreshSignIn()`](ds:block?id=phone-addwithoutfreshsignin-4m8wz2qt) | `add` needs only a signed-in session, as before this default changed. **The risk:** a verified number is a way in (sign-in by code), so whoever holds a session left open past the fresh window can add a number of their own and sign in as the user | `add` is FreshSignIn |
 | `ResendOnSignIn()` | `SendVerification` texts a fresh verify code; the core calls it when a correct password is refused because the number is unverified, so the user gets a code again without a resend | off: nothing is sent at sign-in |
 | `SignInWithCode()` | Adds `send-code` and `sign-in`: a code signs in the verified owner, or creates the account | off |
 | `WithSMS(s)` | How texts are sent. Required | none |
@@ -66,8 +67,8 @@ The routes are under your mount prefix (for example `/auth`). The rate limits ar
 
 | Route | Go method | Requirement | Rate limit |
 |---|---|---|---|
-| `POST /phone/add` | `Add(ctx, number)` | SignedIn | 3 per 10 minutes ([`sendCodeLimit`](ds:block?id=sendcodelimit-9ruwtqm6), [`sendCodeWindow`](ds:block?id=sendcodewindow-jsdvm8be)) |
-| `POST /phone/verify` | `Verify(ctx, number, code)` | SignedIn | none (the per-code attempt cap applies) |
+| `POST /phone/add` | `Add(ctx, number)` | FreshSignIn (SignedIn under `AddWithoutFreshSignIn()`); an admin acting as the user is refused either way | 3 per 10 minutes ([`sendCodeLimit`](ds:block?id=sendcodelimit-9ruwtqm6), [`sendCodeWindow`](ds:block?id=sendcodewindow-jsdvm8be)) |
+| `POST /phone/verify` | `Verify(ctx, number, code)` | SignedIn; an admin acting as the user is refused | none (the per-code attempt cap applies) |
 | `POST /phone/resend` | `Resend(ctx, number)` | SignedIn | 3 per 10 minutes ([`sendCodeLimit`](ds:block?id=sendcodelimit-9ruwtqm6), [`sendCodeWindow`](ds:block?id=sendcodewindow-jsdvm8be)) |
 | `POST /phone/remove` | `Remove(ctx, number)` | FreshSignIn | none |
 | `POST /phone/change` (`phone`) | `Change(ctx, number)` | FreshSignIn | 3 per 10 minutes per number ([`sendCodeLimit`](ds:block?id=sendcodelimit-9ruwtqm6), [`sendCodeWindow`](ds:block?id=sendcodewindow-jsdvm8be)), and `LimitRange` |
@@ -119,6 +120,7 @@ The plugin owns no table and ships no migration: codes are the core's one-time c
 | Property | Pinned by |
 |---|---|
 | A code works once; `WithMaxAttempts` wrong guesses spend it, counted even though the failed call rolls back | `integration/TestPhone_CodeIsSingleUseAndAttemptsAreCapped` |
+| `add` needs a fresh session of the user's own and `verify` refuses an admin acting as the user, with and without `AddWithoutFreshSignIn()` | `integration/TestFresh_PhoneAddAndVerifyNeedAnOwnSession` |
 | Under `Multiple()` the first verified number stays primary, `make-primary` moves it, a confirmed change keeps the others, removing the primary promotes another; without it a second number is `ErrHasNumber` | `integration/TestR23_PhoneMultiple`, `plugin/phone/TestMultiple_RegistersListAndMakePrimary` |
 | Code sign-in creates the account once, then finds the same user; formatting variants are one number | `integration/TestPhone_SignInWithCodeCreatesThenFindsTheUser`, `plugin/phone/TestNormalize` |
 | SMS pumping: the range counter stops a bot rotating numbers and IPs, and numbers outside `AllowPrefixes` are refused before any text | `integration/TestPhone_RangeLimitAndAllowedPrefixes` |

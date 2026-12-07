@@ -6,19 +6,23 @@ import (
 	"time"
 )
 
-// FreshAt is the later of the creation and the last re-authentication, so a
-// re-authentication recorded before the creation (a clock step, a copied
-// row) never makes a session look older than it is.
-func TestSession_FreshAtIsTheLaterProof(t *testing.T) {
+// FreshAt is the last re-authentication when there is one, else the
+// creation. A re-authentication is always recorded after the creation, so for
+// an ordinary session that is the later of the two. A time before the
+// creation is a freshness carried from another session (a hand-off,
+// SessionOptions.FreshAt) and is kept: the new session must not be fresher
+// than its source. A clock step that records one fails safe, asking for a
+// re-authentication early.
+func TestSession_FreshAtIsTheLastProof(t *testing.T) {
 	created := time.Date(2026, 10, 12, 12, 0, 0, 0, time.UTC)
 	later, earlier := created.Add(time.Hour), created.Add(-time.Hour)
 	for name, tc := range map[string]struct {
 		reauth *time.Time
 		want   time.Time
 	}{
-		"never re-authenticated": {nil, created},
-		"re-authenticated later": {&later, later},
-		"a time before creation": {&earlier, created},
+		"never re-authenticated":          {nil, created},
+		"re-authenticated later":          {&later, later},
+		"carried from an earlier session": {&earlier, earlier},
 	} {
 		if got := (Session{CreatedAt: created, ReauthenticatedAt: tc.reauth}).FreshAt(); !got.Equal(tc.want) {
 			t.Errorf("%s: FreshAt = %v, want %v", name, got, tc.want)

@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-06T11:14:14.451Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "credentials-fresh-own-session",
+      "commit": "bee7e07d00e5c0ef4f6807ec0517e1c4bcee7bb5",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "Context: phase 2c audit (P1, P2, P-O1, P-O3): email.add, phone.add and the oauth link paths needed only SignedIn (or Public), so a stale session, an API key or an admin acting as the user could add a way into the account; handoff.verify made a brand-new session that counted as fresh. Chosen: (1) email.add and phone.add are FreshSignIn by default [breaking][security]; AddWithoutFreshSignIn() on each restores SignedIn, and an impersonation is refused either way; phone.verify stays SignedIn (the code goes to the number, a slow text must not outlast the window) and refuses an impersonation. (2) Core auth.CheckFresh(c) applies the FreshSignIn rule inside a Public/SignedIn operation; oauth link (start?link=true, again at the callback, and the native id-token route) uses it. (3) The native id-token route links only when IDTokenRequest.Link is set [breaking]; LinkIDTokenWhenSignedIn() restores the old implicit link, still fresh-only. (4) Session.FreshAt is ReauthenticatedAt when set, else CreatedAt (was: the later of the two); SessionOptions.FreshAt / CreateMultiFactorSessionWithOptions start a session with an earlier freshness, stored in the existing reauthenticated_at column, so no schema change; handoff passes the source's FreshAt (re-read at verify, else recorded in the token meta). (5) auth.FreshnessWaiver lets the anonymous plugin waive the window for a guest, who has nothing to re-authenticate with and upgrades through email.add. (6) ExposeAccessTokens and terms.accept refuse an impersonation. Alternatives: a new fresh_at column (schema change, conflicts with PR #37); making verify FreshSignIn too (breaks slow SMS); keeping implicit id-token linking with only the freshness check (the shared-device One Tap case stays). Reasoning: the FreshSignIn comment already says an admin acting as a user never changes what proves the user is them; every other add path (passkey, siwe, apikey) was FreshSignIn already.",
+  "created_at": "2026-12-06T11:14:14.451000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a24b0fc49774bc9bf2ed2aacc97ed5",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "Adding a sign-in method needs a fresh session of the user's own; a handed-off session carries its source's freshness",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-06T11:14:14.451000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

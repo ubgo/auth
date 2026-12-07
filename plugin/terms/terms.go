@@ -336,7 +336,13 @@ func (p *Plugin) Accept(ctx context.Context, version string) error {
 	return err
 }
 
+// doAccept records the signed-in user's consent. An admin acting as the user
+// cannot give it: consent is the user's own act, and the record carries no
+// sign that someone else clicked.
 func (p *Plugin) doAccept(ctx context.Context, c *auth.Call, in AcceptRequest) (auth.Done, error) {
+	if c.Session.ImpersonatedBy != nil {
+		return auth.Done{}, auth.ErrImpersonationRefused
+	}
 	if in.Version != p.current {
 		return auth.Done{}, ErrStale
 	}
