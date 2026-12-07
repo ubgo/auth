@@ -27,6 +27,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -213,6 +214,8 @@ type Plugin struct {
 	resolve     func(ctx context.Context, in ResolveInput) (Resolution, error)
 	groups      GroupMapper
 	trustEmails bool
+	// trustEmail is TrustEmail.
+	trustEmail  func(ctx context.Context, connectionID, addr string) bool
 	deleteUsers bool
 	entraGroups bool
 	onReconcile func(ctx context.Context, in ReconcileInput) error
@@ -271,11 +274,50 @@ func WithGroupMapper(m GroupMapper) Option {
 	}
 }
 
-// TrustEmails marks the primary email of a provisioned user verified. Off by
-// default: the address is the IdP's assertion, and a verified address signs
-// in by email and receives recovery mail. Turn it on only for connections
-// whose IdP verifies addresses in domains the customer owns.
+// TrustEmails marks the primary email a static connection (Connections)
+// provisions verified. Off by default: the address is the IdP's assertion,
+// and a verified address signs in by email, receives recovery mail and
+// joins organizations by verified domain. It never applies to a managed
+// connection (a tenant's own credential, VerifyBearerToken), which could
+// otherwise mint verified addresses in any domain, nor to a static
+// connection that lists TrustEmailDomains. Prefer TrustEmailDomains per
+// connection, or TrustEmail.
 func TrustEmails() Option { return func(p *Plugin) { p.trustEmails = true } }
+
+// TrustEmail decides per connection and address whether a provisioned
+// primary email is stored verified, for managed connections whose trusted
+// domains the app keeps itself. It replaces TrustEmails and every
+// connection's TrustEmailDomains. fn runs inside the request's transaction.
+func TrustEmail(fn func(ctx context.Context, connectionID, addr string) bool) Option {
+	return func(p *Plugin) {
+		if p.optErrs.RefuseNil("scim.TrustEmail", fn) {
+			return
+		}
+		p.trustEmail = fn
+	}
+}
+
+// emailTrusted reports whether addr, provisioned by connection conn, is
+// stored verified: TrustEmail when set; else, for a static connection,
+// its TrustEmailDomains when it lists any, or TrustEmails; never for a
+// managed connection.
+func (p *Plugin) emailTrusted(ctx context.Context, conn, addr string) bool {
+	if p.trustEmail != nil {
+		return p.trustEmail(ctx, conn, addr)
+	}
+	i := slices.IndexFunc(p.connections, func(c Connection) bool { return c.ID == conn })
+	if i < 0 {
+		return false
+	}
+	if domains := p.connections[i].TrustEmailDomains; len(domains) > 0 {
+		_, d, ok := strings.Cut(strings.ToLower(addr), "@")
+		return ok && slices.ContainsFunc(domains, func(x string) bool {
+			x = strings.ToLower(strings.TrimSpace(x))
+			return x != "" && (d == x || strings.HasSuffix(d, "."+x))
+		})
+	}
+	return p.trustEmails
+}
 
 // DeleteUsers deletes the library user when the last SCIM user linked to it
 // is deleted, instead of keeping the user deactivated. Off by default,

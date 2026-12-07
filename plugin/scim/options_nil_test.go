@@ -20,6 +20,7 @@ func TestOptions_RefuseNil(t *testing.T) {
 		"scim.ManagedConnections": scim.ManagedConnections(nil),
 		"scim.ReconcileUser":      scim.ReconcileUser(nil),
 		"scim.ResolveUser":        scim.ResolveUser(nil),
+		"scim.TrustEmail":         scim.TrustEmail(nil),
 		"scim.VerifyBearerToken":  scim.VerifyBearerToken(nil),
 		"scim.WithGroupMapper":    scim.WithGroupMapper(nil),
 	} {

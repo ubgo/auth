@@ -1,0 +1,13 @@
+type Connection struct {
+	ID          string
+	Credentials []Credential
+	// ProvisioningDomainID groups connections of one tenant; it defaults to
+	// ID and cannot change once the connection has been used.
+	ProvisioningDomainID string
+	// TrustEmailDomains are the domains this connection's IdP verifies
+	// addresses in, the customer's own: a provisioned primary email at one
+	// of them (or a subdomain) is stored verified, any other address
+	// unverified, whatever TrustEmails says. Empty leaves the decision to
+	// TrustEmails.
+	TrustEmailDomains []string
+}

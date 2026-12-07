@@ -718,6 +718,7 @@ var edgeRegistry = map[string]any{
 	"scim.ReconcileUser":                             scim.ReconcileUser,
 	"scim.ResolveUser":                               scim.ResolveUser,
 	"scim.TrustEmails":                               scim.TrustEmails,
+	"scim.TrustEmail":                                scim.TrustEmail,
 	"scim.VerifyBearerToken":                         scim.VerifyBearerToken,
 	"scim.WithGroupMapper":                           scim.WithGroupMapper,
 	"sessiondata.WithInitial":                        sessiondata.WithInitial,
