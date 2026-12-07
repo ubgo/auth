@@ -141,13 +141,27 @@ type Profile struct {
 	Image string
 }
 
+// ImmutableIDAttributes are the directory's own immutable entry ids, in the
+// order the default subject tries them: OpenLDAP and lldap (entryUUID),
+// Active Directory (objectGUID), FreeIPA (ipaUniqueID), 389 Directory
+// Server (nsUniqueId).
+var ImmutableIDAttributes = []string{"entryUUID", "objectGUID", "ipaUniqueID", "nsUniqueId"}
+
+// SubjectDN as AttributeMap.Subject links accounts by DN, the behaviour
+// before the immutable id became the default; a DN can be reused for
+// another person.
+const SubjectDN = "dn"
+
 // AttributeMap names the attributes a Profile is read from. A field left
 // empty keeps its default.
 type AttributeMap struct {
-	// Subject is the stable id: empty means the DN, which changes when an
-	// entry is renamed or moved; set "entryUUID" (OpenLDAP, lldap),
-	// "objectGUID" (Active Directory) or "ipaUniqueID" (FreeIPA) to survive
-	// that. A binary value is hex-encoded.
+	// Subject is the stable id. Empty (the default) is the first of
+	// ImmutableIDAttributes the entry has (entryUUID, objectGUID,
+	// ipaUniqueID, nsUniqueId), else the DN; SubjectDN is the DN always.
+	// A DN is reused when a departed person's uid is given to a new hire,
+	// whose first sign-in would then land in the old account, and it
+	// changes when an entry is renamed or moved; the directory's immutable
+	// id has neither fault. A binary value is hex-encoded.
 	Subject string
 	// Email is DefaultEmailAttribute by default.
 	Email string
@@ -168,7 +182,9 @@ type Plugin struct {
 	mapProfile     func(Entry) (Profile, error)
 	noSignUp       bool
 	untrustedEmail bool
-	core           *auth.Auth
+	// linkByEmail is LinkByDirectoryEmail.
+	linkByEmail bool
+	core        *auth.Auth
 
 	signIn *auth.Op[SignInRequest, SignInResult]
 }
@@ -229,11 +245,23 @@ func NoSignUp() Option { return func(p *Plugin) { p.noSignUp = true } }
 
 // UntrustedEmail treats the directory's email addresses as unverified: they
 // never link to an existing user (ErrAccountExists instead), and a new
-// user's address is stored unverified. By default the directory is the
-// organization's own record and its addresses are trusted, which is what
-// lets a person who signed up with a password and later signs in through
-// the directory keep one account.
+// user's address is stored unverified. By default a new user's directory
+// address is stored verified (the directory is the organization's own
+// record) but never links to an existing account; see
+// LinkByDirectoryEmail.
 func UntrustedEmail() Option { return func(p *Plugin) { p.untrustedEmail = true } }
+
+// LinkByDirectoryEmail links a first directory sign-in to the existing user
+// whose verified address equals the entry's mail attribute, so a person
+// who signed up with a password and later signs in through the directory
+// keeps one account. Off by default: in many directories a user may write
+// their own mail attribute (an OpenLDAP ACL "by self write", a self-service
+// portal), and any directory user could then set it to an app account's
+// address and sign in as that account. Off, such a sign-in answers
+// ErrAccountExists, and the person links the directory from their signed-in
+// account instead. Turn it on only when no directory user can change their
+// own mail. UntrustedEmail overrides it.
+func LinkByDirectoryEmail() Option { return func(p *Plugin) { p.linkByEmail = true } }
 
 var (
 	_ auth.SignInMethod      = (*Plugin)(nil)
@@ -413,10 +441,7 @@ func (p *Plugin) profile(c *auth.Call, e Entry) (Profile, error) {
 			return Profile{}, ErrProfileRefused
 		}
 	} else {
-		prof = Profile{Subject: e.DN, Email: e.Get(p.attrs.Email), Name: e.Get(p.attrs.Name)}
-		if p.attrs.Subject != "" {
-			prof.Subject = e.Get(p.attrs.Subject)
-		}
+		prof = Profile{Subject: p.subjectOf(e), Email: e.Get(p.attrs.Email), Name: e.Get(p.attrs.Name)}
 		if p.attrs.Image != "" {
 			prof.Image = e.Get(p.attrs.Image)
 		}
@@ -431,6 +456,23 @@ func (p *Plugin) profile(c *auth.Call, e Entry) (Profile, error) {
 	return prof, nil
 }
 
+// subjectOf is the default subject of e (AttributeMap.Subject).
+func (p *Plugin) subjectOf(e Entry) string {
+	switch p.attrs.Subject {
+	case "":
+		for _, a := range ImmutableIDAttributes {
+			if v := e.Get(a); v != "" {
+				return v
+			}
+		}
+		return e.DN
+	case SubjectDN:
+		return e.DN
+	default:
+		return e.Get(p.attrs.Subject)
+	}
+}
+
 // account is one auth_ldap_account row.
 type account struct {
 	id, userID string
@@ -439,12 +481,26 @@ type account struct {
 // resolve finds the user of a proven directory account. In order:
 //
 //  1. a linked account is its user's;
-//  2. an email that matches a verified identity links to that user, when the
-//     directory's emails are trusted (the default); untrusted, it is
-//     ErrAccountExists;
+//  2. an email that matches a verified identity links to that user under
+//     LinkByDirectoryEmail; otherwise (the default, and under
+//     UntrustedEmail) it is ErrAccountExists;
 //  3. otherwise a user is created, unless NoSignUp.
 func (p *Plugin) resolve(ctx context.Context, c *auth.Call, e Entry, prof Profile) (SignInResult, error) {
 	acc, err := p.accountBySubject(ctx, prof.Subject)
+	// An account linked by DN before the immutable id became the default
+	// subject moves to the immutable id at its first sign-in since, once:
+	// from then on a reused DN no longer reaches it.
+	// An entry the directory created after the account was linked is
+	// another person's under a reused DN (legacyAccount), and does not take
+	// the account.
+	if errors.Is(err, sqlb.ErrNoRows) && p.mapProfile == nil && p.attrs.Subject == "" && prof.Subject != e.DN {
+		if acc, err = p.legacyAccount(ctx, c, e); err == nil {
+			if _, err = p.core.Exec(ctx, sqlb.NewUpdate(p.core.Dialect()).Table(TableAccount).
+				Set(sqlb.Set(AccountSubject, prof.Subject)).Where(sqlb.Eq(AccountID, acc.id))); err != nil {
+				return SignInResult{}, err
+			}
+		}
+	}
 	switch {
 	case err == nil:
 		if err := p.touch(ctx, acc.id, e.DN); err != nil {
@@ -460,7 +516,7 @@ func (p *Plugin) resolve(ctx context.Context, c *auth.Call, e Entry, prof Profil
 		owner, err := c.Auth.FindIdentity(ctx, email.KindEmail, prof.Email, true)
 		switch {
 		case err == nil:
-			if p.untrustedEmail {
+			if p.untrustedEmail || !p.linkByEmail {
 				return SignInResult{}, ErrAccountExists
 			}
 			if err := p.createAccount(ctx, owner.UserID, prof.Subject, e.DN); err != nil {
@@ -500,6 +556,73 @@ func (p *Plugin) accountBySubject(ctx context.Context, subject string) (account,
 	err := p.core.One(ctx, p.core.Select().Columns(sqlb.Bind(AccountID, &a.id), sqlb.Bind(AccountUserID, &a.userID)).
 		From(TableAccount).Where(sqlb.Eq(AccountSubject, subject)).Limit(1))
 	return a, err
+}
+
+// EntryCreatedAttributes are the attributes a directory records an entry's
+// creation time in, as an LDAP GeneralizedTime: createTimestamp (OpenLDAP,
+// 389 Directory Server, FreeIPA, lldap; operational, so DefaultAttributes
+// asks for it) and whenCreated (Active Directory).
+var EntryCreatedAttributes = []string{"createTimestamp", "whenCreated"}
+
+// legacyLinkLeeway is how much later than a DN-linked account the entry now
+// holding that DN may have been created and still take the account at the
+// move to the immutable id: room for the directory's and the app's clocks
+// to differ. A DN is given to a new person weeks after its holder left, far
+// beyond it.
+const legacyLinkLeeway = 24 * time.Hour
+
+// legacyAccount finds the account linked by e's DN before the immutable id
+// became the default subject, for the one-time move to it. The DN may since
+// have been given to someone else: an entry created after the account was
+// linked (by more than legacyLinkLeeway) cannot be the one it was linked
+// for, and is answered sqlb.ErrNoRows, so that person is resolved like any
+// first sign-in. An entry without a creation time (EntryCreatedAttributes)
+// takes the account at its DN, as before the immutable id.
+func (p *Plugin) legacyAccount(ctx context.Context, c *auth.Call, e Entry) (account, error) {
+	var a account
+	var linked time.Time
+	err := p.core.One(ctx, p.core.Select().Columns(sqlb.Bind(AccountID, &a.id), sqlb.Bind(AccountUserID, &a.userID), sqlb.Bind(AccountCreatedAt, &linked)).
+		From(TableAccount).Where(sqlb.Eq(AccountSubject, e.DN)).Limit(1))
+	if err != nil {
+		return account{}, err
+	}
+	if born, ok := entryCreated(e); ok && born.After(linked.Add(legacyLinkLeeway)) {
+		c.Auth.Logger().Warn("ldap: the entry holding a DN-linked account's DN was created after the link; not moving the account to it", "account", a.id)
+		return account{}, sqlb.ErrNoRows
+	}
+	return a, nil
+}
+
+// entryCreated is e's creation time from EntryCreatedAttributes, and
+// whether it has one that parses.
+func entryCreated(e Entry) (time.Time, bool) {
+	for _, name := range EntryCreatedAttributes {
+		if t, ok := parseGeneralizedTime(e.Get(name)); ok {
+			return t, true
+		}
+	}
+	return time.Time{}, false
+}
+
+// parseGeneralizedTime reads an LDAP GeneralizedTime (RFC 4517 section
+// 3.3.13) to the second: "20240102150405Z", with an optional fraction
+// ("20240102150405.0Z", the Active Directory form) and a "Z", "+hh" or
+// "+hhmm" zone.
+func parseGeneralizedTime(s string) (time.Time, bool) {
+	s = strings.TrimSpace(s)
+	if i := strings.IndexAny(s, ".,"); i >= 0 {
+		j := i + 1
+		for j < len(s) && s[j] >= '0' && s[j] <= '9' {
+			j++
+		}
+		s = s[:i] + s[j:]
+	}
+	for _, layout := range []string{"20060102150405Z0700", "20060102150405Z07"} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t, true
+		}
+	}
+	return time.Time{}, false
 }
 
 // createAccount links subject to userID. A unique violation is a concurrent

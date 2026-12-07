@@ -37,20 +37,20 @@ func newDirectory() (ldap.Directory, error) {
 
 Put access rules in the user filter, not in code: `(&(uid={username})(memberOf=cn=staff,ou=groups,dc=example,dc=com))` lets only staff sign in, and everyone else gets the same answer as a wrong password.
 
-Then register the plugin. `MapAttributes` names the attribute that identifies the entry for good. The default is the DN, which changes when an entry is renamed or moved, so set `entryUUID` (OpenLDAP, lldap), `objectGUID` (Active Directory) or `ipaUniqueID` (FreeIPA):
+Then register the plugin. `MapAttributes` names the attribute that identifies the entry for good. By default the subject is the first immutable id the entry has (`ldap.ImmutableIDAttributes`: `entryUUID` for OpenLDAP and lldap, `objectGUID` for Active Directory, `ipaUniqueID` for FreeIPA, `nsUniqueId` for 389 Directory Server), and only an entry with none falls back to the DN. A DN changes when an entry is renamed, and is reused when a departed person's uid goes to a new hire, whose first sign-in would then land in the old account. An account linked by DN before this default moves to the immutable id at its next sign-in, unless the entry now holding the DN was created (`createTimestamp`, or `whenCreated` on Active Directory; `ldap.EntryCreatedAttributes`) more than a day after the link: that is a new person under a reused DN, who gets an account of their own while the old one waits for its own entry (an entry without a creation time moves the link as before); `ldap.SubjectDN` keeps the DN. The example names `entryUUID` explicitly:
 
 <!-- ds:block id=ldap-example-plugins-7m3q9x2v -->
-**plugins** · [`examples/ldap-sign-in/main.go:113-118`](../../examples/ldap-sign-in/main.go#L113-L118)
+**plugins** · [`examples/ldap-sign-in/main.go:115-120`](../../examples/ldap-sign-in/main.go#L115-L120)
 
 ```go
 func plugins(dir ldap.Directory, opts ...ldap.Option) []auth.Plugin {
 	return []auth.Plugin{
 		email.New(email.Login(), email.Recover(), email.WithMailer(email.MailerFunc(logMail))),
-		ldap.New(append([]ldap.Option{ldap.WithDirectory(dir), ldap.MapAttributes(ldap.AttributeMap{Subject: "entryUUID"})}, opts...)...),
+		ldap.New(append([]ldap.Option{ldap.WithDirectory(dir), ldap.MapAttributes(ldap.AttributeMap{Subject: "entryUUID"}), ldap.LinkByDirectoryEmail()}, opts...)...),
 	}
 }
 ```
-<!-- /ds:block hash=997710 -->
+<!-- /ds:block hash=d8f820 -->
 
 `auth.New` refuses the plugin without a directory (`ldap.ErrNoDirectory`), and every option refuses a nil argument by name.
 
@@ -59,7 +59,7 @@ func plugins(dir ldap.Directory, opts ...ldap.Option) []auth.Plugin {
 `POST /auth/ldap/sign-in {"username","password"}`, or `Plugin.SignIn` from Go. The first sign-in links the entry to a user by this rule, in order:
 
 1. An entry already linked is its user's.
-2. An entry whose email matches a **verified** identity links to that user. This is what lets a person who signed up with a password and later signs in through the directory keep one account. `UntrustedEmail()` turns it off: the match is then refused with `ldap.account_exists`, and a new user's address is stored unverified.
+2. An entry whose email matches a **verified** identity is refused with `ldap.account_exists` by default: in many directories a user may write their own `mail` (an OpenLDAP ACL `by self write`, a self-service portal), and could set it to any app account's address. `LinkByDirectoryEmail()` links it to that user instead, which lets a person who signed up with a password and later signs in through the directory keep one account; turn it on only when no directory user can change their own mail. `UntrustedEmail()` never links and also stores a new user's address unverified.
 3. Otherwise a user is created from the entry's name and email, verified. `NoSignUp()` refuses this with `ldap.sign_up_disabled`, for an app where the directory only signs in people who already have an account.
 
 The test pins the first sign-in and the second:
@@ -134,6 +134,7 @@ Sign-in is limited to 20 attempts per address per minute and, lower, 5 per usern
 |---|---|---|
 | The entry's id, address or name live in other attributes | `MapAttributes(AttributeMap{Subject, Email, Name, Image})` | Which attributes the profile is read from; email defaults to `mail`, name to `cn`, subject to the DN |
 | The profile needs code (a group decides a role, a value is split) | `MapProfile(fn)` | `fn(Entry) (Profile, error)` replaces the attribute map; an error refuses the sign-in with `ldap.profile_refused` |
+| People who signed up another way should keep one account | `LinkByDirectoryEmail()` | A first directory sign-in links to the user with the entry's verified address (only when users cannot write their own mail) |
 | The directory is not the organization's own record | `UntrustedEmail()` | Its addresses never link to an existing user and are stored unverified |
 | Only people who already have an account may sign in | `NoSignUp()` | Never creates a user |
 | A pooled client, Active Directory through another library, or a fake | `WithDirectory(d)` | Any `Directory` |
@@ -179,8 +180,8 @@ Every method with its route and types: [TypeScript client reference › ldap](..
 | `ldap: ldap:// without StartTLS sends passwords in clear text` from `NewClient` | A plain URL | Use `ldaps://`, set `StartTLS`, or `AllowInsecure` for a server on the same machine in a test |
 | `503 ldap.directory_unavailable` | The server is down, a certificate does not verify, or the service account's password expired | Read the log line; for a private CA put it in `Config.TLS.RootCAs`, never `InsecureSkipVerify` outside a test |
 | Every sign-in is `ldap.credentials_invalid` | The user filter finds nobody, or `BaseDN` is wrong | Run the filter with `ldapsearch`; the answer is deliberately the same as a wrong password |
-| `409 ldap.account_exists` | `UntrustedEmail` is on and a user holds the address | Sign in to that account first, or drop the option if the directory is trusted |
-| A renamed user signs in as a new user | `Subject` is the DN | Set `MapAttributes` to `entryUUID`, `objectGUID` or `ipaUniqueID`; links made on the DN stay until re-linked |
+| `409 ldap.account_exists` | A user holds the entry's address, and `LinkByDirectoryEmail` is off (the default) or `UntrustedEmail` is on | Sign in to that account first, or set `LinkByDirectoryEmail` if no directory user can change their own mail |
+| A renamed user signs in as a new user | The entry has no immutable id the plugin knows, or `Subject` is `SubjectDN` | Set `MapAttributes` to the directory's immutable id attribute |
 | `409 ldap.sign_in_conflict` | Two first sign-ins of one entry raced | Try again; the loser lost the unique row, nothing was created twice |
 
 ## Test against a real directory

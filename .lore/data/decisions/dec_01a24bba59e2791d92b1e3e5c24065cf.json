@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-06T14:20:33.754Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "ldap-safer-linking",
+      "commit": "77e82bbdf7e88fb5d1a0df7027676a9fcfcb9e78",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "Decided 2026-12-06 (phase 2c audit MB-6, MB-7). Default subject: first present of entryUUID, objectGUID, ipaUniqueID, nsUniqueId, else the DN; SubjectDN opts back. Legacy DN links move to the immutable id at the next sign-in (one-time; the same exposure the DN rule always had, closed after the move); rejected refusing to start without an explicit Subject because it would break every existing deployment at boot. Linking a first sign-in to an existing verified address is opt-in (LinkByDirectoryEmail) since many directories let users write their own mail; new users' directory addresses stay verified unless UntrustedEmail.",
+  "created_at": "2026-12-06T14:20:33.754000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a24bba59e2791d92b1e3e5c24065cf",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "ldap: subject defaults to the entry's immutable id; no linking by directory mail unless LinkByDirectoryEmail",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-06T14:20:33.754000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

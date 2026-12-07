@@ -20,7 +20,7 @@ A separate module: it depends on `github.com/go-ldap/ldap/v3`, so an app without
 
 ## Options
 
-`WithDirectory(d)`, `MapAttributes(AttributeMap)`, `MapProfile(fn)`, `NoSignUp()`, `UntrustedEmail()`. Every option refuses a nil argument by name.
+`WithDirectory(d)`, `MapAttributes(AttributeMap)` (the subject defaults to the entry's immutable id, `ImmutableIDAttributes`, else the DN; `SubjectDN` keeps the DN), `MapProfile(fn)`, `NoSignUp()`, `LinkByDirectoryEmail()` (link a first sign-in to the user with the entry's verified address; off by default), `UntrustedEmail()`. Every option refuses a nil argument by name.
 
 ## Errors
 

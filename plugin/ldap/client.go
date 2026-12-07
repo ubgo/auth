@@ -37,9 +37,11 @@ const DefaultUserFilter = "(&(objectClass=person)(uid=" + UsernamePlaceholder + 
 const DefaultTimeout = 10 * time.Second
 
 // DefaultAttributes are read from the user's entry: every user attribute,
-// and entryUUID, the stable id OpenLDAP and lldap keep as an operational
-// attribute, which "*" leaves out.
-var DefaultAttributes = []string{"*", "entryUUID"}
+// the immutable ids OpenLDAP and lldap (entryUUID) and 389 Directory Server
+// (nsUniqueId) keep as operational attributes, which "*" leaves out (see
+// ImmutableIDAttributes), and the entry's creation time (createTimestamp,
+// operational too; see EntryCreatedAttributes).
+var DefaultAttributes = []string{"*", "entryUUID", "nsUniqueId", "createTimestamp"}
 
 // Errors NewClient returns for a configuration that could never sign anyone
 // in safely.

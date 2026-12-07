@@ -416,6 +416,7 @@ var edgeRegistry = map[string]any{
 	"lastlogin.WithCookie":                           lastlogin.WithCookie,
 	"lastlogin.WithCookieConsent":                    lastlogin.WithCookieConsent,
 	"lastlogin.WithResolver":                         lastlogin.WithResolver,
+	"ldap.LinkByDirectoryEmail":                      ldap.LinkByDirectoryEmail,
 	"ldap.MapAttributes":                             ldap.MapAttributes,
 	"ldap.MapProfile":                                ldap.MapProfile,
 	"ldap.NoSignUp":                                  ldap.NoSignUp,
