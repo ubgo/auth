@@ -106,14 +106,16 @@ func newDirectory() (ldap.Directory, error) {
 // plugins is the app's plugin list; the tests wire the same list with a
 // directory of their own. The email plugin holds the directory's address,
 // which is what links a directory account to a user who signed up another
-// way. MapAttributes reads the subject from entryUUID, which survives a
-// renamed entry; the DN would not.
+// way: LinkByDirectoryEmail turns that linking on (off by default), which
+// is safe only because no user of this directory can change their own mail
+// attribute. MapAttributes reads the subject from entryUUID, which survives
+// a renamed entry and a reused DN (the default subject tries it first too).
 //
 //ds:def id=ldap-example-plugins-7m3q9x2v
 func plugins(dir ldap.Directory, opts ...ldap.Option) []auth.Plugin {
 	return []auth.Plugin{
 		email.New(email.Login(), email.Recover(), email.WithMailer(email.MailerFunc(logMail))),
-		ldap.New(append([]ldap.Option{ldap.WithDirectory(dir), ldap.MapAttributes(ldap.AttributeMap{Subject: "entryUUID"})}, opts...)...),
+		ldap.New(append([]ldap.Option{ldap.WithDirectory(dir), ldap.MapAttributes(ldap.AttributeMap{Subject: "entryUUID"}), ldap.LinkByDirectoryEmail()}, opts...)...),
 	}
 }
 
