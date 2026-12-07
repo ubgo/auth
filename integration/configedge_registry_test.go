@@ -583,6 +583,7 @@ var edgeRegistry = map[string]any{
 	"oauthprovider.RequestURIResolver":               oauthprovider.RequestURIResolver,
 	"oauthprovider.ResourceScopePolicy":              oauthprovider.ResourceScopePolicy,
 	"oauthprovider.RevokeAccessTokenOnly":            oauthprovider.RevokeAccessTokenOnly,
+	"oauthprovider.RevokeOnRuleError":                oauthprovider.RevokeOnRuleError,
 	"oauthprovider.ScopeClaims":                      oauthprovider.ScopeClaims,
 	"oauthprovider.ScopeExpirations":                 oauthprovider.ScopeExpirations,
 	"oauthprovider.Scopes":                           oauthprovider.Scopes,

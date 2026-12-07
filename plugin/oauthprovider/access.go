@@ -25,7 +25,11 @@ type AccessUser struct {
 }
 
 // ClientAccessFunc decides whether user may use client: nil lets the user
-// on, any error refuses. It is asked at authorize, continue, consent, when a
+// on, any error refuses. Return ErrNoAccess (or an error wrapping it) for a
+// refusal, and ErrUndecided (or an error wrapping it) when the rule could not
+// decide, such as a lookup of its own that failed: every request and token
+// check refuses on either, but RevokeRefused revokes only on ErrNoAccess (see
+// ErrUndecided). It is asked at authorize, continue, consent, when a
 // code is issued and at every token grant for a user (the code exchange, a
 // refresh, an extension grant), so revoking access stops the next refresh
 // too, not only the next sign-in. A refusal issues no code and no token.
@@ -87,17 +91,30 @@ func (p *Plugin) accessAllowed(ctx context.Context, client Client, userID string
 }
 
 // clientAllows asks ClientAccess about one person; nil without it. A refusal
-// is logged, annotated for the audit log and answered ErrNoAccess.
+// is logged, annotated for the audit log and answered ErrNoAccess, whatever
+// the rule returned.
 func (p *Plugin) clientAllows(ctx context.Context, client Client, au AccessUser, chk accessCheck) error {
-	if p.clientAccess == nil {
-		return nil
-	}
-	if err := p.clientAccess(ctx, client, au); err != nil {
-		p.core.Logger().InfoContext(ctx, "oauthprovider: client access refused", "client_id", client.ClientID, "user_id", au.User.ID)
-		p.annotateRefusal(ctx, client.ClientID, au.User.ID, chk.resources)
+	if err := p.askClientAccess(ctx, client, au); err != nil {
+		p.clientRefused(ctx, client, au, chk)
 		return ErrNoAccess
 	}
 	return nil
+}
+
+// askClientAccess is what ClientAccess returned about one person, as it
+// returned it; nil without it. RevokeRefused tells a refusal from "could
+// not decide" by it.
+func (p *Plugin) askClientAccess(ctx context.Context, client Client, au AccessUser) error {
+	if p.clientAccess == nil {
+		return nil
+	}
+	return p.clientAccess(ctx, client, au)
+}
+
+// clientRefused logs and annotates a ClientAccess refusal.
+func (p *Plugin) clientRefused(ctx context.Context, client Client, au AccessUser, chk accessCheck) {
+	p.core.Logger().InfoContext(ctx, "oauthprovider: client access refused", "client_id", client.ClientID, "user_id", au.User.ID)
+	p.annotateRefusal(ctx, client.ClientID, au.User.ID, chk.resources)
 }
 
 // AllowList is a plain access list for one client: any verified address at

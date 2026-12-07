@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -28,6 +29,36 @@ const DefaultRevokeRefusedBatch = 500
 // ClientAccess nor AccessRule set: nothing could refuse a token, so the
 // call would read every live token and report success.
 var ErrNoAccessDecision = errors.New("oauthprovider: RevokeRefused needs ClientAccess or AccessRule")
+
+// ErrUndecided is what a ClientAccessFunc or AccessRuleFunc returns, or
+// wraps, when it could not decide: a lookup of its own failed (a service it
+// asks is down, a read error), so it can say neither yes nor no. Wherever the
+// provider decides a request or checks a token, it refuses on it, as on any
+// error a rule returns, so a rule that cannot decide never lets anyone in.
+// RevokeRefused never revokes on it: the batch being decided is rolled back,
+// nothing in it is revoked, and the call returns an error wrapping
+// ErrUndecided, with the result counting the batches committed before it.
+// Only ErrNoAccess revokes there, so a transient failure in a revoke loop
+// cannot revoke every token it was asked about. RevokeRefused treats any
+// other error a rule returns the same way, wrapping both it and ErrUndecided.
+//
+//ds:def id=errundecided-oauthprovider-8wn3kq5v owner=@khanakia stability=stable
+var ErrUndecided = errors.New("oauthprovider: the access decision could not decide")
+
+// RevokeOnRuleError restores, in RevokeRefused, the reading of a rule's
+// error from before ErrUndecided existed: a plain error a ClientAccess or
+// AccessRule function returns (neither ErrNoAccess nor ErrUndecided, nor an
+// error wrapping either) counts as a refusal and revokes the token. It is
+// for an app whose rule refuses with errors of its own and that cannot
+// change them to ErrNoAccess yet. ErrUndecided still rolls the batch back
+// and revokes nothing. The risk it brings back: a rule that passes a
+// transient failure on as it came (a read error, a timeout) revokes every
+// token of the batch it was deciding, so return ErrUndecided for those. Off
+// by default: only ErrNoAccess revokes. Token checks are unchanged either
+// way (any error refuses).
+//
+//ds:def id=oauthprovider-revokeonruleerror-5nw8kq3d owner=@khanakia stability=stable
+func RevokeOnRuleError() Option { return func(p *Plugin) { p.revokeOnRuleError = true } }
 
 // ErrLiveTokensUnsupported is a RevokeRefused call on a custom store
 // without the LiveTokenLister method.
@@ -93,6 +124,23 @@ type RevokedGrant struct {
 // library's transaction (a rule reads through auth.Conn(ctx), as
 // everywhere). A person who no longer exists, or a client that does not,
 // is refused, as at a token check.
+//
+// Only a definite refusal revokes: a rule returning ErrNoAccess (or an error
+// wrapping it; ResourceAllowList and AllowListAccess do). A rule that
+// returns ErrUndecided, or any other error, could not decide, and a
+// transient failure must not revoke every token of a batch: the batch is
+// rolled back, nothing in it is revoked, and the call stops with an error
+// wrapping ErrUndecided and the rule's error, the result counting the
+// batches already committed. Unlike a token check, where any error a rule
+// returns refuses, a rule used with RevokeRefused returns ErrNoAccess for a
+// refusal; RevokeOnRuleError makes a plain error a refusal again, as before,
+// for a rule that refuses with errors of its own (ErrUndecided still rolls
+// back). A rule that keeps failing (or keeps answering ErrUndecided) for
+// one token stops its batch and every later batch on every run, so the
+// definite refusals after it are not revoked until the rule is fixed (token
+// checks still refuse that token meanwhile): the error names the client and
+// the user, so fix the rule or have it return ErrNoAccess for that person to
+// let the loop past it.
 //
 // A refused row is revoked as RevokeUserForResource revokes it, by id: its
 // access token stops at every check the provider makes and its refresh
@@ -253,7 +301,8 @@ func newRefusedPass() *refusedPass {
 
 // refusedNow asks ClientAccess and AccessRule about one live token, as a
 // refresh of it would, and reports whether they refuse it. A missing client
-// or person is a refusal; a failed read is an error.
+// or person is a refusal; a failed read, and a rule that could not decide,
+// are errors (see decideToken).
 func (p *Plugin) refusedNow(ctx context.Context, pass *refusedPass, t TokenRecord) (bool, error) {
 	user := deref(t.UserID)
 	key := strings.Join([]string{t.ClientID, user, deref(t.Resource), t.Scopes}, "\x00")
@@ -298,14 +347,37 @@ func (p *Plugin) decideToken(ctx context.Context, pass *refusedPass, clientID, u
 	if c == nil || au == nil {
 		return true, nil
 	}
-	err := p.clientAllows(ctx, c.client(), *au, chk)
-	if err == nil {
-		err = p.ruleAllows(ctx, c.client(), *au, chk)
+	client := c.client()
+	if decision := p.askClientAccess(ctx, client, *au); decision != nil {
+		return p.definiteRefusal(ctx, decision, "ClientAccess", client, *au, chk, p.clientRefused)
 	}
-	if errors.Is(err, ErrNoAccess) {
+	decision, err := p.askRule(ctx, client, *au, chk)
+	if err != nil {
+		return false, err
+	}
+	if decision != nil {
+		return p.definiteRefusal(ctx, decision, "AccessRule", client, *au, chk, p.ruleRefused)
+	}
+	return false, nil
+}
+
+// definiteRefusal reads what a rule returned for RevokeRefused: ErrNoAccess
+// (or an error wrapping it) is a refusal, logged and annotated by refused as
+// at any other check, and so is a plain error under RevokeOnRuleError;
+// ErrUndecided, and a plain error without the option, mean the rule could
+// not decide, an error wrapping ErrUndecided and the rule's error that rolls
+// the batch back.
+func (p *Plugin) definiteRefusal(ctx context.Context, decision error, rule string, client Client, au AccessUser, chk accessCheck,
+	refused func(context.Context, Client, AccessUser, accessCheck)) (bool, error) {
+	undecided := errors.Is(decision, ErrUndecided)
+	if !undecided && (errors.Is(decision, ErrNoAccess) || p.revokeOnRuleError) {
+		refused(ctx, client, au, chk)
 		return true, nil
 	}
-	return false, err
+	if undecided {
+		return false, fmt.Errorf("oauthprovider: RevokeRefused: %s could not decide about client %s and user %s; nothing in this batch was revoked: %w", rule, client.ClientID, au.User.ID, decision)
+	}
+	return false, fmt.Errorf("%w: RevokeRefused: %s returned an error that is not ErrNoAccess about client %s and user %s, so it revokes nothing (return ErrNoAccess to refuse, or set RevokeOnRuleError); nothing in this batch was revoked: %w", ErrUndecided, rule, client.ClientID, au.User.ID, decision)
 }
 
 // revokeRow revokes one token row by id and tells OnTokenEvent, for the

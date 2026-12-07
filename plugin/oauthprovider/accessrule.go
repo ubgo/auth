@@ -95,7 +95,11 @@ func (r AccessRequest) HasResource(identifier string) bool {
 }
 
 // AccessRuleFunc decides one AccessRequest: nil lets the person on, any
-// error refuses. It refuses the whole request: allowed for some of several
+// error refuses. Return ErrNoAccess (or an error wrapping it) for a refusal,
+// and ErrUndecided (or an error wrapping it) when the rule could not decide,
+// such as a lookup of its own that failed: every request and token check
+// refuses on either, but RevokeRefused revokes only on ErrNoAccess (see
+// ErrUndecided). It refuses the whole request: allowed for some of several
 // resources and not all is a refusal, never a token narrowed in silence.
 // An error the rule returns is never shown to anyone: the browser steps
 // answer ErrNoAccess (or the NoAccessPage), the token endpoint
@@ -189,20 +193,37 @@ func (p *Plugin) accessUser(ctx context.Context, userID string) (AccessUser, err
 // whatever the rule returned. A database error resolving the resources is
 // passed on as it is.
 func (p *Plugin) ruleAllows(ctx context.Context, client Client, au AccessUser, chk accessCheck) error {
-	if p.accessRule == nil {
-		return nil
-	}
-	resources, err := p.accessResources(ctx, chk.resources)
+	decision, err := p.askRule(ctx, client, au, chk)
 	if err != nil {
 		return err
 	}
-	req := AccessRequest{Client: client, User: au, Resources: resources, Scopes: slices.Clone(chk.scopes), Stage: chk.stage}
-	if err := p.accessRule(ctx, req); err != nil {
-		p.core.Logger().InfoContext(ctx, "oauthprovider: access rule refused", "client_id", client.ClientID, "user_id", au.User.ID, "stage", string(chk.stage), "resources", chk.resources)
-		p.annotateRefusal(ctx, client.ClientID, au.User.ID, chk.resources)
+	if decision != nil {
+		p.ruleRefused(ctx, client, au, chk)
 		return ErrNoAccess
 	}
 	return nil
+}
+
+// askRule is what AccessRule returned about one request, as it returned it
+// (decision), or a database error resolving the resources (err); both nil
+// without a rule. RevokeRefused tells a refusal from "could not decide" by
+// decision.
+func (p *Plugin) askRule(ctx context.Context, client Client, au AccessUser, chk accessCheck) (decision, err error) {
+	if p.accessRule == nil {
+		return nil, nil
+	}
+	resources, err := p.accessResources(ctx, chk.resources)
+	if err != nil {
+		return nil, err
+	}
+	req := AccessRequest{Client: client, User: au, Resources: resources, Scopes: slices.Clone(chk.scopes), Stage: chk.stage}
+	return p.accessRule(ctx, req), nil
+}
+
+// ruleRefused logs and annotates an AccessRule refusal.
+func (p *Plugin) ruleRefused(ctx context.Context, client Client, au AccessUser, chk accessCheck) {
+	p.core.Logger().InfoContext(ctx, "oauthprovider: access rule refused", "client_id", client.ClientID, "user_id", au.User.ID, "stage", string(chk.stage), "resources", chk.resources)
+	p.annotateRefusal(ctx, client.ClientID, au.User.ID, chk.resources)
 }
 
 // accessResources resolves a joined Resource field for a decision: each
