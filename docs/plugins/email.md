@@ -559,7 +559,7 @@ curl -s -c alice.txt -X POST localhost:8081/auth/email/sign-in-code -H "$O" -d '
 The Go methods and the result:
 
 <!-- ds:block id=plugin-sendcode-fym6bpqv -->
-**Plugin.SendCode** · [`plugin/email/email.go:2134-2137`](../../plugin/email/email.go#L2134-L2137)
+**Plugin.SendCode** · [`plugin/email/email.go:2140-2143`](../../plugin/email/email.go#L2140-L2143)
 
 ```go
 func (p *Plugin) SendCode(ctx context.Context, address string) error {
@@ -570,7 +570,7 @@ func (p *Plugin) SendCode(ctx context.Context, address string) error {
 <!-- /ds:block hash=b27884 -->
 
 <!-- ds:block id=plugin-signincode-huj2ynaq -->
-**Plugin.SignInCode** · [`plugin/email/email.go:2149-2151`](../../plugin/email/email.go#L2149-L2151)
+**Plugin.SignInCode** · [`plugin/email/email.go:2155-2157`](../../plugin/email/email.go#L2155-L2157)
 
 ```go
 func (p *Plugin) SignInCode(ctx context.Context, address, code string) (CodeSignInResult, error) {
@@ -580,7 +580,7 @@ func (p *Plugin) SignInCode(ctx context.Context, address, code string) (CodeSign
 <!-- /ds:block hash=4cbf55 -->
 
 <!-- ds:block id=codesigninresult-w7mbekyk -->
-**CodeSignInResult** · [`plugin/email/email.go:2123-2128`](../../plugin/email/email.go#L2123-L2128)
+**CodeSignInResult** · [`plugin/email/email.go:2129-2134`](../../plugin/email/email.go#L2129-L2134)
 
 ```go
 type CodeSignInResult struct {

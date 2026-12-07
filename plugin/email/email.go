@@ -1503,8 +1503,14 @@ func (p *Plugin) doVerify(ctx context.Context, c *auth.Call, in TokenRequest) (V
 }
 
 // verified builds the answer of a verification, starting a session when
-// SignInOnVerify asks for one; verify and verify-code share it.
+// SignInOnVerify asks for one; verify and verify-code share it. The address
+// is now a way to sign in, so the user's other verified identities are told
+// (auth.NotifySignInMethodAdded; nobody at sign-up, when there are none).
 func (p *Plugin) verified(ctx context.Context, c *auth.Call, idn auth.Identity) (VerifyResult, error) {
+	added := auth.SignInMethodAddedData{Method: PluginName, Value: idn.Value, IP: c.Client.IP, UserAgent: c.Client.UserAgent}
+	if err := c.Auth.NotifySignInMethodAdded(ctx, idn.UserID, idn.ID, added); err != nil {
+		return VerifyResult{}, err
+	}
 	out := VerifyResult{Email: idn.Value}
 	if p.signInOnVerify {
 		sess, tok, err := c.Auth.CreateSession(ctx, idn.UserID, c.Client)

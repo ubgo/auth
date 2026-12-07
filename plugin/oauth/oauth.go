@@ -2195,6 +2195,9 @@ func (p *Plugin) resolve(ctx context.Context, c *auth.Call, provider string, pro
 		if err := p.createAccount(ctx, meta.LinkUser, provider, prof); err != nil {
 			return CallbackResult{}, "", err
 		}
+		if err := p.notifyLinked(ctx, c, meta.LinkUser, provider, prof); err != nil {
+			return CallbackResult{}, "", err
+		}
 		u, err := p.userAfter(ctx, c, meta.LinkUser, prof)
 		return CallbackResult{User: auth.ViewOf(u), Linked: true}, ActionLink, err
 	}
@@ -2214,6 +2217,9 @@ func (p *Plugin) resolve(ctx context.Context, c *auth.Call, provider string, pro
 				return CallbackResult{}, "", err
 			}
 			if err := p.createAccount(ctx, owner.UserID, provider, prof); err != nil {
+				return CallbackResult{}, "", err
+			}
+			if err := p.notifyLinked(ctx, c, owner.UserID, provider, prof); err != nil {
 				return CallbackResult{}, "", err
 			}
 			u, err := p.userAfter(ctx, c, owner.UserID, prof)
@@ -2278,6 +2284,20 @@ func (p *Plugin) signInProfileRule(prof Profile) error {
 		return ErrEmailNotFound
 	}
 	return nil
+}
+
+// notifyLinked tells the user's verified identities that a provider account
+// was linked to their existing account (auth.NotifySignInMethodAdded): the
+// account is a way to sign in from now on, whether the link was asked for
+// or made by a matching verified address. A new user's first account tells
+// nobody (resolve does not call it there).
+func (p *Plugin) notifyLinked(ctx context.Context, c *auth.Call, userID, provider string, prof Profile) error {
+	label := provider
+	if l, ok := p.provider(ctx, provider).(Labeler); ok && l.Label() != "" {
+		label = l.Label()
+	}
+	added := auth.SignInMethodAddedData{Method: PluginName, Provider: label, Value: prof.Email, IP: c.Client.IP, UserAgent: c.Client.UserAgent}
+	return c.Auth.NotifySignInMethodAdded(ctx, userID, "", added)
 }
 
 func (p *Plugin) createAccount(ctx context.Context, userID, provider string, prof Profile) error {

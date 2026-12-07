@@ -1,0 +1,3 @@
+func WithoutSignInMethodNotices() Option {
+	return func(s *settings) { s.noMethodNotice = true }
+}

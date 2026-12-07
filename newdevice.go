@@ -252,14 +252,21 @@ func unknownDeviceText(d UnknownDeviceData) string {
 // from the delivery outbox; (nil, nil) for any other purpose.
 // The any result is the boundary type of Message.Data and of
 // MessageDataDecoder, which carries an app-defined payload per purpose; here it
-// is always UnknownDeviceData.
+// is UnknownDeviceData or SignInMethodAddedData.
 func decodeCoreMessageData(p Purpose, raw json.RawMessage) (any, error) {
-	if p != PurposeUnknownDevice {
-		return nil, nil
+	switch p {
+	case PurposeUnknownDevice:
+		var d UnknownDeviceData
+		if err := json.Unmarshal(raw, &d); err != nil {
+			return nil, err
+		}
+		return d, nil
+	case PurposeSignInMethodAdded:
+		var d SignInMethodAddedData
+		if err := json.Unmarshal(raw, &d); err != nil {
+			return nil, err
+		}
+		return d, nil
 	}
-	var d UnknownDeviceData
-	if err := json.Unmarshal(raw, &d); err != nil {
-		return nil, err
-	}
-	return d, nil
+	return nil, nil
 }
