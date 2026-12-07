@@ -4,6 +4,10 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+### Changed (plugin/password, not yet tagged)
+
+- The password plugin now requires `golang.org/x/crypto` v0.52.0 (was v0.42.0), which needs Go 1.25, so the module's minimum Go is now 1.25 (as plugin/siwe, plugin/passkey and plugin/ldap already were). The core module stays on Go 1.24. An app on Go 1.24 that uses passwords must move to Go 1.25 to take this release.
+
 ### Changed (core and every table-owning plugin, not yet tagged): tables declared once, migrated by sqlb's auto mode
 
 Use case. acme's app migrates its own modules with `github.com/ubgo/sqlb/contrib/migrate`'s auto mode: each module declares its tables, one `migrate.Auto` call at start brings the database to them and records every change in one ledger. auth was the one module still on its own numbered migrations, its own runner and its own ledger table (`auth_migrations`), so the app ran two migration systems with two ledgers and two locks, and its start-up gate could not see auth's state. Now auth declares its tables the same way and hands them over, and an existing install switches without anything running again.
