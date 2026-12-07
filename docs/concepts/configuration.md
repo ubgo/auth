@@ -41,7 +41,7 @@ func newAuth(db *sql.DB, m email.Mailer) (*auth.Auth, error) {
 | `auth.WithBaseURL(url)` | The app's public URL. Its origin is trusted for cookie-authenticated mutations, and plugins build the links they mail from it. | empty: no origin is trusted and links are relative | always, in production |
 
 <!-- ds:block id=opt-withdb-6nvjnp2w -->
-**WithDB** · [`auth.go:503-510`](../../auth.go#L503-L510)
+**WithDB** · [`auth.go:509-516`](../../auth.go#L509-L516)
 
 ```go
 func WithDB(db *sql.DB, d sqlb.Dialect) Option {
@@ -56,7 +56,7 @@ func WithDB(db *sql.DB, d sqlb.Dialect) Option {
 <!-- /ds:block hash=e383a8 -->
 
 <!-- ds:block id=opt-withplugins-37cf99g2 -->
-**WithPlugins** · [`auth.go:528-535`](../../auth.go#L528-L535)
+**WithPlugins** · [`auth.go:534-541`](../../auth.go#L534-L541)
 
 ```go
 func WithPlugins(ps ...Plugin) Option {
@@ -71,7 +71,7 @@ func WithPlugins(ps ...Plugin) Option {
 <!-- /ds:block hash=652572 -->
 
 <!-- ds:block id=opt-withbaseurl-zkfj99z8 -->
-**WithBaseURL** · [`auth.go:540`](../../auth.go#L540-L540)
+**WithBaseURL** · [`auth.go:546`](../../auth.go#L546-L546)
 
 ```go
 func WithBaseURL(u string) Option { return func(s *settings) { s.cfg.BaseURL = u } }
@@ -79,7 +79,7 @@ func WithBaseURL(u string) Option { return func(s *settings) { s.cfg.BaseURL = u
 <!-- /ds:block hash=592126 -->
 
 <!-- ds:block id=opt-withdialect-xuerha78 -->
-**WithDialect** · [`auth.go:515-522`](../../auth.go#L515-L522)
+**WithDialect** · [`auth.go:521-528`](../../auth.go#L521-L528)
 
 ```go
 func WithDialect(d sqlb.Dialect) Option {
@@ -249,7 +249,7 @@ func (a *Auth) BaseURL(ctx context.Context) string {
 <!-- /ds:block hash=b8092b -->
 
 <!-- ds:block id=opt-withtrustedorigins-78h3s8tt -->
-**WithTrustedOrigins** · [`auth.go:546-548`](../../auth.go#L546-L548)
+**WithTrustedOrigins** · [`auth.go:552-554`](../../auth.go#L552-L554)
 
 ```go
 func WithTrustedOrigins(origins ...string) Option {
@@ -259,7 +259,7 @@ func WithTrustedOrigins(origins ...string) Option {
 <!-- /ds:block hash=396633 -->
 
 <!-- ds:block id=opt-withfreshwindow-9d7339p8 -->
-**WithFreshWindow** · [`auth.go:555`](../../auth.go#L555-L555)
+**WithFreshWindow** · [`auth.go:561`](../../auth.go#L561-L561)
 
 ```go
 func WithFreshWindow(d time.Duration) Option { return func(s *settings) { s.cfg.FreshWindow = d } }
@@ -514,7 +514,7 @@ type MultiSessionConfig struct {
 <!-- /ds:block hash=5122b6 -->
 
 <!-- ds:block id=opt-withsession-3xdevfcb -->
-**WithSession** · [`auth.go:563`](../../auth.go#L563-L563)
+**WithSession** · [`auth.go:569`](../../auth.go#L569-L569)
 
 ```go
 func WithSession(c SessionConfig) Option { return func(s *settings) { s.cfg.Session = c } }
@@ -570,7 +570,7 @@ func WithStatelessVersion(n int) Option { return func(s *settings) { s.stateless
 <!-- /ds:block hash=f01bff -->
 
 <!-- ds:block id=opt-withpendingsessionttl-6ngzx4pw -->
-**WithPendingSessionTTL** · [`auth.go:571-573`](../../auth.go#L571-L573)
+**WithPendingSessionTTL** · [`auth.go:577-579`](../../auth.go#L577-L579)
 
 ```go
 func WithPendingSessionTTL(d time.Duration) Option {
@@ -676,7 +676,7 @@ type RateExemptFunc func(ctx context.Context, c *Call) bool
 <!-- /ds:block hash=42ec38 -->
 
 <!-- ds:block id=opt-withratestore-8wytkptr -->
-**WithRateStore** · [`auth.go:626-633`](../../auth.go#L626-L633)
+**WithRateStore** · [`auth.go:632-639`](../../auth.go#L632-L639)
 
 ```go
 func WithRateStore(r RateStore) Option {
@@ -898,7 +898,7 @@ type MessageCatalog interface {
 <!-- /ds:block hash=118215 -->
 
 <!-- ds:block id=opt-withcodelength-9rp4wvmt -->
-**WithCodeLength** · [`auth.go:583`](../../auth.go#L583-L583)
+**WithCodeLength** · [`auth.go:589`](../../auth.go#L589-L589)
 
 ```go
 func WithCodeLength(digits int) Option { return func(s *settings) { s.cfg.CodeLength = digits } }
@@ -906,7 +906,7 @@ func WithCodeLength(digits int) Option { return func(s *settings) { s.cfg.CodeLe
 <!-- /ds:block hash=1eea46 -->
 
 <!-- ds:block id=opt-withclock-7jfkrht9 -->
-**WithClock** · [`auth.go:588-595`](../../auth.go#L588-L595)
+**WithClock** · [`auth.go:594-601`](../../auth.go#L594-L601)
 
 ```go
 func WithClock(now func() time.Time) Option {
@@ -921,7 +921,7 @@ func WithClock(now func() time.Time) Option {
 <!-- /ds:block hash=bb63a1 -->
 
 <!-- ds:block id=opt-withids-cwqcmudc -->
-**WithIDs** · [`auth.go:601-608`](../../auth.go#L601-L608)
+**WithIDs** · [`auth.go:607-614`](../../auth.go#L607-L614)
 
 ```go
 func WithIDs(gen func(prefix string) (string, error)) Option {

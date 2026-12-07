@@ -1,0 +1,21 @@
+type SweepOutcome struct {
+	// Ran is false when the last sweep was less than the interval ago:
+	// nothing was deleted by this call.
+	Ran bool
+	// LastRanAt is when the sweep last ran: now when Ran, the recorded time
+	// otherwise, the zero time when it never ran and this call failed.
+	LastRanAt time.Time
+	// Deleted is Sweep's result, by its owner.table keys: when Ran, what the
+	// run deleted; when the run failed or timed out, what it deleted before
+	// it stopped (those rows stay deleted).
+	Deleted SweepResult
+	// TimedOut is true when the run stopped at its own limit
+	// (WithSweepTimeout); the error then wraps ErrSweepTimeout. A run that
+	// failed for another reason, or whose caller's context ended, leaves it
+	// false.
+	TimedOut bool
+	// Skipped is true when another process held the sweep's lock and this
+	// call, under WithSweepLock's LockTimeoutSkip, did nothing instead of
+	// failing; Ran is false and LastRanAt is the zero time.
+	Skipped bool
+}

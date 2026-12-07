@@ -4,6 +4,16 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+### Added (core): a time limit for a scheduled sweep, and a timed-out run told apart
+
+Use case. acme runs its login on two instances that call `SweepIfDue` from their own loop, once a day. One day a sweep statement waits on a lock another job holds. Until now the run kept its lock transaction and its connections until the process restarted, and when it did end, a timeout looked like any other failure, so acme's logs could not say "the sweep is slow" apart from "the sweep is broken".
+
+- core: new `auth.WithSweepTimeout(d)`: each run of `Sweep` that `SweepIfDue` starts is limited to `d`, so a stuck run stops and gives its connections and the sweep's lock back. Default 0: no limit, as before. It needs `WithSweepSchedule`; a negative `d` fails `New`. `Sweep` called directly is unchanged.
+- core: a run that stops at that limit returns an error wrapping the new `auth.ErrSweepTimeout`, and the outcome's new `SweepOutcome.TimedOut` is true. A run that fails for another reason, or whose caller's context ends first, is not a timeout. Either way it is not recorded, so the next call runs it again.
+- core: on a failed or timed-out run `SweepOutcome.Deleted` now holds what the run deleted before it stopped (it was empty), so the app can log the counts.
+- core: new constant `auth.DefaultSweepEvery` (24h), the interval the guides pass to `SweepIfDue`.
+- Guide: [Migrations and maintenance › Once a day, whichever process looks](docs/concepts/migrations-and-maintenance.md#once-a-day-whichever-process-looks), [connection poolers › The pool size](docs/concepts/connection-poolers.md), [Limits and options](docs/reference/options.md). Tests: `TestSweepIfDue_Timeout` (a stuck run, another failure, the caller's deadline, no option), `TestWithSweepTimeout_Refused`, and in the integration suite on every engine `TestSweepIfDue_TimeoutGivesTheLockBack` (a stuck run times out and another process sweeps at once).
+
 ### Changed (examples): mcp-remote-server answers MCP and runs behind any login server
 
 Use case. Someone reads the [MCP servers guide](docs/integrations/mcp-servers.md) and wants to try the example's MCP server with a real AI tool, behind the login server of an app of theirs at `https://login.example.com`. It could not be done: the issuer and every URL were fixed `http://localhost` values, and `/mcp` checked the token and then answered every call with who was calling, not the MCP protocol, so a real client failed at its first call (`initialize`). They had to write their own server around the example's guard.
