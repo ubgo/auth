@@ -359,7 +359,10 @@ func (p *Plugin) OperationHooks() []auth.OperationHook {
 			p.protected = narrowed
 		}
 	}
-	return []auth.OperationHook{{Match: slices.Clone(p.protected), Before: p.before}}
+	// Precheck, not Before: the provider round trip (up to DefaultTimeout)
+	// runs before the operation's transaction opens, so a flood of bot
+	// requests holds no pool connection while the provider answers.
+	return []auth.OperationHook{{Match: slices.Clone(p.protected), Precheck: p.before}}
 }
 
 // resolvePatterns returns the ids whose route matches a ProtectPaths

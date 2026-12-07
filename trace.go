@@ -39,8 +39,9 @@ type HookStage string
 // not traced: they cannot change the answer, and a span inside the Finally of
 // a failed call would outlive the error it reports.
 const (
-	HookBefore HookStage = "before"
-	HookAfter  HookStage = "after"
+	HookPrecheck HookStage = "precheck"
+	HookBefore   HookStage = "before"
+	HookAfter    HookStage = "after"
 )
 
 // HookSourceApp is SpanInfo.Source for a hook the app registered with

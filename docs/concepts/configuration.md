@@ -737,7 +737,7 @@ Check: with two instances on one database, five wrong passwords spread across bo
 | [`auth.WithSQLTypes(engine, types)`](ds:block?id=opt-withsqltypes-8pz4qm2k) | Column spellings for one engine (`auth.EnginePostgres`, `auth.EngineMySQL`, `auth.EngineSQLite`), only the fields you set: `ID` types every generated id and id-referencing column (`"UUID"` with a UUID `WithIDs` gives native UUID keys), `Key`, `Text` and the rest widen or change others. Reaches every built-in plugin, which implement `auth.TypedMigrator`. See [Databases](databases.md). | `auth.TypesFor(engine)`; `ID` spelled as `Key`, so existing schemas are unchanged | native UUID keys, or a column wider than the default |
 | [`auth.WithLogger(l)`](#where-the-library-logs-withlogger) | Where the core logs warnings and failed deliveries, as `*slog.Logger`; the transport's internal-error line takes `authhttp.Logger(l)`. | `slog.Default()` | you have a logger |
 | `auth.WithObserver(o)` | An `Observer` that sees every call end: operation, plugin, transport, duration on the configured clock, and the error or nil. No input or output reaches it. `auth.ObserverFunc` adapts a function. | nothing is measured | metrics, tracing, error reporting |
-| `auth.WithTracer(t)` | A `Tracer` that starts one span per call (`auth.operation <id>`) and one per `Before` and `After` hook inside it (`auth.hook before <id> <plugin or app>`), one per statement run through `Exec`/`One`/`Each` (`auth.db <verb> <table>`: the verb and the real table name, never the SQL) and one per `DataHooks` function (`auth.db_hook <stage> <model>`), each ended with its error (a `One` that finds no row is not one). `Start` returns the context the work runs in, so an adapter's spans nest. `contrib/otel` turns it into OpenTelemetry spans; the Observer is for metrics. | no spans | distributed tracing |
+| `auth.WithTracer(t)` | A `Tracer` that starts one span per call (`auth.operation <id>`) and one per `Precheck`, `Before` and `After` hook inside it (`auth.hook before <id> <plugin or app>`, `precheck` and `after` likewise), one per statement run through `Exec`/`One`/`Each` (`auth.db <verb> <table>`: the verb and the real table name, never the SQL) and one per `DataHooks` function (`auth.db_hook <stage> <model>`), each ended with its error (a `One` that finds no row is not one). `Start` returns the context the work runs in, so an adapter's spans nest. `contrib/otel` turns it into OpenTelemetry spans; the Observer is for metrics. | no spans | distributed tracing |
 | `auth.WithMessages(catalogue)` | A `MessageCatalog` error messages are rendered from in the request's locale (`Client.Locale`, then `WithDefaultLocale`): `auth.Messages` is a map of locale, then code, then text, looked up as the exact tag then the base language, so it unmarshals from a JSON translation file and `docs/reference/error-codes.json` is the template; [`i18n.Messages()`](../../i18n/README.md) ships every code in 21 languages. A translated error also carries the English text as `originalMessage`. Codes and statuses never change; a locale or code the catalogue lacks gets the English text. Transports render through `auth.ErrorInfoFor(ctx, err)`. | English messages | your users read another language and your front end does not translate by code itself |
 | `auth.WithBackground(run)` | How post-commit work (message delivery) leaves the request. The function gets the request's context without its cancellation and must return at once. | one goroutine per task | a runtime that ends with the response (`waitUntil`), or a worker pool |
 | [`auth.WithDefaultLocale(tag)`](errors.md#pick-the-language-withdefaultlocale-and-withuserlocale) | The locale of a message whose request carried no language, as a BCP 47 tag. Templates by locale are picked with it. | none: the plugin's default template | most of your users share one language that is not the templates' default |
@@ -818,7 +818,7 @@ func WithDefaultLocale(tag string) Option { return func(s *settings) { s.default
 <!-- /ds:block hash=fead7f -->
 
 <!-- ds:block id=core-tracer-3pm9kw7v -->
-**Tracer** · [`trace.go:98-100`](../../trace.go#L98-L100)
+**Tracer** · [`trace.go:99-101`](../../trace.go#L99-L101)
 
 ```go
 type Tracer interface {
@@ -828,7 +828,7 @@ type Tracer interface {
 <!-- /ds:block hash=7b429e -->
 
 <!-- ds:block id=core-spaninfo-4kt7mn2b -->
-**SpanInfo** · [`trace.go:57-74`](../../trace.go#L57-L74)
+**SpanInfo** · [`trace.go:58-75`](../../trace.go#L58-L75)
 
 ```go
 type SpanInfo struct {
@@ -853,7 +853,7 @@ type SpanInfo struct {
 <!-- /ds:block hash=0b8283 -->
 
 <!-- ds:block id=core-span-8vq2hx5n -->
-**Span** · [`trace.go:82-84`](../../trace.go#L82-L84)
+**Span** · [`trace.go:83-85`](../../trace.go#L83-L85)
 
 ```go
 type Span interface {
@@ -871,7 +871,7 @@ type SpanKind string
 <!-- /ds:block hash=b33622 -->
 
 <!-- ds:block id=opt-withtracer-5xh2rq8m -->
-**WithTracer** · [`trace.go:106-113`](../../trace.go#L106-L113)
+**WithTracer** · [`trace.go:107-114`](../../trace.go#L107-L114)
 
 ```go
 func WithTracer(t Tracer) Option {
