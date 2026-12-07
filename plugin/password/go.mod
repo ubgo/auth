@@ -7,9 +7,12 @@ module github.com/ubgo/auth/plugin/password
 go 1.25.0
 
 require (
-	github.com/ubgo/auth v0.1.3
-	github.com/ubgo/sqlb v0.1.1
+	github.com/ubgo/auth v0.1.17
+	github.com/ubgo/sqlb v0.1.10
 	golang.org/x/crypto v0.52.0
 )
 
-require golang.org/x/sys v0.45.0 // indirect
+require (
+	github.com/ubgo/sqlb/contrib/migrate v0.1.17 // indirect
+	golang.org/x/sys v0.45.0 // indirect
+)

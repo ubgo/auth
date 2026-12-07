@@ -10,11 +10,12 @@ require (
 	github.com/beevik/etree v1.7.0
 	github.com/russellhaering/gosaml2 v0.12.0
 	github.com/russellhaering/goxmldsig v1.6.1
-	github.com/ubgo/auth v0.1.3
-	github.com/ubgo/sqlb v0.1.1
+	github.com/ubgo/auth v0.1.17
+	github.com/ubgo/sqlb v0.1.10
 )
 
 require (
 	github.com/jonboulle/clockwork v0.5.0 // indirect
 	github.com/mattermost/xml-roundtrip-validator v0.1.0 // indirect
+	github.com/ubgo/sqlb/contrib/migrate v0.1.17 // indirect
 )

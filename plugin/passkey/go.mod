@@ -6,9 +6,11 @@ go 1.25.0
 
 require (
 	github.com/go-webauthn/webauthn v0.17.0
-	github.com/ubgo/auth v0.1.3
-	github.com/ubgo/sqlb v0.1.1
+	github.com/ubgo/auth v0.1.17
+	github.com/ubgo/sqlb v0.1.10
 )
+
+require github.com/ubgo/sqlb/contrib/migrate v0.1.17 // indirect
 
 require (
 	github.com/fxamacker/cbor/v2 v2.9.1 // indirect
