@@ -789,6 +789,7 @@ Every timing and limit the provider applies is an option, with today's value as 
 | `IDTokenTTL(d)` | 10h | refused | An ID token's lifetime |
 | `RefreshReuseInterval(d)` | [0](ds:block?id=oauthprovider-refreshreuseinterval-y84nezrp) | strict rotation | How long a just-rotated refresh token may be presented again |
 | [`ConsentTTL(d)`](ds:block?id=oauthprovider-consentttl-2dhamaaw) | 0 | never expires | How long a stored consent holds before the user is asked again |
+| [`ConsentEveryTime()`](ds:block?id=oauthprovider-consenteverytime-8rm3kq6v), [`ConsentEveryTimeWhen(rule)`](ds:block?id=oauthprovider-consenteverytimewhen-4tz9ph2c) | off | a stored consent is reused | Ask at every authorization, as `prompt=consent` would, for every client or those the rule names; `SkipConsent` clients are never asked; each approval is still recorded for the consent list and `revoke-consent` ([Protect MCP servers › Consent](../integrations/mcp-servers.md#consent)) |
 | `EndSessionConfirmTTL(d)` | [5m](ds:block?id=oauthprovider-defaultendsessionconfirmttl-337cbwz6) | refused | How long the logout confirmation page stays valid |
 | [`EndSessionHintGrace(d)`](ds:block?id=oauthprovider-endsessionhintgrace-9ut43fa7) | 0 | off | How long past its `exp` an `id_token_hint` still ends a session at end-session |
 | `BackchannelLogoutTokenTTL(d)` | [2m](ds:block?id=oauthprovider-defaultbackchannellogouttokenttl-wyrq8uee) | refused | A logout token's lifetime |

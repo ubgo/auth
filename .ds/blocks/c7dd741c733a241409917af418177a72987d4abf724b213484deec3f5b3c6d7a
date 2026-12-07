@@ -1,0 +1,41 @@
+func TestOAuthProvider_ConsentEveryTime(t *testing.T) {
+	for _, on := range []bool{true, false} {
+		eachEngine(t, func(t *testing.T, e *env) {
+			var opts []oauthprovider.Option
+			if on {
+				opts = append(opts, oauthprovider.ConsentEveryTime())
+			}
+			o := newOPEnv(t, e, opts...)
+			reg := o.client(t, oauthprovider.ClientSpec{})
+			o.code(t, authzReq(reg.ClientID)) // the first approval, through the consent page
+			for i := range 2 {
+				shown := must[bool](t)(consentShown(t, o, authzReq(reg.ClientID)))
+				if shown != on {
+					t.Fatalf("authorization %d after the approval: consent page %v, want %v", i+2, shown, on)
+				}
+				if on {
+					o.code(t, authzReq(reg.ClientID))
+				}
+			}
+			list := must[oauthprovider.ConsentList](t)(o.op.Consents(request(o.a, o.token)))
+			if len(list.Consents) != 1 || list.Consents[0].ClientID != reg.ClientID {
+				t.Fatalf("consents recorded = %+v", list.Consents)
+			}
+			if !on {
+				return
+			}
+			none := authzReq(reg.ClientID)
+			none.Prompt = "none"
+			if _, err := o.op.Authorize(request(o.a, o.token), none); !errors.Is(err, oauthprovider.ErrConsentRequired) {
+				t.Fatalf("prompt=none: %v", err)
+			}
+			first := o.client(t, oauthprovider.ClientSpec{SkipConsent: true})
+			if shown := must[bool](t)(consentShown(t, o, authzReq(first.ClientID))); shown {
+				t.Fatal("a SkipConsent client was asked")
+			}
+			if err := o.op.RevokeConsent(request(o.a, o.token), reg.ClientID); err != nil {
+				t.Fatalf("revoking the recorded consent: %v", err)
+			}
+		})
+	}
+}

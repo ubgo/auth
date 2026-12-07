@@ -89,6 +89,7 @@ Options go to `oauthprovider.New`; the CIMD options go to `ClientIDMetadataDocum
 | `IDTokenTTL(d)` | 10 hours | refused | An ID token's lifetime |
 | `RefreshReuseInterval(d)` | [0](ds:block?id=oauthprovider-refreshreuseinterval-y84nezrp) | strict rotation | How long a just-rotated refresh token may be presented again (`MCP()` sets 30 seconds) |
 | [`ConsentTTL(d)`](ds:block?id=oauthprovider-consentttl-2dhamaaw) | 0 | never expires | How long a stored consent holds before the user is asked again |
+| [`ConsentEveryTime()`](ds:block?id=oauthprovider-consenteverytime-8rm3kq6v), [`ConsentEveryTimeWhen(rule)`](ds:block?id=oauthprovider-consenteverytimewhen-4tz9ph2c) | off | a stored consent is reused | Ask at every authorization (every client, or those the rule names), except `SkipConsent` clients; approvals are still recorded |
 | `EndSessionConfirmTTL(d)` | [5 minutes](ds:block?id=oauthprovider-defaultendsessionconfirmttl-337cbwz6) | refused (at least 1 second) | How long the logout confirmation page stays valid |
 | [`EndSessionHintGrace(d)`](ds:block?id=oauthprovider-endsessionhintgrace-9ut43fa7) | 0 | no expired hint accepted | How long past its `exp` an `id_token_hint` still ends a session |
 | `BackchannelLogoutTokenTTL(d)` | [2 minutes](ds:block?id=oauthprovider-defaultbackchannellogouttokenttl-wyrq8uee) | refused (at least 1 second) | A logout token's lifetime |

@@ -533,9 +533,17 @@ func (p *Plugin) authorizeFlow(ctx context.Context, c *auth.Call, in AuthorizeRe
 	}
 	ref := p.referenceFor(ctx, c, z)
 	if !z.client.c.SkipConsent {
-		granted, err := p.consented(ctx, c.User.ID, z.client.c.ClientID, z.scopes, z.userInfoClaims, splitResources(z.in.Resource), ref)
+		// ConsentEveryTime: ask whatever is stored, so the stored consent is
+		// not read.
+		every, err := p.consentEveryTime(ctx, z.client.client(), splitResources(z.in.Resource))
 		if err != nil {
 			return AuthorizeResult{}, err
+		}
+		granted := false
+		if !every {
+			if granted, err = p.consented(ctx, c.User.ID, z.client.c.ClientID, z.scopes, z.userInfoClaims, splitResources(z.in.Resource), ref); err != nil {
+				return AuthorizeResult{}, err
+			}
 		}
 		if !granted || slices.Contains(z.prompts, promptConsent) {
 			if none || p.consentPage == "" {

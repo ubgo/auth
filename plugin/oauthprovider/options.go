@@ -191,6 +191,68 @@ func ValidateInitialAccessToken(fn InitialAccessTokenFunc) Option {
 //ds:def id=oauthprovider-consentttl-2dhamaaw owner=@khanakia stability=stable
 func ConsentTTL(d time.Duration) Option { return func(p *Plugin) { p.consentTTL = d } }
 
+// ConsentEveryTime asks the user for consent at every authorization of a
+// client, whatever consent is stored, as if every request carried
+// prompt=consent: for clients that register themselves (an AI tool's MCP
+// connector), where a person should see what they approve each time.
+// Without a ConsentPage, or for prompt=none, the answer is
+// consent_required, as for any consent that is needed.
+//
+// A client created with SkipConsent (a first-party client the operator
+// marked) is still never asked: SkipConsent is the operator's decision for
+// one client, this is the provider's rule for stored consents. ConsentTTL
+// then has no effect on the decision. An approval is still recorded as a
+// consent (added to the stored one): that record is what the user's
+// consent list shows and what revoking a consent withdraws, together with
+// the client's tokens, so a person can see and end what they approved; and
+// turning the option off later falls back to the latest approval. Off by
+// default: a stored consent is reused, as before. Setting ConsentTTL to a
+// nanosecond had the same effect with the intent hidden.
+//
+//ds:def id=oauthprovider-consenteverytime-8rm3kq6v owner=@khanakia stability=stable
+func ConsentEveryTime() Option { return func(p *Plugin) { p.consentEvery = true } }
+
+// ConsentEveryTimeFunc reports whether an authorization of client for these
+// resources (RFC 8707 identifiers; none for a request without a resource)
+// asks for consent whatever is stored. At authorize it runs inside the
+// request's transaction, so a lookup in the app's own tables reads through
+// auth.Conn(ctx) or the library's Go API with ctx, never a *sql.DB of the
+// app's own; an error fails the authorization rather than skipping the
+// consent page.
+type ConsentEveryTimeFunc func(ctx context.Context, client Client, resources []string) (bool, error)
+
+// ConsentEveryTimeWhen is ConsentEveryTime decided per authorization by fn:
+// ask every time for the clients or resources it names (the connectors to
+// an app's MCP servers), keep remembered consent for the app's other
+// clients. Repeated, a request asks every time when any of them says so.
+// SkipConsent clients are never asked and fn is not called for them. A nil
+// fn fails auth.New.
+//
+//ds:def id=oauthprovider-consenteverytimewhen-4tz9ph2c owner=@khanakia stability=stable
+func ConsentEveryTimeWhen(fn ConsentEveryTimeFunc) Option {
+	return func(p *Plugin) {
+		if p.optErrs.RefuseNil("oauthprovider.ConsentEveryTimeWhen", fn) {
+			return
+		}
+		p.consentEveryWhen = append(p.consentEveryWhen, fn)
+	}
+}
+
+// consentEveryTime reports whether this authorization asks for consent
+// whatever is stored.
+func (p *Plugin) consentEveryTime(ctx context.Context, c Client, resources []string) (bool, error) {
+	if p.consentEvery {
+		return true, nil
+	}
+	for _, fn := range p.consentEveryWhen {
+		every, err := fn(ctx, c, slices.Clone(resources))
+		if err != nil || every {
+			return every, err
+		}
+	}
+	return false, nil
+}
+
 // consentExpired reports whether a consent last approved at updated is past
 // ConsentTTL.
 func (p *Plugin) consentExpired(updated time.Time) bool {

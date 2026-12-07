@@ -122,6 +122,7 @@ Every option with its default and what 0 means, where 0 is refused, and what is 
 | `MaxAuthAge(d)` | 0 (no cap) | The hard stop behind the sliding refresh token: no refresh token outlives the user's sign-in (`auth_time`) by more than `d`; a refresh at or after it is `invalid_grant` and revokes the family. A daily user still signs in again at least every `d` |
 | `AssertionMaxLifetime(d)` | 5m | The longest a `private_key_jwt` assertion may live |
 | `ConsentTTL(d)` | 0 (never) | A stored consent is asked again `d` after the user last approved it; an approval after expiry replaces the old grant. Tokens already issued stay |
+| `ConsentEveryTime()`, `ConsentEveryTimeWhen(rule)` | off | Ask at every authorization whatever is stored, as `prompt=consent` would (every client, or those `rule(ctx, client, resources)` names; its error fails the authorization). `SkipConsent` clients are never asked. Approvals are still recorded, so the consent list and `revoke-consent` keep working |
 | `EndSessionConfirmTTL(d)` | [5m](ds:block?id=oauthprovider-defaultendsessionconfirmttl-337cbwz6) | How long the logout confirmation page stays valid; at least a second |
 | `EndSessionHintGrace(d)` | 0 (off) | An `id_token_hint` at end-session is accepted up to `d` past its `exp` (signature, issuer and audience still checked) |
 | `ValidatePostLogoutRedirectURI(fn)` | exact match | Replaces the post-logout redirect decision, like `ValidateRedirectURI`; an accepted URI must still be absolute with no fragment |

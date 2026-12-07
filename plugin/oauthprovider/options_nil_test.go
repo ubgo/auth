@@ -28,6 +28,7 @@ func TestOptions_RefuseNil(t *testing.T) {
 		"oauthprovider.AccessRule":                    oauthprovider.AccessRule(nil),
 		"oauthprovider.DisableDPoPWhen":               oauthprovider.DisableDPoPWhen(nil),
 		"oauthprovider.AccessTokenEmailWhen":          oauthprovider.AccessTokenEmailWhen(nil),
+		"oauthprovider.ConsentEveryTimeWhen":          oauthprovider.ConsentEveryTimeWhen(nil),
 		"oauthprovider.ClientIDMetadataDocuments":     oauthprovider.ClientIDMetadataDocuments(nil),
 		"oauthprovider.ClientJWKSFetch":               oauthprovider.ClientJWKSFetch(nil),
 		"oauthprovider.ClientPrivileges":              oauthprovider.ClientPrivileges(nil),
