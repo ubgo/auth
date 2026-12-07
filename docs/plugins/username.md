@@ -15,7 +15,7 @@ Use this plugin when people are shown to each other, or appear in URLs, and need
 Pass `username.New` beside email and password. `username.Login()` lets the handle sign in; without it a handle is a display name the app can look up, and nothing more. `username.Reserved` adds your own route names to the built-in list, so a user can never claim `/pricing`. `username.RenameLimit` lets a user rename once a day: handles can change any time and the old one is free for anyone at once, and the limit keeps one user from cycling through names.
 
 <!-- ds:block id=newauth-x4adkhau -->
-**newAuth** · [`examples/username/main.go:101-111`](../../examples/username/main.go#L101-L111)
+**newAuth** · [`examples/username/main.go:108-118`](../../examples/username/main.go#L108-L118)
 
 ```go
 func newAuth(db *sql.DB, m email.Mailer) (*auth.Auth, error) {
@@ -24,13 +24,13 @@ func newAuth(db *sql.DB, m email.Mailer) (*auth.Auth, error) {
 		auth.WithBaseURL(baseURL),
 		auth.WithPlugins(
 			email.New(email.Login(), email.Recover(), email.WithMailer(m)),
-			username.New(username.Login(), username.Reserved(reservedHandles...)),
+			username.New(username.Login(), username.Reserved(reservedHandles...), username.RenameLimit(renamesPerDay, 24*time.Hour)),
 			password.New(),
 		),
 	)
 }
 ```
-<!-- /ds:block hash=8740de -->
+<!-- /ds:block hash=27fb17 -->
 
 The plugin needs nothing else, and has no `Validate` refusals of its own. Two rules of the core apply to the list, though:
 
@@ -61,7 +61,7 @@ curl -s -b ada.txt -X POST localhost:8081/auth/username/set -H "$O" -d '{"userna
 From Go, the same two operations are methods on the plugin. `ctx` is the request's context, carrying the session:
 
 <!-- ds:block id=plugin-set-chbnx53c -->
-**Plugin.Set** · [`plugin/username/username.go:442-444`](../../plugin/username/username.go#L442-L444)
+**Plugin.Set** · [`plugin/username/username.go:503-505`](../../plugin/username/username.go#L503-L505)
 
 ```go
 func (p *Plugin) Set(ctx context.Context, handle string) (Result, error) {
@@ -71,7 +71,7 @@ func (p *Plugin) Set(ctx context.Context, handle string) (Result, error) {
 <!-- /ds:block hash=7e8a4f -->
 
 <!-- ds:block id=plugin-available-ejr8ztwd -->
-**Plugin.Available** · [`plugin/username/username.go:495-498`](../../plugin/username/username.go#L495-L498)
+**Plugin.Available** · [`plugin/username/username.go:556-559`](../../plugin/username/username.go#L556-L559)
 
 ```go
 func (p *Plugin) Available(ctx context.Context, handle string) (bool, error) {
@@ -84,7 +84,7 @@ func (p *Plugin) Available(ctx context.Context, handle string) (bool, error) {
 Their answers are the JSON shapes above:
 
 <!-- ds:block id=result-acs7f84u -->
-**Result** · [`plugin/username/username.go:427-429`](../../plugin/username/username.go#L427-L429)
+**Result** · [`plugin/username/username.go:488-490`](../../plugin/username/username.go#L488-L490)
 
 ```go
 type Result struct {
@@ -94,7 +94,7 @@ type Result struct {
 <!-- /ds:block hash=e3244a -->
 
 <!-- ds:block id=availability-2u9y8jqf -->
-**Availability** · [`plugin/username/username.go:435-437`](../../plugin/username/username.go#L435-L437)
+**Availability** · [`plugin/username/username.go:496-498`](../../plugin/username/username.go#L496-L498)
 
 ```go
 type Availability struct {
@@ -120,7 +120,7 @@ curl -s -b ada.txt localhost:8081/me
 A sign-up form that asks for the handle on the same page does not want a second request. `Claim(ctx, userID, handle)` applies every rule `set` does, from inside another plugin's operation and its transaction, so the account and the handle commit or roll back together; a taken handle fails the whole sign-up and leaves no half account. The password plugin's sign-up calls it (as `ClaimWithDisplay`, with the body's `displayUsername`) when its body carries a `username`; it finds this plugin by that one method (`password.UsernameClaimer`), so a handle scheme of your own with the same method takes its place.
 
 <!-- ds:block id=plugin-claim-2v8xk7qn -->
-**Plugin.Claim** · [`plugin/username/username.go:512-514`](../../plugin/username/username.go#L512-L514)
+**Plugin.Claim** · [`plugin/username/username.go:577-579`](../../plugin/username/username.go#L577-L579)
 
 ```go
 func (p *Plugin) Claim(ctx context.Context, userID, handle string) error {
@@ -213,7 +213,7 @@ username|ada_lovelace|ada_lovelace|1
 A handle lives in `auth_identity`, not in `auth_user`, so your user struct has it as a nested field filled by a join in the same statement. The example's `/me` loads it that way:
 
 <!-- ds:block id=appuser-p3n55cug -->
-**appUser** · [`examples/username/main.go:126-129`](../../examples/username/main.go#L126-L129)
+**appUser** · [`examples/username/main.go:133-136`](../../examples/username/main.go#L133-L136)
 
 ```go
 type appUser struct {
@@ -224,7 +224,7 @@ type appUser struct {
 <!-- /ds:block hash=faec7e -->
 
 <!-- ds:block id=appuser-bindings-6s2x4es4 -->
-**appUser.Bindings** · [`examples/username/main.go:134-136`](../../examples/username/main.go#L134-L136)
+**appUser.Bindings** · [`examples/username/main.go:141-143`](../../examples/username/main.go#L141-L143)
 
 ```go
 func (u *appUser) Bindings() []sqlb.Binding {
@@ -234,7 +234,7 @@ func (u *appUser) Bindings() []sqlb.Binding {
 <!-- /ds:block hash=0437a2 -->
 
 <!-- ds:block id=appuser-joins-5wvehw76 -->
-**appUser.Joins** · [`examples/username/main.go:141`](../../examples/username/main.go#L141-L141)
+**appUser.Joins** · [`examples/username/main.go:148`](../../examples/username/main.go#L148-L148)
 
 ```go
 func (u *appUser) Joins() []sqlb.Join { return []sqlb.Join{username.UserJoin()} }
@@ -244,7 +244,7 @@ func (u *appUser) Joins() []sqlb.Join { return []sqlb.Join{username.UserJoin()} 
 `a.LoadUser(ctx, id, &u)` then fills `u.Handle.Handle` and `u.Handle.Display`; both are empty for a user without a handle, and `u.Handle.Exists()` says which. The `Data` struct is the plugin's part of a composite user:
 
 <!-- ds:block id=data-te6h9jmx -->
-**Data** · [`plugin/username/username.go:107-110`](../../plugin/username/username.go#L107-L110)
+**Data** · [`plugin/username/username.go:122-125`](../../plugin/username/username.go#L122-L125)
 
 ```go
 type Data struct {
@@ -257,7 +257,7 @@ type Data struct {
 To go the other way, from a handle to its user, `ByHandleQuery` builds the statement. It normalizes the handle in Go and compares exactly, so the plain unique index is used and no engine's `lower()` rule is involved:
 
 <!-- ds:block id=byhandlequery-avta9z5p -->
-**ByHandleQuery** · [`plugin/username/username.go:645-659`](../../plugin/username/username.go#L645-L659)
+**ByHandleQuery** · [`plugin/username/username.go:779-793`](../../plugin/username/username.go#L779-L793)
 
 ```go
 func ByHandleQuery(a *auth.Auth, rawHandle string, dst *auth.User) (sqlb.Query, error) {
@@ -299,7 +299,7 @@ Check: `curl -s -b ada.txt localhost:8081/me` after the case change answers `{"i
 The built-in reserved list is the minimum: route names a handle would collide with the day it appears in a URL, and names a user could impersonate the operator with.
 
 <!-- ds:block id=defaultreserved-d6zzfhmd -->
-**DefaultReserved** · [`plugin/username/username.go:126-130`](../../plugin/username/username.go#L126-L130)
+**DefaultReserved** · [`plugin/username/username.go:141-145`](../../plugin/username/username.go#L141-L145)
 
 ```go
 var DefaultReserved = []string{
@@ -333,7 +333,7 @@ export async function handleHint(handle: string): Promise<string> {
 Claim or rename on the signed-in account; the answer is the stored lower-case form:
 
 <!-- ds:block id=tsp-username-set-6qm2xw8k -->
-**claimHandle** · [`clients/ts/examples/plugin-identifiers.ts:49-61`](../../clients/ts/examples/plugin-identifiers.ts#L49-L61)
+**claimHandle** · [`clients/ts/examples/plugin-identifiers.ts:49-63`](../../clients/ts/examples/plugin-identifiers.ts#L49-L63)
 
 ```typescript
 export async function claimHandle(handle: string): Promise<string> {
@@ -345,17 +345,19 @@ export async function claimHandle(handle: string): Promise<string> {
       return "This username is not available.";
     case "username.immutable":
       return "Your username cannot be changed.";
+    case "username.rename_limited":
+      return "You have changed your username too often. Try again later.";
     default:
       return error.message;
   }
 }
 ```
-<!-- /ds:block hash=82f4cf -->
+<!-- /ds:block hash=a90278 -->
 
 Or claim it in the sign-up call itself, so a taken handle leaves no half-made account:
 
 <!-- ds:block id=tsp-username-signup-9vk4nw3q -->
-**signUpWithHandle** · [`clients/ts/examples/plugin-identifiers.ts:66-69`](../../clients/ts/examples/plugin-identifiers.ts#L66-L69)
+**signUpWithHandle** · [`clients/ts/examples/plugin-identifiers.ts:68-71`](../../clients/ts/examples/plugin-identifiers.ts#L68-L71)
 
 ```typescript
 export async function signUpWithHandle(address: string, secret: string, handle: string): Promise<boolean> {
