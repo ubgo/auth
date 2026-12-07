@@ -288,11 +288,13 @@ type Plugin struct {
 	m2mTTL            time.Duration
 	scopeTTLs         map[string]time.Duration
 	redirectValidator RedirectValidator
-	accessClaims      AccessTokenClaimsFunc
-	advertisedScopes  []string
-	advertisedClaims  []string
-	genClientID       func() string
-	genSecret         func() string
+	// localhostAnyPort is LoopbackLocalhostAnyPort.
+	localhostAnyPort bool
+	accessClaims     AccessTokenClaimsFunc
+	advertisedScopes []string
+	advertisedClaims []string
+	genClientID      func() string
+	genSecret        func() string
 	// pairwise is PairwiseSecret.
 	pairwise string
 	// requestURIResolver is RequestURIResolver.
