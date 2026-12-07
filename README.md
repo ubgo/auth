@@ -163,7 +163,7 @@ Every recipe in [examples/](examples) is a complete program with a README that w
 
 ## Guides
 
-Upgrading from v0.1.16? [Upgrading to v0.1.17](docs/start/upgrading-to-v0.1.17.md) lists every security default that changed and the option that restores each one.
+Upgrading from v0.1.16? [Upgrading to v0.1.17](docs/start/upgrading-to-v0.1.17.md) lists every security default that changed and the option that restores each one; from v0.1.17, [Upgrading to v0.1.18](docs/start/upgrading-to-v0.1.18.md) lists the follow-ups.
 
 New here? Follow the [learning path](docs/README.md#learning-path): fifteen steps from install to a production setup, each with a guide and an example, or [start from your goal](docs/README.md#start-from-your-goal). Before writing code, the [decision guides](docs/choosing/README.md) say which transport, sign-in methods, session strategy, database options and plugin set fit your kind of app, and the [feature index](docs/reference/features.md) lists every feature with its guide section and example.
 

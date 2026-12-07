@@ -121,6 +121,7 @@ ok  	github.com/ubgo/auth/examples/fresh-sign-in	0.250s
 
 ## Next
 
+- [Upgrading to v0.1.18](upgrading-to-v0.1.18.md): the release after this one, a short list of follow-ups.
 - [Going to production](production.md): the checklist, updated for these defaults.
 - [Security](../concepts/security.md): the escape hatches and what each opens.
 - [CHANGELOG](../../CHANGELOG.md): every change of this release with its use case and tests.

@@ -82,6 +82,7 @@ Read in this order to go from nothing to a production setup. Each step is one gu
 | Use ent for my own tables beside the library's | [ent](integrations/ent.md) | [ent-alongside](../examples/ent-alongside/) |
 | Pick the plugins for my kind of app | [Choose by kind of app](choosing/app-types.md) | |
 | Upgrade from v0.1.16 and see every default that changed, with the option that restores each | [Upgrading to v0.1.17](start/upgrading-to-v0.1.17.md) | |
+| Upgrade from v0.1.17 and see what the follow-up release changed, with the option that restores each | [Upgrading to v0.1.18](start/upgrading-to-v0.1.18.md) | |
 | Make adding an address, a number or a linked account need a recent sign-in, and tell the user when a way in is added | [Fresh sign-in for adding sign-in methods](concepts/fresh-sign-in-for-new-methods.md) | [fresh-sign-in](../examples/fresh-sign-in/) |
 | Serve several tenants on one origin and keep each session in its own tenant | [Scoped sessions per tenant](concepts/scoped-sessions.md) | [scoped-sessions](../examples/scoped-sessions/) |
 | Fetch a URL a user typed without reaching my own network | [The SSRF guard](concepts/ssrf-guard.md) | [ssrf-guard](../examples/ssrf-guard/) |
@@ -100,6 +101,7 @@ Read in this order to go from nothing to a production setup. Each step is one gu
 | [Going to production](start/production.md) | Keys and secrets, configuration from the environment, migrations in deploys, scheduled cleanup, cookies and HTTPS, several instances, a security checklist |
 | [Test your app](start/testing.md) | End-to-end tests of your own app with `authtest`: SQLite in memory, recorded mail and texts, a movable clock, sessions as cookies or contexts |
 | [Upgrading to v0.1.17](start/upgrading-to-v0.1.17.md) | Every security default v0.1.17 turned on, what an existing app notices, and the option that restores each |
+| [Upgrading to v0.1.18](start/upgrading-to-v0.1.18.md) | The follow-ups of v0.1.17: what an existing app notices (SSO and directory link notices, `RevokeRefused` on a definite refusal, `ResourceGuard` failing loudly) and the option that restores each |
 
 ## Concepts
 

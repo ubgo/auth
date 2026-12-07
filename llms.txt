@@ -14,6 +14,7 @@ Every page below is plain Markdown in the repository. Code blocks in the guides 
 - [Production](https://github.com/ubgo/auth/blob/main/docs/start/production.md): keys, environment, migrations, sweeping, cookies and HTTPS, several instances, checklist
 - [Testing your app](https://github.com/ubgo/auth/blob/main/docs/start/testing.md): the authtest package
 - [Upgrading to v0.1.17](https://github.com/ubgo/auth/blob/main/docs/start/upgrading-to-v0.1.17.md): every security default that changed in v0.1.17 and the option that restores each
+- [Upgrading to v0.1.18](https://github.com/ubgo/auth/blob/main/docs/start/upgrading-to-v0.1.18.md): the follow-ups of v0.1.17, what an app notices and the option that restores each
 
 ## Concepts
 - [Plugins and the pipeline](https://github.com/ubgo/auth/blob/main/docs/concepts/plugins-and-pipeline.md)
