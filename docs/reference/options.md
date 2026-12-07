@@ -4,11 +4,11 @@ Every limit, lifetime and behaviour of the two OIDC clients and the OAuth provid
 
 The rules every row follows:
 
-- The default is the value the library used before the option existed, so leaving an option out changes nothing.
+- The default is the value the library used before the option existed, so leaving an option out changes nothing. The exceptions are the secure defaults of v0.1.17 (owner client routes closed, back-channel logout to public addresses only, a jwt signer that serves tokens refused, `ResourceGuard` failing closed without `Issuer` or `Audience`, the token endpoint's 300 a minute); each has an opt-back named below and in [Upgrading to v0.1.17](../start/upgrading-to-v0.1.17.md).
 - For a limit, 0 or an empty value means off or no limit, except where 0 would remove a security protection: there it is refused when the client or `auth.New` starts, with an error naming the option, so an unset setting read as 0 never starts a server without the protection. [Where 0 is refused](#where-0-is-refused) lists those.
 - An option that existed before keeps the meaning its 0 had (for example a zero `oidcclient.Lifetimes` field is the default); a new "no limit" then has its own name, `NoLimit` in Go and `NO_LIMIT` in TypeScript.
 - What is deliberately fixed is listed with its reason: [clients](#fixed-in-the-clients), [provider](#fixed-in-the-provider), [return URLs](#core-return-urls), [the pool guard](#core-the-pool-guard).
-- Changes are backward compatible and ship as patch releases.
+- Changes ship as patch releases and are backward compatible, except a security default that changed on purpose; the CHANGELOG marks each **[breaking]** with the option that restores the old behaviour.
 
 ## OIDC clients: oidcclient and @ubgo/auth-client/oidc
 
@@ -99,6 +99,7 @@ Options go to `oauthprovider.New`; the CIMD options go to `ClientIDMetadataDocum
 | `DPoPClockSkew(d)` | [5 seconds](ds:block?id=oauthprovider-defaultdpopclockskew-rattkq5w) | no skew | How far ahead a DPoP proof's `iat` may be |
 | `DPoPProofMaxAge(d)` | 300 seconds | refused | How old a DPoP proof may be |
 | `RegistrationSecretExpiration(d)`, `RegistrationSecretExpiresAt(t)` | never | never expires | When secrets of dynamically registered clients end; a time already past is refused |
+| `ResourceGuard{Issuer, Audience}` | required | a guard missing either refuses every token (401 `invalid_token`), since an empty value would skip that check | Which issuer and audience a token checked by the remote resource guard must name |
 | `ResourceGuard{Leeway}` | 30 seconds | 30 seconds (the `jwt.Verifier` convention; the smallest positive value allows practically none) | Clock skew on a JWT's `exp` and `nbf` in the remote resource guard |
 
 ### Sizes, fetches, caches and rate limits
@@ -185,6 +186,8 @@ Each is off by default; `auth.New` logs a warning while the first four are on.
 | `EncryptClientSecrets(e)` | Client secrets are also stored encrypted, so they can be read back |
 | `RefreshReplay(e)` | A reuse inside `RefreshReuseInterval` answers the first response again, stored encrypted until the window ends |
 | `UserInfoInsufficientScope()`, `SelectAccountFallsBackToLogin()` | Interoperability answers: 403 instead of 400 at userinfo, the login page for `prompt=select_account` |
+| `AllowPrivateBackchannel()` | Back-channel logout may reach loopback and private addresses, and registration accepts http on loopback; for local development and clients on the provider's own network (otherwise a client's `backchannel_logout_uri` could make every sign-out POST into that network) |
+| `AllowSignerRoutes()` | A `*jwt.Plugin` signer may keep serving `jwt.token` and `jwt.template` on the ID-token key; only for an app whose every relying party checks the audience (a second jwt key for first-party tokens is safer) |
 
 ### Fixed in the provider
 

@@ -41,7 +41,7 @@ A provider keeps its Supabase `resource_id` as its id when it has one (`example-
 
 ## The code
 
-Each row is registered by the owner. `RegisterProvider` is an operation of a signed-in user, so the import holds a session of the owner while it runs and deletes it afterwards:
+Each row is registered by the owner. `RegisterProvider` is an operation of a signed-in user, so the import holds a session of the owner while it runs and deletes it afterwards. Self-service registration is off by default, so the plugin is built with `sso.ProvidersLimit` (as many as the import brings), and with `sso.RouteUnverifiedDomains()`, because Supabase already proved the domains and sign-in by email domain would otherwise wait for the plugin's own DNS proof:
 
 <!-- ds:block id=importproviders-4c7mx2ra -->
 **importProviders** · [`examples/import-sso/main.go:144-164`](main.go#L144-L164)

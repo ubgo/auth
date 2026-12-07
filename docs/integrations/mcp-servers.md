@@ -332,6 +332,10 @@ Every registration it lets through has only allowed callbacks (any URI with a fr
 
 A client ID metadata document replaces registration: the `client_id` is the https URL of a document the tool hosts. `ClientIDMetadataDocuments(CIMDProfileMCP())` accepts them and requires `client_name` and `redirect_uris` as the MCP specification does. The login server then fetches URLs a caller chooses, from public addresses only, with no redirects, within [5 seconds](ds:block?id=oauthprovider-defaultcimdfetchtimeout-nbbp2ekj) and [5 KB](ds:block?id=oauthprovider-defaultcimdmaxdocumentbytes-yhuej2dr), and fetches each again after [an hour](ds:block?id=oauthprovider-defaultcimdrevalidate-h3w8kq5n); `CIMDAllow(fn)` admits only the document hosts you trust, before any fetch ([oauthprovider › Step 10](../plugins/oauthprovider.md#step-10--let-clients-describe-themselves-cimd)). [`CIMDAllowOrigins("https://tool.example")`](ds:block?id=cimdalloworigins-kzr7zcr3) is that gate for a list of origins: a `client_id` is admitted only when its scheme is https, it has no user information, and its host, with the port as written, is a listed one; it is checked at every use, a stored document included, so an origin taken off the list stops at once, and it applies on top of `CIMDAllow` ([`TestCIMDAllowOrigins`](ds:block?id=testcimdalloworigins-8qn5wk3z&assert=true)). The connector policy above does not run for documents (they have `CIMDPolicy`): a document may not use a shared secret by the CIMD rules, and what you vouch for is the origin that hosts it.
 
+### Budgets, last use and clean-up of the connectors that register themselves
+
+Every person who adds a connector registers a new client, and many are never used again: a tool that registered and never signed anyone in, a wiped laptop, a removed connector. Four more options, off by default, keep that table bounded on a connector server: `MaxUnusedRegistrationsPerSource(n)` and `MaxUnusedRegistrations(n)` cap the self-registered clients nobody owns that never got a token, per registering address and in all, the oldest making room for a new one; every client records its origin (`registration`, `cimd`, `operator`, …) and its last token, which `ListClients` and `auth oauth-client list --origin registration --never-used` read; and `SweepNeverUsedClients(ttl)` and `SweepIdleClients(ttl)` delete the ones nobody uses from `auth.Sweep`, with `OnClientSwept` for your audit log. [Self-registered clients](self-registered-clients.md) is the step-by-step guide, built on [examples/connector-registrations](../../examples/connector-registrations/).
+
 ## Every option on the way
 
 The login server (`oauthprovider.New`):
@@ -341,6 +345,9 @@ The login server (`oauthprovider.New`):
 | `MCP()` | off | `AllowUnauthenticatedRegistration()` plus `RefreshReuseInterval(`[30 s](ds:block?id=mcprefreshreuseinterval-qctadmdh)`)`; options after it override either |
 | `LoopbackLocalhostAnyPort()` | off: any port on `127.0.0.1` and `[::1]` only | A registered `http://localhost/callback` also matches `http://localhost:<any port>/callback`, for desktop MCP clients that declare no port ([registration](#registration-and-client-id-metadata-documents)) |
 | `AllowDynamicRegistration()`, `AllowUnauthenticatedRegistration()` | off | Open `/oauth2/register` to signed-in callers, or to anyone |
+| `RegistrationPolicy(fn)`, `ConnectorRegistrationPolicy(cfg)` | none | What a registration may ask for ([a ready-made policy for connectors](#a-ready-made-policy-for-connectors)) |
+| `MaxUnusedRegistrationsPerSource(n)`, `MaxUnusedRegistrations(n)` | 0: no budget | How many never-used self-registered clients may wait, per address and in all ([budgets](#budgets-last-use-and-clean-up-of-the-connectors-that-register-themselves)) |
+| `SweepNeverUsedClients(ttl)`, `SweepIdleClients(ttl)`, `OnClientSwept(fn)` | off | `auth.Sweep` deletes self-registered clients nobody uses, and tells you each one |
 | `RegistrationDefaultResources(urls...)` | none | Links every new client to these resources; without a link, authorize is `invalid_target` |
 | `RegistrationAllowedResources(urls...)` | none | Extra resources a registration may ask for in `resources` |
 | `EnforcePerClientResources(on)` | true | `false` lets any client ask for any resource |
@@ -395,7 +402,7 @@ The MCP server ([`ResourceGuard`](ds:block?id=resourceguard-up4s3xy5)):
 - **The login server serves an MCP server's metadata from its own host.** That resource was declared with `ProtectedResource`; for an MCP server on another host, register it in the registry and let the MCP server serve its own document.
 - **A new signing key and the MCP server refuses tokens for a minute.** The key set is fetched again at most once a minute; publish a new key before signing with it.
 - **A desktop connector is refused with `invalid_redirect_uri`.** It registered a loopback callback without `application_type: native`, and the provider takes loopback http from native clients only. `ConnectorRegistration.AllowLoopback` registers such a client as native.
-- **Registration is flooded.** Each anonymous registration is a row; the default limit of five a minute per address holds a single source, and a `RegistrationPolicy` can refuse what you do not expect.
+- **Registration is flooded.** Each anonymous registration is a row; the default limit of five a minute per address holds a single source, a `RegistrationPolicy` can refuse what you do not expect, and the registration budgets bound how many never-used clients may wait across hours and instances ([Self-registered clients](self-registered-clients.md)).
 - **A desktop MCP client gets "invalid redirect" although its callback is registered.** It declared `http://localhost/callback` (no port) and came back on `http://localhost:<port>/callback`. Only `127.0.0.1` and `[::1]` match on any port by default; set `LoopbackLocalhostAnyPort()` on the login server ([registration](#registration-and-client-id-metadata-documents)).
 
 
@@ -420,4 +427,5 @@ go test ./mcp-remote-server/
 
 - [oauthprovider](../plugins/oauthprovider.md): every endpoint, option and error of the provider.
 - [examples/mcp-access-rules](../../examples/mcp-access-rules): the lists in a table, an operator's `allow` and `deny`, and refusals in the audit log.
+- [Self-registered clients](self-registered-clients.md): the registration policy, budgets, last use and the sweep, step by step.
 - [Other services](other-services.md): services that verify your users' own session tokens, not OAuth access tokens.

@@ -172,6 +172,7 @@ Every method with its route and types: [TypeScript client reference › siwe](..
 | Symptom | Cause | Fix |
 |---|---|---|
 | `siwe.domain_invalid` in development | The page's host differs from `WithBaseURL` | Serve the page from the base URL's host and port, or list the origin in `Origins` |
+| `captcha.missing` on `verify` | The captcha plugin is registered: a wallet costs nothing to make, so `siwe.verify` is on the captcha's default list | Send the captcha token in `X-Captcha-Response` with `verify`, or `captcha.Unprotect("siwe.verify")` and accept that bots can create accounts there ([captcha](captcha.md#step-2--decide-which-operations-are-protected)) |
 | `siwe.signature_invalid` for a Safe or Argent wallet | A contract wallet has no key to recover | Pass `WithVerifier` with an EIP-1271 check |
 | `siwe.message_expired` right after signing | The server clock is more than a minute off the client's | Fix the clock; the skew allowed is one minute |
 | `siwe.nonce_invalid` on a second try | The first attempt reached the nonce check and succeeded, or the nonce expired | Ask for a new nonce for every sign-in attempt |

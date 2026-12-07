@@ -738,8 +738,6 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `agentauth.invalid_jwks_url` | 400 | The JWKS URL must be a public https URL. |
 | `agentauth.webauthn_not_enrolled` | 403 | No passkeys registered. Register a passkey before approving capabilities that require proof of physical presence. |
 | `agentauth.webauthn_verification_failed` | 403 | WebAuthn verification failed. |
-| `agentauth.webauthn_not_enrolled` | 403 | No passkeys registered. Register a passkey before approving capabilities that require proof of physical presence. |
-| `agentauth.webauthn_verification_failed` | 403 | WebAuthn verification failed. |
 | `device.invalid_request` | 400 | The request is missing a parameter or has a bad one. |
 | `device.unsupported_grant_type` | 400 | The grant type is not supported. |
 | `device.invalid_client` | 400 | The client is not allowed to use device authorization. |

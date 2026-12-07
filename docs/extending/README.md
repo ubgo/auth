@@ -35,6 +35,7 @@ Every code block in these guides is copied by [docsync](https://github.com/ubgo/
 | [9. Test a plugin](09-testing-plugins.md) | Tests that run against a real database in-process, drive the app over HTTP, control the clock and inject database failures; the contract suites for a session store and an OAuth provider |
 | [10. Ship a plugin](10-ship-a-plugin.md) | A Go module of your own that any app can `go get` |
 | [12. Security checklist](12-security-checklist.md) | A plugin, option or route that passes the ten checks every one must pass, each proved by an adversarial, break-verified test |
+| [13. Security review, step by step](13-security-review.md) | One change taken through the checklist: the attack as a use case, adversarial tests broken on purpose to see them fail, a safe default with a named way back, and the pull request's "Security review" answered |
 
 ## Where else to look
 
