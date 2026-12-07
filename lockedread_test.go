@@ -1,4 +1,4 @@
-package oauthprovider
+package auth
 
 import (
 	"errors"
@@ -13,7 +13,7 @@ import (
 func TestForUpdate_RendersPerDialect(t *testing.T) {
 	read := func(d sqlb.Dialect) (sqlb.Query, error) {
 		var id string
-		return sqlb.NewSelect(d).Columns(sqlb.Bind(TokenID, &id)).From(TableToken).Where(sqlb.Eq(TokenRefresh, []byte("h"))).Clause(forUpdate{}).Build()
+		return sqlb.NewSelect(d).Columns(sqlb.Bind(UserID, &id)).From(TableUser).Where(sqlb.Eq(UserID, "u")).Clause(forUpdate{}).Build()
 	}
 	for name, d := range map[string]sqlb.Dialect{sqlb.DialectPostgres: sqlb.PostgresDialect{}, sqlb.DialectMySQL: sqlb.MySQLDialect{}} {
 		q, err := read(d)

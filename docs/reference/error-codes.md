@@ -297,6 +297,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `organization.predefined_role` | 400 | This role is part of the configuration and cannot be changed here. | organization |
 | `organization.public_domain` | 400 | This is a public email domain and cannot belong to an organization. | organization |
 | `organization.request_invalid` | 404 | This request is not valid any more. | organization |
+| `organization.role_above_yours` | 403 | You cannot give a role that allows more than your own. | organization |
 | `organization.role_in_use` | 409 | Members still hold this role. | organization |
 | `organization.role_not_found` | 404 | This role does not exist. | organization |
 | `organization.role_taken` | 409 | A role with this name already exists. | organization |

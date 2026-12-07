@@ -796,17 +796,18 @@ func TestOrgPeople_CallerActions(t *testing.T) {
 		}
 	})
 	eachEngine(t, func(t *testing.T, e *env) {
-		// Both ways on, and two roles of the app's own that hold one
-		// permission each: each list follows its own permission.
+		// Both ways on, and two roles of the app's own that hold a
+		// member's permissions and one more each: each list follows its
+		// own permission, and offers only roles within the caller's own
+		// (a member's, and their own role; never admin's or the other's).
 		custom := map[organization.Role]access.Role{
-			"inviter": organization.DefaultAccessControl.MustRole(access.Permissions{organization.ResourceInvitation: {organization.ActionCreate}}),
-			"adder":   organization.DefaultAccessControl.MustRole(access.Permissions{organization.ResourceMember: {organization.ActionCreate}}),
+			"inviter": organization.DefaultAccessControl.MustRole(access.Permissions{organization.ResourceInvitation: {organization.ActionCreate}, organization.ResourceAC: {organization.ActionRead}}),
+			"adder":   organization.DefaultAccessControl.MustRole(access.Permissions{organization.ResourceMember: {organization.ActionCreate}, organization.ResourceAC: {organization.ActionRead}}),
 		}
 		w := orgSetup(t, e, organization.MemberActions(), organization.AddByAddress(), organization.WithRoles(custom))
 		ctx := context.Background()
-		notOwner := roles(member, admin, "adder", "inviter")
 		for role, c := range map[organization.Role]struct{ invite, add []organization.Role }{
-			"inviter": {notOwner, roles()}, "adder": {roles(), notOwner},
+			"inviter": {roles(member, "inviter"), roles()}, "adder": {roles(), roles(member, "adder")},
 		} {
 			id, _, err := email.EnsureUser(ctx, w.a, string(role)+"@example.com")
 			if err != nil {

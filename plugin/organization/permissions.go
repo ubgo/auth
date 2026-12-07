@@ -124,6 +124,60 @@ func (p *Plugin) guardCreator(mine Role, touched ...Role) error {
 	return nil
 }
 
+// AllowGrantingStrongerRoles lets a member who may manage members give a
+// role holding permissions their own role lacks. By default they may not:
+// set-role, invite (and the role a BeforeCreateInvitation hook sets),
+// add-member, a domain's enrollment role and the approval of a membership
+// request refuse a role whose permissions (PermissionsOf) the caller's own
+// role does not all hold, the rule create-role and update-role already
+// apply, so an admin cannot give themself or a second address of theirs a
+// role an owner made with organization:delete or an app permission such as
+// billing:manage. A holder of the creator role is never limited. The
+// refusal is ErrForbidden (ErrRoleAboveYours under PreciseRefusals).
+func AllowGrantingStrongerRoles() Option { return func(p *Plugin) { p.strongerRoles = true } }
+
+// guardGrant is the rule for every role a caller holding mine gives in
+// orgID: the creator-role rule (guardCreator), then the ceiling
+// (guardCeiling).
+func (p *Plugin) guardGrant(ctx context.Context, c *auth.Call, orgID string, mine Role, roles ...Role) error {
+	if err := p.guardCreator(mine, roles...); err != nil {
+		return err
+	}
+	return p.guardCeiling(ctx, c, orgID, mine, roles...)
+}
+
+// guardCeiling refuses a role holding a permission mine lacks, asked
+// through the authorizer like every permission check, unless the caller
+// holds the creator role, the call is the operator's own (c nil), or
+// AllowGrantingStrongerRoles is set.
+func (p *Plugin) guardCeiling(ctx context.Context, c *auth.Call, orgID string, mine Role, roles ...Role) error {
+	if p.strongerRoles || c == nil || c.User == nil || mine.Has(p.creatorRole) {
+		return nil
+	}
+	for _, r := range roles {
+		perm, err := p.PermissionsOf(ctx, orgID, r)
+		if err != nil {
+			return err
+		}
+		for res, acts := range perm {
+			if len(acts) == 0 {
+				continue
+			}
+			ok, err := p.allows(ctx, c, orgID, c.User.ID, mine, access.Request{res: access.All(acts...)}, access.And)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				if p.preciseRefusals {
+					return ErrRoleAboveYours
+				}
+				return ErrForbidden
+			}
+		}
+	}
+	return nil
+}
+
 // PermissionRequest is the input of has-permission: the permissions asked
 // for, in an organization (the active one when OrgID is empty). Connector
 // joins the resources, AND by default.

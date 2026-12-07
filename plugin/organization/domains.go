@@ -741,7 +741,7 @@ func (p *Plugin) adminDomain(ctx context.Context, c *auth.Call, id string) (OrgD
 
 // checkEnrollment validates a mode and a role for a domain of orgID set by a
 // caller whose role is mine.
-func (p *Plugin) checkEnrollment(ctx context.Context, orgID string, mode EnrollmentMode, role, mine Role) error {
+func (p *Plugin) checkEnrollment(ctx context.Context, c *auth.Call, orgID string, mode EnrollmentMode, role, mine Role) error {
 	if !slices.Contains(EnrollmentModeValues, mode) {
 		return ErrBadEnrollment
 	}
@@ -751,7 +751,7 @@ func (p *Plugin) checkEnrollment(ctx context.Context, orgID string, mode Enrollm
 	if role.Has(p.creatorRole) {
 		return ErrDomainRole
 	}
-	return p.guardCreator(mine, role)
+	return p.guardGrant(ctx, c, orgID, mine, role)
 }
 
 func (p *Plugin) doAddDomain(ctx context.Context, c *auth.Call, in AddDomainRequest) (OrgDomain, error) {
@@ -780,7 +780,7 @@ func (p *Plugin) doAddDomain(ctx context.Context, c *auth.Call, in AddDomainRequ
 	if role == "" {
 		role = RoleMember
 	}
-	if err := p.checkEnrollment(ctx, orgID, mode, role, mine); err != nil {
+	if err := p.checkEnrollment(ctx, c, orgID, mode, role, mine); err != nil {
 		return OrgDomain{}, err
 	}
 	// A domain another organization proved has no constraint to hit on this
@@ -909,7 +909,7 @@ func (p *Plugin) doUpdateDomain(ctx context.Context, c *auth.Call, in UpdateDoma
 	if in.Role != nil {
 		d.Role = JoinRoles(*in.Role)
 	}
-	if err := p.checkEnrollment(ctx, d.OrgID, d.Enrollment, d.Role, mine); err != nil {
+	if err := p.checkEnrollment(ctx, c, d.OrgID, d.Enrollment, d.Role, mine); err != nil {
 		return OrgDomain{}, err
 	}
 	upd := sqlb.NewUpdate(c.Auth.Dialect()).Table(TableDomain).
@@ -1157,7 +1157,7 @@ func (p *Plugin) doApproveRequest(ctx context.Context, c *auth.Call, in RequestI
 		return auth.Done{}, ErrRequestInvalid
 	}
 	d := doms[i]
-	if err := p.guardCreator(mine, d.Role); err != nil {
+	if err := p.guardGrant(ctx, c, d.OrgID, mine, d.Role); err != nil {
 		return auth.Done{}, err
 	}
 	if err := p.join(ctx, d.OrgID, userID, d.Role, nil); err != nil {

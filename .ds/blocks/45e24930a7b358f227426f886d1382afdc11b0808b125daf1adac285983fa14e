@@ -1,0 +1,6 @@
+func (a *Auth) LockedRead(sel *sqlb.AnySelect) *sqlb.AnySelect {
+	if a.Engine() == EngineSQLite {
+		return sel
+	}
+	return sel.Clause(forUpdate{})
+}

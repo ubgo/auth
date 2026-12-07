@@ -180,7 +180,7 @@ curl -s -b bob.txt localhost:8081/auth/organization/list
 Accepting as someone who is already a member changes nothing: an invitation never promotes or demotes. Invitations expire after [a week](ds:block?id=defaultinvitettl-q2vrh7rg) (`organization.WithInviteTTL` changes it); `auth sweep` deletes expired unaccepted ones through the plugin's `Sweep`, together with the active-organization selections of expired sessions, and accepted ones stay as a record of who invited whom.
 
 <!-- ds:block id=plugin-sweep-3qf5nypp -->
-**Plugin.Sweep** · [`plugin/organization/organization.go:3004-3013`](../../plugin/organization/organization.go#L3004-L3013)
+**Plugin.Sweep** · [`plugin/organization/organization.go:3041-3050`](../../plugin/organization/organization.go#L3041-L3050)
 
 ```go
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
@@ -202,19 +202,30 @@ Every operation checks a permission, `resource:action`, against the caller's rol
 
 | Role | Permissions | In words |
 |---|---|---|
-| [`owner`](ds:block?id=roleowner-szv8n5ye) | every statement of `organization.DefaultStatements` | Everything, including deleting the organization. Only an owner may grant the owner role or change or remove an owner, and the last owner can neither leave nor be demoted |
+| [`owner`](ds:block?id=roleowner-szv8n5ye) | every statement of `organization.DefaultStatements` | Everything, including deleting the organization. Only an owner may grant the owner role or change or remove an owner, and the last owner can neither leave nor be demoted, even when two owners remove each other at the same moment (the count is a locking read) |
 | [`admin`](ds:block?id=roleadmin-cghbz3fj) | `organization:update`, `member:create/update/delete`, `invitation:create/cancel`, `team:create/update/delete`, `ac:create/read/update/delete` | Run the organization except deleting it or touching owners |
 | [`member`](ds:block?id=rolemember-k755wabe) | `ac:read` | List members and teams; leave |
 
-Every member may read the organization, its members and its invitations, and leave. A member holding several roles (`"admin,billing"`, or `["admin","billing"]` in JSON) may do what any one of them allows. `Role.AtLeast` compares the built-in roles by rank, for code that only knows those three:
+Every member may read the organization, its members and its invitations, and leave. A member holding several roles (`"admin,billing"`, or `["admin","billing"]` in JSON) may do what any one of them allows. A member who manages members gives only roles within their own: `set-role`, `invite`, `add-member`, a domain's enrollment role and the approval of a membership request refuse a role holding any permission the caller's role lacks (`organization.forbidden`, or `organization.role_above_yours` under `PreciseRefusals`), the rule `create-role` already applies, so an admin cannot give themself a role an owner made with `organization:delete`. An owner is never limited; `AllowGrantingStrongerRoles()` turns the rule off. `Role.AtLeast` compares the built-in roles by rank, and requires a custom role itself (a custom role ranks 0, so a rank comparison would let every member pass):
 
 <!-- ds:block id=role-atleast-wxmtstyb -->
-**Role.AtLeast** · [`plugin/organization/organization.go:252`](../../plugin/organization/organization.go#L252-L252)
+**Role.AtLeast** · [`plugin/organization/organization.go:256-267`](../../plugin/organization/organization.go#L256-L267)
 
 ```go
-func (r Role) AtLeast(need Role) bool { return r.Rank() >= need.Rank() }
+func (r Role) AtLeast(need Role) bool {
+	for _, part := range need.Parts() {
+		if slices.Contains(RoleValues, part) {
+			if r.Rank() < part.Rank() {
+				return false
+			}
+		} else if !r.Has(part) {
+			return false
+		}
+	}
+	return true
+}
 ```
-<!-- /ds:block hash=5f25d8 -->
+<!-- /ds:block hash=4c417c -->
 
 Alice lists the members; Carol, not a member, gets `404 organization.not_member`, the same answer as for an organization that does not exist; Bob, a member, may not invite:
 
@@ -274,10 +285,10 @@ From Go: `org.SetRole(ctx, organization.SetRoleRequest{…})`, `org.RemoveMember
 
 ## Step 6 — Require a role on your own routes
 
-`RequireRole` is middleware for the app's routes. It takes a function that finds the organization in the request (a path value, a header, a subdomain) and the least role allowed, and it must sit inside `authhttp.Middleware`. A stranger gets 404, a lower role 403:
+`RequireRole` is middleware for the app's routes. It takes a function that finds the organization in the request (a path value, a header, a subdomain) and the least role allowed, and it must sit inside `authhttp.Middleware`. A stranger gets 404, a lower role 403. A custom role (`WithRoles`, dynamic roles) has no rank: `RequireRole(…, "billing")` admits only members holding `billing`; to admit whoever may do something, use `RequirePermission` (`TestOrganization_RequireRoleCustomRole`):
 
 <!-- ds:block id=plugin-requirerole-nk7tdwhr -->
-**Plugin.RequireRole** · [`plugin/organization/organization.go:3022-3037`](../../plugin/organization/organization.go#L3022-L3037)
+**Plugin.RequireRole** · [`plugin/organization/organization.go:3061-3076`](../../plugin/organization/organization.go#L3061-L3076)
 
 ```go
 func (p *Plugin) RequireRole(orgID func(r *http.Request) string, role Role) func(http.Handler) http.Handler {
@@ -351,7 +362,7 @@ Everything of yours that belongs to a workspace references `auth_org.id`, the wa
 To bring one organization's membership into a composite user query, join with `UserJoin` and bind with `UserBindings`. The join is LEFT, so a non-member still comes back, with an empty role and a nil `JoinedAt`:
 
 <!-- ds:block id=userjoin-m9umxmfp -->
-**UserJoin** · [`plugin/organization/organization.go:2973-2982`](../../plugin/organization/organization.go#L2973-L2982)
+**UserJoin** · [`plugin/organization/organization.go:3010-3019`](../../plugin/organization/organization.go#L3010-L3019)
 
 ```go
 func UserJoin(orgID string) sqlb.Join {
@@ -368,7 +379,7 @@ func UserJoin(orgID string) sqlb.Join {
 <!-- /ds:block hash=5f6400 -->
 
 <!-- ds:block id=usermembership-2dd9ujgq -->
-**UserMembership** · [`plugin/organization/organization.go:2939-2953`](../../plugin/organization/organization.go#L2939-L2953)
+**UserMembership** · [`plugin/organization/organization.go:2976-2990`](../../plugin/organization/organization.go#L2976-L2990)
 
 ```go
 type UserMembership struct {
@@ -390,7 +401,7 @@ type UserMembership struct {
 <!-- /ds:block hash=7185a9 -->
 
 <!-- ds:block id=userbindings-dcvjmyv7 -->
-**UserBindings** · [`plugin/organization/organization.go:2992-2997`](../../plugin/organization/organization.go#L2992-L2997)
+**UserBindings** · [`plugin/organization/organization.go:3029-3034`](../../plugin/organization/organization.go#L3029-L3034)
 
 ```go
 func UserBindings(dst *UserMembership) []sqlb.Binding {
@@ -927,6 +938,7 @@ By default the member operations answer `403 organization.forbidden` for every "
 | Code | Status | When |
 |---|---|---|
 | `organization.owners_only` | 403 | A caller without the creator role changes or removes a holder of it, or tries to grant it |
+| `organization.role_above_yours` | 403 | The role given holds a permission the caller's own role lacks (set-role, invite, add-member, a domain's role, approving a membership request) |
 | `organization.members_role` | 403 | The caller's role does not manage members at all |
 | `organization.member_gone` | 404 | The person named is not a member (any more); the caller is |
 
@@ -1069,7 +1081,8 @@ Check: `TestOrg_ReservedSlugs`, `TestOrg_ReservedSlugsEnsureOwners`, `TestOrg_Sl
 | `organization.MemberEmails()` | Every members list (`members`, `get-full-organization`, `MembersFor`) carries each member's email address in `email`, for a Members page that shows "alice@example.com" beside the name and role: the primary address, else the earliest verified one, else the earliest ([`email.PrimaryOf`](email.md#step-9--the-address-to-show-and-the-user-behind-an-address)), else none. Every member who may list the members sees the addresses | off: no `email` key |
 | `organization.AddByAddress()` | `POST /organization/add-member`: a member with `member:create` adds a person by email address, who becomes a user at once when they are not one (Step 18). It makes users with a verified address on the caller's word | off: no route |
 | `organization.MemberActions()` | Every member row a signed-in member reads carries `actions`: the roles the caller may give, whether they may remove, and the code of the rule that locks the row; the result carries `caller`, the roles the caller may give a new member by invitation and by address (Step 19) | off: no `actions` and no `caller` key |
-| `organization.PreciseRefusals()` | `remove-member`, `set-role` and `add-member` answer `organization.owners_only`, `organization.members_role` and `organization.member_gone` instead of `organization.forbidden` and `organization.not_member` (Step 19) | off: the two general codes |
+| `organization.PreciseRefusals()` | `remove-member`, `set-role` and `add-member` answer `organization.owners_only`, `organization.role_above_yours`, `organization.members_role` and `organization.member_gone` instead of `organization.forbidden` and `organization.not_member` (Step 19) | off: the two general codes |
+| `organization.AllowGrantingStrongerRoles()` | A member who may manage members gives any non-creator role, also one holding permissions their own role lacks (the behaviour before the ceiling) | off: only roles within the caller's own permissions |
 | `organization.ConfirmDeleteWithName()` | `delete` refuses with `400 organization.confirm_name` unless `confirmName` is the organization's name exactly (no trimming, case-sensitive), checked after membership and permission; covers the route, `Delete`, `DeleteReport` and `DeleteConfirmed`, not `DeleteFor` (Step 8) | off: `confirmName` is not read |
 | `organization.UsersNeedMembership()` | A person removed from, or leaving, their last organization stops being a user, in the same transaction; deleting an organization does the same for its only-members, except the person deleting it (Step 20). It deletes accounts | off: a removed member stays a user |
 | `organization.FirstOwners()` | Turns on `EnsureOwners`, which brings the operator's first owners in at every start, and creates `auth_org_first_owner` (Step 21) | off: no table |
