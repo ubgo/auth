@@ -541,6 +541,7 @@ var edgeRegistry = map[string]any{
 	"oauthprovider.IdentifierValidator":              oauthprovider.IdentifierValidator,
 	"oauthprovider.Issuer":                           oauthprovider.Issuer,
 	"oauthprovider.LoginPage":                        oauthprovider.LoginPage,
+	"oauthprovider.LoopbackLocalhostAnyPort":         oauthprovider.LoopbackLocalhostAnyPort,
 	"oauthprovider.M2MAccessTokenTTL":                oauthprovider.M2MAccessTokenTTL,
 	"oauthprovider.MCP":                              oauthprovider.MCP,
 	"oauthprovider.MaxAuthAge":                       oauthprovider.MaxAuthAge,

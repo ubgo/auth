@@ -1,0 +1,7 @@
+func (p *Plugin) redirectAccepted(uri string, registered []string) bool {
+	exact := slices.Contains(registered, uri) || loopbackPortMatch(uri, registered, p.localhostAnyPort)
+	if p.redirectValidator == nil {
+		return exact
+	}
+	return p.redirectValidator(uri, slices.Clone(registered), exact) && validRedirectURI(uri)
+}

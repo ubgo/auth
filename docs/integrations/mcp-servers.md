@@ -282,7 +282,7 @@ A stored consent is reused for the same client and scopes; `ConsentTTL(d)` makes
 Registration with no session is what lets any AI tool connect, and it is also open to anyone. What the provider already holds:
 
 - A registered client is public when it asks for `token_endpoint_auth_method: none`: no secret, and PKCE is required. A confidential one registered dynamically needs PKCE as well unless `RegistrationRequirePKCE(false)`.
-- Redirect URIs are matched exactly at authorize, never by prefix. A web client needs https; a `native` one may also use http on `localhost`, `127.0.0.1` or `[::1]` (on an IP literal, any port at authorize, RFC 8252 section 7.3) or a private-use scheme.
+- Redirect URIs are matched exactly at authorize, never by prefix. A web client needs https; a `native` one may also use http on `localhost`, `127.0.0.1` or `[::1]` (on an IP literal, any port at authorize, RFC 8252 section 7.3) or a private-use scheme. A desktop MCP client often declares `http://localhost/callback` with no port and then listens on a port the system picks; that matches only with [`LoopbackLocalhostAnyPort()`](ds:block?id=oauthprovider-loopbacklocalhostanyport-6dk2wn9r), which treats the host name `localhost` (spelled so) as the IP literals are: any port, the same path and query, never another host, and the code exchange still names the URI authorize used. It is off by default because RFC 8252 section 8.3 prefers the IP literal (the device resolves `localhost`, and another program may listen on another port); a client registered on `localhost` at a fixed port already relies on that resolution, and PKCE keeps a code caught by another program useless ([`TestOAuthProvider_LoopbackLocalhostAnyPort`](ds:block?id=testoauthprovider-loopbacklocalhostanyport-8wq4nd3k&assert=true)).
 - A registration may ask for any scope the provider supports, unless `RegistrationDefaultScopes` (what it gets when it names none) and `RegistrationAllowedScopes` (what it may ask for beyond those) narrow it; it may ask for the default resources plus `RegistrationAllowedResources`.
 - `/oauth2/register` takes [5 calls a minute per address](ds:block?id=oauthprovider-defaultratelimits-q7v3mx2k) by default (`RateLimit(oauthprovider.EndpointRegister, n, window)`).
 - `RegistrationPolicy(fn)` sees every dynamic registration before the provider's own rules and may refuse it or rewrite its metadata: allow only the redirect hosts of the AI tools you support, force a public client, drop a logo or home page you do not want shown. [`ConnectorRegistrationPolicy`](#a-ready-made-policy-for-connectors) builds one for connectors.
@@ -337,6 +337,7 @@ The login server (`oauthprovider.New`):
 | Option | Default | What it does here |
 |---|---|---|
 | `MCP()` | off | `AllowUnauthenticatedRegistration()` plus `RefreshReuseInterval(`[30 s](ds:block?id=mcprefreshreuseinterval-qctadmdh)`)`; options after it override either |
+| `LoopbackLocalhostAnyPort()` | off: any port on `127.0.0.1` and `[::1]` only | A registered `http://localhost/callback` also matches `http://localhost:<any port>/callback`, for desktop MCP clients that declare no port ([registration](#registration-and-client-id-metadata-documents)) |
 | `AllowDynamicRegistration()`, `AllowUnauthenticatedRegistration()` | off | Open `/oauth2/register` to signed-in callers, or to anyone |
 | `RegistrationDefaultResources(urls...)` | none | Links every new client to these resources; without a link, authorize is `invalid_target` |
 | `RegistrationAllowedResources(urls...)` | none | Extra resources a registration may ask for in `resources` |
@@ -391,6 +392,8 @@ The MCP server ([`ResourceGuard`](ds:block?id=resourceguard-up4s3xy5)):
 - **A new signing key and the MCP server refuses tokens for a minute.** The key set is fetched again at most once a minute; publish a new key before signing with it.
 - **A desktop connector is refused with `invalid_redirect_uri`.** It registered a loopback callback without `application_type: native`, and the provider takes loopback http from native clients only. `ConnectorRegistration.AllowLoopback` registers such a client as native.
 - **Registration is flooded.** Each anonymous registration is a row; the default limit of five a minute per address holds a single source, and a `RegistrationPolicy` can refuse what you do not expect.
+- **A desktop MCP client gets "invalid redirect" although its callback is registered.** It declared `http://localhost/callback` (no port) and came back on `http://localhost:<port>/callback`. Only `127.0.0.1` and `[::1]` match on any port by default; set `LoopbackLocalhostAnyPort()` on the login server ([registration](#registration-and-client-id-metadata-documents)).
+
 
 ## Try it
 
