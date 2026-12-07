@@ -44,6 +44,7 @@ export const AUTH_ERROR_CODES = {
   "email.address_rejected": { status: 400, message: "This email address cannot be used. Use another one.", plugin: "email" },
   "email.callback_invalid": { status: 400, message: "This page cannot be opened after verifying.", plugin: "email" },
   "email.single_address": { status: 409, message: "This account can have one email address. Change it instead.", plugin: "email" },
+  "email.too_many_addresses": { status: 409, message: "This account has as many email addresses as it can hold. Remove one first.", plugin: "email" },
   "nickname.too_long": { status: 400, message: "A nickname is at most 32 characters.", plugin: "nickname" },
   "password.breached": { status: 400, message: "This password has appeared in a data breach. Choose another one.", plugin: "password" },
   "password.expired": { status: 403, message: "Your password has expired. Choose a new one.", plugin: "password" },

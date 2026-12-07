@@ -1,0 +1,3 @@
+func Unprotect(ids ...auth.EndpointID) Option {
+	return func(p *Plugin) { p.unprotect = append(p.unprotect, ids...) }
+}

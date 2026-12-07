@@ -229,14 +229,34 @@ const (
 	changeLimit = 5
 	//ds:def id=changewindow-p3k2ces8 owner=@khanakia stability=stable
 	changeWindow = time.Hour
+	// addUserLimit addresses one signed-in user may add per addUserWindow,
+	// whatever the addresses: add mails each a verify link, so without it one
+	// account could mail address after address from the app's domain.
+	//ds:def id=email-adduserlimit-4wn8qk2m owner=@khanakia stability=stable
+	addUserLimit = 10
+	//ds:def id=email-adduserwindow-7kq3mx9p owner=@khanakia stability=stable
+	addUserWindow = time.Hour
 )
+
+// DefaultMaxAddresses is how many addresses one account may hold under
+// Multiple: more than anyone keeps (work, personal, an old one or two), few
+// enough that add cannot turn one account into a mailing list.
+//
+//ds:def id=email-defaultmaxaddresses-2qx8wn5k owner=@khanakia stability=stable
+const DefaultMaxAddresses = 10
+
+// NoAddressLimit, passed to MaxAddresses, lets an account hold any number
+// of addresses, as before the cap existed.
+const NoAddressLimit = -1
 
 // Errors this plugin returns. ErrSingleAddress reaches the user; the others
 // are configuration errors auth.New returns, so a broken setup fails at start
 // rather than at the first sign-up.
 var (
 	ErrSingleAddress = auth.NewError("email.single_address", http.StatusConflict, "This account can have one email address. Change it instead.")
-	ErrNoMailer      = errors.New("email: no mailer; pass email.WithMailer, or email.NoMail for an app that only stores addresses it verified itself")
+	// ErrTooManyAddresses refuses an add past MaxAddresses under Multiple.
+	ErrTooManyAddresses = auth.NewError("email.too_many_addresses", http.StatusConflict, "This account has as many email addresses as it can hold. Remove one first.")
+	ErrNoMailer         = errors.New("email: no mailer; pass email.WithMailer, or email.NoMail for an app that only stores addresses it verified itself")
 	// ErrNeedsMail is an option that sends mail given together with
 	// NoMail; the error names the option. NoMail with WithMailer is the
 	// same contradiction.
@@ -293,11 +313,13 @@ type Plugin struct {
 	multiple bool
 	// staleAdd is AddWithoutFreshSignIn: add needs only SignedIn.
 	staleAdd bool
-	codes    bool
-	welcome  bool
-	codeUp   bool
-	byCode   bool
-	mailer   Mailer
+	// maxAddresses is MaxAddresses: 0 means DefaultMaxAddresses.
+	maxAddresses int
+	codes        bool
+	welcome      bool
+	codeUp       bool
+	byCode       bool
+	mailer       Mailer
 	// noMail is NoMail: no mailer, and no operation or hook that mails.
 	noMail    bool
 	verifyTTL time.Duration
@@ -420,6 +442,23 @@ func Multiple() Option { return func(p *Plugin) { p.multiple = true } }
 //
 //ds:def id=email-addwithoutfreshsignin-7d3kq9vx owner=@khanakia stability=stable
 func AddWithoutFreshSignIn() Option { return func(p *Plugin) { p.staleAdd = true } }
+
+// MaxAddresses caps how many addresses one account may hold under Multiple;
+// add refuses another with ErrTooManyAddresses. The default is
+// DefaultMaxAddresses; NoAddressLimit lifts the cap. 0 or another negative
+// value is refused at auth.New, so an unset setting read as 0 never removes
+// the cap.
+//
+//ds:def id=email-maxaddresses-9vk3wq7n owner=@khanakia stability=stable
+func MaxAddresses(n int) Option {
+	return func(p *Plugin) {
+		if n == 0 || n < NoAddressLimit {
+			p.optErrs.JoinOptionErr(fmt.Errorf("email.MaxAddresses(%d): pass a positive cap, or email.NoAddressLimit for none", n))
+			return
+		}
+		p.maxAddresses = n
+	}
+}
 
 // WithMailer sets how mail is sent. Required unless NoMail is given:
 // auth.New fails with ErrNoMailer without it, because an address the app
@@ -857,6 +896,11 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 	rules := []auth.RateRule{
 		{Match: EndpointResend, Key: auth.ByIdentifier, Limit: resendLimit, Window: resendWindow},
 		{Match: EndpointChange, Key: auth.ByIdentifier, Limit: changeLimit, Window: changeWindow},
+		// add mails a verify link: per address, like resend, so one inbox
+		// is not mailed again by add, remove and add; and per user, so one
+		// account cannot mail address after address.
+		{Match: EndpointAdd, Key: auth.ByIdentifier, Limit: resendLimit, Window: resendWindow},
+		{Match: EndpointAdd, Key: auth.ByFunc, KeyFunc: auth.UserRateKey, Limit: addUserLimit, Window: addUserWindow},
 	}
 	if p.byCode {
 		rules = append(rules,
@@ -1620,6 +1664,19 @@ func (p *Plugin) doAdd(ctx context.Context, c *auth.Call, in AddressRequest) (au
 		// A failed lookup must not fall through to an insert: it would add a
 		// second row for an address the user may already have.
 		return auth.Done{}, err
+	}
+	if p.multiple && p.maxAddresses != NoAddressLimit {
+		most := p.maxAddresses
+		if most == 0 {
+			most = DefaultMaxAddresses
+		}
+		ids, err := p.emailsOf(ctx, c.User.ID)
+		if err != nil {
+			return auth.Done{}, err
+		}
+		if len(ids) >= most {
+			return auth.Done{}, ErrTooManyAddresses
+		}
 	}
 	_, err := c.Auth.CreateIdentity(ctx, auth.NewIdentity{UserID: c.User.ID, Kind: KindEmail, Raw: in.Email})
 	if err != nil {

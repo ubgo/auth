@@ -27,7 +27,7 @@ The page solves the widget and sends the token in the [`X-Captcha-Response`](ds:
 
 `captcha.ChallengeOnly()` makes the plugin guard nothing always and serve only as the core's rate challenger: an `auth.RateChallenge` rule asks for the token once its limit is passed, and never before (it cannot be combined with `Protect` or `ProtectPaths`). Without it the plugin does both, and a token the challenge accepted is not sent to the guard again.
 
-With no `Protect` option the plugin guards [this list](ds:block?id=defaultprotected-captcha-9vx4tn2c), narrowed at `auth.New` to the operations the registered plugins provide. `auth.New` fails with `ErrNothingProtected` when none of them is registered, and with `auth.ErrUnknownHookTarget` when an id in `Protect` is a typo, so a captcha that guards nothing is never wired silently.
+With no `Protect` option the plugin guards [this list](ds:block?id=defaultprotected-captcha-9vx4tn2c), narrowed at `auth.New` to the operations the registered plugins provide: every route an anonymous request can create an account, prove a password, or make the app mail or text with (`emailchallenge.start` and `email.resend` included). `auth.New` fails with `ErrNothingProtected` when none of them is registered, and with `auth.ErrUnknownHookTarget` when an id in `Protect` is a typo, so a captcha that guards nothing is never wired silently.
 
 ## Options
 
@@ -36,6 +36,7 @@ With no `Protect` option the plugin guards [this list](ds:block?id=defaultprotec
 | `captcha.New(v, opts...)` | The plugin around a `Verifier` | required |
 | [`captcha.Protect(ids...)`](ds:block?id=protect-captcha-6bn3zf8k) | Replace the default list with these operation ids; every id must be registered | the default list |
 | [`captcha.ProtectPaths(patterns...)`](ds:block?id=protectpaths-captcha-5wq8kz3n) | Guard every operation whose route matches a pattern, with wildcards: `*` within one path segment, `**` across segments, no wildcard for one exact route (`"/password/*"`, `"/oauth/**"`). Routes are the operation's own, without the mount prefix. Replaces the default list and adds up with `Protect`; a pattern matching no registered operation fails `auth.New` with `auth.ErrUnknownHookTarget` naming the pattern. [`captcha.MatchPath(pattern, route)`](ds:block?id=matchpath-captcha-8nr2vx6q) tests one | the default list |
+| [`captcha.Unprotect(ids...)`](ds:block?id=unprotect-captcha-3km8wq2v) | Take ids off the default list or `Protect`'s, for a route served from a page that cannot show the widget. `Unprotect("emailchallenge.start", "email.resend")` is the default list as it was before those two joined it | nothing taken off |
 | `captcha.WithHeader(name)` | Read the token from another header | `X-Captcha-Response` |
 | `captcha.WithTimeout(d)` | Bound each verification; zero or negative keeps the default | [10 s](ds:block?id=defaulttimeout-captcha-7mz2hq4e) |
 
@@ -62,7 +63,7 @@ The client address (`Call.Client.IP`, as `authhttp` derives it) is sent as `remo
 Another provider, or a bot verdict without a token, is a `Verifier`:
 
 <!-- ds:block id=verifier-captcha-5hw8rd7b -->
-**Verifier** · [`plugin/captcha/captcha.go:119-121`](captcha.go#L119-L121)
+**Verifier** · [`plugin/captcha/captcha.go:120-122`](captcha.go#L120-L122)
 
 ```go
 type Verifier interface {
@@ -78,7 +79,7 @@ Return `nil` to let the call through, `captcha.ErrFailed` (or an error wrapping 
 The plugin registers no operation; it is one `auth.OperationHook`, a `Precheck` that asks the provider before the operation's transaction opens, so a flood of bot requests holds no database connection while the provider answers:
 
 <!-- ds:block id=plugin-operationhooks-captcha-4qt7mw9n -->
-**Plugin.OperationHooks** · [`plugin/captcha/captcha.go:340-366`](captcha.go#L340-L366)
+**Plugin.OperationHooks** · [`plugin/captcha/captcha.go:360-386`](captcha.go#L360-L386)
 
 ```go
 func (p *Plugin) OperationHooks() []auth.OperationHook {
