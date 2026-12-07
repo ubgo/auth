@@ -310,7 +310,7 @@ func (p *Plugin) validate(ctx context.Context, in AuthorizeRequest) (authzContex
 //
 //ds:def id=oauthprovider-redirectaccepted-44z4eb9d owner=@khanakia stability=stable
 func (p *Plugin) redirectAccepted(uri string, registered []string) bool {
-	exact := slices.Contains(registered, uri) || loopbackPortMatch(uri, registered)
+	exact := slices.Contains(registered, uri) || loopbackPortMatch(uri, registered, p.localhostAnyPort)
 	if p.redirectValidator == nil {
 		return exact
 	}
@@ -320,9 +320,15 @@ func (p *Plugin) redirectAccepted(uri string, registered []string) bool {
 // loopbackPortMatch is RFC 8252 section 7.3: a native app's loopback
 // redirect (http, an IP literal loopback host) may use any port, because
 // the operating system assigns it; everything else must match exactly.
-func loopbackPortMatch(uri string, registered []string) bool {
+// localhost is the host name localhost, spelled exactly so, treated the
+// same way (LoopbackLocalhostAnyPort); the registered URI must then name
+// localhost too.
+func loopbackPortMatch(uri string, registered []string, localhost bool) bool {
 	u, err := url.Parse(uri)
-	if err != nil || u.Scheme != schemeHTTP || u.Port() == "" || !loopbackIP(u.Hostname()) || u.User != nil || u.Fragment != "" {
+	if err != nil || u.Scheme != schemeHTTP || u.Port() == "" || u.User != nil || u.Fragment != "" {
+		return false
+	}
+	if !loopbackIP(u.Hostname()) && (!localhost || u.Hostname() != hostLocalhost) {
 		return false
 	}
 	for _, r := range registered {

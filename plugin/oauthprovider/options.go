@@ -28,6 +28,30 @@ var ErrShortGenerated = errors.New("oauthprovider: a generated client id or secr
 // accept only hosts you control.
 type RedirectValidator func(uri string, registered []string, defaultResult bool) bool
 
+// LoopbackLocalhostAnyPort lets a redirect URI on the host name localhost
+// use any port, as one on 127.0.0.1 or [::1] already may (RFC 8252 section
+// 7.3): a client that registered http://localhost/callback, or declared it
+// in its client ID metadata document, may come back on
+// http://localhost:49152/callback. Scheme (http), host (localhost, spelled
+// exactly so), path and query must still match the registered URI, and the
+// registered URI must name localhost: it never matches 127.0.0.1, a host
+// that only starts with localhost, or any other host, and a non-loopback
+// host never matches on another port. It applies wherever the provider
+// matches a redirect URI at authorize (registered clients, client ID
+// metadata documents, pushed requests); the code exchange still compares
+// the redirect URI with the one authorize used, exactly. Off by default:
+// RFC 8252 section 8.3 prefers the IP literal, because the name localhost
+// is resolved by the device and may not mean its loopback interface, and
+// on any port another program of the same device could be listening. The
+// first risk is already taken by a client registered on localhost at a
+// fixed port; the second is the same as for 127.0.0.1, and PKCE (required
+// for public clients) keeps a code caught by another program useless
+// without the verifier the client holds. Turn it on for MCP clients and
+// other desktop tools that declare a localhost callback without a port.
+//
+//ds:def id=oauthprovider-loopbacklocalhostanyport-6dk2wn9r owner=@khanakia stability=stable
+func LoopbackLocalhostAnyPort() Option { return func(p *Plugin) { p.localhostAnyPort = true } }
+
 // AccessTokenClaimsInfo is what AccessTokenClaims receives.
 type AccessTokenClaimsInfo struct {
 	// User is the token's user; nil for a client_credentials token.

@@ -177,7 +177,7 @@ curl -s localhost:8081/oauth2/register -H 'Content-Type: application/json' -d '{
 
 Only `redirect_uris` is required. `client_name`, `grant_types`, `response_types`, `token_endpoint_auth_method` and `scope` may be left out, and the provider fills in its defaults (grants `authorization_code`, plus `refresh_token` when it serves it; response type `code`; `client_secret_basic`; an empty `scope`, which allows every scope the provider supports; an empty name). The answer always carries all five, empty or not, with the values the client got, as RFC 7591 section 3.2.1 requires. In Go the input is `oauthprovider.ClientMetadata` and the answer's `Client` embeds `oauthprovider.RegisteredMetadata`, the same fields with the defaulted ones always present; `oauthprovider.RegisteredMetadata(m)` converts one to the other.
 
-A redirect URI is matched as an exact string, never by prefix. A web client (the default `application_type`) needs https; a `native` one may also use http on `localhost`, `127.0.0.1` or `[::1]`, or a reverse-domain private-use scheme such as `com.example.app:/cb`. A client registered without an owner, as here, can only be managed from Go.
+A redirect URI is matched as an exact string, never by prefix. A web client (the default `application_type`) needs https; a `native` one may also use http on `localhost`, `127.0.0.1` or `[::1]`, or a reverse-domain private-use scheme such as `com.example.app:/cb`. On `127.0.0.1` and `[::1]` the port may differ at authorize (RFC 8252 section 7.3); [`LoopbackLocalhostAnyPort()`](ds:block?id=oauthprovider-loopbacklocalhostanyport-6dk2wn9r) lets `localhost` do the same, for desktop tools that register `http://localhost/callback` and listen on a port the system picks (off by default: RFC 8252 section 8.3 prefers the IP literal). A client registered without an owner, as here, can only be managed from Go.
 
 Check: `TestOAuthProvider_ThirdPartyClientEndToEnd` registers the client with no session and gets a client id and no secret.
 
@@ -841,7 +841,7 @@ Kept fixed on purpose:
 | A code works once, and its reuse revokes what it issued | RFC 6749 section 4.1.2; a second use means a stolen code |
 | A refresh token always rotates, and reuse outside `RefreshReuseInterval` revokes the family | OAuth 2.1 section 4.3.1; the interval is the supported relaxation |
 | No "never expires" for codes, access tokens, ID tokens or refresh tokens | each needs an `exp`; `MaxAuthAge` 0 and a long `RefreshTokenTTL` cover long-lived access. A refresh token that never expires would also keep every rotated row forever, since reuse detection needs them |
-| A redirect URI matches exactly (any port on a loopback IP) | RFC 9700 section 4.1.3; `ValidateRedirectURI` is the escape hatch |
+| A redirect URI matches exactly (any port on a loopback IP, and on `localhost` with `LoopbackLocalhostAnyPort`) | RFC 9700 section 4.1.3; `ValidateRedirectURI` is the escape hatch |
 | `client_credentials` never carries `openid`, `profile`, `email` or `offline_access` | there is no user behind the token |
 | `iss`, `sub`, `aud`, `exp`, `iat`, `nonce`, `auth_time`, `azp`, `at_hash` and the other protected claims are the provider's | they make an ID token valid for this issuer and request |
 | `state` at most 1024 bytes, `nonce` 512 | both are echoed into URLs or signed into tokens |
