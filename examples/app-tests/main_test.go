@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"net/http"
 	"testing"
@@ -124,5 +125,55 @@ func TestGoAPIWithASessionContext(t *testing.T) {
 	}
 	if _, err := e.Auth.Session(s.Context(context.Background())); !errors.Is(err, auth.ErrSignedOut) {
 		t.Fatalf("after sign-out: %v, want ErrSignedOut", err)
+	}
+}
+
+// TestPoolGuardCatchesAHookOnTheAppsOwnPool: the harness opens its SQLite
+// through an auth.PoolGuard, so a hook of the app's that reads through its
+// own *sql.DB while the library's transaction holds a connection fails at
+// that statement, on a pool with connections to spare, instead of
+// deadlocking a real pool under load. Reading through e.Auth.Conn(ctx), on
+// the transaction's own connection, passes. A test that provokes the
+// violation on purpose, like this one, clears it with e.PoolGuard.Reset.
+//
+//ds:def id=apptests-poolguard-7qw3nd5k
+func TestPoolGuardCatchesAHookOnTheAppsOwnPool(t *testing.T) {
+	var e *authtest.Env
+	ownPool := true // the mistake: the app's *sql.DB instead of Conn(ctx)
+	audit := auth.OperationHook{Match: []auth.EndpointID{auth.EndpointSignOut}, After: func(ctx context.Context, _ *auth.Call, _ any) error {
+		var q interface {
+			QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+		} = e.DB
+		if !ownPool {
+			conn, err := e.Auth.Conn(ctx)
+			if err != nil {
+				return err
+			}
+			q = conn
+		}
+		rows, err := q.QueryContext(ctx, "SELECT 1")
+		if err != nil {
+			return err
+		}
+		return rows.Close()
+	}}
+	e = authtest.New(t, authtest.WithOptions(auth.WithOperationHooks(audit)), authtest.WithPlugins(func(e *authtest.Env) []auth.Plugin {
+		ps := plugins(e.Mail, e.SMS)
+		ps[1] = password.New(password.Argon2(fastArgon2))
+		return ps
+	}))
+	u := e.CreateUser("Ada", authtest.Identity{Kind: email.KindEmail, Value: alice})
+
+	if err := e.Auth.SignOut(e.SignIn(u.ID).Context(context.Background())); !errors.Is(err, auth.ErrSecondPoolConn) {
+		t.Fatalf("hook on the app's own pool: %v, want auth.ErrSecondPoolConn", err)
+	}
+	if v := e.PoolGuard.Violations(); len(v) != 1 || v[0].Call != auth.PoolCallQuery {
+		t.Fatalf("violations = %+v, want the hook's query", v)
+	}
+	e.PoolGuard.Reset() // provoked on purpose; the harness would fail the test at its end
+
+	ownPool = false
+	if err := e.Auth.SignOut(e.SignIn(u.ID).Context(context.Background())); err != nil {
+		t.Fatalf("hook through Conn(ctx): %v", err)
 	}
 }

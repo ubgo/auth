@@ -21,6 +21,7 @@ This skill tells a coding agent how to work with `github.com/ubgo/auth` in an ap
 4. Match errors by their stable code (`auth.ErrorOf(err).Code`), never by message text.
 5. Set a secret (`auth.WithSecret`) and a base URL (`auth.WithBaseURL`) in production; list browser origins with `auth.WithTrustedOrigins`.
 6. Do not turn off a safety default to make something work (PKCE, the origin check, constant-time comparison, enumeration-safe errors); every option that weakens one says so in its doc comment, and a reviewer should be told why it is needed.
+7. Inside a hook or any function the library calls with its `ctx` (an operation hook, `oauth.ValidateProfile`, `oauthprovider.AccessRule`, …), read and write through `a.Conn(ctx)`, never an `*sql.DB` of the app's own: the library's transaction already holds a connection, and a second one deadlocks the pool under load. `authtest.New` guards the SQLite it opens by default; wrap any pool a test opens itself with `auth.NewPoolGuard` so a test names such a hook ([docs/concepts/transactions.md](../../docs/concepts/transactions.md), Step 6).
 
 ## Where to read for each task
 

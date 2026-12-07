@@ -1,0 +1,1 @@
+var ErrSecondPoolConn = errors.New("auth: a second pool connection was taken while this request's transaction holds one; read through auth.Conn(ctx)")

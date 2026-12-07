@@ -2,7 +2,6 @@ package integration
 
 import (
 	"context"
-	"database/sql"
 	"database/sql/driver"
 	"path/filepath"
 	"testing"
@@ -39,8 +38,7 @@ func newFaultEnv(t *testing.T) *faultEnv {
 	path := filepath.Join(t.TempDir(), "auth.db")
 	dsn := sqliteDSN(path, sqlitePragmas)
 	f := faults{authtest.NewFaults()}
-	db := sql.OpenDB(f.Connector(authtest.DSNConnector(&sqlite.Driver{}, dsn)))
-	t.Cleanup(func() { db.Close() })
+	db := guardPool(t, f.Connector(authtest.DSNConnector(&sqlite.Driver{}, dsn)))
 	return &faultEnv{env: newEnv(t, auth.EngineSQLite, db, sqlb.SQLiteDialect{}), f: f}
 }
 

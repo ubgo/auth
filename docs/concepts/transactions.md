@@ -12,7 +12,7 @@ Your app often needs to write its own rows in the same transaction as a sign-up:
 A verify mail must go out only after the data it refers to is committed, and an operation's cookie must reach the client only if its session exists. If the app began and committed its own `*sql.Tx` and handed it to the library, the library could not know when to send, and an app that forgot one extra call would silently never send a verify link. So the library opens the transaction, and the careless path is the correct one: every library call made with the `ctx` the callback receives joins it, the app writes its own rows with the `tx` it receives, and messages go out after the commit.
 
 <!-- ds:block id=core-tx-7y49gnwg -->
-**Auth.Tx** · [`tx.go:41-69`](../../tx.go#L41-L69)
+**Auth.Tx** · [`tx.go:41-72`](../../tx.go#L41-L72)
 
 ```go
 func (a *Auth) Tx(ctx context.Context, fn func(ctx context.Context, tx *sql.Tx) error) error {
@@ -22,12 +22,15 @@ func (a *Auth) Tx(ctx context.Context, fn func(ctx context.Context, tx *sql.Tx) 
 	if a.db == nil {
 		return ErrNoDatabase
 	}
-	tx, err := a.db.BeginTx(ctx, nil)
+	// The transaction begins with the context that will carry it, so a
+	// PoolGuard wrapping the pool learns which connection holds it.
+	st := &txState{}
+	txCtx := context.WithValue(ctx, txKey{}, st)
+	tx, err := a.db.BeginTx(txCtx, nil)
 	if err != nil {
 		return fmt.Errorf("auth: begin transaction: %w", err)
 	}
-	st := &txState{tx: tx}
-	txCtx := context.WithValue(ctx, txKey{}, st)
+	st.tx = tx
 	defer st.runAfterEnd(ctx)
 	if err := fn(txCtx, tx); err != nil {
 		_ = tx.Rollback() // the fn error is the one worth reporting
@@ -45,7 +48,7 @@ func (a *Auth) Tx(ctx context.Context, fn func(ctx context.Context, tx *sql.Tx) 
 	return nil
 }
 ```
-<!-- /ds:block hash=b245f8 -->
+<!-- /ds:block hash=5e2d1e -->
 
 Check: the function signature is `func(ctx context.Context, tx *sql.Tx) error`; `tx` is a plain `database/sql` transaction on the same connection, for your own statements.
 
@@ -101,7 +104,7 @@ ws_caqrskty6q4wjjioioogfzjp|Acme|usr_ke4yfxv4xvpuqzzjdy5zcfmo
 An operation records effects (issue a session, clear it, redirect) rather than writing headers. The transport applies them after the call, but only once the data they describe is committed: a call inside your `a.Tx` hands its effects to the request when your transaction commits, and never when it rolls back. Without this, a rolled-back sign-up would still set a cookie naming a session that does not exist, replacing the browser's valid one. Messages behave the same way through `a.AfterCommit`.
 
 <!-- ds:block id=core-aftercommit-s8ap3vuj -->
-**Auth.AfterCommit** · [`tx.go:115-124`](../../tx.go#L115-L124)
+**Auth.AfterCommit** · [`tx.go:118-127`](../../tx.go#L118-L127)
 
 ```go
 func (a *Auth) AfterCommit(ctx context.Context, fn func(context.Context)) {
@@ -162,7 +165,7 @@ Check: the 409 for the duplicate workspace carries no `Set-Cookie`, and the sign
 Some writes must land even when the call fails: counting a wrong guess, where the failure is the thing to count. `a.AfterTx` runs a function when the transaction ends either way, with a context that has no transaction, so the function writes on the database handle. The core's one-time codes count attempts this way (and keep a concurrent guess at the same code from being compared until the count has landed), and `examples/plugin-hooks` counts sign-in attempts with it.
 
 <!-- ds:block id=core-aftertx-4qx8tmhm -->
-**Auth.AfterTx** · [`tx.go:133-142`](../../tx.go#L133-L142)
+**Auth.AfterTx** · [`tx.go:136-145`](../../tx.go#L136-L145)
 
 ```go
 func (a *Auth) AfterTx(ctx context.Context, fn func(context.Context)) {
@@ -214,9 +217,21 @@ Two more points for code inside a hook:
 - A write that must stay even when the call fails (an audit row for a refusal) goes in `a.AfterTx` (Step 4) or an `OperationHook.Finally`, which run after the transaction ended.
 - The library's own database rate store (`auth.WithDBRateStore`) keeps the rule: a guard that reads or counts inside an operation (the provider's failed client authentications, the password plugin's credential-stuffing guard, an app's `a.Tx` around a counted call) reads through the transaction and writes its count once the transaction ends ([Rate limits](rate-limits.md)).
 
-The library has no switch that catches a hook using the wrong handle: the hook's own database calls go straight to `database/sql`, which the core never sees, and Go gives no way to tie a pool acquire to the transaction open on the same request. The check that does catch it is a test: give the app a pool of N connections (`db.SetMaxOpenConns(N)`), send N concurrent requests that run your hooks (token refreshes on a cold cache, say), and fail when they do not all finish within a timeout.
+### Catch it in your tests: auth.PoolGuard
 
-Check: `TestHookConn_PoolOfNDoesNotDeadlock` (integration, every engine) runs three concurrent mutations on a pool of three connections, each reading in its body once all three hold their transaction: through `a.Conn(ctx)` all three answer; through the app's own `*sql.DB` all three hang until their deadline. Your app's version of it runs its real hooks (token refreshes on a cold cache, say) the same way.
+A pool with connections to spare hides the fault: each hook takes its second connection and answers, and the deadlock shows only under load. [`auth.PoolGuard`](ds:block?id=core-poolguard-7mw4kc2r) finds it at the first such statement instead. It wraps the connector your pool is opened with; `a.Tx` begins every transaction with the context that will carry it, so the guard knows which connection holds which request's transaction, and a statement whose context carries a transaction that another connection of the pool holds fails with [`auth.ErrSecondPoolConn`](ds:block?id=core-errsecondpoolconn-8vk2qm4t), wrapped in a [`PoolViolation`](ds:block?id=core-poolviolation-3qx9nd6w) that names the call (`query`, `exec`, `prepare`, `begin`) and carries the stack of the goroutine that made it, which names the hook. Reads through `a.Conn(ctx)`, `a.One`, `a.Each`, `a.Exec` and the library's Go API pass, and so do concurrent requests that each hold their own transaction, calls with no transaction in their context, and a context whose transaction already ended (an `AfterTx` function).
+
+It is meant for tests and staging, since it adds a map lookup under a lock to every statement. The test harness turns it on for you; anywhere else it is off unless you wrap your pool:
+
+- With the test harness, `authtest.New` opens its SQLite through a guard by default and fails the test, when it ends, for every violation; [`authtest.WithoutPoolGuard()`](ds:block?id=authtest-withoutpoolguard-9zm79ah4) turns it off for a test that takes a second connection on purpose, and a `WithDB` pool is yours to wrap ([Test your app](../start/testing.md#step-1--build-the-app-on-the-harness)).
+- With a driver registered by name, `db, guard, err := auth.OpenGuardedDB("pgx", dsn)` replaces `sql.Open`; with a driver that has a connector of its own, `sql.OpenDB(auth.NewPoolGuard(connector))`. A test then fails when `guard.Violations()` is not empty.
+- On a staging server, `auth.PoolGuardReportOnly()` lets the statement run and `auth.PoolGuardOnViolation(fn)` hands each violation to your log; the guard keeps at most [`auth.MaxPoolViolations`](ds:block?id=core-maxpoolviolations-5ht7wx3n) of them.
+
+What it cannot see: a statement that waits for a connection when the pool has none free never reaches the driver (that is the deadlock itself, which the load test below catches), a `*sql.Stmt` prepared earlier and run on a connection where it is already prepared, and a pool it does not wrap. Use one guard per pool. The library's own integration suite runs every test on a guarded pool.
+
+The load test is still worth having for your real hooks: give the app a pool of N connections (`db.SetMaxOpenConns(N)`), send N concurrent requests that run them (token refreshes on a cold cache, say), and fail when they do not all finish within a timeout.
+
+Check: `TestHookConn_PoolOfNDoesNotDeadlock` (integration, every engine) runs three concurrent mutations on a pool of three connections, each reading in its body once all three hold their transaction: through `a.Conn(ctx)` all three answer; through the app's own `*sql.DB` all three hang until their deadline. `TestPoolGuard_CatchesTheAppsOwnPoolInsideATransaction` (every engine) proves the guard fails such a read, write and `BeginTx` at once on a pool with connections to spare, and `TestPoolGuard_PassesTheTransactionsOwnConnection`, `TestPoolGuard_ConcurrentRequestsAreNotOneRequest` and `TestPoolGuard_ForgetsATransactionThatEnded` that it stays quiet for everything else.
 
 ## What can go wrong
 
@@ -226,6 +241,7 @@ Check: `TestHookConn_PoolOfNDoesNotDeadlock` (integration, every engine) runs th
 - A row of yours that is missing after a successful sign-up — it was written with `a.DB()` or a different connection instead of the callback's `tx`, or in a goroutine after the callback returned.
 - A verify mail for a user that does not exist — the mail was sent by your code inside the callback. Use `a.AfterCommit`.
 - Requests that hang under load, then all fail together, with the database pool at its limit — a hook reads through an `*sql.DB` of its own while the library's transaction holds a connection (Step 6). Read through `a.Conn(ctx)`.
+- `auth: a second pool connection was taken while this request's transaction holds one; read through auth.Conn(ctx) (query)` — a `PoolGuard` caught that read (Step 6); its `Stack` names the function that made it.
 
 ## Next
 

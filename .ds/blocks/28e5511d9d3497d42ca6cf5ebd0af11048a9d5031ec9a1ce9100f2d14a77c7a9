@@ -1,0 +1,1 @@
+func WithoutPoolGuard() Option { return func(s *settings) { s.noGuard = true } }

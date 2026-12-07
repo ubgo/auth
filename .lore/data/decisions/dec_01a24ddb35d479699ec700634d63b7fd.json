@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-07T00:15:41.641Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "core-second-conn-guard",
+      "commit": "77e82bbdf7e88fb5d1a0df7027676a9fcfcb9e78",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "A debug check for code that takes a second pool connection while the library's transaction for the same request holds one (the deadlock of docs/concepts/transactions.md Step 6) is built after all, as auth.PoolGuard in the core. The earlier objection (the core never sees the app's own database/sql calls and Go has no goroutine identity) is answered by owning the pool's driver.Connector when the app opts in: a.Tx begins its transaction with the context that carries its marker, so the wrapped connection records which connection holds which transaction (forgotten at commit or rollback), and every later driver call arrives with the caller's context; one that carries a transaction held by another connection of the same pool is the violation. No goroutine identity is needed and there is no false positive for auth.Conn(ctx), concurrent requests, calls without a transaction, or a transaction that already ended. Default: the statement fails with ErrSecondPoolConn (tests); PoolGuardReportOnly plus PoolGuardOnViolation for staging. Not seen: a statement that waits on an exhausted pool (the Step 6 load test still covers it), a *sql.Stmt reused on a connection where it is prepared, an unwrapped pool. Stdlib only. On by default in the repo's own tests (every integration harness pool, every authtest.New in integration, examples and samlidp via authtest.WithPoolGuard); off for apps (they wrap their pool or pass authtest.WithPoolGuard). The only place it flagged was the database rate store inside a transaction, fixed by the rate-store pull request (59); that test is marked knownPoolViolation, which fails once the fault is gone. Decided 2026-12-07 at the owner's request (security process work).",
+  "created_at": "2026-12-07T00:15:41.641000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a24ddb35d479699ec700634d63b7fd",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "auth.PoolGuard catches a second pool connection inside the library's transaction; on in the repo's own tests, off for apps",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-07T00:15:41.641000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}
