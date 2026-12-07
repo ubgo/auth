@@ -201,6 +201,7 @@ func TestTokensOAuth_ExposeAccessTokens(t *testing.T) {
 		// Due for refresh: the route answers the renewed token.
 		alpha.profile.Tokens.ExpiresAt = e.clock.Now().Add(10 * time.Second)
 		alpha.fresh = oauth.TokenSet{AccessToken: "alpha-at-2", ExpiresAt: e.clock.Now().Add(time.Hour)}
+		alpha.profile.Tokens.IDToken = "alpha-idt-2" // a new sign-in, a new ID token
 		b2, _ := tokensSignIn(t, a, "alpha")
 		if res := must[oauth.AccessTokenResult](t)(tokensInvoke[oauth.AccessTokenResult](b2.ctx(), a, oauth.EndpointAccessToken, oauth.AccessTokenRequest{Provider: "alpha"})); res.AccessToken != "alpha-at-2" || alpha.refreshes != 1 {
 			t.Fatalf("refreshed = %+v after %d refreshes", res, alpha.refreshes)

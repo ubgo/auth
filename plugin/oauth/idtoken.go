@@ -144,14 +144,17 @@ var (
 // idTokenClaims is the part of an ID token the plugin reads (OpenID Connect
 // Core section 2 and 5.1).
 type idTokenClaims struct {
-	Issuer    string   `json:"iss"`
-	Subject   string   `json:"sub"`
-	Audience  audience `json:"aud"`
-	ExpiresAt int64    `json:"exp"`
-	IssuedAt  int64    `json:"iat"`
-	NotBefore int64    `json:"nbf"`
-	Nonce     string   `json:"nonce"`
-	Email     string   `json:"email"`
+	Issuer   string   `json:"iss"`
+	Subject  string   `json:"sub"`
+	Audience audience `json:"aud"`
+	// AuthorizedParty is azp, the client the token was issued to; required
+	// when aud names several audiences (OpenID Connect Core 3.1.3.7).
+	AuthorizedParty string `json:"azp"`
+	ExpiresAt       int64  `json:"exp"`
+	IssuedAt        int64  `json:"iat"`
+	NotBefore       int64  `json:"nbf"`
+	Nonce           string `json:"nonce"`
+	Email           string `json:"email"`
 	// EmailVerified is a boolish: Apple sends the string "true".
 	EmailVerified boolish `json:"email_verified"`
 	Name          string  `json:"name"`
@@ -483,6 +486,8 @@ func (v *idTokenVerifier) verifyMode(ctx context.Context, hc *http.Client, token
 		return idTokenClaims{}, fmt.Errorf("%w: issuer %q", ErrIDTokenInvalid, c.Issuer)
 	case !v.audienceOK(c.Audience):
 		return idTokenClaims{}, fmt.Errorf("%w: audience %q", ErrIDTokenInvalid, []string(c.Audience))
+	case len(c.Audience) > 1 && !v.ours(c.AuthorizedParty):
+		return idTokenClaims{}, fmt.Errorf("%w: azp %q for audiences %q", ErrIDTokenInvalid, c.AuthorizedParty, []string(c.Audience))
 	case v.cfg.HostedDomain != "" && !strings.EqualFold(c.HD, v.cfg.HostedDomain):
 		return idTokenClaims{}, fmt.Errorf("%w: hd %q, want %q", ErrIDTokenInvalid, c.HD, v.cfg.HostedDomain)
 	}
@@ -501,12 +506,16 @@ func (v *idTokenVerifier) verifyMode(ctx context.Context, hc *http.Client, token
 // audienceOK reports whether one of the token's audiences is the client id
 // or a configured extra audience.
 func (v *idTokenVerifier) audienceOK(aud audience) bool {
-	for _, a := range aud {
-		if a == v.clientID || slices.Contains(v.cfg.Audiences, a) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(aud, v.ours)
+}
+
+// ours reports whether a is the client id or a configured extra audience.
+// A token with several audiences must also name one of them as azp: OpenID
+// Connect Core 3.1.3.7 asks for it, because otherwise another client of the
+// same issuer, whose tokens also list this client, could post tokens issued
+// to it and sign its users in here.
+func (v *idTokenVerifier) ours(a string) bool {
+	return a != "" && (a == v.clientID || slices.Contains(v.cfg.Audiences, a))
 }
 
 // checkNonce compares the token's nonce claim with what the client used,

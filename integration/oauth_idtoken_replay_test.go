@@ -234,3 +234,56 @@ func TestOAuthIDTokenReplay_SwapAndEscapeHatch(t *testing.T) {
 // plainVerificationStore hides every upgrade of the store it wraps, as a
 // custom store that never heard of ExclusiveVerificationStore does.
 type plainVerificationStore struct{ auth.VerificationStore }
+
+// TestOAuthIDToken_CodeFlowTokenIsSpent: the ID token a code-flow callback
+// receives is claimed in the replay guard there, so the copy that reaches
+// the browser as logout's id_token_hint (history, a proxy log) cannot be
+// posted to the native route to sign in again.
+func TestOAuthIDToken_CodeFlowTokenIsSpent(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		alpha := newTokensNative("alpha", "ann-at-alpha")
+		hint := alpha.mint()
+		alpha.profile.Tokens.IDToken = auth.Token(hint)
+		a := e.newAuth(t, nil, e.emailPlugin(), oauth.New(oauth.WithProviders(alpha), oauth.StoreTokens(tokensKey)))
+		_, res := tokensSignIn(t, a, "alpha")
+		if res.User.ID == "" {
+			t.Fatalf("callback sign-in = %+v", res)
+		}
+		if _, err := (&tokensBrowser{a: a}).idToken("alpha", oauth.IDTokenRequest{IDToken: hint}); !errors.Is(err, oauth.ErrIDTokenReplayed) {
+			t.Fatalf("the callback's ID token posted to the native route = %v, want oauth.id_token_replayed", err)
+		}
+		if _, err := (&tokensBrowser{a: a}).idToken("alpha", oauth.IDTokenRequest{IDToken: alpha.mint()}); err != nil {
+			t.Fatalf("a new ID token on the native route = %v", err)
+		}
+	})
+}
+
+// TestOAuthIDToken_CodeFlowClaimsOnlyWhereTokensArePosted: the callback
+// spends its ID token only for a provider with the ID-token routes; a
+// redirect-only provider's sign-in writes no claim, since no route of it
+// would accept the token.
+func TestOAuthIDToken_CodeFlowClaimsOnlyWhereTokensArePosted(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		var claims []string
+		guard := oauth.IDTokenReplayGuardFunc(func(_ context.Context, c oauth.IDTokenClaim) error {
+			claims = append(claims, c.Provider)
+			return nil
+		})
+		plain := &tokensProvider{name: "plain", profile: oauth.Profile{Subject: "bob-at-plain", Tokens: oauth.TokenSet{IDToken: auth.Token("plain-id-token")}}}
+		alpha := newTokensNative("alpha", "ann-at-alpha")
+		alpha.profile.Tokens.IDToken = auth.Token(alpha.mint())
+		a := e.newAuth(t, nil, e.emailPlugin(), oauth.New(oauth.WithProviders(plain, alpha), oauth.WithIDTokenReplayGuard(guard)))
+		if _, res := tokensSignIn(t, a, "plain"); res.User.ID == "" {
+			t.Fatalf("plain callback sign-in = %+v", res)
+		}
+		if len(claims) != 0 {
+			t.Fatalf("a redirect-only provider's callback claimed %v, want nothing", claims)
+		}
+		if _, res := tokensSignIn(t, a, "alpha"); res.User.ID == "" {
+			t.Fatalf("alpha callback sign-in = %+v", res)
+		}
+		if len(claims) != 1 || claims[0] != "alpha" {
+			t.Fatalf("claims after the ID-token provider's callback = %v, want [alpha]", claims)
+		}
+	})
+}
