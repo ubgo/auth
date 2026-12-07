@@ -640,6 +640,7 @@ var edgeRegistry = map[string]any{
 	"password.ResetLinks":                            password.ResetLinks,
 	"password.ResetTTL":                              password.ResetTTL,
 	"password.SignUpWithoutSession":                  password.SignUpWithoutSession,
+	"password.VerifyFailureLimit":                    password.VerifyFailureLimit,
 	"password.WithHasher":                            password.WithHasher,
 	"password.WithoutRecovery":                       password.WithoutRecovery,
 	"password.WithoutSignUp":                         password.WithoutSignUp,

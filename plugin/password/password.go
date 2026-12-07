@@ -163,6 +163,21 @@ const (
 	reauthIPWindow      = signInIPWindow
 	reauthAccountLimit  = signInAccountLimit
 	reauthAccountWindow = signInAccountWindow
+	// verifyAccountLimit is VerifyFailureLimit's default: the wrong answers
+	// password.verify gives one account (the signed-in user) in
+	// verifyAccountWindow, from any number of addresses: verify answers whether the password is right, so a
+	// stolen session must meet the sign-in form's per-account bound. Only
+	// failures count, since other plugins (two-factor settings) verify the
+	// password on every change a user makes.
+	//ds:def id=password-verifyaccountlimit-3kq8wn5v owner=@khanakia stability=stable
+	verifyAccountLimit  = signInAccountLimit
+	verifyAccountWindow = signInAccountWindow
+	// forgotIPLimit bounds password.forgot per address: forgot sends mail
+	// or a text to whatever account it names, and the per-identifier rule
+	// alone lets one address ask for every account.
+	//ds:def id=password-forgotiplimit-8wm2qk4n owner=@khanakia stability=stable
+	forgotIPLimit  = 10
+	forgotIPWindow = time.Hour
 )
 
 // Errors. The *auth.Error values are what a client sees; the plain errors are
@@ -258,6 +273,10 @@ type Plugin struct {
 	// history is how many passwords a new one may not match, counting the
 	// current one (History); 0 is off.
 	history int
+	// verifyFailLimit and verifyFailWindow are VerifyFailureLimit: the wrong
+	// verify answers one account may get in the window.
+	verifyFailLimit  int
+	verifyFailWindow time.Duration
 	// expireAfter is how long a password lasts (ExpireAfter); 0 is forever.
 	expireAfter time.Duration
 
@@ -418,6 +437,20 @@ func Policy(fn func(pw string) error) Option {
 	}
 }
 
+// VerifyFailureLimit sets how many wrong answers password.verify gives one
+// account (the signed-in user), from any number of addresses, in window
+// before it refuses that account until the window ends (default 5 per 15
+// minutes, sign-in's per-account bound). Only wrong answers count, since
+// other plugins (two-factor settings) verify the password on every change a
+// user makes. auth.New refuses a limit below one or a window that is not
+// positive: verify answers whether a password is right, so the bound cannot
+// be switched off.
+//
+//ds:def id=password-verifyfailurelimit-6tq2mw8k owner=@khanakia stability=stable
+func VerifyFailureLimit(limit int, window time.Duration) Option {
+	return func(p *Plugin) { p.verifyFailLimit, p.verifyFailWindow = limit, window }
+}
+
 // RequireClasses asks for characters from at least n of four classes:
 // lowercase, uppercase, digits, and everything else. NIST advises length
 // over such rules; this exists because some products must have them.
@@ -475,7 +508,10 @@ var (
 // New builds the plugin. The safe configuration is the default: recovery on,
 // OWASP argon2 cost, NIST lengths.
 func New(opts ...Option) *Plugin {
-	p := &Plugin{minLen: DefaultMinLength, maxLen: DefaultMaxLength, params: DefaultArgon2, resetTTL: DefaultResetTTL}
+	p := &Plugin{
+		minLen: DefaultMinLength, maxLen: DefaultMaxLength, params: DefaultArgon2, resetTTL: DefaultResetTTL,
+		verifyFailLimit: verifyAccountLimit, verifyFailWindow: verifyAccountWindow,
+	}
 	for _, o := range opts {
 		o(p)
 	}
@@ -526,6 +562,9 @@ func (p *Plugin) UserTables() []auth.UserTable {
 func (p *Plugin) Validate(c *auth.Config) error {
 	if p.minLen < 0 || p.maxLen < 1 || p.maxLen < p.minLen {
 		return fmt.Errorf("%w (MinLength %d, MaxLength %d)", ErrBadLengths, p.minLen, p.maxLen)
+	}
+	if p.verifyFailLimit < 1 || p.verifyFailWindow <= 0 {
+		return fmt.Errorf("%s: VerifyFailureLimit(%d, %v) needs a limit of one or more and a positive window", PluginName, p.verifyFailLimit, p.verifyFailWindow)
 	}
 	if err := p.validatePolicies(); err != nil {
 		return err
@@ -621,7 +660,10 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 		)
 	}
 	if !p.noRecovery {
-		rules = append(rules, auth.RateRule{Match: EndpointForgot, Key: auth.ByIdentifier, Limit: forgotLimit, Window: forgotWindow})
+		rules = append(rules,
+			auth.RateRule{Match: EndpointForgot, Key: auth.ByIP, Limit: forgotIPLimit, Window: forgotIPWindow},
+			auth.RateRule{Match: EndpointForgot, Key: auth.ByIdentifier, Limit: forgotLimit, Window: forgotWindow},
+		)
 	}
 	if !p.noRecovery && p.byCode {
 		rules = append(rules,
@@ -727,6 +769,11 @@ func (r *SignUpRequest) UnmarshalJSON(data []byte) error {
 // flooded with sign-up attempts from many IPs.
 func (r SignUpRequest) RateIdentifier() string { return foldKey(r.Identifier) }
 
+// RateIdentifierOf makes the per-account rules count the identifier in its
+// kind's normalized form (auth.KindIdentified): every spelling of one phone
+// number or address is one account and one budget.
+func (r SignUpRequest) RateIdentifierOf() (auth.IdentifierKindName, string) { return "", r.Identifier }
+
 // SignInRequest is the input of sign-in.
 //
 //ds:def id=signinrequest-w2xepzbx owner=@khanakia stability=stable
@@ -740,6 +787,11 @@ type SignInRequest struct {
 
 // RateIdentifier counts sign-in attempts per account.
 func (r SignInRequest) RateIdentifier() string { return foldKey(r.Identifier) }
+
+// RateIdentifierOf makes the per-account rules count the identifier in its
+// kind's normalized form (auth.KindIdentified): every spelling of one phone
+// number or address is one account and one budget.
+func (r SignInRequest) RateIdentifierOf() (auth.IdentifierKindName, string) { return "", r.Identifier }
 
 // SignInResult is the output of sign-up and sign-in.
 //
@@ -774,6 +826,11 @@ type ForgotRequest struct {
 // RateIdentifier counts reset requests per account.
 func (r ForgotRequest) RateIdentifier() string { return foldKey(r.Identifier) }
 
+// RateIdentifierOf makes the per-account rules count the identifier in its
+// kind's normalized form (auth.KindIdentified): every spelling of one phone
+// number or address is one account and one budget.
+func (r ForgotRequest) RateIdentifierOf() (auth.IdentifierKindName, string) { return "", r.Identifier }
+
 // ForgotResult is the same for every input, so the answer never reveals
 // whether an account exists.
 type ForgotResult struct {
@@ -802,6 +859,13 @@ type ResetCodeRequest struct {
 
 // RateIdentifier counts reset-code attempts per account.
 func (r ResetCodeRequest) RateIdentifier() string { return foldKey(r.Identifier) }
+
+// RateIdentifierOf makes the per-account rules count the identifier in its
+// kind's normalized form (auth.KindIdentified): every spelling of one phone
+// number or address is one account and one budget.
+func (r ResetCodeRequest) RateIdentifierOf() (auth.IdentifierKindName, string) {
+	return "", r.Identifier
+}
 
 // VerifyRequest is the input of verify: the signed-in user's own password.
 type VerifyRequest struct {
@@ -1126,10 +1190,59 @@ func (p *Plugin) doSignUp(ctx context.Context, c *auth.Call, in SignUpRequest) (
 // is checked against the dummy hash. It never re-hashes, because it changes
 // nothing.
 func (p *Plugin) doVerify(ctx context.Context, c *auth.Call, in VerifyRequest) (auth.Done, error) {
+	key := verifyFailureKey + c.User.ID
+	if err := p.checkVerifyFailures(ctx, key); err != nil {
+		return auth.Done{}, err
+	}
 	if err := p.checkOwn(ctx, c.User.ID, in.Password); err != nil {
+		// A wrong guess is counted per account and reported like
+		// reauthenticate's: verify is the same password oracle.
+		if errors.Is(err, ErrInvalidCredentials) {
+			p.countVerifyFailure(ctx, key)
+			c.Auth.ReportReauthFailure(c)
+		}
 		return auth.Done{}, err
 	}
 	return auth.Done{OK: true}, nil
+}
+
+// verifyFailureKey prefixes the per-account counter of wrong verify
+// answers (the core hashes the key before it is stored).
+const verifyFailureKey = "password.verify_failures:"
+
+// checkVerifyFailures refuses, before the password is checked, an account
+// that has used up its wrong verify answers, so a right guess past the
+// limit gets the same refusal as a wrong one. On a rate store that cannot
+// read a count without adding to it, every call counts instead.
+func (p *Plugin) checkVerifyFailures(ctx context.Context, key string) error {
+	n, err := p.core.RatePeek(ctx, key, p.verifyFailWindow)
+	if errors.Is(err, auth.ErrRatePeekUnsupported) {
+		if n, err = p.core.RateHit(ctx, key, p.verifyFailWindow); err == nil && n > p.verifyFailLimit {
+			return auth.RateLimitedFor(p.verifyFailWindow)
+		}
+		return err
+	}
+	if err != nil {
+		return err
+	}
+	if n >= p.verifyFailLimit {
+		return auth.RateLimitedFor(p.verifyFailWindow)
+	}
+	return nil
+}
+
+// countVerifyFailure counts one wrong verify answer once the request's
+// transaction has ended (auth.AfterTx), so the refusal's rollback keeps it.
+// A store failure is logged: the answer is already ErrInvalidCredentials.
+func (p *Plugin) countVerifyFailure(ctx context.Context, key string) {
+	if !p.core.CanPeekRates() {
+		return // checkVerifyFailures counted the call already
+	}
+	p.core.AfterTx(ctx, func(after context.Context) {
+		if _, err := p.core.RateHit(context.WithoutCancel(after), key, p.verifyFailWindow); err != nil {
+			p.core.Logger().Error("password: count a wrong verify answer", "error", err)
+		}
+	})
 }
 
 // checkOwn checks userID's password, enumeration-safe in time: a user

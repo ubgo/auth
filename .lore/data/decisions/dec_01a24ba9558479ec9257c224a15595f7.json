@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-06T14:01:58.553Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "password-rate-normalized",
+      "commit": "ff2a430b82e036e7ae4ec1c831c428a62502f81a",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "Decided 2026-12-06 (phase 2c audit MB-1, MB-5). Built on the KindIdentified seam of PR 56 (no second normalization helper): sign-in, sign-up, forgot, reset-code and change-expired inputs return an empty kind and the identifier, so the pipeline detects the kind and counts its normalized value. verify: a failures-only per-account guard (peek before the check, count after the transaction on a wrong answer, limit 5 per 15 minutes) rather than a rule counting every call, because twofactor and other plugins verify on each settings change and an every-call rule refused legitimate users; on a store that cannot peek every call counts. forgot gains a per-address rule (10 an hour). The PR is stacked on PR 56.",
+  "created_at": "2026-12-06T14:01:58.553000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a24ba9558479ec9257c224a15595f7",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "plugin/password rate rules: normalized identifier, verify failures per account, forgot per address",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-06T14:01:58.553000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

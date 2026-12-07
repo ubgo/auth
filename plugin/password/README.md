@@ -51,6 +51,7 @@ The plugin asks the core for identifiers, so it needs at least one identifier pl
 | `SignUpWithoutSession()` | Sign-up creates the account and issues no session; the client signs in as a separate step. | a session at sign-up |
 | `ResetByCode()` | Forgot sends a one-time code instead of a link, through the same recovery channel (a text for a phone, a mail for an address), and `reset-code` replaces `reset`: the client posts the identifier, the code and the new password. No base URL or `ResetLinks` needed. The code lives `ResetTTL` and is spent by the core's attempt cap after a few wrong guesses. | links |
 | `ResetTTL(d)` | How long a reset link, or a reset code, works. | 1 hour ([`DefaultResetTTL`](ds:block?id=defaultresetttl-2vkb6wb9)) |
+| [`VerifyFailureLimit(limit, window)`](ds:block?id=password-verifyfailurelimit-6tq2mw8k) | How many wrong answers `verify` gives one account, from any addresses, before it refuses that account until the window ends. Only wrong answers count. `auth.New` refuses a limit below one or a window that is not positive. | [5](ds:block?id=password-verifyaccountlimit-3kq8wn5v) per 15 minutes |
 | `ResetLinks(fn)` | Builds the reset URL from the token. It must open an app page that POSTs the token with the new password. | `BaseURL + "/reset-password?token=…"` ([`DefaultResetPage`](ds:block?id=defaultresetpage-368asg23)) |
 | `Policy(fn)` | An extra rule every new password must pass, checked after length. A returned `*auth.Error` reaches the client as is; any other error becomes `ErrWeak`. | none |
 | `RequireClasses(n)` | Needs characters from at least n of four classes: lowercase, uppercase, digits, everything else. | none |
@@ -68,12 +69,12 @@ Routes are mounted under the `authhttp` prefix (`/auth` in the examples). All ar
 |---|---|---|---|
 | `POST /auth/password/sign-up` | `SignUp(ctx, SignUpRequest{Identifier, Password, Name, Image, Remember, Username, DisplayUsername, Fields})` | Public | 10/hour per IP ([`signUpIPLimit`](ds:block?id=signupiplimit-q4rubgct)), 5/hour per identifier ([`signUpIDLimit`](ds:block?id=signupidlimit-f3u8bpzw)); absent with `WithoutSignUp` |
 | `POST /auth/password/sign-in` | `SignIn(ctx, SignInRequest{Identifier, Password, Remember})` | Public | 20/minute per IP ([`signInIPLimit`](ds:block?id=signiniplimit-a4yqscxz)), 5 per 15 minutes per account ([`signInAccountLimit`](ds:block?id=signinaccountlimit-yz756w5r)) |
-| `POST /auth/password/forgot` | `Forgot(ctx, identifier)`, `ForgotWith(ctx, ForgotRequest{Identifier, RedirectTo})` | Public | 3/hour per identifier ([`forgotLimit`](ds:block?id=forgotlimit-5j2x9w6c)); absent with `WithoutRecovery` |
+| `POST /auth/password/forgot` | `Forgot(ctx, identifier)`, `ForgotWith(ctx, ForgotRequest{Identifier, RedirectTo})` | Public | [10](ds:block?id=password-forgotiplimit-8wm2qk4n)/hour per IP, 3/hour per identifier ([`forgotLimit`](ds:block?id=forgotlimit-5j2x9w6c)); absent with `WithoutRecovery` |
 | `POST /auth/password/reset` | `Reset(ctx, ResetRequest{Token, Password})` | Public | none; absent with `WithoutRecovery` or `ResetByCode` |
 | `POST /auth/password/reset-code` | `ResetWithCode(ctx, ResetCodeRequest{Identifier, Code, Password})` | Public | 20/minute per IP, [10](ds:block?id=resetcodelimit-9m3kx2vq)/hour per identifier (`resetCodeLimit`); exists only with `ResetByCode` |
 | `POST /auth/password/change` | `Change(ctx, ChangeRequest{Current, New, RevokeOtherSessions})` | FreshSignIn | none |
 | `POST /auth/password/change-expired` | `ChangeExpired(ctx, ChangeExpiredRequest{Identifier, Current, New, Remember})` | Public | as sign-in, 20/minute per IP and 5 per 15 minutes per account; exists only with `ExpireAfter` |
-| `POST /auth/password/verify` | `Verify(ctx, password)` | SignedIn | [20](ds:block?id=verifyiplimit-57x9qjkf)/minute per IP (`verifyIPLimit`) |
+| `POST /auth/password/verify` | `Verify(ctx, password)` | SignedIn | [20](ds:block?id=verifyiplimit-57x9qjkf)/minute per IP (`verifyIPLimit`), [5](ds:block?id=password-verifyaccountlimit-3kq8wn5v) wrong answers per 15 minutes per account |
 | `POST /auth/password/reauthenticate` | `Reauthenticate(ctx, password)` returns `auth.Reauthentication` | SignedIn | [as sign-in](ds:block?id=password-reauthlimits-6wq3nx8p): 20/minute per IP, 5 per 15 minutes per signed-in user |
 | (Go only) | `HasPassword(ctx, userID)` | none | none |
 | (Go only) | `SetPassword(ctx, userID, password)` | none | none |

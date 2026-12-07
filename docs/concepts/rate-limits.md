@@ -45,10 +45,10 @@ type RateRule struct {
 ```
 <!-- /ds:block hash=49d5c7 -->
 
-The password plugin's rules are the model: sign-in by address and by account, the password check by address, the re-authentication of a signed-in session by address and by account (`auth.UserRateKey`), sign-up by address and by identifier, "forgot" by identifier so a stranger cannot flood someone's inbox, and, with `password.ResetByCode()`, the reset-code route by address and by identifier, and, with `password.ExpireAfter(d)`, the change-expired route by address and by account. A rule for a route the plugin does not serve is left out, so `password.WithoutSignUp()` drops the two sign-up rules:
+The password plugin's rules are the model: sign-in by address and by account, the password check by address (and its wrong answers per account, counted by the operation itself), the re-authentication of a signed-in session by address and by account (`auth.UserRateKey`), sign-up by address and by identifier, "forgot" by address and by identifier so a stranger cannot flood someone's inbox, and, with `password.ResetByCode()`, the reset-code route by address and by identifier, and, with `password.ExpireAfter(d)`, the change-expired route by address and by account. A rule for a route the plugin does not serve is left out, so `password.WithoutSignUp()` drops the two sign-up rules:
 
 <!-- ds:block id=password-ratelimits-k2sm7ztg -->
-**Plugin.RateLimits** · [`plugin/password/password.go:602-633`](../../plugin/password/password.go#L602-L633)
+**Plugin.RateLimits** · [`plugin/password/password.go:641-675`](../../plugin/password/password.go#L641-L675)
 
 ```go
 func (p *Plugin) RateLimits() []auth.RateRule {
@@ -73,7 +73,10 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 		)
 	}
 	if !p.noRecovery {
-		rules = append(rules, auth.RateRule{Match: EndpointForgot, Key: auth.ByIdentifier, Limit: forgotLimit, Window: forgotWindow})
+		rules = append(rules,
+			auth.RateRule{Match: EndpointForgot, Key: auth.ByIP, Limit: forgotIPLimit, Window: forgotIPWindow},
+			auth.RateRule{Match: EndpointForgot, Key: auth.ByIdentifier, Limit: forgotLimit, Window: forgotWindow},
+		)
 	}
 	if !p.noRecovery && p.byCode {
 		rules = append(rules,
@@ -84,7 +87,7 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 	return rules
 }
 ```
-<!-- /ds:block hash=54042f -->
+<!-- /ds:block hash=c21afb -->
 
 Each plugin's README lists its rules and numbers. A Go API call has no address, so `ByIP` rules do not count it; `ByIdentifier` rules do.
 

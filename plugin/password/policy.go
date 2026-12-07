@@ -140,6 +140,12 @@ type ChangeExpiredRequest struct {
 // the route checks a password.
 func (r ChangeExpiredRequest) RateIdentifier() string { return foldKey(r.Identifier) }
 
+// RateIdentifierOf counts the identifier in its kind's normalized form
+// (auth.KindIdentified), as sign-in does.
+func (r ChangeExpiredRequest) RateIdentifierOf() (auth.IdentifierKindName, string) {
+	return "", r.Identifier
+}
+
 // ChangeExpired changes an expired password and starts a session, the way in
 // after a sign-in answered ErrExpired. It runs every rule of a new password,
 // refuses the expired one itself (ErrReused), and signs out every other
