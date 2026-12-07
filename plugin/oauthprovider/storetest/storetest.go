@@ -329,6 +329,7 @@ var cases = map[string]func(t T, s oauthprovider.Store){
 		// Every field can be written, each to the value given.
 		all := fullClient(ClientA, UserB, "org_2", now)
 		all.Name, all.Scopes, all.SkipConsent, all.DisabledAt, all.OwnerID = "All", "openid", false, nil, str(UserB)
+		all.Origin, all.LastUsedAt = oauthprovider.ClientOriginDocument, at(-time.Minute)
 		ok, err = s.UpdateClient(ctx, oauthprovider.ClientUpdate{ID: ClientA, Record: all, Fields: oauthprovider.ClientFields})
 		must(t, err)
 		got, err = s.Client(ctx, ClientA)
@@ -488,6 +489,26 @@ var cases = map[string]func(t T, s oauthprovider.Store){
 		must(t, err)
 		if !ok || got.LastUsedAt == nil || !got.LastUsedAt.Equal(now) || got.Origin != oauthprovider.ClientOriginRegistration {
 			t.Fatalf("after a last-use write: %v, last used %s, origin %q", ok, show(got.LastUsedAt), got.Origin)
+		}
+		// An origin is written like any other field (AdoptClient, over
+		// unknown), and the filters see it at once.
+		before, err := s.Client(ctx, "cl_storetest_unknown")
+		must(t, err)
+		ok, err = s.UpdateClient(ctx, oauthprovider.ClientUpdate{ID: "cl_storetest_unknown", Record: oauthprovider.ClientRecord{Origin: oauthprovider.ClientOriginRegistration}, Fields: []oauthprovider.ClientField{oauthprovider.ClientFieldOrigin}})
+		must(t, err)
+		got, err = s.Client(ctx, "cl_storetest_unknown")
+		must(t, err)
+		want := before
+		want.Origin = oauthprovider.ClientOriginRegistration
+		if !ok {
+			t.Fatal("an origin write reported no match")
+		}
+		same(t, "Client after an origin write", got, want)
+		if got := ids(oauthprovider.ClientFilter{Origins: []oauthprovider.ClientOrigin{oauthprovider.ClientOriginUnknown}}, 0); got != "" {
+			t.Fatalf("Clients(unknown) after the origin write = %s, want none", got)
+		}
+		if got := ids(oauthprovider.ClientFilter{Origins: self, Unowned: true}, 4); got != "reg_never,reg_old,doc_new,unknown" {
+			t.Fatalf("Clients(self-registered, unowned) after the origin write = %s", got)
 		}
 	},
 	"client: in use while a code or a token is live (ClientUseStore)": func(t T, s oauthprovider.Store) {
