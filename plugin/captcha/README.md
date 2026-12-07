@@ -27,7 +27,7 @@ The page solves the widget and sends the token in the [`X-Captcha-Response`](ds:
 
 `captcha.ChallengeOnly()` makes the plugin guard nothing always and serve only as the core's rate challenger: an `auth.RateChallenge` rule asks for the token once its limit is passed, and never before (it cannot be combined with `Protect` or `ProtectPaths`). Without it the plugin does both, and a token the challenge accepted is not sent to the guard again.
 
-With no `Protect` option the plugin guards [this list](ds:block?id=defaultprotected-captcha-9vx4tn2c), narrowed at `auth.New` to the operations the registered plugins provide: every route an anonymous request can create an account, prove a password, or make the app mail or text with (`emailchallenge.start` and `email.resend` included). `auth.New` fails with `ErrNothingProtected` when none of them is registered, and with `auth.ErrUnknownHookTarget` when an id in `Protect` is a typo, so a captcha that guards nothing is never wired silently.
+With no `Protect` option the plugin guards [this list](ds:block?id=defaultprotected-captcha-9vx4tn2c), narrowed at `auth.New` to the operations the registered plugins provide: every route an anonymous request can create an account, prove a password, or make the app mail or text with (`emailchallenge.start` and `email.resend` included), and the free ways to create an account: a guest (`anonymous.sign-in`, whose session can reach the signed-in senders), a passkey sign-up (`passkey.sign-up-begin`) and a wallet sign-in (`siwe.verify`). The signed-in senders (`email.add`, `email.change`, `invite.create`) are not listed: their accounts were created through a guarded route and their own rate rules bound each one. `auth.New` fails with `ErrNothingProtected` when none of them is registered, and with `auth.ErrUnknownHookTarget` when an id in `Protect` is a typo, so a captcha that guards nothing is never wired silently.
 
 ## Options
 
@@ -63,7 +63,7 @@ The client address (`Call.Client.IP`, as `authhttp` derives it) is sent as `remo
 Another provider, or a bot verdict without a token, is a `Verifier`:
 
 <!-- ds:block id=verifier-captcha-5hw8rd7b -->
-**Verifier** · [`plugin/captcha/captcha.go:120-122`](captcha.go#L120-L122)
+**Verifier** · [`plugin/captcha/captcha.go:129-131`](captcha.go#L129-L131)
 
 ```go
 type Verifier interface {
@@ -79,7 +79,7 @@ Return `nil` to let the call through, `captcha.ErrFailed` (or an error wrapping 
 The plugin registers no operation; it is one `auth.OperationHook`, a `Precheck` that asks the provider before the operation's transaction opens, so a flood of bot requests holds no database connection while the provider answers:
 
 <!-- ds:block id=plugin-operationhooks-captcha-4qt7mw9n -->
-**Plugin.OperationHooks** · [`plugin/captcha/captcha.go:360-386`](captcha.go#L360-L386)
+**Plugin.OperationHooks** · [`plugin/captcha/captcha.go:369-395`](captcha.go#L369-L395)
 
 ```go
 func (p *Plugin) OperationHooks() []auth.OperationHook {
