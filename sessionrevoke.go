@@ -51,6 +51,25 @@ func WithSessionRevocations(r SessionRevocations) Option {
 	}
 }
 
+// WarnStatelessWithoutRevocations is logged by New under
+// WithStatelessSessions without WithSessionRevocations. That configuration
+// is allowed and documented, but its gap is easy to miss: a sign-out, a
+// revoke and ending another account on the device only clear the cookie, so
+// a copied token keeps working until it expires, and sliding refresh can
+// carry it to the session's hard stop. A constant so a test and an
+// operator's log search match the exact text.
+//
+//ds:def id=core-warnstatelesswithoutrevocations-7kq3wn5d owner=@khanakia stability=stable
+const WarnStatelessWithoutRevocations = "auth: WithStatelessSessions without WithSessionRevocations: sign-out and revoking a session only clear the cookie; a copied token keeps working until it expires (pass auth.WithSessionRevocations to end it at once)"
+
+// warnStatelessWithoutRevocations logs WarnStatelessWithoutRevocations when
+// sessions are stateless and no revocation list is set.
+func (a *Auth) warnStatelessWithoutRevocations() {
+	if a.stateless != nil && a.revocations == nil {
+		a.logger.Warn(WarnStatelessWithoutRevocations)
+	}
+}
+
 // checkRevoked answers ErrSessionNotFound for a session on the revocation
 // list, the same answer as no session, and nil without a list.
 func (a *Auth) checkRevoked(ctx context.Context, id string, now time.Time) error {

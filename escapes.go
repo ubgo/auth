@@ -84,10 +84,12 @@ func WithoutOriginCheck() Option { return func(s *settings) { s.noOriginCheck = 
 //ds:def id=opt-withoutservercallratelimits-7hq2xm5n owner=@khanakia stability=stable
 func WithoutServerCallRateLimits() Option { return func(s *settings) { s.noServerCallLimits = true } }
 
-// warnEscapes logs one warning per escape hatch that is on. New calls it
-// once, after the instance is built, so the warning names a configuration
-// that was accepted.
+// warnEscapes logs one warning per escape hatch that is on, and one for
+// stateless sessions without a revocation list (a default whose gap is as
+// easy to forget). New calls it once, after the instance is built, so the
+// warning names a configuration that was accepted.
 func (a *Auth) warnEscapes() {
+	a.warnStatelessWithoutRevocations()
 	if a.noCSRFCheck {
 		a.logger.Warn(WarnCSRFCheckOff)
 	}
