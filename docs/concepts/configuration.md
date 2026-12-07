@@ -41,7 +41,7 @@ func newAuth(db *sql.DB, m email.Mailer) (*auth.Auth, error) {
 | `auth.WithBaseURL(url)` | The app's public URL. Its origin is trusted for cookie-authenticated mutations, and plugins build the links they mail from it. | empty: no origin is trusted and links are relative | always, in production |
 
 <!-- ds:block id=opt-withdb-6nvjnp2w -->
-**WithDB** · [`auth.go:493-500`](../../auth.go#L493-L500)
+**WithDB** · [`auth.go:498-505`](../../auth.go#L498-L505)
 
 ```go
 func WithDB(db *sql.DB, d sqlb.Dialect) Option {
@@ -56,7 +56,7 @@ func WithDB(db *sql.DB, d sqlb.Dialect) Option {
 <!-- /ds:block hash=e383a8 -->
 
 <!-- ds:block id=opt-withplugins-37cf99g2 -->
-**WithPlugins** · [`auth.go:518-525`](../../auth.go#L518-L525)
+**WithPlugins** · [`auth.go:523-530`](../../auth.go#L523-L530)
 
 ```go
 func WithPlugins(ps ...Plugin) Option {
@@ -71,7 +71,7 @@ func WithPlugins(ps ...Plugin) Option {
 <!-- /ds:block hash=652572 -->
 
 <!-- ds:block id=opt-withbaseurl-zkfj99z8 -->
-**WithBaseURL** · [`auth.go:530`](../../auth.go#L530-L530)
+**WithBaseURL** · [`auth.go:535`](../../auth.go#L535-L535)
 
 ```go
 func WithBaseURL(u string) Option { return func(s *settings) { s.cfg.BaseURL = u } }
@@ -79,7 +79,7 @@ func WithBaseURL(u string) Option { return func(s *settings) { s.cfg.BaseURL = u
 <!-- /ds:block hash=592126 -->
 
 <!-- ds:block id=opt-withdialect-xuerha78 -->
-**WithDialect** · [`auth.go:505-512`](../../auth.go#L505-L512)
+**WithDialect** · [`auth.go:510-517`](../../auth.go#L510-L517)
 
 ```go
 func WithDialect(d sqlb.Dialect) Option {
@@ -106,6 +106,7 @@ Check: `auth.New` returns no error, and `a.Config().BaseURL` is what you passed.
 | `auth.WithTrustedOriginFunc(fn)` | A function asked, per request, about an origin the list and the patterns did not accept. It must be fast and must answer `false` on its own failure. | none | the origins change while the process runs: one per tenant in a table, a preview deployment per branch |
 | [`auth.WithFreshWindow(d)`](sessions.md#require-a-recent-sign-in-withfreshwindow) | How recent a sign-in or [re-authentication](sessions.md#prove-it-is-still-you-re-authentication) a `FreshSignIn` operation (change password, add a factor, remove an address) needs. Setting it to `auth.MaxSessionLifetime` turns freshness off: no session is older than that. | [ten minutes](ds:block?id=defaultfreshwindow-5mt8jqw7) | you want a shorter window; longer is rarely right |
 | [`auth.WithDisabledOperations(ids...)`](#switch-an-operation-off-withdisabledoperations) | Operations switched off by id, such as `password.EndpointSignUp` for an app that creates accounts itself. A disabled operation has no route on any transport and its Go method returns `auth.ErrUnknownOperation`; an id nothing registered fails `auth.New`. Whole operations only: a plugin's rate rule cannot be removed. | none | a shipped operation must not be reachable in this deployment |
+| [`auth.WithScopedSessions()`](multi-tenancy.md#bind-sessions-to-their-tenant-withscopedsessions) | Under `ScopedByTenant` identifier kinds, a request whose context names a tenant (`auth.WithScope`) sees the session only when its user has an identity in that tenant; elsewhere it is signed out, and the cookie is left alone for the user's own tenant. One indexed query per such request. | a session counts in every tenant on the origin | several tenants share one origin (a path per tenant) and a signed-in user must not count as signed in at another tenant |
 | [`auth.WithoutIPTracking()`](sessions.md#store-no-client-address-withoutiptracking) | Sessions record no client address; the session list shows none. `ByIP` rate rules still count. | addresses are stored | your privacy policy says so |
 | `auth.WithAccountDeletion(d)` | Turns self-service deletion on. `POST /auth/account/delete` needs a fresh sign-in and deletes at once (`auth.AccountDeletion{}`); with `ConfirmByLink` it sends a link to the user's recovery channel instead, valid [an hour](ds:block?id=defaultdeleteaccountttl-9h3nxrwe) unless `LinkTTL` says otherwise and pointing at [`/account/delete`](ds:block?id=defaultdeleteaccountpage-6tz8vpqk) on the base URL unless `Link` builds it, and `POST /auth/account/delete/confirm` with the token deletes. | off: no deletion route, `a.DeleteAccount` answers `auth.ErrAccountDeletionOff` | you want users to delete their own account; with a provider-only sign-in base, with `ConfirmByLink` |
 | `auth.WithDataHooks(h...)` | Data hooks of the app's own, run after every plugin's: `User.BeforeDelete` removes the app's rows that hold the user's id inside the deleting transaction, or refuses the deletion with an error. The library creates no foreign keys and no cascade (ADR-0002), so this hook is how the app's rows go with the user. `SessionEnded` runs once for every session that ends, with the reason; it reports and cannot refuse. | none | the app has tables that hold a user id, or a rule such as "the owner of a workspace cannot be deleted" |
@@ -247,7 +248,7 @@ func (a *Auth) BaseURL(ctx context.Context) string {
 <!-- /ds:block hash=b8092b -->
 
 <!-- ds:block id=opt-withtrustedorigins-78h3s8tt -->
-**WithTrustedOrigins** · [`auth.go:536-538`](../../auth.go#L536-L538)
+**WithTrustedOrigins** · [`auth.go:541-543`](../../auth.go#L541-L543)
 
 ```go
 func WithTrustedOrigins(origins ...string) Option {
@@ -257,7 +258,7 @@ func WithTrustedOrigins(origins ...string) Option {
 <!-- /ds:block hash=396633 -->
 
 <!-- ds:block id=opt-withfreshwindow-9d7339p8 -->
-**WithFreshWindow** · [`auth.go:545`](../../auth.go#L545-L545)
+**WithFreshWindow** · [`auth.go:550`](../../auth.go#L550-L550)
 
 ```go
 func WithFreshWindow(d time.Duration) Option { return func(s *settings) { s.cfg.FreshWindow = d } }
@@ -512,7 +513,7 @@ type MultiSessionConfig struct {
 <!-- /ds:block hash=5122b6 -->
 
 <!-- ds:block id=opt-withsession-3xdevfcb -->
-**WithSession** · [`auth.go:553`](../../auth.go#L553-L553)
+**WithSession** · [`auth.go:558`](../../auth.go#L558-L558)
 
 ```go
 func WithSession(c SessionConfig) Option { return func(s *settings) { s.cfg.Session = c } }
@@ -568,7 +569,7 @@ func WithStatelessVersion(n int) Option { return func(s *settings) { s.stateless
 <!-- /ds:block hash=f01bff -->
 
 <!-- ds:block id=opt-withpendingsessionttl-6ngzx4pw -->
-**WithPendingSessionTTL** · [`auth.go:561-563`](../../auth.go#L561-L563)
+**WithPendingSessionTTL** · [`auth.go:566-568`](../../auth.go#L566-L568)
 
 ```go
 func WithPendingSessionTTL(d time.Duration) Option {
@@ -674,7 +675,7 @@ type RateExemptFunc func(ctx context.Context, c *Call) bool
 <!-- /ds:block hash=42ec38 -->
 
 <!-- ds:block id=opt-withratestore-8wytkptr -->
-**WithRateStore** · [`auth.go:616-623`](../../auth.go#L616-L623)
+**WithRateStore** · [`auth.go:621-628`](../../auth.go#L621-L628)
 
 ```go
 func WithRateStore(r RateStore) Option {
@@ -896,7 +897,7 @@ type MessageCatalog interface {
 <!-- /ds:block hash=118215 -->
 
 <!-- ds:block id=opt-withcodelength-9rp4wvmt -->
-**WithCodeLength** · [`auth.go:573`](../../auth.go#L573-L573)
+**WithCodeLength** · [`auth.go:578`](../../auth.go#L578-L578)
 
 ```go
 func WithCodeLength(digits int) Option { return func(s *settings) { s.cfg.CodeLength = digits } }
@@ -904,7 +905,7 @@ func WithCodeLength(digits int) Option { return func(s *settings) { s.cfg.CodeLe
 <!-- /ds:block hash=1eea46 -->
 
 <!-- ds:block id=opt-withclock-7jfkrht9 -->
-**WithClock** · [`auth.go:578-585`](../../auth.go#L578-L585)
+**WithClock** · [`auth.go:583-590`](../../auth.go#L583-L590)
 
 ```go
 func WithClock(now func() time.Time) Option {
@@ -919,7 +920,7 @@ func WithClock(now func() time.Time) Option {
 <!-- /ds:block hash=bb63a1 -->
 
 <!-- ds:block id=opt-withids-cwqcmudc -->
-**WithIDs** · [`auth.go:591-598`](../../auth.go#L591-L598)
+**WithIDs** · [`auth.go:596-603`](../../auth.go#L596-L603)
 
 ```go
 func WithIDs(gen func(prefix string) (string, error)) Option {

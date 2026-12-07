@@ -217,6 +217,7 @@ var edgeRegistry = map[string]any{
 	"auth.WithSecuritySink":                          auth.WithSecuritySink,
 	"auth.WithSession":                               auth.WithSession,
 	"auth.WithSessionArchive":                        auth.WithSessionArchive,
+	"auth.WithScopedSessions":                        auth.WithScopedSessions,
 	"auth.WithSessionCache":                          auth.WithSessionCache,
 	"auth.WithSessionExtras":                         auth.WithSessionExtras,
 	"auth.WithSessionPolicy":                         auth.WithSessionPolicy,
