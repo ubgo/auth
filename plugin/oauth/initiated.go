@@ -157,6 +157,9 @@ func (p *Plugin) doInitiated(ctx context.Context, c *auth.Call, prov InitiatedEx
 	if err != nil {
 		return CallbackResult{}, err
 	}
+	if err := p.recordSessionAccount(ctx, sess, prov.Name(), profile.Subject); err != nil {
+		return CallbackResult{}, err
+	}
 	c.Effects.IssueSessionOf(sess, tok)
 	c.Effects.Redirect(siteRoot)
 	out.Token, out.RedirectTo, out.SecondFactorRequired = tok, siteRoot, sess.SecondFactorPending

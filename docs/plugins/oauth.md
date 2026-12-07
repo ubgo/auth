@@ -429,7 +429,7 @@ curl -s -b cookies.txt localhost:8081/tokens
 From Go, for the signed-in user of the request in `ctx`:
 
 <!-- ds:block id=plugin-unlink-x4mcynf2 -->
-**Plugin.Unlink** · [`plugin/oauth/oauth.go:2762-2765`](../../plugin/oauth/oauth.go#L2762-L2765)
+**Plugin.Unlink** · [`plugin/oauth/oauth.go:2765-2768`](../../plugin/oauth/oauth.go#L2765-L2768)
 
 ```go
 func (p *Plugin) Unlink(ctx context.Context, provider string) error {
@@ -442,7 +442,7 @@ func (p *Plugin) Unlink(ctx context.Context, provider string) error {
 And for any user, for an admin page:
 
 <!-- ds:block id=plugin-accounts-2c9y8gse -->
-**Plugin.Accounts** · [`plugin/oauth/oauth.go:2643-2654`](../../plugin/oauth/oauth.go#L2643-L2654)
+**Plugin.Accounts** · [`plugin/oauth/oauth.go:2646-2657`](../../plugin/oauth/oauth.go#L2646-L2657)
 
 ```go
 func (p *Plugin) Accounts(ctx context.Context, userID string) ([]Account, error) {
@@ -599,7 +599,7 @@ func StoreTokens(key ...[]byte) Option {
 When the key must stay in a key service (Vault transit, AWS KMS), seal through an [`auth.Sealer`](ds:block?id=core-sealer-4kw9vn2t) instead: [`oauth.StoreTokensWith(s)`](ds:block?id=storetokenswith-8vk2nq5d) for this plugin, or `auth.WithSealer(s)` for every plugin that keeps secrets. The order is a `StoreTokens` key, then `StoreTokensWith`, then `auth.WithSealer`, then the key derived from `auth.WithSecret`. Each token is sealed with the account id as additional data; a seal error fails the sign-in that would have stored it, and an open error comes back from `Tokens` rather than an empty token. See [Security](../concepts/security.md#keys-in-a-kms-the-sealer).
 
 <!-- ds:block id=plugin-tokens-ue968772 -->
-**Plugin.Tokens** · [`plugin/oauth/oauth.go:2465-2478`](../../plugin/oauth/oauth.go#L2465-L2478)
+**Plugin.Tokens** · [`plugin/oauth/oauth.go:2468-2481`](../../plugin/oauth/oauth.go#L2468-L2481)
 
 ```go
 func (p *Plugin) Tokens(ctx context.Context, userID, provider string) (TokenSet, error) {
@@ -892,6 +892,8 @@ type LogoutRequest struct {
 <!-- /ds:block hash=a79e13 -->
 
 The local sign-out comes first and does not depend on the provider: a provider that is down answers `502 oauth.provider_failed` and the session is still ended. A provider with no end-session endpoint answers `404 oauth.logout_unsupported`.
+
+The `id_token_hint` is the ID token of the account this session signed in with. A person who linked two accounts of one provider (a work and a personal one) and signed in through the personal one in this browser ends the personal account's session at the provider, not the first linked one's. Each sign-in through the plugin (the callback, the id-token route, a provider-initiated sign-in) records its account on the session it starts, under `oauth.StoreTokens` only, as a verification row of purpose [`oauth.session_account`](ds:block?id=oauth-purposesessionaccount-7kw3nq9d) keyed by the session id (no table of its own); the record follows the session through a second factor or a session task and goes with it at sign-out. Fixed, with the reason: sending another account's ID token has no use. A session with no record for that provider (it signed in with a password, before the record existed, or after the record expired with the session's hard stop) gets the first linked account's token, as before; a session whose own account was unlinked gets no hint, never another account's. A re-authentication through another linked account does not change it.
 
 <!-- ds:block id=logouter-x3nd8bqv -->
 **Logouter** · [`plugin/oauth/native.go:25-30`](../../plugin/oauth/native.go#L25-L30)
