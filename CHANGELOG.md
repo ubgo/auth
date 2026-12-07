@@ -112,6 +112,12 @@ Use case. acme's community app is invite-only (`invite.Required()`) so that only
 
 - **[breaking] [security]** plugin/invite: `Required()` with neither `CanCreate` nor the new `invite.AnyMemberInvites()` fails `auth.New` with `invite.ErrRequiredNeedsCanCreate`. An app keeps the old behaviour with `invite.AnyMemberInvites()`; better, it passes `CanCreate` with its own rule (who may invite, `MaxUses`, `ExpiresIn`). Without `Required()` nothing changes.
 - Tests: `integration/invite_required_test.go` (`TestInviteRequired_DefaultRefusesMemberInvites`); two tests that use `Required()` with member invites now pass `AnyMemberInvites()`. Docs: the invite guide.
+### Changed (core github.com/ubgo/auth: plugin/emailchallenge, not yet tagged)
+
+Use case. acme's app signs people in by email challenge: the laptop asks, the mail's link opens on the phone, the person presses Confirm, the laptop is signed in. An attacker starts a challenge for alice's address from their own browser; alice gets a real mail from acme saying "To sign in, open this link and confirm", and if she presses Confirm the attacker's browser is signed in as her. Number matching, as authenticator apps do it, stops that one click.
+
+- **[breaking] [security]** plugin/emailchallenge: under `CrossDevice` (the default) the asking page shows a two-digit number (`Result.Match`, in the start and pending poll answers), and an approval from another device must repeat it (`StartOrToken.Match`, `"match"`; `ApproveWithMatch` from Go). `context` says so with `needsMatch`. A missing or wrong number deletes the challenge and answers `{"state":"cancelled"}` (`StateCancelled`), so whoever does not know it gets one try. The number is derived from the asking browser's poll binding: never in the mail, never on the approval page, and nothing new stored (no schema change). The asking browser approves without it. An approval page must ask for the number; an app that keeps the one-click Confirm sets `emailchallenge.WithoutNumberMatch()`.
+- Tests: `integration/emailchallenge_match_test.go` (`TestEmailChallenge_CrossDeviceApproveNeedsMatch`); the cross-device tests and `examples/email-challenge` send the number. Docs: the guide (Step 4, options, routes), the README, the example's approval page, the TypeScript example and the regenerated client (`match`, `needsMatch`).
 
 ### Fixed (core, not yet tagged)
 

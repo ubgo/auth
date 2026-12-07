@@ -29,7 +29,9 @@ package emailchallenge
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"net/http"
@@ -127,7 +129,35 @@ const (
 	StatePending           State = "pending"
 	StateCompleted         State = "completed"
 	StateExpired           State = "expired"
+	// StateCancelled is approve's answer to a wrong match number: the
+	// challenge is deleted, since whoever approves without the number on
+	// the asking page did not ask.
+	StateCancelled State = "cancelled"
 )
+
+// MatchDigits is the length of the number the asking page shows and a
+// cross-device approval must repeat (number matching). Two digits, as
+// authenticator apps use: a guess is right once in a hundred, and a wrong
+// one cancels the request.
+//
+//ds:def id=emailchallenge-matchdigits-4qn7wk2x owner=@khanakia stability=stable
+const MatchDigits = 2
+
+// matchModulus is 10 to the MatchDigits.
+const matchModulus = 100
+
+// matchLabel separates the match derivation from every other use of the
+// binding hash.
+const matchLabel = "emailchallenge.match\x00"
+
+// matchOf is challenge r's match number: digits of a hash of its binding
+// hash, which only the asking browser's poll token produces and no answer
+// reveals, so whoever holds only the mailed link cannot know it. Nothing new
+// is stored.
+func matchOf(binding []byte) string {
+	h := sha256.Sum256(append([]byte(matchLabel), binding...))
+	return fmt.Sprintf("%0*d", MatchDigits, binary.BigEndian.Uint32(h[:4])%matchModulus)
+}
 
 // The table: one row per open challenge, deleted when completed, swept when
 // expired. No foreign key (ADR-0002) and no user id: the challenge is about
@@ -198,8 +228,10 @@ type Plugin struct {
 	ttl         time.Duration
 	maxAttempts int
 	mode        LinkMode
-	links       func(t auth.Token) string
-	core        *auth.Auth
+	// noMatch is WithoutNumberMatch.
+	noMatch bool
+	links   func(t auth.Token) string
+	core    *auth.Auth
 
 	start, poll, verifyOTP, approve *auth.Op[StartOrToken, Result]
 	context                         *auth.Op[TokenRequest, ContextResult]
@@ -232,6 +264,20 @@ func WithMaxAttempts(n int) Option { return func(p *Plugin) { p.maxAttempts = n 
 
 // WithLinkMode chooses CrossDevice (the default) or SameDevice.
 func WithLinkMode(m LinkMode) Option { return func(p *Plugin) { p.mode = m } }
+
+// WithoutNumberMatch lets another device approve with the confirm button
+// alone, as before number matching: under CrossDevice the asking page shows
+// a number (Result.Match) and approve from another device must repeat it
+// (StartOrToken.Match), so a person who gets a mail they did not ask for
+// cannot sign the asker in with one click. The risk of turning it off: an
+// attacker starts a challenge for the victim's address, and a victim who
+// clicks confirm signs the attacker in.
+//
+//ds:def id=emailchallenge-withoutnumbermatch-8kw3qx5n owner=@khanakia stability=stable
+func WithoutNumberMatch() Option { return func(p *Plugin) { p.noMatch = true } }
+
+// matching reports whether a cross-device approval must repeat the number.
+func (p *Plugin) matching() bool { return p.mode == CrossDevice && !p.noMatch }
 
 // Links builds the URL a mail carries from the approval token, for an app
 // whose page is not DefaultPage. The page must not approve on GET: it calls
@@ -425,6 +471,9 @@ type StartOrToken struct {
 	OTP string `json:"otp,omitempty"`
 	// Token is the approval token from the link.
 	Token auth.WireToken `json:"token,omitempty"`
+	// Match is the number the asking page shows, which approve from
+	// another device must repeat (number matching, CrossDevice).
+	Match string `json:"match,omitempty"`
 }
 
 // RateIdentifier counts starts per identifier, folded so case changes do not
@@ -444,8 +493,13 @@ func (r StartOrToken) RateIdentifierOf() (auth.IdentifierKindName, string) { ret
 // approve fills State. Token is the new session's, for Go callers and bearer
 // transports, never encoded.
 type Result struct {
-	State                State          `json:"state,omitempty"`
-	PollToken            auth.WireToken `json:"pollToken,omitempty"`
+	State     State          `json:"state,omitempty"`
+	PollToken auth.WireToken `json:"pollToken,omitempty"`
+	// Match is the number the asking page shows beside "check your mail",
+	// for the person to pick on the approval page (number matching); start
+	// and a pending poll fill it, empty without matching. It is never in
+	// the mail and never on the approval page.
+	Match                string         `json:"match,omitempty"`
 	ExpiresAt            *time.Time     `json:"expiresAt,omitempty"`
 	User                 *auth.UserView `json:"user,omitempty"`
 	Created              bool           `json:"created,omitempty"`
@@ -470,6 +524,9 @@ type ContextResult struct {
 	IP         string     `json:"ipAddress,omitempty"`
 	UserAgent  string     `json:"userAgent,omitempty"`
 	ExpiresAt  *time.Time `json:"expiresAt,omitempty"`
+	// NeedsMatch tells the approval page to ask for the number the asking
+	// page shows before it calls approve (needs-confirmation only).
+	NeedsMatch bool `json:"needsMatch,omitempty"`
 }
 
 // Start opens a challenge for identifier and delivers its link and code when
@@ -492,6 +549,12 @@ func (p *Plugin) VerifyOTP(ctx context.Context, pollToken auth.Token, otp string
 // Approve approves the challenge of an approval token; it signs nobody in.
 func (p *Plugin) Approve(ctx context.Context, token auth.Token) (Result, error) {
 	return p.approve.Call(ctx, StartOrToken{Token: token.Wire()})
+}
+
+// ApproveWithMatch is Approve with the number the asking page shows, which a
+// cross-device approval must repeat under number matching.
+func (p *Plugin) ApproveWithMatch(ctx context.Context, token auth.Token, match string) (Result, error) {
+	return p.approve.Call(ctx, StartOrToken{Token: token.Wire(), Match: match})
 }
 
 // Context reports what the approval page should show for token.
@@ -623,7 +686,11 @@ func (p *Plugin) doStart(ctx context.Context, c *auth.Call, in StartOrToken) (Re
 			return Result{}, err
 		}
 	}
-	return Result{State: StatePending, PollToken: poll.Wire(), ExpiresAt: &expires}, nil
+	out := Result{State: StatePending, PollToken: poll.Wire(), ExpiresAt: &expires}
+	if p.matching() {
+		out.Match = matchOf(auth.HashToken(poll))
+	}
+	return out, nil
 }
 
 // DefaultText is the English mail body when the app's mailer has no template
@@ -649,7 +716,12 @@ func (p *Plugin) doPoll(ctx context.Context, c *auth.Call, in StartOrToken) (Res
 		return Result{State: StateExpired}, nil
 	}
 	if r.status != StatusApproved {
-		return Result{State: StatePending}, nil
+		out := Result{State: StatePending}
+		if p.matching() {
+			// A page reloaded while it waits shows the number again.
+			out.Match = matchOf(r.binding)
+		}
+		return out, nil
 	}
 	out, err := p.complete(ctx, c, r, StatusApproved)
 	if errors.Is(err, ErrInvalid) {
@@ -776,12 +848,16 @@ func (p *Plugin) doContext(ctx context.Context, c *auth.Call, in TokenRequest) (
 		out.State = StateWrongBrowser
 	default:
 		out.State = StateNeedsConfirmation
+		out.NeedsMatch = p.matching()
 	}
 	return out, nil
 }
 
 // doApprove is the confirm button: a POST that approves. In SameDevice mode
-// only the asking browser may approve.
+// only the asking browser may approve. Under number matching another device
+// must send the number the asking page shows; a wrong one deletes the
+// challenge and answers StateCancelled (with no error, so the delete
+// commits), since a person who does not know the number did not ask.
 func (p *Plugin) doApprove(ctx context.Context, c *auth.Call, in StartOrToken) (Result, error) {
 	r, ok, err := p.live(ctx, c, in.Token.Token())
 	if err != nil {
@@ -790,8 +866,17 @@ func (p *Plugin) doApprove(ctx context.Context, c *auth.Call, in StartOrToken) (
 	if !ok {
 		return Result{}, ErrInvalid
 	}
-	if p.mode == SameDevice && !sameBrowser(c, r, in.PollToken.Token()) {
+	same := sameBrowser(c, r, in.PollToken.Token())
+	if p.mode == SameDevice && !same {
 		return Result{}, ErrWrongBrowser
+	}
+	if p.matching() && !same && r.status != StatusApproved &&
+		subtle.ConstantTimeCompare([]byte(strings.TrimSpace(in.Match)), []byte(matchOf(r.binding))) != 1 {
+		if _, err := c.Auth.Exec(ctx, sqlb.NewDelete(c.Auth.Dialect()).From(TableChallenge).
+			Where(sqlb.Eq(ChallengeID, r.id), sqlb.Eq(ChallengeStatus, StatusPending))); err != nil {
+			return Result{}, err
+		}
+		return Result{State: StateCancelled}, nil
 	}
 	if err := p.approveRow(ctx, c, r); err != nil {
 		return Result{}, err
