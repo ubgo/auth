@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
@@ -280,10 +281,11 @@ func TestMCPRemote_ConnectorEndToEnd(t *testing.T) {
 	if tok.TokenType != "Bearer" || tok.RefreshToken == "" || tok.ExpiresIn != int64(mcpAccessTTL/time.Second) {
 		t.Fatalf("token = type %q, refresh %t, expires_in %d", tok.TokenType, tok.RefreshToken != "", tok.ExpiresIn)
 	}
-	got := call(t, a.docs, tok.AccessToken)
-	var ans mcpAnswer
-	if err := json.Unmarshal([]byte(got.body), &ans); err != nil || got.status != http.StatusOK || ans.Subject != alice.user.ID || ans.Client != alice.client.ClientID {
-		t.Fatalf("alice at docs = %+v (%v)", got, err)
+	if got := call(t, a.docs, tok.AccessToken); got.status != http.StatusOK {
+		t.Fatalf("alice at docs = %+v", got)
+	}
+	if who := whoami(t, a.docs, docs, tok.AccessToken); who.Server != docs.name || who.Subject != alice.user.ID || who.Client != alice.client.ClientID || !slices.Contains(who.Scopes, scopeMCPTools) {
+		t.Fatalf("whoami for alice at docs = %+v", who)
 	}
 }
 
@@ -313,12 +315,19 @@ func TestMCPRemote_TokenForOneServerIsRefusedAtAnother(t *testing.T) {
 // and the app's key would: same key, same type, audience and scope.
 func (a *testApp) signedBy(t *testing.T, issuer, subject string) string {
 	t.Helper()
+	return a.mint(t, issuer, docs.url, subject)
+}
+
+// mint signs an access token with the app's key for issuer and audience,
+// with the MCP tools scope.
+func (a *testApp) mint(t *testing.T, issuer, audience, subject string) string {
+	t.Helper()
 	jw := jwt.New(jwt.WithSigningKey(a.key), jwt.Issuer(issuer), jwt.SignOnly())
 	authtest.New(t, authtest.WithPlugins(func(e *authtest.Env) []auth.Plugin {
 		return []auth.Plugin{email.New(email.Login(), email.Recover(), email.WithMailer(e.Mail)), password.New(), jw}
 	}))
 	tok, err := jw.Sign(context.Background(), jwt.SignRequest{
-		Subject: subject, Audience: []string{docs.url}, Type: oauthprovider.AccessTokenType,
+		Subject: subject, Audience: []string{audience}, Type: oauthprovider.AccessTokenType,
 		Claims: map[string]any{"scope": scopeMCPTools, "client_id": "oac_minted"},
 	})
 	if err != nil {
@@ -421,5 +430,284 @@ func TestMCPRemote_ConnectorRules(t *testing.T) {
 		Expect(http.StatusCreated).Decode(&reg)
 	if !reg.Public || reg.Secret != "" || !reg.RequirePKCE || reg.LogoURI != "" {
 		t.Fatalf("connector registration = %+v", reg)
+	}
+}
+
+// rpcAnswer is one answer of an MCP server, as the client reads it.
+type rpcAnswer struct {
+	status    int
+	challenge string
+	raw       string
+	ID        json.RawMessage `json:"id"`
+	Result    json.RawMessage `json:"result"`
+	Error     *rpcError       `json:"error"`
+}
+
+// rpc posts one JSON-RPC message to the MCP server s served by srv, with a
+// bearer token ("" sends none), the way an MCP client does.
+func rpc(t *testing.T, srv *httptest.Server, s mcpSite, bearer, message string) rpcAnswer {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodPost, srv.URL+s.path(), strings.NewReader(message))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	if bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+bearer)
+	}
+	res, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	b, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ans := rpcAnswer{status: res.StatusCode, challenge: res.Header.Get("WWW-Authenticate"), raw: string(b)}
+	if len(b) > 0 {
+		if err := json.Unmarshal(b, &ans); err != nil {
+			t.Fatalf("%s answered %d %q, not JSON-RPC", message, res.StatusCode, b)
+		}
+	}
+	return ans
+}
+
+// toolResult is the result of tools/call.
+type toolResult struct {
+	Content []struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	} `json:"content"`
+	IsError bool `json:"isError"`
+}
+
+// callTool runs tools/call and returns the result.
+func callTool(t *testing.T, srv *httptest.Server, s mcpSite, bearer, name, arguments string) toolResult {
+	t.Helper()
+	ans := rpc(t, srv, s, bearer, `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"`+name+`","arguments":`+arguments+`}}`)
+	var res toolResult
+	if ans.status != http.StatusOK || ans.Error != nil || json.Unmarshal(ans.Result, &res) != nil || len(res.Content) != 1 || res.Content[0].Type != "text" {
+		t.Fatalf("tools/call %s = %d %s", name, ans.status, ans.raw)
+	}
+	return res
+}
+
+// whoami calls the whoami tool and decodes its answer.
+func whoami(t *testing.T, srv *httptest.Server, s mcpSite, bearer string) whoamiAnswer {
+	t.Helper()
+	res := callTool(t, srv, s, bearer, toolWhoami, `{}`)
+	var who whoamiAnswer
+	if res.IsError || json.Unmarshal([]byte(res.Content[0].Text), &who) != nil {
+		t.Fatalf("whoami = %+v", res)
+	}
+	return who
+}
+
+// TestMCPRemote_AnswersMCP: with a valid token the docs server speaks MCP
+// as a client expects: initialize agrees a protocol version, the
+// initialized notification is 202 with no body, ping, tools/list names both
+// tools, whoami tells who is calling from the token, echo answers its text,
+// a tool's failure is a result with isError, an unknown method and a body
+// that is not JSON-RPC are JSON-RPC errors, and GET is 405.
+// ds:def id=testmcpremote-answersmcp-c49aw9hz owner=@khanakia stability=stable
+func TestMCPRemote_AnswersMCP(t *testing.T) {
+	a := newTestApp(t)
+	alice := a.person(t, "Alice", aliceEmail)
+	tok := alice.token(docs.url, clientScope).AccessToken
+
+	var init struct {
+		ProtocolVersion string `json:"protocolVersion"`
+		Capabilities    struct {
+			Tools *struct{} `json:"tools"`
+		} `json:"capabilities"`
+		ServerInfo struct {
+			Name string `json:"name"`
+		} `json:"serverInfo"`
+	}
+	ans := rpc(t, a.docs, docs, tok, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"tool","version":"1"}}}`)
+	if ans.status != http.StatusOK || string(ans.ID) != "1" || json.Unmarshal(ans.Result, &init) != nil || init.ProtocolVersion != "2025-03-26" || init.Capabilities.Tools == nil || init.ServerInfo.Name != "acme-docs" {
+		t.Fatalf("initialize = %d %s", ans.status, ans.raw)
+	}
+	ans = rpc(t, a.docs, docs, tok, `{"jsonrpc":"2.0","id":"a","method":"initialize","params":{"protocolVersion":"1999-01-01"}}`)
+	if json.Unmarshal(ans.Result, &init) != nil || init.ProtocolVersion != latestProtocol || string(ans.ID) != `"a"` {
+		t.Fatalf("initialize with an unknown version = %s", ans.raw)
+	}
+	if ans := rpc(t, a.docs, docs, tok, `{"jsonrpc":"2.0","method":"notifications/initialized"}`); ans.status != http.StatusAccepted || ans.raw != "" {
+		t.Fatalf("notifications/initialized = %d %q", ans.status, ans.raw)
+	}
+	if ans := rpc(t, a.docs, docs, tok, `{"jsonrpc":"2.0","id":2,"method":"ping"}`); ans.status != http.StatusOK || string(ans.Result) != "{}" {
+		t.Fatalf("ping = %d %s", ans.status, ans.raw)
+	}
+
+	var list struct {
+		Tools []mcpTool `json:"tools"`
+	}
+	ans = rpc(t, a.docs, docs, tok, `{"jsonrpc":"2.0","id":3,"method":"tools/list"}`)
+	if json.Unmarshal(ans.Result, &list) != nil || len(list.Tools) != 2 || list.Tools[0].Name != toolWhoami || list.Tools[1].Name != toolEcho || list.Tools[1].InputSchema["type"] != "object" {
+		t.Fatalf("tools/list = %s", ans.raw)
+	}
+	if who := whoami(t, a.docs, docs, tok); who.Server != "Docs" || who.Subject != alice.user.ID || who.Client != alice.client.ClientID || !slices.Contains(who.Scopes, scopeMCPTools) {
+		t.Fatalf("whoami = %+v", who)
+	}
+	if res := callTool(t, a.docs, docs, tok, toolEcho, `{"text":"hello"}`); res.IsError || res.Content[0].Text != "hello" {
+		t.Fatalf("echo = %+v", res)
+	}
+	if res := callTool(t, a.docs, docs, tok, toolEcho, `{}`); !res.IsError {
+		t.Fatalf("echo without text = %+v", res)
+	}
+	if res := callTool(t, a.docs, docs, tok, "delete_everything", `{}`); !res.IsError {
+		t.Fatalf("an unknown tool = %+v", res)
+	}
+	if ans := rpc(t, a.docs, docs, tok, `{"jsonrpc":"2.0","id":4,"method":"resources/list"}`); ans.Error == nil || ans.Error.Code != rpcMethodNotFound || string(ans.ID) != "4" {
+		t.Fatalf("an unknown method = %s", ans.raw)
+	}
+	if ans := rpc(t, a.docs, docs, tok, `not json`); ans.Error == nil || ans.Error.Code != rpcParseError || string(ans.ID) != "null" {
+		t.Fatalf("a body that is not JSON = %s", ans.raw)
+	}
+	if ans := rpc(t, a.docs, docs, tok, `{"id":5,"method":"ping"}`); ans.Error == nil || ans.Error.Code != rpcInvalidRequest {
+		t.Fatalf("a message without jsonrpc 2.0 = %s", ans.raw)
+	}
+
+	req, err := http.NewRequest(http.MethodGet, a.docs.URL+mcpPath, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+tok)
+	res, err := a.docs.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusMethodNotAllowed || res.Header.Get("Allow") != http.MethodPost {
+		t.Fatalf("GET = %d, Allow %q", res.StatusCode, res.Header.Get("Allow"))
+	}
+}
+
+// TestMCPRemote_MCPNeedsAToken: every MCP call without a token, initialize
+// first, is refused by the guard with 401, the challenge naming the
+// server's metadata and a JSON-RPC error; none is answered.
+// ds:def id=testmcpremote-mcpneedsatoken-n836masq owner=@khanakia stability=stable
+func TestMCPRemote_MCPNeedsAToken(t *testing.T) {
+	a := newTestApp(t)
+	for _, message := range []string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"whoami","arguments":{}}}`,
+		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
+	} {
+		ans := rpc(t, a.docs, docs, "", message)
+		if ans.status != http.StatusUnauthorized || !strings.Contains(ans.challenge, `resource_metadata="`+docs.metadataURL()+`"`) || ans.Error == nil || ans.Result != nil {
+			t.Fatalf("%s without a token = %d %q %s", message, ans.status, ans.challenge, ans.raw)
+		}
+	}
+}
+
+// TestMCPRemote_ServesBehindAnotherIssuer: an MCP server configured for
+// another login server and a public URL with its own path serves its
+// metadata on that path naming that login server, names its public
+// metadata URL in the challenge, and answers MCP for that issuer's token
+// for its URL. A token from the example's own login server, or one for the
+// default docs URL, is refused.
+// ds:def id=testmcpremote-servesbehindanotherissuer-3qqfekb2 owner=@khanakia stability=stable
+func TestMCPRemote_ServesBehindAnotherIssuer(t *testing.T) {
+	const (
+		issuer   = "https://login.example.com"
+		resource = "https://docs.example.com/tools/mcp"
+	)
+	a := newTestApp(t)
+	c, err := loadConfig(serverDocs, []string{"-issuer", issuer, "-url", resource}, func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	site := c.docs
+	h, err := mcpServer(site, func(string) (crypto.PublicKey, bool) { return a.key.Public(), true }, a.env.Clock.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+
+	meta := getJSON[oauthprovider.ResourceMetadata](t, srv.Client(), srv.URL+"/.well-known/oauth-protected-resource/tools/mcp")
+	if meta.Resource != resource || !slices.Equal(meta.AuthorizationServers, []string{issuer}) {
+		t.Fatalf("metadata = %+v", meta)
+	}
+	if ans := rpc(t, srv, site, "", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`); ans.status != http.StatusUnauthorized ||
+		!strings.Contains(ans.challenge, `resource_metadata="https://docs.example.com/.well-known/oauth-protected-resource/tools/mcp"`) {
+		t.Fatalf("no token = %d %q", ans.status, ans.challenge)
+	}
+	if who := whoami(t, srv, site, a.mint(t, issuer, resource, "usr_alice")); who.Subject != "usr_alice" {
+		t.Fatalf("whoami = %+v", who)
+	}
+	for name, tok := range map[string]string{
+		"the example's own issuer": a.mint(t, baseURL, resource, "usr_alice"),
+		"the default docs URL":     a.mint(t, issuer, docs.url, "usr_alice"),
+	} {
+		if ans := rpc(t, srv, site, tok, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`); ans.status != http.StatusUnauthorized || !strings.Contains(ans.challenge, `error="invalid_token"`) {
+			t.Fatalf("a token from %s = %d %s", name, ans.status, ans.raw)
+		}
+	}
+}
+
+// TestMCPRemote_ConfigFromTheEnvironment: with nothing set every address is
+// on this machine; the environment places the programs, an MCP server's
+// flags win over it, and a URL that is not absolute, an MCP URL without a
+// path, no scope at all, an unknown server or a flag the login server does
+// not take fail at start.
+// ds:def id=testmcpremote-configfromtheenvironment-ym34bb4p owner=@khanakia stability=stable
+func TestMCPRemote_ConfigFromTheEnvironment(t *testing.T) {
+	envOf := func(kv ...string) func(string) string {
+		return func(k string) string {
+			for i := 0; i < len(kv); i += 2 {
+				if kv[i] == k {
+					return kv[i+1]
+				}
+			}
+			return ""
+		}
+	}
+
+	c, err := loadConfig("", nil, envOf())
+	if err != nil || c.issuer != "http://localhost:8081" || c.listen != "localhost:8081" || c.jwks != "http://localhost:8081/oauth2/jwks" ||
+		c.docs.url != "http://localhost:8082/mcp" || c.billing.url != "http://localhost:8083/mcp" || !slices.Equal(c.docs.scopes, []string{scopeMCPTools}) ||
+		c.docs.metadataURL() != "http://localhost:8082/.well-known/oauth-protected-resource/mcp" {
+		t.Fatalf("defaults = %+v, %v", c, err)
+	}
+	if c, err := loadConfig(serverBilling, nil, envOf("BILLING_PORT", "9083")); err != nil || c.listen != "localhost:9083" || c.billing.url != "http://localhost:9083/mcp" {
+		t.Fatalf("billing on its port = %+v, %v", c, err)
+	}
+
+	env := envOf(envIssuer, "https://login.example.com", envDocsURL, "https://docs.example.com/tools/mcp", envListen, ":9000", envScopes, "mcp:tools docs:read")
+	c, err = loadConfig(serverDocs, nil, env)
+	if err != nil || c.issuer != "https://login.example.com" || c.listen != ":9000" || c.jwks != "https://login.example.com/oauth2/jwks" ||
+		c.docs.url != "https://docs.example.com/tools/mcp" || c.docs.issuer != "https://login.example.com" || !slices.Equal(c.docs.scopes, []string{"mcp:tools", "docs:read"}) ||
+		c.docs.path() != "/tools/mcp" || c.docs.metadataURL() != "https://docs.example.com/.well-known/oauth-protected-resource/tools/mcp" {
+		t.Fatalf("from the environment = %+v, %v", c, err)
+	}
+	c, err = loadConfig(serverDocs, []string{"-issuer", "https://auth.example.org", "-url", "https://mcp.example.org/docs", "-listen", "127.0.0.1:7000", "-jwks", "https://keys.example.org/jwks.json", "-scopes", "docs:read"}, env)
+	if err != nil || c.docs.issuer != "https://auth.example.org" || c.docs.url != "https://mcp.example.org/docs" || c.listen != "127.0.0.1:7000" ||
+		c.jwks != "https://keys.example.org/jwks.json" || !slices.Equal(c.docs.scopes, []string{"docs:read"}) {
+		t.Fatalf("flags over the environment = %+v, %v", c, err)
+	}
+
+	for name, tc := range map[string]struct {
+		server string
+		args   []string
+		env    func(string) string
+	}{
+		"no scope in the environment":  {serverDocs, nil, envOf(envScopes, " ")},
+		"no scope on the command line": {serverDocs, []string{"-scopes", ""}, envOf()},
+		"an issuer without a scheme":   {"", nil, envOf(envIssuer, "login.example.com")},
+		"an MCP URL without a path":    {serverDocs, []string{"-url", "https://docs.example.com"}, envOf()},
+		"an MCP URL with a query":      {"", nil, envOf(envDocsURL, "https://docs.example.com/mcp?x=1")},
+		"a keys URL with a user":       {serverDocs, []string{"-jwks", "https://alice@login.example.com/jwks"}, envOf()},
+		"an unknown server":            {"wiki", nil, envOf()},
+		"a flag on the login server":   {"", []string{"-issuer", "https://login.example.com"}, envOf()},
+		"an extra argument":            {serverDocs, []string{"billing"}, envOf()},
+	} {
+		if _, err := loadConfig(tc.server, tc.args, tc.env); err == nil {
+			t.Errorf("%s: loadConfig = nil, want an error", name)
+		}
 	}
 }

@@ -10,6 +10,14 @@
 //	go run ./mcp-remote-server docs     # the docs MCP server, on $DOCS_PORT (8082)
 //	go run ./mcp-remote-server billing  # the billing MCP server, on $BILLING_PORT (8083)
 //
+// Each MCP server answers the MCP protocol (Streamable HTTP, JSON answers)
+// with two tools, whoami and echo. Every address defaults to this machine;
+// ISSUER, LISTEN, DOCS_URL, BILLING_URL, JWKS_URL and SCOPES (or an MCP
+// server's flags) put the programs behind public names, and an MCP server
+// behind another login server altogether:
+//
+//	go run ./mcp-remote-server docs -issuer https://login.example.com -url https://docs.example.com/mcp -listen :8082
+//
 // Mail is printed to the log instead of sent. Set JWT_SIGNING_KEY and
 // AUTH_SECRET to keep tokens valid across restarts of the login server.
 package main
@@ -23,8 +31,11 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"flag"
 	"fmt"
 	"html/template"
+	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -84,24 +95,135 @@ const (
 	readHeaderTimeout = 5 * time.Second
 )
 
+// The environment variables that place the programs. Each has a flag of the
+// same meaning on an MCP server's command line, which wins over it; with
+// none set every address is on this machine, as before.
+const (
+	// envIssuer is the login server's public URL, the issuer every token
+	// names and every MCP server checks (-issuer). Default
+	// http://localhost:$PORT.
+	envIssuer = "ISSUER"
+	// envListen is where the program that runs listens (-listen). Default
+	// localhost:$PORT for the login server, localhost:$DOCS_PORT or
+	// localhost:$BILLING_PORT for an MCP server.
+	envListen = "LISTEN"
+	// envDocsURL and envBillingURL are the MCP servers' public URLs: the
+	// resource identifier a client asks a token for, the audience the server
+	// checks, and the path it serves (-url on that server). Default
+	// http://localhost:$DOCS_PORT/mcp and http://localhost:$BILLING_PORT/mcp.
+	envDocsURL    = "DOCS_URL"
+	envBillingURL = "BILLING_URL"
+	// envJWKS is where an MCP server fetches the login server's public keys
+	// (-jwks). Default the issuer followed by /oauth2/jwks, where
+	// oauthprovider publishes them.
+	envJWKS = "JWKS_URL"
+	// envScopes are the scopes, space-separated, an MCP server requires on
+	// every call (-scopes). Default mcp:tools. Empty fails at start: the
+	// server would accept any token issued for it.
+	envScopes = "SCOPES"
+)
+
+// config places the three programs: the login server's issuer, where the
+// running program listens, where an MCP server finds the keys, and both MCP
+// servers.
+type config struct {
+	issuer  string
+	listen  string
+	jwks    string
+	docs    mcpSite
+	billing mcpSite
+}
+
+// loadConfig reads the configuration of the program server names ("" for
+// the login server) from getenv, then from args, the MCP server's flags.
+// Every URL must be an absolute http or https URL without a query, and an
+// MCP server's URL must have a path, the one it serves.
+// ds:def id=loadconfig-9zjzm27j owner=@khanakia stability=stable
+func loadConfig(server string, args []string, getenv func(string) string) (config, error) {
+	port := cmp.Or(getenv("PORT"), "8081")
+	docsPort := cmp.Or(getenv("DOCS_PORT"), "8082")
+	billingPort := cmp.Or(getenv("BILLING_PORT"), "8083")
+	c := config{issuer: cmp.Or(getenv(envIssuer), "http://localhost:"+port), jwks: getenv(envJWKS)}
+	c.docs = mcpSite{name: "Docs", addr: "localhost:" + docsPort, url: cmp.Or(getenv(envDocsURL), "http://localhost:"+docsPort+mcpPath)}
+	c.billing = mcpSite{name: "Billing", addr: "localhost:" + billingPort, url: cmp.Or(getenv(envBillingURL), "http://localhost:"+billingPort+mcpPath)}
+	scopes := cmp.Or(getenv(envScopes), scopeMCPTools)
+	running := map[string]*mcpSite{serverDocs: &c.docs, serverBilling: &c.billing}[server]
+	switch {
+	case server == "":
+		c.listen = cmp.Or(getenv(envListen), "localhost:"+port)
+	case running != nil:
+		c.listen = cmp.Or(getenv(envListen), running.addr)
+	default:
+		return config{}, fmt.Errorf("unknown server %q: %s or %s", server, serverDocs, serverBilling)
+	}
+
+	fs := flag.NewFlagSet("mcp-remote-server "+server, flag.ContinueOnError)
+	fs.SetOutput(io.Discard) // the error says what is wrong
+	if running != nil {      // the login server reads the environment only
+		fs.StringVar(&c.issuer, "issuer", c.issuer, "the login server's issuer ("+envIssuer+")")
+		fs.StringVar(&c.listen, "listen", c.listen, "where to listen ("+envListen+")")
+		fs.StringVar(&running.url, "url", running.url, "this MCP server's public URL")
+		fs.StringVar(&c.jwks, "jwks", c.jwks, "the login server's keys ("+envJWKS+")")
+		fs.StringVar(&scopes, "scopes", scopes, "the scopes every call needs ("+envScopes+")")
+	}
+	if err := fs.Parse(args); err != nil {
+		return config{}, err
+	}
+	if fs.NArg() > 0 {
+		return config{}, fmt.Errorf("unexpected argument %q", fs.Arg(0))
+	}
+
+	c.jwks = cmp.Or(c.jwks, strings.TrimSuffix(c.issuer, "/")+oauthprovider.DefaultBasePath+"/jwks")
+	for _, s := range []*mcpSite{&c.docs, &c.billing} {
+		s.issuer, s.scopes = c.issuer, strings.Fields(scopes)
+	}
+	if len(c.docs.scopes) == 0 {
+		return config{}, fmt.Errorf("%s is empty: an MCP server would accept any token issued for it", envScopes)
+	}
+	if c.listen == "" {
+		return config{}, fmt.Errorf("%s is empty", envListen)
+	}
+	for name, raw := range map[string]string{envIssuer: c.issuer, envJWKS: c.jwks, envDocsURL: c.docs.url, envBillingURL: c.billing.url} {
+		u, err := url.Parse(raw)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+			return config{}, fmt.Errorf("%s must be an absolute http or https URL without user, query or fragment: %q", name, raw)
+		}
+		if (name == envDocsURL || name == envBillingURL) && (u.Path == "" || u.Path == "/") {
+			return config{}, fmt.Errorf("%s must have a path, the one the MCP server serves: %q", name, raw)
+		}
+	}
+	return c, nil
+}
+
+// site is the MCP server called name.
+func (c config) site(name string) (mcpSite, bool) {
+	switch name {
+	case serverDocs:
+		return c.docs, true
+	case serverBilling:
+		return c.billing, true
+	}
+	return mcpSite{}, false
+}
+
+// cfg is the configuration from the environment, which the login server
+// and the tests run with. An MCP server reads its own in main, with its
+// flags on top.
+var cfg = func() config {
+	c, err := loadConfig("", nil, os.Getenv)
+	if err != nil {
+		log.Fatal(err)
+	}
+	return c
+}()
+
 var (
-	// port is the login server's port: 8081, or $PORT when it is set, so two
-	// examples can run side by side.
-	port = cmp.Or(os.Getenv("PORT"), "8081")
-	// addr is where the login server listens: this machine only, for
-	// development.
-	addr = "localhost:" + port
 	// baseURL is the login server's public URL: the issuer every token
 	// names and every MCP server checks.
-	baseURL = "http://localhost:" + port
-	// jwksURL is where the login server publishes its public keys; the MCP
-	// servers fetch them from here.
-	jwksURL = baseURL + oauthprovider.DefaultBasePath + "/jwks"
+	baseURL = cfg.issuer
 	// docs and billing are the two MCP servers, each a host of its own.
-	docs    = newMCPSite("Docs", cmp.Or(os.Getenv("DOCS_PORT"), "8082"))
-	billing = newMCPSite("Billing", cmp.Or(os.Getenv("BILLING_PORT"), "8083"))
-	// sites are the MCP servers by their command-line name.
-	sites = map[string]mcpSite{serverDocs: docs, serverBilling: billing}
+	docs    = cfg.docs
+	billing = cfg.billing
 )
 
 // firstAccess is who may reach which MCP server when the login server
@@ -125,18 +247,19 @@ func sqliteDSN(path string) string {
 
 func main() {
 	if len(os.Args) > 1 {
-		site, ok := sites[os.Args[1]]
-		if !ok {
-			log.Fatalf("usage: mcp-remote-server [%s|%s]", serverDocs, serverBilling)
+		c, err := loadConfig(os.Args[1], os.Args[2:], os.Getenv)
+		if err != nil {
+			log.Fatalf("%v\nusage: mcp-remote-server [%s|%s [-issuer URL] [-url URL] [-listen ADDR] [-jwks URL] [-scopes \"S ...\"]]", err, serverDocs, serverBilling)
 		}
+		site, _ := c.site(os.Args[1])
 		// An MCP server is a program of its own: no database, no provider,
 		// only the login server's published keys.
-		h, err := mcpServer(site, jwt.NewRemoteKeys(jwksURL, nil).Lookup, nil)
+		h, err := mcpServer(site, jwt.NewRemoteKeys(c.jwks, nil).Lookup, nil)
 		if err != nil {
 			log.Fatal(err)
 		}
-		log.Printf("%s MCP server at %s, keys from %s", site.name, site.url, jwksURL)
-		srv := &http.Server{Addr: site.addr, Handler: h, ReadHeaderTimeout: readHeaderTimeout}
+		log.Printf("%s MCP server %s on %s; issuer %s, keys from %s", site.name, site.url, c.listen, site.issuer, c.jwks)
+		srv := &http.Server{Addr: c.listen, Handler: h, ReadHeaderTimeout: readHeaderTimeout}
 		log.Fatal(srv.ListenAndServe())
 	}
 
@@ -158,7 +281,7 @@ func main() {
 		log.Fatal(err)
 	}
 	log.Printf("login server on %s; MCP servers %s and %s", baseURL, docs.url, billing.url)
-	srv := &http.Server{Addr: addr, Handler: newHandler(app), ReadHeaderTimeout: readHeaderTimeout}
+	srv := &http.Server{Addr: cfg.listen, Handler: newHandler(app), ReadHeaderTimeout: readHeaderTimeout}
 	log.Fatal(srv.ListenAndServe())
 }
 
@@ -180,49 +303,53 @@ func signingKey(getenv func(string) string) (ed25519.PrivateKey, error) {
 	return key, nil
 }
 
-// mcpSite is one MCP server: where it listens and the URL that identifies
-// it (RFC 8707), which is the audience of every token issued for it.
+// mcpSite is one MCP server: where it listens, the URL that identifies it
+// (RFC 8707), which is the audience of every token issued for it and the
+// path it serves, the login server it trusts and the scopes every call
+// needs.
 type mcpSite struct {
-	name string
-	addr string
-	url  string
+	name   string
+	addr   string
+	url    string
+	issuer string
+	scopes []string
 }
 
-// newMCPSite describes the MCP server called name, listening on port.
-func newMCPSite(name, port string) mcpSite {
-	host := "localhost:" + port
-	return mcpSite{name: name, addr: host, url: "http://" + host + mcpPath}
+// path is the path the MCP server serves: its URL's.
+func (s mcpSite) path() string {
+	u, _ := url.Parse(s.url) // loadConfig checked it
+	return u.Path
 }
 
 // metadataPath is where the server publishes its protected-resource
 // metadata: the well-known prefix inserted before the resource's path (RFC
-// 9728 section 3.1). metadataURL is the same on the server's own host.
-func (s mcpSite) metadataPath() string { return oauthprovider.WellKnownProtectedResource + mcpPath }
+// 9728 section 3.1).
+func (s mcpSite) metadataPath() string { return oauthprovider.WellKnownProtectedResource + s.path() }
 
-// metadataURL is metadataPath on the MCP server's own host, never the login
-// server's.
-func (s mcpSite) metadataURL() string { return "http://" + s.addr + s.metadataPath() }
+// metadataURL is metadataPath on the MCP server's own public host, never
+// the login server's.
+func (s mcpSite) metadataURL() string { return strings.TrimSuffix(s.url, s.path()) + s.metadataPath() }
 
 // mcpServer is one MCP server in a process of its own. It serves its
 // RFC 9728 document, which tells an MCP client which login server to use,
 // and guards its endpoint with ResourceGuard: a JWT access token is verified
 // with the login server's published keys (keys), its issuer, an audience
-// that is this server's URL and nothing else, its expiry, and the scope. A
+// that is this server's URL and nothing else, its expiry, and the scopes. A
 // refusal is 401 (403 for a missing scope) with the challenge that names the
-// metadata document, in the JSON-RPC envelope MCP clients read. now is the
-// clock; nil is time.Now.
+// metadata document, in the JSON-RPC envelope MCP clients read. Behind the
+// guard, mcpHandler answers MCP. now is the clock; nil is time.Now.
 //
 //ds:def id=mcpremote-mcpserver-3vn8qk2x owner=@khanakia stability=stable
 func mcpServer(s mcpSite, keys func(kid string) (crypto.PublicKey, bool), now func() time.Time) (http.Handler, error) {
-	meta, err := oauthprovider.ProtectedResourceMetadata(s.url, []string{baseURL}, []string{scopeMCPTools})
+	meta, err := oauthprovider.ProtectedResourceMetadata(s.url, []string{s.issuer}, s.scopes)
 	if err != nil {
 		return nil, err
 	}
 	guard := oauthprovider.ResourceGuard{
-		Issuer:              baseURL,
+		Issuer:              s.issuer,
 		Audience:            s.url,
 		Keys:                keys,
-		Scopes:              []string{scopeMCPTools},
+		Scopes:              s.scopes,
 		ResourceMetadataURL: s.metadataURL(),
 		JSONRPC:             true,
 		Now:                 now,
@@ -235,25 +362,193 @@ func mcpServer(s mcpSite, keys func(kid string) (crypto.PublicKey, bool), now fu
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(meta) // a client that hung up cannot be told
 	})
-	mux.Handle(mcpPath, guard.Middleware(tools(s)))
+	mux.Handle(s.path(), guard.Middleware(mcpHandler(s)))
 	return mux, nil
 }
 
-// mcpAnswer is what an MCP server answers for a valid token.
-type mcpAnswer struct {
-	Server  string `json:"server"`
-	Subject string `json:"sub"`
-	Client  string `json:"client_id"`
+// The MCP protocol as this server speaks it: Streamable HTTP, where each
+// POST carries one JSON-RPC message and the answer is plain JSON (never a
+// server-sent event stream), with no session id.
+const (
+	// latestProtocol is the MCP protocol version answered to a client that
+	// asks for one this server does not know.
+	latestProtocol = "2025-06-18"
+	// maxMCPBody bounds one JSON-RPC message.
+	maxMCPBody = 1 << 20
+	// The JSON-RPC error codes the server answers.
+	rpcParseError     = -32700
+	rpcInvalidRequest = -32600
+	rpcMethodNotFound = -32601
+	rpcInvalidParams  = -32602
+	// The tools.
+	toolWhoami = "whoami"
+	toolEcho   = "echo"
+)
+
+// mcpProtocols are the MCP protocol versions answered as the client asks.
+var mcpProtocols = []string{"2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"}
+
+// rpcMessage is one JSON-RPC message from the client: a request with an
+// id, or a notification without one.
+type rpcMessage struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id,omitempty"`
+	Method  string          `json:"method"`
+	Params  json.RawMessage `json:"params,omitempty"`
 }
 
-// tools stands in for the MCP server's tools: it answers who is calling, as
-// the verified token says.
-func tools(s mcpSite) http.Handler {
+// rpcError is a JSON-RPC error.
+type rpcError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+// mcpTool is one entry of tools/list.
+type mcpTool struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	InputSchema map[string]any `json:"inputSchema"`
+}
+
+// mcpTools are the two tools: whoami tells who is calling, echo shows
+// arguments. Neither reads or changes anything.
+var mcpTools = []mcpTool{
+	{
+		Name:        toolWhoami,
+		Description: "Tells who is calling, as the verified access token says: the server, the person's user id and address, the AI tool's client id and the scopes. The answer is JSON.",
+		InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+	},
+	{
+		Name:        toolEcho,
+		Description: "Answers the given text back.",
+		InputSchema: map[string]any{
+			"type":       "object",
+			"properties": map[string]any{"text": map[string]any{"type": "string", "description": "The text to send back"}},
+			"required":   []string{"text"},
+		},
+	},
+}
+
+// whoamiAnswer is what whoami answers, as the text of its result.
+type whoamiAnswer struct {
+	Server  string   `json:"server"`
+	Subject string   `json:"sub"`
+	Email   string   `json:"email,omitempty"`
+	Client  string   `json:"client_id"`
+	Scopes  []string `json:"scopes"`
+}
+
+// mcpHandler answers MCP behind the guard: initialize, ping, tools/list and
+// tools/call, and 202 with no body for a notification
+// (notifications/initialized) or a client's answer. GET, which would open a
+// server-sent event stream, and DELETE, which would end a session, are not
+// offered: 405, as the protocol allows.
+// ds:def id=mcphandler-brq7jd86 owner=@khanakia stability=stable
+func mcpHandler(s mcpSite) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", http.MethodPost)
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		var msg rpcMessage
+		body, err := io.ReadAll(io.LimitReader(r.Body, maxMCPBody))
+		if err != nil || json.Unmarshal(body, &msg) != nil {
+			writeRPC(w, nil, nil, &rpcError{rpcParseError, "one JSON-RPC message expected"})
+			return
+		}
+		if msg.JSONRPC != "2.0" || msg.Method == "" {
+			if len(msg.ID) == 0 && msg.Method == "" { // a client's answer to a request: none is ever sent
+				w.WriteHeader(http.StatusAccepted)
+				return
+			}
+			writeRPC(w, msg.ID, nil, &rpcError{rpcInvalidRequest, "a JSON-RPC 2.0 request expected"})
+			return
+		}
+		if len(msg.ID) == 0 { // a notification: no answer
+			w.WriteHeader(http.StatusAccepted)
+			return
+		}
 		tok, _ := oauthprovider.GuardedTokenFrom(r.Context()) // always set behind the guard
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(mcpAnswer{Server: s.name, Subject: tok.Subject, Client: tok.ClientID}) // a client that hung up cannot be told
+		result, rerr := s.dispatch(msg, tok)
+		writeRPC(w, msg.ID, result, rerr)
 	})
+}
+
+// dispatch answers one request.
+func (s mcpSite) dispatch(msg rpcMessage, tok oauthprovider.GuardedToken) (any, *rpcError) {
+	switch msg.Method {
+	case "initialize":
+		var p struct {
+			ProtocolVersion string `json:"protocolVersion"`
+		}
+		_ = json.Unmarshal(msg.Params, &p) // a missing version gets the latest
+		version := latestProtocol
+		if slices.Contains(mcpProtocols, p.ProtocolVersion) {
+			version = p.ProtocolVersion
+		}
+		return map[string]any{
+			"protocolVersion": version,
+			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
+			"serverInfo":      map[string]any{"name": strings.ToLower(appName + "-" + s.name), "version": "0.1.0"},
+		}, nil
+	case "ping":
+		return map[string]any{}, nil
+	case "tools/list":
+		return map[string]any{"tools": mcpTools}, nil
+	case "tools/call":
+		var p struct {
+			Name      string         `json:"name"`
+			Arguments map[string]any `json:"arguments"`
+		}
+		if err := json.Unmarshal(msg.Params, &p); err != nil {
+			return nil, &rpcError{rpcInvalidParams, "invalid params"}
+		}
+		text, err := s.callTool(p.Name, p.Arguments, tok)
+		if err != nil { // a tool's failure is a result the model reads, not a protocol error
+			return map[string]any{"content": []any{textContent(err.Error())}, "isError": true}, nil
+		}
+		return map[string]any{"content": []any{textContent(text)}}, nil
+	}
+	return nil, &rpcError{rpcMethodNotFound, "method not found: " + msg.Method}
+}
+
+// callTool runs one tool for the caller the token names.
+func (s mcpSite) callTool(name string, args map[string]any, tok oauthprovider.GuardedToken) (string, error) {
+	switch name {
+	case toolWhoami:
+		var address string
+		_ = json.Unmarshal(tok.Claims["email"], &address) // present only when the login server puts it in the token
+		out, err := json.Marshal(whoamiAnswer{Server: s.name, Subject: tok.Subject, Email: address, Client: tok.ClientID, Scopes: tok.Scopes})
+		return string(out), err
+	case toolEcho:
+		text, ok := args["text"].(string)
+		if !ok {
+			return "", errors.New("echo needs a text argument")
+		}
+		return text, nil
+	}
+	return "", errors.New("unknown tool: " + name)
+}
+
+// textContent is one text item of a tool's result.
+func textContent(text string) map[string]any { return map[string]any{"type": "text", "text": text} }
+
+// writeRPC writes one JSON-RPC answer, a result or an error, never both; a
+// result even when empty (ping's {}). An id the request did not carry is
+// null.
+func writeRPC(w http.ResponseWriter, id json.RawMessage, result any, rerr *rpcError) {
+	if len(id) == 0 {
+		id = json.RawMessage("null")
+	}
+	out := map[string]any{"jsonrpc": "2.0", "id": id}
+	if rerr != nil {
+		out["error"] = rerr
+	} else {
+		out["result"] = result
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out) // a client that hung up cannot be told
 }
 
 // app is the login server: the wired library, the provider the tests and

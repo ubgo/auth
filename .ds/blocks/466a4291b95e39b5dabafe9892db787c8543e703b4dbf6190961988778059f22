@@ -1,0 +1,55 @@
+func TestMCPRemote_ConfigFromTheEnvironment(t *testing.T) {
+	envOf := func(kv ...string) func(string) string {
+		return func(k string) string {
+			for i := 0; i < len(kv); i += 2 {
+				if kv[i] == k {
+					return kv[i+1]
+				}
+			}
+			return ""
+		}
+	}
+
+	c, err := loadConfig("", nil, envOf())
+	if err != nil || c.issuer != "http://localhost:8081" || c.listen != "localhost:8081" || c.jwks != "http://localhost:8081/oauth2/jwks" ||
+		c.docs.url != "http://localhost:8082/mcp" || c.billing.url != "http://localhost:8083/mcp" || !slices.Equal(c.docs.scopes, []string{scopeMCPTools}) ||
+		c.docs.metadataURL() != "http://localhost:8082/.well-known/oauth-protected-resource/mcp" {
+		t.Fatalf("defaults = %+v, %v", c, err)
+	}
+	if c, err := loadConfig(serverBilling, nil, envOf("BILLING_PORT", "9083")); err != nil || c.listen != "localhost:9083" || c.billing.url != "http://localhost:9083/mcp" {
+		t.Fatalf("billing on its port = %+v, %v", c, err)
+	}
+
+	env := envOf(envIssuer, "https://login.example.com", envDocsURL, "https://docs.example.com/tools/mcp", envListen, ":9000", envScopes, "mcp:tools docs:read")
+	c, err = loadConfig(serverDocs, nil, env)
+	if err != nil || c.issuer != "https://login.example.com" || c.listen != ":9000" || c.jwks != "https://login.example.com/oauth2/jwks" ||
+		c.docs.url != "https://docs.example.com/tools/mcp" || c.docs.issuer != "https://login.example.com" || !slices.Equal(c.docs.scopes, []string{"mcp:tools", "docs:read"}) ||
+		c.docs.path() != "/tools/mcp" || c.docs.metadataURL() != "https://docs.example.com/.well-known/oauth-protected-resource/tools/mcp" {
+		t.Fatalf("from the environment = %+v, %v", c, err)
+	}
+	c, err = loadConfig(serverDocs, []string{"-issuer", "https://auth.example.org", "-url", "https://mcp.example.org/docs", "-listen", "127.0.0.1:7000", "-jwks", "https://keys.example.org/jwks.json", "-scopes", "docs:read"}, env)
+	if err != nil || c.docs.issuer != "https://auth.example.org" || c.docs.url != "https://mcp.example.org/docs" || c.listen != "127.0.0.1:7000" ||
+		c.jwks != "https://keys.example.org/jwks.json" || !slices.Equal(c.docs.scopes, []string{"docs:read"}) {
+		t.Fatalf("flags over the environment = %+v, %v", c, err)
+	}
+
+	for name, tc := range map[string]struct {
+		server string
+		args   []string
+		env    func(string) string
+	}{
+		"no scope in the environment":  {serverDocs, nil, envOf(envScopes, " ")},
+		"no scope on the command line": {serverDocs, []string{"-scopes", ""}, envOf()},
+		"an issuer without a scheme":   {"", nil, envOf(envIssuer, "login.example.com")},
+		"an MCP URL without a path":    {serverDocs, []string{"-url", "https://docs.example.com"}, envOf()},
+		"an MCP URL with a query":      {"", nil, envOf(envDocsURL, "https://docs.example.com/mcp?x=1")},
+		"a keys URL with a user":       {serverDocs, []string{"-jwks", "https://alice@login.example.com/jwks"}, envOf()},
+		"an unknown server":            {"wiki", nil, envOf()},
+		"a flag on the login server":   {"", []string{"-issuer", "https://login.example.com"}, envOf()},
+		"an extra argument":            {serverDocs, []string{"billing"}, envOf()},
+	} {
+		if _, err := loadConfig(tc.server, tc.args, tc.env); err == nil {
+			t.Errorf("%s: loadConfig = nil, want an error", name)
+		}
+	}
+}
