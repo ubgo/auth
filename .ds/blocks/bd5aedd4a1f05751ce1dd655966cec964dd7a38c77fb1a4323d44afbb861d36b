@@ -1,0 +1,13 @@
+type SignInMethodAddedData struct {
+	// Method is the plugin that added it: "email", "phone", "oauth".
+	Method string `json:"method"`
+	// Value is what was added: the address or the number, or for a provider
+	// account the address the provider gave ("" when it gave none).
+	Value string `json:"value,omitempty"`
+	// Provider names the provider of a linked account; "" otherwise.
+	Provider string    `json:"provider,omitempty"`
+	At       time.Time `json:"at"`
+	// IP and UserAgent are the request's; IP is "" under WithoutIPTracking.
+	IP        string `json:"ip,omitempty"`
+	UserAgent string `json:"userAgent,omitempty"`
+}

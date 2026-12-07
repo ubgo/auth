@@ -244,6 +244,7 @@ var edgeRegistry = map[string]any{
 	"auth.WithVerificationStore":                     auth.WithVerificationStore,
 	"auth.WithoutCSRFCheck":                          auth.WithoutCSRFCheck,
 	"auth.WithoutIPTracking":                         auth.WithoutIPTracking,
+	"auth.WithoutSignInMethodNotices":                auth.WithoutSignInMethodNotices,
 	"auth.WithoutOriginCheck":                        auth.WithoutOriginCheck,
 	"auth.WithoutServerCallRateLimits":               auth.WithoutServerCallRateLimits,
 	"authgate.Allow":                                 authgate.Allow,
