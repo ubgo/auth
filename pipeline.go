@@ -190,6 +190,9 @@ func executeCall[T any](ctx context.Context, a *Auth, op Operation, prepare func
 		return zero, err
 	}
 	c.Input = p.input
+	if ki, ok := p.input.(KindIdentified); ok {
+		p.rateID = a.rateIdentifierOf(ki)
+	}
 	if err := a.limiter.check(ctx, c, ByIdentifier, p.rateID); err != nil {
 		return zero, err
 	}

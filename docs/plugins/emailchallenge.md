@@ -182,7 +182,7 @@ Check: `TestEmailChallenge_LinkOnPhoneSignsInLaptop` in the example asserts each
 `context` changes nothing for another device, so a mail scanner that fetches every link approves nothing; only the Confirm POST does. Opened in the asking browser, `context` approves at once, because only that browser holds the poll token:
 
 <!-- ds:block id=plugin-docontext-kx8psdmg -->
-**Plugin.doContext** · [`plugin/emailchallenge/emailchallenge.go:751-775`](../../plugin/emailchallenge/emailchallenge.go#L751-L775)
+**Plugin.doContext** · [`plugin/emailchallenge/emailchallenge.go:757-781`](../../plugin/emailchallenge/emailchallenge.go#L757-L781)
 
 ```go
 func (p *Plugin) doContext(ctx context.Context, c *auth.Call, in TokenRequest) (ContextResult, error) {
@@ -216,7 +216,7 @@ func (p *Plugin) doContext(ctx context.Context, c *auth.Call, in TokenRequest) (
 Approval never creates a session. The poll spends the approved challenge with a conditional delete, so of two polls racing for one approval exactly one signs in:
 
 <!-- ds:block id=plugin-complete-w73yta9q -->
-**Plugin.complete** · [`plugin/emailchallenge/emailchallenge.go:675-710`](../../plugin/emailchallenge/emailchallenge.go#L675-L710)
+**Plugin.complete** · [`plugin/emailchallenge/emailchallenge.go:681-716`](../../plugin/emailchallenge/emailchallenge.go#L681-L716)
 
 ```go
 func (p *Plugin) complete(ctx context.Context, c *auth.Call, r row, from Status) (Result, error) {

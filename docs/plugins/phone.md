@@ -111,7 +111,7 @@ curl -s -b alice.txt localhost:8081/me
 The Go methods behind these routes; `ctx` carries the signed-in request:
 
 <!-- ds:block id=plugin-add-5c9jbxm7 -->
-**Plugin.Add** · [`plugin/phone/phone.go:758-761`](../../plugin/phone/phone.go#L758-L761)
+**Plugin.Add** · [`plugin/phone/phone.go:777-780`](../../plugin/phone/phone.go#L777-L780)
 
 ```go
 func (p *Plugin) Add(ctx context.Context, number string) error {
@@ -122,7 +122,7 @@ func (p *Plugin) Add(ctx context.Context, number string) error {
 <!-- /ds:block hash=6eb97c -->
 
 <!-- ds:block id=plugin-verify-dc6sp7qk -->
-**Plugin.Verify** · [`plugin/phone/phone.go:767-770`](../../plugin/phone/phone.go#L767-L770)
+**Plugin.Verify** · [`plugin/phone/phone.go:786-789`](../../plugin/phone/phone.go#L786-L789)
 
 ```go
 func (p *Plugin) Verify(ctx context.Context, number, code string) error {
@@ -133,7 +133,7 @@ func (p *Plugin) Verify(ctx context.Context, number, code string) error {
 <!-- /ds:block hash=204996 -->
 
 <!-- ds:block id=plugin-resend-eqvnp28n -->
-**Plugin.Resend** · [`plugin/phone/phone.go:776-779`](../../plugin/phone/phone.go#L776-L779)
+**Plugin.Resend** · [`plugin/phone/phone.go:795-798`](../../plugin/phone/phone.go#L795-L798)
 
 ```go
 func (p *Plugin) Resend(ctx context.Context, number string) error {
@@ -144,7 +144,7 @@ func (p *Plugin) Resend(ctx context.Context, number string) error {
 <!-- /ds:block hash=fa459c -->
 
 <!-- ds:block id=plugin-remove-cvp4jkp4 -->
-**Plugin.Remove** · [`plugin/phone/phone.go:784-787`](../../plugin/phone/phone.go#L784-L787)
+**Plugin.Remove** · [`plugin/phone/phone.go:803-806`](../../plugin/phone/phone.go#L803-L806)
 
 ```go
 func (p *Plugin) Remove(ctx context.Context, number string) error {
@@ -184,7 +184,7 @@ The core draws `auth.WithCodeLength` random digits, 4 to 10, which is right for 
 `POST /phone/change` with the new `phone` texts a code to the new number and changes nothing: the account keeps its old number until `POST /phone/confirm-change` with `phone` and `code`, which makes the new number the verified primary and removes the old one in one transaction. No `remove` first, and no moment with no number. It also sets a first number in one step for a user who has none, and verifies a number the user already holds unverified without a duplicate. A number another account has verified gets no code: `change` answers as for a free number, and that number gets the duplicate sign-up notice instead ("Someone tried to sign up with your number"), as `add` and `resend` do, so the requester learns nothing about who holds it. Only a code texted before the other account verified the number reaches confirm, which then answers `auth.identity_taken` and changes nothing. `change` needs a fresh sign-in, like `remove`; `confirm-change` needs the session only, since the code is the proof.
 
 <!-- ds:block id=plugin-change-7k3vm9xc -->
-**Plugin.Change** · [`plugin/phone/phone.go:828-831`](../../plugin/phone/phone.go#L828-L831)
+**Plugin.Change** · [`plugin/phone/phone.go:847-850`](../../plugin/phone/phone.go#L847-L850)
 
 ```go
 func (p *Plugin) Change(ctx context.Context, number string) error {
@@ -195,7 +195,7 @@ func (p *Plugin) Change(ctx context.Context, number string) error {
 <!-- /ds:block hash=7727ed -->
 
 <!-- ds:block id=plugin-confirmchange-9r6wt4bn -->
-**Plugin.ConfirmChange** · [`plugin/phone/phone.go:837-839`](../../plugin/phone/phone.go#L837-L839)
+**Plugin.ConfirmChange** · [`plugin/phone/phone.go:856-858`](../../plugin/phone/phone.go#L856-L858)
 
 ```go
 func (p *Plugin) ConfirmChange(ctx context.Context, number, code string) (ChangeResult, error) {
@@ -205,7 +205,7 @@ func (p *Plugin) ConfirmChange(ctx context.Context, number, code string) (Change
 <!-- /ds:block hash=f528c2 -->
 
 <!-- ds:block id=changeresult-5t2nq8hw -->
-**ChangeResult** · [`plugin/phone/phone.go:818-820`](../../plugin/phone/phone.go#L818-L820)
+**ChangeResult** · [`plugin/phone/phone.go:837-839`](../../plugin/phone/phone.go#L837-L839)
 
 ```go
 type ChangeResult struct {
@@ -417,7 +417,7 @@ curl -s -c alice.txt -X POST localhost:8081/auth/phone/sign-in -H "$O" -d '{"pho
 The Go methods and the result:
 
 <!-- ds:block id=plugin-sendcode-n472t7sc -->
-**Plugin.SendCode** · [`plugin/phone/phone.go:793-796`](../../plugin/phone/phone.go#L793-L796)
+**Plugin.SendCode** · [`plugin/phone/phone.go:812-815`](../../plugin/phone/phone.go#L812-L815)
 
 ```go
 func (p *Plugin) SendCode(ctx context.Context, number string) error {
@@ -428,7 +428,7 @@ func (p *Plugin) SendCode(ctx context.Context, number string) error {
 <!-- /ds:block hash=f6c44a -->
 
 <!-- ds:block id=plugin-signin-fx9zwjak -->
-**Plugin.SignIn** · [`plugin/phone/phone.go:802-804`](../../plugin/phone/phone.go#L802-L804)
+**Plugin.SignIn** · [`plugin/phone/phone.go:821-823`](../../plugin/phone/phone.go#L821-L823)
 
 ```go
 func (p *Plugin) SignIn(ctx context.Context, number, code string) (SignInResult, error) {
@@ -438,7 +438,7 @@ func (p *Plugin) SignIn(ctx context.Context, number, code string) (SignInResult,
 <!-- /ds:block hash=6084f7 -->
 
 <!-- ds:block id=signinresult-jkdd6tjg -->
-**SignInResult** · [`plugin/phone/phone.go:745-753`](../../plugin/phone/phone.go#L745-L753)
+**SignInResult** · [`plugin/phone/phone.go:764-772`](../../plugin/phone/phone.go#L764-L772)
 
 ```go
 type SignInResult struct {

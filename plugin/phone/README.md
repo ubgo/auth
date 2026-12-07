@@ -52,7 +52,7 @@ With no options, a number is unique among verified rows and can be verified, but
 | [`GenerateCode(fn)`](ds:block?id=phone-generatecode-3tq8mw6c) | `fn` makes every texted code (verify, change, sign-in) instead of random digits, told the number and the purpose: a fixed code for a review account, another alphabet. Compared exactly; an error fails the send; the core refuses an empty code or one over `auth.MaxGeneratedCodeLength`. The strength is yours. Refused beside `WithVerifier` (`ErrGenerateWithVerifier`) | `auth.WithCodeLength` random digits (4 to 10) |
 | `WithCodeTTL(d)` | Code lifetime; the default text states it | [`DefaultCodeTTL`](ds:block?id=defaultcodettl-38ny9rrh) = 10 minutes |
 | `WithMaxAttempts(n)` | Wrong guesses one code survives | [`DefaultMaxAttempts`](ds:block?id=defaultmaxattempts-9thd5u9b) = 5 |
-| `WithNormalizer(fn)` | Replaces `Normalize`; the result must be E.164 (`+` and digits) | `Normalize` (needs the `+` country code) |
+| `WithNormalizer(fn)` | Replaces `Normalize`; the result must be E.164 (`+` and digits). Per-number rate limits count the value it returns, so every spelling of one number shares one budget | `Normalize` (needs the `+` country code) |
 | `WithValidator(fn)` | Replaces `Validate`; `AllowPrefixes` still applies on top | digit count [`MinDigits`](ds:block?id=mindigits-s68ve98t) (7) to [`MaxDigits`](ds:block?id=maxdigits-9yc3z2gc) (15) |
 | `AllowPrefixes(p...)` | Accept only numbers starting with one of the prefixes, on every path | every prefix |
 | `LimitRange(digits, limit, window)` | Also count `add`, `resend` and `send-code` per number range (the first `digits` characters, `+` included) | none |

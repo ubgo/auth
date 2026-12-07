@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/netip"
+	"strings"
 	"sync"
 	"time"
 )
@@ -91,6 +92,42 @@ type RateLimiter interface {
 //ds:def id=core-identified-azphw6e8 owner=@khanakia stability=stable
 type Identified interface {
 	RateIdentifier() string
+}
+
+// KindIdentified is an Identified input whose identifier is a value of an
+// identifier kind, which the pipeline counts in the kind's normalized form:
+// the form the operation itself stores and compares. Without it each
+// spelling of one value ("+1 555 0100", "+1-555-0100", "+1 (555) 0100") is
+// a key of its own, and a per-identifier limit gives every spelling a new
+// budget. RateIdentifierOf returns the kind and the value as the caller
+// typed it; an empty kind means "detect it", as a sign-in field that takes
+// an address, a number or a handle does (DetectKind). The kind's own
+// normalizer runs, so an app's WithNormalizer counts too. A value no kind
+// accepts is counted trimmed and lower-cased, never on a shared empty key;
+// the operation refuses it anyway.
+//
+//ds:def id=core-kindidentified-7wm3qk9x owner=@khanakia stability=stable
+type KindIdentified interface {
+	Identified
+	RateIdentifierOf() (kind IdentifierKindName, raw string)
+}
+
+// rateIdentifierOf is the ByIdentifier key of a KindIdentified input.
+func (a *Auth) rateIdentifierOf(in KindIdentified) string {
+	kind, raw := in.RateIdentifierOf()
+	var (
+		v   string
+		err error
+	)
+	if kind == "" {
+		_, v, err = a.DetectKind(raw)
+	} else {
+		v, err = a.Normalize(kind, raw)
+	}
+	if err != nil || v == "" {
+		return strings.ToLower(strings.TrimSpace(raw))
+	}
+	return v
 }
 
 // RateStore counts hits. Hit adds one to key's counter for the current window
