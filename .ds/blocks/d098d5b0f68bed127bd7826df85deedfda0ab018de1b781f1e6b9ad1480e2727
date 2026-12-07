@@ -1,0 +1,1 @@
+func WithScopedSessions() Option { return func(s *settings) { s.scopedSessions = true } }

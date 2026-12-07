@@ -185,6 +185,11 @@ type requestState struct {
 	// does a lookup that failed (st.err), which says nothing about the
 	// token. RequestTokenRejected reads it.
 	rejected bool
+	// scopeFor and inScope remember WithScopedSessions' answer for the
+	// tenant and user it was asked about (scopeFor is "<tenant>|<user id>"),
+	// so a request asks the database once.
+	scopeFor string
+	inScope  bool
 }
 
 type requestKey struct{}
@@ -279,6 +284,9 @@ func (st *requestState) resolve(ctx context.Context, a *Auth) error {
 			st.err = err
 		}
 	})
+	if st.err == nil {
+		st.err = st.checkScope(ctx, a)
+	}
 	return st.err
 }
 
@@ -310,7 +318,9 @@ func (st *requestState) resolveFresh(ctx context.Context, a *Auth) error {
 				return fmt.Errorf("auth: session cache: %w", err)
 			}
 		}
-		return nil
+		// The session was read again: it is judged against the tenant
+		// again, so a FreshSignIn operation cannot see one resolve hid.
+		return st.checkScope(ctx, a)
 	case errors.Is(err, ErrSignedOut):
 		wasCached := st.fromCache
 		st.session, st.user, st.fromCache, st.fromToken = nil, nil, false, false

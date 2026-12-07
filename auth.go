@@ -208,6 +208,9 @@ type Auth struct {
 	// fetchMetadata is set by WithFetchMetadata: a cross-site mutation is
 	// refused even without a cookie.
 	fetchMetadata bool
+	// scopedSessions is set by WithScopedSessions: a session counts only in
+	// a tenant where its user has an identity.
+	scopedSessions bool
 	// loopbackReturn is set by WithLoopbackReturn: TrustsReturnURL accepts
 	// http on the loopback address, any port. TrustsOrigin never reads it.
 	loopbackReturn bool
@@ -401,6 +404,8 @@ type settings struct {
 	userColumns []ColumnExtension
 	// fetchMetadata turns on the Sec-Fetch-Site check; see WithFetchMetadata.
 	fetchMetadata bool
+	// scopedSessions binds sessions to tenants; see WithScopedSessions.
+	scopedSessions bool
 	// loopbackReturn allows loopback return URLs; see WithLoopbackReturn.
 	loopbackReturn bool
 	// noCSRFCheck and noOriginCheck are WithoutCSRFCheck and
@@ -665,7 +670,7 @@ func New(opts ...Option) (*Auth, error) {
 		cfg: s.cfg, plugins: s.plugins, db: s.db, clock: s.clock, ids: s.ids, logger: s.logger, policy: s.policy,
 		originFunc: s.originFunc, observer: s.observer, tracer: s.tracer, background: s.background, trackIP: !s.noIPTracking,
 		defaultLocale: s.defaultLocale, messages: s.messages, sessionExtras: s.sessionExtras, deferRefresh: s.deferRefresh,
-		fetchMetadata: s.fetchMetadata, loopbackReturn: s.loopbackReturn,
+		fetchMetadata: s.fetchMetadata, loopbackReturn: s.loopbackReturn, scopedSessions: s.scopedSessions,
 		noCSRFCheck: s.noCSRFCheck, noOriginCheck: s.noOriginCheck,
 	}
 	if a.background == nil {
