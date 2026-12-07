@@ -488,6 +488,37 @@ func TestSweepIfDue(t *testing.T) {
 	})
 }
 
+// TestSweepIfDue_TimeoutGivesTheLockBack: under WithSweepTimeout a run
+// stuck on a statement stops at the limit with ErrSweepTimeout and
+// TimedOut, records nothing, and gives the sweep's lock back: another
+// process (a second Auth on the same database) sweeps at once.
+func TestSweepIfDue_TimeoutGivesTheLockBack(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		ctx := context.Background()
+		stuck := e.newAuth(t, []auth.Option{auth.WithSweepSchedule(), auth.WithSweepTimeout(100 * time.Millisecond)}, e.emailPlugin(), e.passwordPlugin(), stuckSweeper{})
+		o, err := stuck.SweepIfDue(ctx, time.Hour, time.Hour)
+		if !errors.Is(err, auth.ErrSweepTimeout) || !o.TimedOut || o.Ran || o.Deleted == nil {
+			t.Fatalf("a stuck run: %+v %v", o, err)
+		}
+		lctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		other := e.newAuth(t, []auth.Option{auth.WithSweepSchedule()}, e.emailPlugin(), e.passwordPlugin())
+		if o, err := other.SweepIfDue(lctx, time.Hour, time.Hour); err != nil || !o.Ran {
+			t.Fatalf("the next process after a timed-out run: %+v %v", o, err)
+		}
+	})
+}
+
+// stuckSweeper is a plugin whose Sweep waits until its context ends (a
+// statement stuck on a lock).
+type stuckSweeper struct{}
+
+func (stuckSweeper) Name() string { return "stuck" }
+func (stuckSweeper) Sweep(ctx context.Context, _ time.Time) (int64, error) {
+	<-ctx.Done()
+	return 0, ctx.Err()
+}
+
 // failingSweeper is a plugin whose Sweep fails on demand.
 type failingSweeper struct{ err error }
 

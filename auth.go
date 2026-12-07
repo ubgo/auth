@@ -258,6 +258,9 @@ type Auth struct {
 	// process decide and run at a time; see sweepdue.go.
 	sweepSchedule bool
 	sweepMu       sync.Mutex
+	// sweepTimeout is WithSweepTimeout: the limit of one run of Sweep that
+	// SweepIfDue starts; 0 is none.
+	sweepTimeout time.Duration
 	// migrationLock is WithMigrationLock as the ledger lock of Migrate's
 	// auto-mode run (migrationLockConfig). sweepLock is SweepIfDue's
 	// cross-process lock, resolved at New from WithSweepLock; nil is no lock
@@ -362,8 +365,11 @@ type settings struct {
 	// outbox and outboxKeys are WithDeliveryOutbox.
 	outbox     bool
 	outboxKeys [][]byte
-	// sweepSchedule is WithSweepSchedule.
-	sweepSchedule bool
+	// sweepSchedule is WithSweepSchedule; sweepTimeout is WithSweepTimeout,
+	// sweepTimeoutSet that it was given.
+	sweepSchedule   bool
+	sweepTimeout    time.Duration
+	sweepTimeoutSet bool
 	// migrationLock and sweepLock are WithMigrationLock and WithSweepLock;
 	// nil is the default.
 	migrationLock *LockConfig
@@ -832,6 +838,15 @@ func New(opts ...Option) (*Auth, error) {
 			return nil, fmt.Errorf("%w: WithSweepSchedule needs WithDB", ErrNoDatabase)
 		}
 		a.sweepSchedule = true
+	}
+	if s.sweepTimeoutSet {
+		switch {
+		case !s.sweepSchedule:
+			return nil, fmt.Errorf("%w: WithSweepTimeout needs WithSweepSchedule", ErrBadOperation)
+		case s.sweepTimeout < 0:
+			return nil, fmt.Errorf("%w: WithSweepTimeout: %s is negative (0 is no limit)", ErrBadOperation, s.sweepTimeout)
+		}
+		a.sweepTimeout = s.sweepTimeout
 	}
 	if err := a.wireLocks(&s); err != nil {
 		return nil, err

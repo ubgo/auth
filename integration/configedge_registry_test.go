@@ -233,6 +233,7 @@ var edgeRegistry = map[string]any{
 	"auth.WithStatelessVersion":                      auth.WithStatelessVersion,
 	"auth.WithSweepLock":                             auth.WithSweepLock,
 	"auth.WithSweepSchedule":                         auth.WithSweepSchedule,
+	"auth.WithSweepTimeout":                          auth.WithSweepTimeout,
 	"auth.WithTablePrefix":                           auth.WithTablePrefix,
 	"auth.WithTokenRotation":                         auth.WithTokenRotation,
 	"auth.WithTracer":                                auth.WithTracer,
