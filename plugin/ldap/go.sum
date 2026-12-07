@@ -28,8 +28,8 @@ github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZb
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
 github.com/stretchr/testify v1.8.1 h1:w7B6lhMri9wdJUVmEZPGGhZzrYTPvgJArz7wNPgYKsk=
 github.com/stretchr/testify v1.8.1/go.mod h1:w2LPCIKwWwSfY2zedu0+kehJoqGctiVI29o6fzry7u4=
-github.com/ubgo/auth v0.1.17 h1:uYD4AAYycJQlnd0EIqiXTo1pINZDy7vioVaH7T8GLPU=
-github.com/ubgo/auth v0.1.17/go.mod h1:y4ESdYsj933EZidgrO4Aa13atkmPbYfWvHfFMObHCbE=
+github.com/ubgo/auth v0.1.18 h1:rUlOAiZc6SHn5lnGpXnhenqI4JEHBQfWFcGA6LmO+c0=
+github.com/ubgo/auth v0.1.18/go.mod h1:y4ESdYsj933EZidgrO4Aa13atkmPbYfWvHfFMObHCbE=
 github.com/ubgo/sqlb v0.1.10 h1:lZI05qRqcjjQHp7xTtbzMIjDGh4qYDJfaSxQi6+mRbI=
 github.com/ubgo/sqlb v0.1.10/go.mod h1:OD0l9pgY+j8GjpFMHcN364SKaFnNXIuZk3FAzJHG71U=
 github.com/ubgo/sqlb/contrib/migrate v0.1.17 h1:aX7i04OnOPIuRugKw3NTusT8b3ifJu+7Ra6rbZFj7oQ=
