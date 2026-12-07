@@ -276,6 +276,49 @@ func TestWithRateLimit_IsAFloorUnderEveryOperation(t *testing.T) {
 	}
 }
 
+// TestRateAddressKey_FollowsWithIPv6Prefix: the key plugins count an
+// address by is the one ByIP rules use: a /64 by default, the app's
+// WithIPv6Prefix when given, each whole address under IPv6PrefixBits and 0;
+// IPv4 and IPv4-mapped addresses as the IPv4 address; what does not parse
+// as it came.
+func TestRateAddressKey_FollowsWithIPv6Prefix(t *testing.T) {
+	clk := &movingClock{t: time.Unix(1_700_000_000, 0)}
+	cases := []struct {
+		name string
+		opts []auth.Option
+		want map[string]string
+	}{
+		{"default", nil, map[string]string{
+			"2001:db8:1:2:3:4:5:6": "2001:db8:1:2::/64",
+			"2001:db8:1:2::ffff":   "2001:db8:1:2::/64",
+			"2001:db8:1:3::1":      "2001:db8:1:3::/64",
+		}},
+		{"48", []auth.Option{auth.WithIPv6Prefix(48)}, map[string]string{
+			"2001:db8:1:2::1": "2001:db8:1::/48",
+			"2001:db8:1:3::1": "2001:db8:1::/48",
+			"2001:db8:2:3::1": "2001:db8:2::/48",
+		}},
+		{"whole", []auth.Option{auth.WithIPv6Prefix(auth.IPv6PrefixBits)}, map[string]string{
+			"2001:db8:1:2::1":                         "2001:db8:1:2::1",
+			"2001:0db8:0001:0002:0000:0000:0000:0002": "2001:db8:1:2::2",
+		}},
+		{"zero", []auth.Option{auth.WithIPv6Prefix(0)}, map[string]string{
+			"2001:db8:1:2::1": "2001:db8:1:2::1",
+		}},
+	}
+	for _, tc := range cases {
+		a, _ := limitedAuth(t, clk, tc.opts...)
+		tc.want["203.0.113.7"] = "203.0.113.7"
+		tc.want["::ffff:203.0.113.7"] = "203.0.113.7"
+		tc.want["not-an-address"] = "not-an-address"
+		for in, want := range tc.want {
+			if got := a.RateAddressKey(in); got != want {
+				t.Errorf("%s: RateAddressKey(%q) = %q, want %q", tc.name, in, got, want)
+			}
+		}
+	}
+}
+
 func TestWithIPv6Prefix_CountsABlockAsOneClient(t *testing.T) {
 	clk := &movingClock{t: time.Unix(1_700_000_000, 0)}
 	// Default: a /64 is one client (DefaultIPv6Prefix), so a caller that

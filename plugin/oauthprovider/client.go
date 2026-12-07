@@ -1211,7 +1211,7 @@ const dummySecret = PrefixClientSecret + "dummy"
 //
 //ds:def id=oauthprovider-authenticateclient-jjwxsb9j owner=@khanakia stability=stable
 func (p *Plugin) authenticateClient(ctx context.Context, cred ClientCredentials, audience string) (clientRow, error) {
-	key, counted := clientAuthFailureAddr(ctx)
+	key, counted := p.clientAuthFailureAddr(ctx)
 	counted = counted && !p.noRatePeek
 	if counted {
 		if err := p.checkClientAuthFailures(ctx, key); err != nil {

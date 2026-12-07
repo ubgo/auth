@@ -250,7 +250,10 @@ const DefaultIPv6Prefix = 64
 //
 // Addresses are canonicalized before counting in every case ("::1" and
 // "0:0:0:0:0:0:0:1" are one counter), and a value that is not an address is
-// counted as given.
+// counted as given. Plugins that count by address on their own (the audit
+// bound on anonymous refusals, the OAuth provider's client authentication
+// failures and registration budget per source) group addresses through
+// RateAddressKey, so the option sets the block for them too.
 //
 //ds:def id=opt-withipv6prefix-8cfh3b2a owner=@khanakia stability=stable
 func WithIPv6Prefix(bits int) Option {
@@ -426,18 +429,44 @@ func (l *limiter) checkFunc(ctx context.Context, c *Call) error {
 	return nil
 }
 
-// ipKey canonicalizes an address and reduces an IPv6 one to its prefix
-// (DefaultIPv6Prefix unless WithIPv6Prefix says otherwise). A value that does not parse is returned as it came.
+// ipKey is the key a ByIP rule counts value by: see addressKey.
 func (l *limiter) ipKey(value string) string {
+	return addressKey(value, l.ipv6Prefix)
+}
+
+// RateAddressKey is the key a ByIP rule counts the client address ip by: an
+// IPv4 address (or an IPv4-mapped IPv6 one) as its canonical IPv4 form, an
+// IPv6 address reduced to the block WithIPv6Prefix names (DefaultIPv6Prefix,
+// a /64, without the option; each whole address under IPv6PrefixBits or 0),
+// and a value that does not parse as it came. A plugin that counts or groups
+// callers by address on its own (RateHit, RatePeek, a per-address budget)
+// keys them with it, so one subscriber is one client there exactly as it is
+// for the app's ByIP rules, and an app that sets WithIPv6Prefix sets it for
+// every per-address count at once. Before New has finished it answers by
+// DefaultIPv6Prefix.
+//
+//ds:def id=core-rateaddresskey-4qk8wz2n owner=@khanakia stability=stable
+func (a *Auth) RateAddressKey(ip string) string {
+	bits := DefaultIPv6Prefix
+	if a.limiter != nil {
+		bits = a.limiter.ipv6Prefix
+	}
+	return addressKey(ip, bits)
+}
+
+// addressKey canonicalizes an address and reduces an IPv6 one to its first
+// bits; bits of 0 or IPv6PrefixBits keep the whole address. A value that does
+// not parse is returned as it came.
+func addressKey(value string, bits int) string {
 	addr, err := netip.ParseAddr(value)
 	if err != nil {
 		return value
 	}
 	addr = addr.Unmap()
-	if addr.Is6() && l.ipv6Prefix > 0 && l.ipv6Prefix < IPv6PrefixBits {
+	if addr.Is6() && bits > 0 && bits < IPv6PrefixBits {
 		// PrefixFrom cannot fail here: the address is valid and the bits
-		// were checked at New.
-		return netip.PrefixFrom(addr, l.ipv6Prefix).Masked().String()
+		// were checked at New (DefaultIPv6Prefix before it).
+		return netip.PrefixFrom(addr, bits).Masked().String()
 	}
 	return addr.String()
 }
