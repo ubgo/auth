@@ -243,6 +243,9 @@ type env struct {
 	clock  *clock
 	mail   *mailbox
 	sms    *smsbox
+	// dbRates makes newAuth count rate limits in the database
+	// (auth.WithDBRateStore) instead of the memory store on the test clock.
+	dbRates bool
 }
 
 func newEnv(t testing.TB, engine string, db *sql.DB, d sqlb.Dialect) *env {
@@ -259,6 +262,12 @@ func (e *env) withDB() auth.Option {
 // newAuth wires plugins against the env's database and migrates it.
 func (e *env) newAuth(t testing.TB, opts []auth.Option, plugins ...auth.Plugin) *auth.Auth {
 	t.Helper()
+	// An explicit store on the test clock: windows move with Advance, and
+	// the one-process warning does not fire for every test.
+	rates := auth.WithRateStore(auth.NewMemoryRateStore(e.clock.Now))
+	if e.dbRates {
+		rates = auth.WithDBRateStore()
+	}
 	all := append([]auth.Option{
 		e.withDB(), auth.WithBaseURL(testBaseURL), auth.WithClock(e.clock.Now),
 		// Deliveries in the order they were issued, so "the last code sent
@@ -266,9 +275,7 @@ func (e *env) newAuth(t testing.TB, opts []auth.Option, plugins ...auth.Plugin) 
 		// flight at once (an add, then a change). A test's own
 		// WithBackground, later in the list, replaces it.
 		auth.WithBackground(orderedBackground(t)),
-		// An explicit store on the test clock: windows move with Advance, and
-		// the one-process warning does not fire for every test.
-		auth.WithRateStore(auth.NewMemoryRateStore(e.clock.Now)),
+		rates,
 		auth.WithPlugins(plugins...),
 	}, opts...)
 	a, err := auth.New(all...)

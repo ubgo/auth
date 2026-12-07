@@ -95,7 +95,7 @@ Check: five wrong passwords for one account answer `auth.rate_limited` on the si
 A refused call is `auth.rate_limited` (429). The error carries the rule's window, an upper bound on the wait because a fixed window may reopen sooner; `auth.RetryAfter` reads it, and `authhttp` sets `Retry-After` in whole seconds on the response. A plugin with a limit of its own (an API key's quota) answers the same error with `auth.RateLimitedFor(retry)`, so clients meet one code.
 
 <!-- ds:block id=core-retryafter-c4y8e9t7 -->
-**RetryAfter** · [`ratelimit.go:474-480`](../../ratelimit.go#L474-L480)
+**RetryAfter** · [`ratelimit.go:482-488`](../../ratelimit.go#L482-L488)
 
 ```go
 func RetryAfter(err error) (time.Duration, bool) {
@@ -125,7 +125,7 @@ By default counters live in this process's memory. That is correct for one insta
 Whichever store you pick, it never sees an email, a phone number or an IP: the key it gets is the rule's operation and kind in clear, then a SHA-256 hash of the value (shaped `<operation>|identifier|<rule index>|9f2c…`). A dump of the rate table or of Redis therefore lists no addresses.
 
 <!-- ds:block id=core-ratestore-fwswxsb9 -->
-**RateStore** · [`ratelimit.go:108-110`](../../ratelimit.go#L108-L110)
+**RateStore** · [`ratelimit.go:116-118`](../../ratelimit.go#L116-L118)
 
 ```go
 type RateStore interface {
@@ -135,7 +135,7 @@ type RateStore interface {
 <!-- /ds:block hash=c0e5e5 -->
 
 <!-- ds:block id=core-newmemoryratestore-zegx546n -->
-**NewMemoryRateStore** · [`ratelimit.go:506-508`](../../ratelimit.go#L506-L508)
+**NewMemoryRateStore** · [`ratelimit.go:514-516`](../../ratelimit.go#L514-L516)
 
 ```go
 func NewMemoryRateStore(now func() time.Time) RateStore {
@@ -184,7 +184,7 @@ A plugin of yours declares rules with `RateLimiter`; the input names its account
 An app sets rules from outside too. `auth.WithRateRules(rules...)` takes rules in the same shape: a rule for an operation a plugin already limits replaces that plugin's rules for the operation, so a budget that is too tight or too loose for your users becomes the one you state; a rule for an operation with none adds the first. What an app cannot do is remove a limit: every rule needs a `Limit` of one or more, and `auth.WithDisabledOperations` is the way to switch an operation off entirely.
 
 <!-- ds:block id=opt-withraterules-3pxw7hgf -->
-**WithRateRules** · [`ratelimit.go:137-139`](../../ratelimit.go#L137-L139)
+**WithRateRules** · [`ratelimit.go:145-147`](../../ratelimit.go#L145-L147)
 
 ```go
 func WithRateRules(rules ...RateRule) Option {
@@ -196,7 +196,7 @@ func WithRateRules(rules ...RateRule) Option {
 `auth.WithRateLimit(limit, window)` is the floor: one `ByIP` limit on every operation, counted per operation and per address, on top of whatever the plugins declare. The plugins' rules stay the ceiling on the sensitive operations; the blanket one catches a flood of requests to an operation nobody thought to limit. It is off by default, because the right number depends on what sits in front of the app.
 
 <!-- ds:block id=opt-withratelimit-6kq2mz4d -->
-**WithRateLimit** · [`ratelimit.go:149-151`](../../ratelimit.go#L149-L151)
+**WithRateLimit** · [`ratelimit.go:157-159`](../../ratelimit.go#L157-L159)
 
 ```go
 func WithRateLimit(limit int, window time.Duration) Option {
@@ -225,6 +225,8 @@ The per-user one is common enough to ship: [`auth.UserRateKey`](ds:block?id=core
 
 A plugin with a limit that is not a per-operation rule (failed attempts across many accounts, a quota) counts on the same configured store with [`a.RateHit(ctx, key, window)`](ds:block?id=core-ratehit-7wn3kq5x), which namespaces and hashes the key and returns the new count, and reads a count without adding to it with [`a.RatePeek`](ds:block?id=core-ratepeek-2pv8nq4k), for a guard that must refuse before it checks. `RatePeek` needs a [`RatePeeker`](ds:block?id=core-ratepeeker-4kq8wn2x) store: every store the library ships is one, a custom store answers `auth.ErrRatePeekUnsupported`, and `a.CanPeekRates()` lets a plugin refuse that at start; it answers during a plugin's Init too, while `RateHit` and `RatePeek` called there answer `auth.ErrRatesNotReady`, because the counters exist only once `auth.New` returns.
 
+A guard usually runs inside its operation's transaction, which holds one pool connection, and the store must not take a second one there: N requests each waiting for a second connection on a pool of N wait for each other forever, and a pool of one hangs on the first. The database store (`auth.WithDBRateStore`) does not: inside a transaction `RatePeek` reads through it, and `RateHit` reads the count through it and writes the hit once the transaction ends, committed or rolled back. Count a failure from `a.AfterTx(ctx, fn)`, as `plugin/oauthprovider` and `plugin/password` do: the count lands although the refusal rolls the transaction back, it runs with no transaction open, so the count it returns is exact, and it takes no connection while the transaction holds one, whatever the store. A request that hangs up after its guess failed must not take the count with it, so pass `context.WithoutCancel` of the function's context. A custom store that keeps its counters in the app's own database follows the same rule as a hook ([Transactions, Step 6](transactions.md#step-6--hooks-run-inside-the-transaction)): read through `a.Conn(ctx)`, write after the transaction.
+
 Direct Go calls (no transport attached a request) carry no address, so `ByIP` rules never count them; `ByIdentifier` and `ByFunc` rules do, so an app route that takes a password and calls the operation from Go cannot become an unlimited guess channel against one account. `auth.WithoutServerCallRateLimits()` skips every server call instead, as an escape hatch `auth.New` [warns about](ds:block?id=core-warnservercalllimitsoff-4nd8qw2k) at every start. Turn it on only when every Go call site is a trusted job (an import, a seed, a back-office tool); calls through `authhttp` and the adapters are still counted.
 
 <!-- ds:block id=opt-withoutservercallratelimits-7hq2xm5n -->
@@ -236,7 +238,7 @@ func WithoutServerCallRateLimits() Option { return func(s *settings) { s.noServe
 <!-- /ds:block hash=2b2acf -->
 
 <!-- ds:block id=opt-withrateexempt-4qz8vn7m -->
-**WithRateExempt** · [`ratelimit.go:169-176`](../../ratelimit.go#L169-L176)
+**WithRateExempt** · [`ratelimit.go:177-184`](../../ratelimit.go#L177-L184)
 
 ```go
 func WithRateExempt(fn RateExemptFunc) Option {
@@ -253,7 +255,7 @@ func WithRateExempt(fn RateExemptFunc) Option {
 Addresses are canonicalized before counting (`::1` and `0:0:0:0:0:0:0:1` are one counter, an IPv4-mapped address is its IPv4 address), and an IPv6 address is counted by its /64 ([`DefaultIPv6Prefix`](ds:block?id=core-defaultipv6prefix-7mw3kq9t)), the allocation one home line or phone receives, so an attacker rotating through the 2^64 addresses it owns hits one counter. `auth.WithIPv6Prefix(bits)` changes the block: a shorter prefix such as 56 or 48 counts a whole site as one client, and `auth.WithIPv6Prefix(128)` (or 0) counts every address on its own, which was the default before the change and is only right when separate people share a /64 (a carrier-grade translator, a hosting network) and a rotating client may escape the limit.
 
 <!-- ds:block id=opt-withipv6prefix-8cfh3b2a -->
-**WithIPv6Prefix** · [`ratelimit.go:211-213`](../../ratelimit.go#L211-L213)
+**WithIPv6Prefix** · [`ratelimit.go:219-221`](../../ratelimit.go#L219-L221)
 
 ```go
 func WithIPv6Prefix(bits int) Option {

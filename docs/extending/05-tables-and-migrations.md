@@ -250,7 +250,7 @@ Check: a second `auth migrate` prints `nothing to apply`. Add a column to `Schem
 Every statement a plugin runs goes through the core handle: `Exec` for writes, `One` for a read that expects one row, `Each` for a read over every row. All three take a sqlb builder, render it, and run it on the connection for `ctx` — the open transaction when there is one, so a write inside a mutation joins the mutation's transaction and a failure rolls everything back together.
 
 <!-- ds:block id=core-statement-bkwcgy25 -->
-**Statement** · [`tx.go:150-152`](../../tx.go#L150-L152)
+**Statement** · [`tx.go:153-155`](../../tx.go#L153-L155)
 
 ```go
 type Statement interface {
@@ -260,7 +260,7 @@ type Statement interface {
 <!-- /ds:block hash=9108ec -->
 
 <!-- ds:block id=core-exec-yaek8r9j -->
-**Auth.Exec** · [`tx.go:177-191`](../../tx.go#L177-L191)
+**Auth.Exec** · [`tx.go:180-194`](../../tx.go#L180-L194)
 
 ```go
 func (a *Auth) Exec(ctx context.Context, s Statement) (int64, error) {
@@ -282,7 +282,7 @@ func (a *Auth) Exec(ctx context.Context, s Statement) (int64, error) {
 <!-- /ds:block hash=737168 -->
 
 <!-- ds:block id=core-one-gc295a2p -->
-**Auth.One** · [`tx.go:198-208`](../../tx.go#L198-L208)
+**Auth.One** · [`tx.go:201-211`](../../tx.go#L201-L211)
 
 ```go
 func (a *Auth) One(ctx context.Context, s Statement) error {
@@ -300,7 +300,7 @@ func (a *Auth) One(ctx context.Context, s Statement) error {
 <!-- /ds:block hash=c426a7 -->
 
 <!-- ds:block id=core-each-h7cmxjbg -->
-**Auth.Each** · [`tx.go:223-232`](../../tx.go#L223-L232)
+**Auth.Each** · [`tx.go:226-235`](../../tx.go#L226-L235)
 
 ```go
 func (a *Auth) Each(ctx context.Context, s Statement, fn func() error) error {
@@ -319,7 +319,7 @@ func (a *Auth) Each(ctx context.Context, s Statement, fn func() error) error {
 An app that writes rows of its own in the same transaction as a sign-up wraps the call in `Auth.Tx`; every library call made with the `ctx` it hands out joins that transaction, and effects and messages wait for its commit:
 
 <!-- ds:block id=core-tx-7y49gnwg -->
-**Auth.Tx** · [`tx.go:38-66`](../../tx.go#L38-L66)
+**Auth.Tx** · [`tx.go:41-69`](../../tx.go#L41-L69)
 
 ```go
 func (a *Auth) Tx(ctx context.Context, fn func(ctx context.Context, tx *sql.Tx) error) error {

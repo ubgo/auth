@@ -308,7 +308,13 @@ func (p *Plugin) verify(ctx context.Context, proof string) error {
 }
 
 // spend marks the challenge used in the rate store, outside any transaction the
-// spend ran in. A second use of the same challenge finds the marker.
+// spend ran in. A second use of the same challenge finds the marker. Inside a
+// transaction the database rate store writes the marker once the transaction
+// ends, since it never takes a second pool connection while the transaction
+// holds one; until then the challenge's single-use read, held by that
+// transaction, keeps a second use waiting. A use that waited can pass only if
+// the first rolled back and it reads the marker before the marker is written:
+// at most the requests waiting on that one challenge at that moment.
 func (p *Plugin) spend(ctx context.Context, challenge string) error {
 	n, err := p.core.RateHit(ctx, spentKeyPrefix+challenge, p.ttl)
 	if err != nil {
