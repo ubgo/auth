@@ -26,6 +26,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `admin.no_two_factor_plugin` | 409 | No two-factor plugin is registered. | admin |
 | `admin.no_user_data` | 400 | There is nothing to update. | admin |
 | `admin.not_impersonating` | 409 | This session is not an impersonation. | admin |
+| `admin.role_above_caller` | 403 | You cannot grant or change a role that allows more than yours. | admin |
 | `admin.search_value` | 400 | Search for one to 320 characters. | admin |
 | `admin.self_target` | 409 | You cannot do this to yourself. | admin |
 | `admin.sessions_not_listable` | 409 | Sessions are not kept in the database, so they cannot be listed together. | admin |
