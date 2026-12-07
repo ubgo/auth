@@ -47,7 +47,8 @@ const (
 	// RevokeReasonConsentRevoked: the user withdrew their consent.
 	RevokeReasonConsentRevoked RevokeReason = "consent_revoked"
 	// RevokeReasonAdmin: the app's own code revoked them
-	// (RevokeUserForClient, RevokeUserFamily).
+	// (RevokeUserForClient, RevokeUserFamily, RevokeUserForResource,
+	// RevokeRefused).
 	RevokeReasonAdmin RevokeReason = "admin"
 )
 

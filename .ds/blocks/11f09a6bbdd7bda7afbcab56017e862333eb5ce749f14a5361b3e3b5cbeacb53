@@ -1,0 +1,15 @@
+type RevokeRefusedRequest struct {
+	// Resource keeps the tokens issued for this resource (one of their
+	// audiences, as a token request names it); "" keeps every token, those
+	// issued for no resource included.
+	Resource string
+	// ClientID keeps the tokens of one client.
+	ClientID string
+	// UserID keeps the tokens of one person: the stale-token guard before
+	// that person is let back in.
+	UserID string
+	// BatchSize is how many tokens one transaction reads and decides; 0 is
+	// DefaultRevokeRefusedBatch. Each batch commits on its own, so a large
+	// table never holds one long transaction.
+	BatchSize int
+}
