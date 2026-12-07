@@ -236,8 +236,10 @@ func TestTokensOAuth_CallbackRefusals(t *testing.T) {
 // written for a flow that could never finish.
 func TestTokensOAuth_DiscoveryFailureFailsTheStart(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
-		down := httptest.NewServer(http.NotFoundHandler())
-		down.Close()
+		// Every connection is dropped without an answer. The server stays
+		// open: a closed one's port can be given to another test's server.
+		down := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
+		t.Cleanup(down.Close)
 		a := e.newAuth(t, nil, oauth.New(oauth.WithProviders(oauth.OIDC("corp", down.URL, "id", "secret"))))
 		b := &tokensBrowser{a: a}
 		if err := b.start("corp", oauth.StartRequest{}); !errors.Is(err, oauth.ErrProviderFailed) {

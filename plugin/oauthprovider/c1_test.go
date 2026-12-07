@@ -244,8 +244,10 @@ func TestC1_GuardRefusals(t *testing.T) {
 	if _, err := (ResourceGuard{IntrospectURL: "http://[::1"}).verify(ctx, "opaque"); err == nil || errors.Is(err, errNotVerifiable) {
 		t.Fatalf("unnamable introspection URL: %v", err)
 	}
-	srv := httptest.NewServer(http.NotFoundHandler())
-	srv.Close()
+	// Every connection is dropped without an answer. The server stays open:
+	// a closed one's port can be given to another test's server.
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
+	defer srv.Close()
 	if _, err := (ResourceGuard{Issuer: testIssuer, Audience: "https://api.example", IntrospectURL: srv.URL}).verify(ctx, "opaque"); err == nil || errors.Is(err, errNotVerifiable) {
 		t.Fatalf("unreachable introspection: %v", err)
 	}

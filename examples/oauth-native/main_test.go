@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -64,7 +65,7 @@ func TestIDToken_NativeAppSignsInWithoutABrowser(t *testing.T) {
 
 	for name, body := range map[string]fields{
 		"wrong nonce":    {"idToken": idp.mint(t, issuerNativeClientID, nonce()), "nonce": "other"},
-		"forged":         {"idToken": tok[:len(tok)-4] + "AAAA", "nonce": n1},
+		"forged":         {"idToken": flipSignature(t, tok), "nonce": n1},
 		"other audience": {"idToken": idp.mint(t, "someone-else", ""), "nonce": ""},
 		"empty":          {"idToken": ""},
 	} {
@@ -353,4 +354,21 @@ func get[T any](t *testing.T, b *browser, path string, want int) T {
 		}
 	}
 	return out
+}
+
+// flipSignature returns the JWT tok with one bit of its signature flipped, decoded and
+// re-encoded, so it always differs from tok (replacing the last characters
+// with fixed ones is a no-op for a signature that already ends in them).
+func flipSignature(t *testing.T, tok string) string {
+	t.Helper()
+	parts := strings.Split(tok, ".")
+	if len(parts) != 3 {
+		t.Fatalf("not a JWT: %q", tok)
+	}
+	sig, err := base64.RawURLEncoding.DecodeString(parts[2])
+	if err != nil || len(sig) == 0 {
+		t.Fatalf("signature: %v", err)
+	}
+	sig[0] ^= 0x01
+	return parts[0] + "." + parts[1] + "." + base64.RawURLEncoding.EncodeToString(sig)
 }

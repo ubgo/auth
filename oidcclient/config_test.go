@@ -1,6 +1,8 @@
 package oidcclient
 
 import (
+	"bytes"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"go/ast"
@@ -136,7 +138,7 @@ func TestSealer(t *testing.T) {
 	if _, err := old.Open(ctx, fresh, "a"); !errors.Is(err, ErrSealedCorrupt) {
 		t.Fatal("an old-only sealer opened a value sealed under the new key")
 	}
-	for _, bad := range []string{"", "!!", b64([]byte("short")), sealed[:len(sealed)-2] + "AA"} {
+	for _, bad := range append([]string{"", "!!", b64([]byte("short"))}, tampered(t, sealed)...) {
 		if _, err := cur.Open(ctx, bad, "a"); !errors.Is(err, ErrSealedCorrupt) {
 			t.Errorf("%q: %v", bad, err)
 		}
@@ -148,6 +150,30 @@ func TestSealer(t *testing.T) {
 	if _, err := NewSecretSealer([]byte("short")); !errors.Is(err, ErrInvalidConfig) {
 		t.Fatal(err)
 	}
+}
+
+// tampered returns sealed with one bit flipped in its nonce, its
+// ciphertext and its tag, one value each. It flips bits of the decoded
+// bytes, so every value differs from sealed whatever sealed is (replacing
+// the last two characters with fixed ones was a no-op for a value that
+// already ended in them).
+func tampered(t *testing.T, sealed string) []string {
+	t.Helper()
+	raw, err := base64.RawURLEncoding.DecodeString(sealed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const nonceSize, tagSize = 12, 16
+	if len(raw) <= nonceSize+tagSize {
+		t.Fatalf("sealed value of %d bytes has no ciphertext", len(raw))
+	}
+	var out []string
+	for _, i := range []int{0, nonceSize, len(raw) - 1} {
+		b := bytes.Clone(raw)
+		b[i] ^= 0x01
+		out = append(out, b64(b))
+	}
+	return out
 }
 
 // TestSecret_Redacted: a Secret never prints.

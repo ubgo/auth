@@ -2,6 +2,7 @@ package oidcclient
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -180,7 +181,7 @@ func TestBackchannel_Refusals(t *testing.T) {
 	t.Run("bad signature and bad alg", func(t *testing.T) {
 		f := newFixture(t, algEdDSA, WithSessionStore(NewMemoryStore()))
 		tok := f.op.logoutToken("alice", "", nil)
-		if code := f.backchannelPost(tok[:len(tok)-4] + "AAAA"); code != http.StatusBadRequest {
+		if code := f.backchannelPost(flipSignature(t, tok)); code != http.StatusBadRequest {
 			t.Fatalf("bad signature %d", code)
 		}
 		parts := strings.Split(tok, ".")
@@ -418,4 +419,21 @@ func TestNoRevocationEndpoint_Warns(t *testing.T) {
 	if strings.Count(buf.String(), "revocation_endpoint") != 1 {
 		t.Fatalf("log %q", buf.String())
 	}
+}
+
+// flipSignature returns the JWT tok with one bit of its signature flipped, decoded and
+// re-encoded, so it always differs from tok (replacing the last characters
+// with fixed ones is a no-op for a signature that already ends in them).
+func flipSignature(t *testing.T, tok string) string {
+	t.Helper()
+	parts := strings.Split(tok, ".")
+	if len(parts) != 3 {
+		t.Fatalf("not a JWT: %q", tok)
+	}
+	sig, err := base64.RawURLEncoding.DecodeString(parts[2])
+	if err != nil || len(sig) == 0 {
+		t.Fatalf("signature: %v", err)
+	}
+	sig[0] ^= 0x01
+	return parts[0] + "." + parts[1] + "." + base64.RawURLEncoding.EncodeToString(sig)
 }
