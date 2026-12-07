@@ -532,6 +532,8 @@ func AllowUnauthenticatedRegistration() Option {
 
 // MCPRefreshReuseInterval is the refresh-token reuse window MCP sets, 30
 // seconds: MCP clients often refresh from several processes at once.
+//
+//ds:def id=mcprefreshreuseinterval-qctadmdh owner=@khanakia stability=stable
 const MCPRefreshReuseInterval = 30 * time.Second
 
 // MCP configures the provider for Model Context Protocol clients: open

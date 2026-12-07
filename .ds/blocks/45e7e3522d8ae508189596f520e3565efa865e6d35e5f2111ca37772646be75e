@@ -1,0 +1,25 @@
+func TestMCPRemote_ConnectorEndToEnd(t *testing.T) {
+	a := newTestApp(t)
+	meta := getJSON[oauthprovider.ResourceMetadata](t, a.docs.Client(), a.docs.URL+docs.metadataPath())
+	if len(meta.AuthorizationServers) != 1 || meta.AuthorizationServers[0] != baseURL {
+		t.Fatalf("docs metadata names %v", meta.AuthorizationServers)
+	}
+	disc := getJSON[oauthprovider.Metadata](t, a.login.Client(), a.login.URL()+oauthprovider.WellKnownOAuth)
+	if disc.Issuer != baseURL || disc.RegistrationEndpoint != baseURL+"/oauth2/register" || !slices.Contains(disc.CodeChallengeMethodsSupported, "S256") {
+		t.Fatalf("discovery = %+v", disc)
+	}
+
+	alice := a.person(t, "Alice", aliceEmail)
+	if alice.client.ClientID == "" || alice.client.Secret != "" {
+		t.Fatalf("registration = %+v", alice.client)
+	}
+	tok := alice.token(docs.url, clientScope)
+	if tok.TokenType != "Bearer" || tok.RefreshToken == "" || tok.ExpiresIn != int64(mcpAccessTTL/time.Second) {
+		t.Fatalf("token = type %q, refresh %t, expires_in %d", tok.TokenType, tok.RefreshToken != "", tok.ExpiresIn)
+	}
+	got := call(t, a.docs, tok.AccessToken)
+	var ans mcpAnswer
+	if err := json.Unmarshal([]byte(got.body), &ans); err != nil || got.status != http.StatusOK || ans.Subject != alice.user.ID || ans.Client != alice.client.ClientID {
+		t.Fatalf("alice at docs = %+v (%v)", got, err)
+	}
+}

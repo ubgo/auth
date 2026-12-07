@@ -401,7 +401,7 @@ curl -s -X POST localhost:8081/mcp -H "Authorization: Bearer $ACCESS_TOKEN"
 
 A token without the scope is 403 with `error="insufficient_scope"`, and a token issued for no resource, or for another one, is 401. `RequireOptions.ChallengeScopes` names other scopes in the 401 (say, `offline_access` too) than the ones the route checks.
 
-An MCP server in another process uses `oauthprovider.ResourceGuard` instead: `Issuer`, `Audience` (the MCP server's URL), `Keys` (`jwt.NewRemoteKeys(issuer+"/oauth2/jwks", nil).Lookup`) for JWT access tokens, and `IntrospectURL` with a resource-server client for opaque ones. An introspected token that names no audience is refused unless `AllowMissingAudience` is set. `oauthprovider.ProtectedResourceMetadata` builds the RFC 9728 document for such a server.
+An MCP server in another process uses `oauthprovider.ResourceGuard` instead: `Issuer`, `Audience` (the MCP server's URL), `Keys` (`jwt.NewRemoteKeys(issuer+"/oauth2/jwks", nil).Lookup`) for JWT access tokens, and `IntrospectURL` with a resource-server client for opaque ones. An introspected token that names no audience is refused unless `AllowMissingAudience` is set. `oauthprovider.ProtectedResourceMetadata` builds the RFC 9728 document for such a server. [Protect MCP servers with oauthprovider](../integrations/mcp-servers.md) walks through that setup end to end, with MCP servers as programs of their own, and [examples/mcp-remote-server](../../examples/mcp-remote-server) runs it.
 
 Check: `TestOAuthProvider_ThirdPartyClientEndToEnd` calls `/mcp` without a token, with the token, and after revocation.
 
@@ -716,6 +716,8 @@ func (a *app) deny(ctx context.Context, address, resource string) (int64, error)
 
 Check: `TestAccessRule_EachPersonReachesOnlyTheirServers` (Alice's docs token is refused at billing, and asking for billing, or for both, ends on the no-access page; Bob's one token reaches both), `TestAccessRule_DenyOneServerLeavesTheOther` and `TestAccessRule_RefusalsNameTheClientTheResourceAndThePerson` in the example.
 
+When the MCP servers run in their own processes and check tokens by signature alone, a removed person keeps an access token they already hold until it expires: [Protect MCP servers › Removing a person](../integrations/mcp-servers.md#removing-a-person) weighs a shorter lifetime per resource against introspecting every call.
+
 ### Check what registers itself, and tell the server who it is
 
 Two options for the same setup. [`RegistrationPolicy(fn)`](ds:block?id=oauthprovider-registrationpolicy-6vk3qw9n) sees every dynamic registration that was let in (anonymous ones with no `c.User`), before the provider's own registration rules, and may refuse it with an `*auth.Error` (`ErrInvalidClientMetadata`, `ErrInvalidRedirectURI`) or rewrite `*ClientMetadata`: refuse a name that imitates one of your own apps, allow only the connector hosts you know, force a public client with PKCE, drop a home page you do not want shown. What it leaves is checked as every registration is, it cannot give the client a `client_credentials` ceiling, and it does not run for your own `CreateClient` or for client ID metadata documents (those have `CIMDPolicy`).
@@ -928,6 +930,7 @@ Every method with its route and types: [TypeScript client reference › oauthpro
 
 ## Next
 
+- [Protect MCP servers with oauthprovider](../integrations/mcp-servers.md) for MCP servers in their own processes: the flow, the four parties, the audience check and removing a person.
 - [JWT](jwt.md) for the signing key and its rotation.
 - [Device authorization](deviceauth.md) for CLIs and TVs that get these tokens without a browser on the device, with [`examples/device-oauth-tokens`](../../examples/device-oauth-tokens/).
 - [Agent auth](agentauth.md) when the client is an AI agent that needs per-capability grants.

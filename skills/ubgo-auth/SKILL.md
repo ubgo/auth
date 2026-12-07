@@ -32,6 +32,7 @@ This skill tells a coding agent how to work with `github.com/ubgo/auth` in an ap
 | Every `auth.With…` option | [docs/concepts/configuration.md](../../docs/concepts/configuration.md) |
 | Error codes and HTTP statuses | [docs/concepts/errors.md](../../docs/concepts/errors.md), [docs/reference/error-codes.md](../../docs/reference/error-codes.md) |
 | A company login: the app as the OIDC provider for internal apps, social sign-in only, per-app access lists | [docs/integrations/sso-server.md](../../docs/integrations/sso-server.md), [examples/sso-server](../../examples/sso-server) |
+| MCP servers AI tools connect to: self-registering clients, consent, who may reach which server, MCP servers in other processes checking tokens with the published keys | [docs/integrations/mcp-servers.md](../../docs/integrations/mcp-servers.md), [examples/mcp-remote-server](../../examples/mcp-remote-server) |
 | Every route | [docs/reference/http-api.md](../../docs/reference/http-api.md), [docs/reference/openapi.json](../../docs/reference/openapi.json) |
 | A plugin (options, routes, tables, errors) | `docs/plugins/<name>.md` and the package README `plugin/<name>/README.md` |
 | net/http, chi, gin, echo, fiber, gqlgen | [docs/integrations/](../../docs/integrations/) |

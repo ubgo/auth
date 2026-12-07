@@ -1,0 +1,8 @@
+func TestMCPRemote_MissingScopeIs403(t *testing.T) {
+	a := newTestApp(t)
+	alice := a.person(t, "Alice", aliceEmail)
+	got := call(t, a.docs, alice.token(docs.url, noToolsScope).AccessToken)
+	if got.status != http.StatusForbidden || !strings.Contains(got.challenge, `error="insufficient_scope"`) || !strings.Contains(got.challenge, `scope="`+scopeMCPTools+`"`) {
+		t.Fatalf("token without the tools scope = %+v", got)
+	}
+}

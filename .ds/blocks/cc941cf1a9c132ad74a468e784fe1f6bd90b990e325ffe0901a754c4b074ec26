@@ -1,0 +1,13 @@
+func (a *app) migrate(ctx context.Context) error {
+	if _, err := a.auth.Migrate(ctx); err != nil {
+		return err
+	}
+	ttl := int64(mcpAccessTTL / time.Second)
+	lifetime := &ttl
+	var seeds []oauthprovider.ResourceSeed
+	for _, s := range []mcpSite{docs, billing} {
+		name := s.name
+		seeds = append(seeds, oauthprovider.ResourceSeed{Identifier: s.url, ResourcePatch: oauthprovider.ResourcePatch{Name: &name, AccessTTL: &lifetime}})
+	}
+	return a.provider.SeedResources(ctx, oauthprovider.SeedMerge, seeds...)
+}

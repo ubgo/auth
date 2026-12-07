@@ -153,6 +153,7 @@ Every recipe in [examples/](examples) is a complete program with a README that w
 | [multi-instance](examples/multi-instance) | Several instances sharing rate limits through the database or Redis |
 | [session-strategies](examples/session-strategies) | Every session mode: database, memory, Redis, a custom store, the snapshot and memory caches, stateless, lifetimes per client |
 | [cli](examples/cli) | `auth migrate` and `auth sweep` from your own binary |
+| [mcp-remote-server](examples/mcp-remote-server) | MCP servers in their own processes that accept only tokens issued for themselves, for AI tools' connectors |
 | [mcp-access-rules](examples/mcp-access-rules) | One login server for two MCP servers: who may reach which, with clients that register themselves |
 | [audit-sign-ins](examples/audit-sign-ins) | Who was turned away at sign-in, and why, from the audit log |
 | [members-only](examples/members-only) | An app for one company with no sign-up: first owners from configuration, members added by address, a Members page that offers what the server allows, a user who ends with their last membership, the app's own actions in the audit log, the sweep once a day, sign-in providers an owner sets up with no restart |
