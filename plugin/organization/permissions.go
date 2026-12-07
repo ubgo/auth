@@ -200,6 +200,9 @@ func (p *Plugin) HasPermission(ctx context.Context, in PermissionRequest) (bool,
 }
 
 func (p *Plugin) doHasPermission(ctx context.Context, c *auth.Call, in PermissionRequest) (PermissionResult, error) {
+	if !in.Connector.Known() {
+		return PermissionResult{}, ErrBadConnector
+	}
 	orgID, err := p.resolveOrg(ctx, c, in.OrgID)
 	if err != nil {
 		return PermissionResult{}, err

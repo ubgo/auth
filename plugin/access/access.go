@@ -47,6 +47,11 @@ const (
 	Or Connector = "OR"
 )
 
+// Known reports whether c is a connector Authorize understands: And, Or,
+// or empty (And). Anything else is denied by Authorize, and a transport
+// that takes a connector from a client refuses it as a bad request.
+func (c Connector) Known() bool { return c == "" || c == And || c == Or }
+
 // Actions is one resource's part of a Request: the actions asked for, and
 // whether all of them (And, the default) or any one (Or) must be granted.
 type Actions struct {
@@ -198,13 +203,19 @@ func (r Role) Permissions() Permissions { return r.perms.Clone() }
 // the resources (And when empty): with And every resource must pass, with Or
 // one is enough. A resource the role grants nothing on fails at once,
 // whatever the connector. An empty request is denied:
-// asking for nothing proves nothing.
+// asking for nothing proves nothing. A connector other than And or Or, on
+// the request or on a resource's actions, is denied too: it would
+// otherwise fall through both checks and the last resource's result would
+// decide.
 //
 // A denial wraps ErrDenied with a message naming the resource, so errors.Is
 // works and a client can show the message as it is.
 func (r Role) Authorize(req Request, connector Connector) error {
 	if connector == "" {
 		connector = And
+	}
+	if !connector.Known() {
+		return fmt.Errorf("%w: unknown connector %q", ErrDenied, connector)
 	}
 	// Resources in a fixed order, so the resource a denial names does not
 	// depend on map iteration.
@@ -220,6 +231,9 @@ func (r Role) Authorize(req Request, connector Connector) error {
 			return fmt.Errorf("%w: You are not allowed to access resource: %s", ErrDenied, res)
 		}
 		want := req[res]
+		if !want.Connector.Known() {
+			return fmt.Errorf("%w: unknown connector %q", ErrDenied, want.Connector)
+		}
 		if want.Connector == Or {
 			ok = slices.ContainsFunc(want.Actions, func(a string) bool { return slices.Contains(allowed, a) })
 		} else {

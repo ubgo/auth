@@ -228,6 +228,8 @@ const (
 var (
 	// ErrBadRole is a role the plugin does not define, or no role at all.
 	ErrBadRole = auth.NewError("admin.bad_role", http.StatusBadRequest, "This role does not exist.")
+	// ErrBadConnector is a has-permission connector other than AND or OR.
+	ErrBadConnector = auth.NewError("admin.bad_connector", http.StatusBadRequest, "The connector must be AND or OR.")
 )
 
 // SetRoleRequest is the input of set-role.
@@ -411,6 +413,9 @@ func (p *Plugin) writeRoles(ctx context.Context, userID string, roles []string) 
 }
 
 func (p *Plugin) doHasPermission(ctx context.Context, c *auth.Call, in PermissionRequest) (PermissionResult, error) {
+	if !in.Connector.Known() {
+		return PermissionResult{}, ErrBadConnector
+	}
 	who := c.User.ID
 	if in.UserID != "" && in.UserID != who {
 		if err := p.require(ctx, c, ResourceUser, ActionGet); err != nil {

@@ -3,6 +3,7 @@
 /** Every error code the auth routes can answer, with the HTTP status and the message for people. Match on the code: messages may change. */
 export const AUTH_ERROR_CODES = {
   "admin.admin_target": { status: 409, message: "Remove this user's admin rights first.", plugin: "admin" },
+  "admin.bad_connector": { status: 400, message: "The connector must be AND or OR.", plugin: "admin" },
   "admin.bad_filter": { status: 400, message: "A filter is true, false or absent.", plugin: "admin" },
   "admin.bad_filter_field": { status: 400, message: "This filter field does not exist.", plugin: "admin" },
   "admin.bad_filter_operator": { status: 400, message: "This filter operator does not apply to this field.", plugin: "admin" },
@@ -262,6 +263,7 @@ export const AUTH_ERROR_CODES = {
   "oauthproxy.invalid_state": { status: 400, message: "The sign-in could not be completed. Start again.", plugin: "oauthproxy" },
   "organization.already_invited": { status: 409, message: "This address already has a pending invitation.", plugin: "organization" },
   "organization.already_member": { status: 409, message: "This user is already a member.", plugin: "organization" },
+  "organization.bad_connector": { status: 400, message: "The connector must be AND or OR.", plugin: "organization" },
   "organization.bad_domain": { status: 400, message: "Enter a domain such as example.com.", plugin: "organization" },
   "organization.bad_enrollment": { status: 400, message: "This enrollment mode does not exist.", plugin: "organization" },
   "organization.bad_metadata": { status: 400, message: "Metadata must be a JSON object of at most 16 KiB.", plugin: "organization" },

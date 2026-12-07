@@ -127,7 +127,7 @@ Behaviour worth knowing:
 Every permission decision goes through one `admin.Authorizer`: the first check of every operation (before the target is looked up, so a refusal never reveals whether a user exists), the `impersonate-admins` check, `has-permission` and `CheckRolePermission`. The plugin never decides a permission itself, so you can answer with roles, attributes, a relationship store, a policy engine or rules of your own.
 
 <!-- ds:block id=authorizer-yr8g745x -->
-**Authorizer** · [`plugin/admin/authorizer.go:87-89`](authorizer.go#L87-L89)
+**Authorizer** · [`plugin/admin/authorizer.go:91-93`](authorizer.go#L91-L93)
 
 ```go
 type Authorizer interface {
@@ -148,7 +148,7 @@ Fine-grained roles built from a statement vocabulary come from the [`accessadmin
 | `admin.AdminRoles(names...)` | Roles that make an admin: protected from ban, impersonation and removal, counted for the last-admin rule, kept in step with the flag | `admin` |
 | `admin.DefaultRole(name)` | The role of a user with none | `user` |
 
-`set-role` and `set-admin` keep the flag and the roles in step; `Grant` still sets the flag only. Both are capped by the caller (the grant ceiling): a role that allows a permission of `DefaultStatements` (and `RoleCeilingPermissions`) the caller is not allowed, whether it is granted or held by the target now, is `403 admin.role_above_caller`, so a support role that may set roles cannot make anyone an admin or demote one; a role the caller holds is always within it. `SetRoleFor` and `Grant` from Go are the operator's and are not capped. `UncappedRoleGrants()` turns the ceiling off. `ErrBadRole` (`admin.bad_role`, 400) is a role the authorizer does not define (`RoleCatalog`, or `admin` and `user` without one), or none. `auth.New` refuses a nil authorizer (`auth.ErrNilOption` naming `admin.WithAuthorizer`), an undefined default or admin role, a role name with a comma and no admin roles. `admin.Grants(granted, want, connector)` is the role check the built-in roles use, exported for an authorizer that keeps a role table of its own.
+`set-role` and `set-admin` keep the flag and the roles in step; `Grant` still sets the flag only. Both are capped by the caller (the grant ceiling): a role that allows a permission of `DefaultStatements` (and `RoleCeilingPermissions`) the caller is not allowed, whether it is granted or held by the target now, is `403 admin.role_above_caller`, so a support role that may set roles cannot make anyone an admin or demote one; a role the caller holds is always within it. `SetRoleFor` and `Grant` from Go are the operator's and are not capped. `UncappedRoleGrants()` turns the ceiling off. `ErrBadRole` (`admin.bad_role`, 400) is a role the authorizer does not define (`RoleCatalog`, or `admin` and `user` without one), or none. `auth.New` refuses a nil authorizer (`auth.ErrNilOption` naming `admin.WithAuthorizer`), an undefined default or admin role, a role name with a comma and no admin roles. `admin.Grants(granted, want, connector)` is the role check the built-in roles use, exported for an authorizer that keeps a role table of its own; it denies a connector other than `AND` or `OR` (`Connector.Known`), and has-permission refuses one with `ErrBadConnector` (`admin.bad_connector`, 400).
 
 ## Tables and columns
 
