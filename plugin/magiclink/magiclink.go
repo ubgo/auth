@@ -377,8 +377,14 @@ type VerifyRequest struct {
 }
 
 // RateIdentifier counts links per identifier, folded like the email
-// normalizer so case changes do not reset the limit.
+// normalizer so case changes do not reset the limit. The pipeline counts the
+// detected kind's normalized value instead (RateIdentifierOf), so each
+// spelling of one phone number shares one budget.
 func (r SendRequest) RateIdentifier() string { return strings.ToLower(strings.TrimSpace(r.Identifier)) }
+
+// RateIdentifierOf names the identifier for the core to normalize: the kind
+// is detected, as send does (auth.KindIdentified).
+func (r SendRequest) RateIdentifierOf() (auth.IdentifierKindName, string) { return "", r.Identifier }
 
 // SignInRequest carries the token from the link, which the page POSTs.
 type SignInRequest struct {

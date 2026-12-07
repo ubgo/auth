@@ -428,10 +428,16 @@ type StartOrToken struct {
 }
 
 // RateIdentifier counts starts per identifier, folded so case changes do not
-// reset the limit.
+// reset the limit. The pipeline counts the detected kind's normalized value
+// instead (RateIdentifierOf), so each spelling of one phone number shares
+// one budget.
 func (r StartOrToken) RateIdentifier() string {
 	return strings.ToLower(strings.TrimSpace(r.Identifier))
 }
+
+// RateIdentifierOf names the identifier for the core to normalize: the kind
+// is detected, as start does (auth.KindIdentified).
+func (r StartOrToken) RateIdentifierOf() (auth.IdentifierKindName, string) { return "", r.Identifier }
 
 // Result is the answer of start, poll, verify-otp and approve. Start fills
 // PollToken and ExpiresAt; poll fills State and, once completed, the user;

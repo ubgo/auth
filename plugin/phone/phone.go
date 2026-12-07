@@ -688,9 +688,18 @@ type NumberRequest struct {
 	Phone string `json:"phone"`
 }
 
-// RateIdentifier counts per normalized number. A malformed number keys as ""
-// and is refused by the operation anyway, so sharing that key costs nothing.
+// RateIdentifier counts per normalized number. The pipeline counts the
+// registered kind's normalized value instead (RateIdentifierOf), which is
+// the app's WithNormalizer when set: with the package Normalize alone, every
+// number typed without "+" would share the key "" and one caller could lock
+// every such user out.
 func (r NumberRequest) RateIdentifier() string { n, _ := Normalize(r.Phone); return n }
+
+// RateIdentifierOf names the number for the core to normalize with the
+// phone kind's normalizer (auth.KindIdentified).
+func (r NumberRequest) RateIdentifierOf() (auth.IdentifierKindName, string) {
+	return KindPhone, r.Phone
+}
 
 // CodeRequest carries a number and the six-digit code texted to it.
 type CodeRequest struct {
@@ -699,8 +708,12 @@ type CodeRequest struct {
 }
 
 // RateIdentifier counts guesses per normalized number; see
-// NumberRequest.RateIdentifier for the malformed case.
+// NumberRequest.RateIdentifier.
 func (r CodeRequest) RateIdentifier() string { n, _ := Normalize(r.Phone); return n }
+
+// RateIdentifierOf names the number for the core to normalize
+// (auth.KindIdentified).
+func (r CodeRequest) RateIdentifierOf() (auth.IdentifierKindName, string) { return KindPhone, r.Phone }
 
 // SignInRequest is the input of sign-in: a number, its code, and the
 // auth_user columns of the account the code creates.
@@ -722,6 +735,12 @@ type SignInRequest struct {
 
 // RateIdentifier counts guesses per normalized number, as CodeRequest does.
 func (r SignInRequest) RateIdentifier() string { n, _ := Normalize(r.Phone); return n }
+
+// RateIdentifierOf names the number for the core to normalize
+// (auth.KindIdentified).
+func (r SignInRequest) RateIdentifierOf() (auth.IdentifierKindName, string) {
+	return KindPhone, r.Phone
+}
 
 // UnmarshalJSON keeps the top-level keys that are not the request's own, so
 // sign-up fields may sit beside phone and code; auth.Auth.MergeFields then

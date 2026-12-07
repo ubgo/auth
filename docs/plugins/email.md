@@ -142,7 +142,7 @@ curl -s -X POST localhost:8081/auth/email/verify -H "$O" -d '{"token":"LqvEUwt9r
 From Go, the same operations:
 
 <!-- ds:block id=plugin-verify-eyd3s3ph -->
-**Plugin.Verify** · [`plugin/email/email.go:1201-1203`](../../plugin/email/email.go#L1201-L1203)
+**Plugin.Verify** · [`plugin/email/email.go:1222-1224`](../../plugin/email/email.go#L1222-L1224)
 
 ```go
 func (p *Plugin) Verify(ctx context.Context, t auth.Token) (VerifyResult, error) {
@@ -152,7 +152,7 @@ func (p *Plugin) Verify(ctx context.Context, t auth.Token) (VerifyResult, error)
 <!-- /ds:block hash=a376da -->
 
 <!-- ds:block id=plugin-resend-p773mqmd -->
-**Plugin.Resend** · [`plugin/email/email.go:1308-1311`](../../plugin/email/email.go#L1308-L1311)
+**Plugin.Resend** · [`plugin/email/email.go:1329-1332`](../../plugin/email/email.go#L1329-L1332)
 
 ```go
 func (p *Plugin) Resend(ctx context.Context, address string) error {
@@ -247,7 +247,7 @@ func VerifyByCode() Option { return func(p *Plugin) { p.byCode = true } }
 <!-- /ds:block hash=6f379a -->
 
 <!-- ds:block id=plugin-verifycode-3w9kp6rt -->
-**Plugin.VerifyCode** · [`plugin/email/email.go:1211-1213`](../../plugin/email/email.go#L1211-L1213)
+**Plugin.VerifyCode** · [`plugin/email/email.go:1232-1234`](../../plugin/email/email.go#L1232-L1234)
 
 ```go
 func (p *Plugin) VerifyCode(ctx context.Context, address, code string) (VerifyResult, error) {
@@ -257,7 +257,7 @@ func (p *Plugin) VerifyCode(ctx context.Context, address, code string) (VerifyRe
 <!-- /ds:block hash=fbde26 -->
 
 <!-- ds:block id=plugin-confirmchangecode-6z2mv8kq -->
-**Plugin.ConfirmChangeCode** · [`plugin/email/email.go:1220-1222`](../../plugin/email/email.go#L1220-L1222)
+**Plugin.ConfirmChangeCode** · [`plugin/email/email.go:1241-1243`](../../plugin/email/email.go#L1241-L1243)
 
 ```go
 func (p *Plugin) ConfirmChangeCode(ctx context.Context, address, code string) (VerifyResult, error) {
@@ -313,7 +313,7 @@ curl -s -b alice.txt -X POST localhost:8081/auth/email/remove -H "$O" -d '{"emai
 The Go methods behind these routes:
 
 <!-- ds:block id=plugin-list-xqu67ksd -->
-**Plugin.List** · [`plugin/email/email.go:1316-1319`](../../plugin/email/email.go#L1316-L1319)
+**Plugin.List** · [`plugin/email/email.go:1337-1340`](../../plugin/email/email.go#L1337-L1340)
 
 ```go
 func (p *Plugin) List(ctx context.Context) ([]Address, error) {
@@ -324,7 +324,7 @@ func (p *Plugin) List(ctx context.Context) ([]Address, error) {
 <!-- /ds:block hash=e8efbd -->
 
 <!-- ds:block id=plugin-add-tg8gzc4e -->
-**Plugin.Add** · [`plugin/email/email.go:1325-1328`](../../plugin/email/email.go#L1325-L1328)
+**Plugin.Add** · [`plugin/email/email.go:1346-1349`](../../plugin/email/email.go#L1346-L1349)
 
 ```go
 func (p *Plugin) Add(ctx context.Context, address string) error {
@@ -335,7 +335,7 @@ func (p *Plugin) Add(ctx context.Context, address string) error {
 <!-- /ds:block hash=21aea6 -->
 
 <!-- ds:block id=plugin-makeprimary-7bpn7cqu -->
-**Plugin.MakePrimary** · [`plugin/email/email.go:1334-1337`](../../plugin/email/email.go#L1334-L1337)
+**Plugin.MakePrimary** · [`plugin/email/email.go:1355-1358`](../../plugin/email/email.go#L1355-L1358)
 
 ```go
 func (p *Plugin) MakePrimary(ctx context.Context, address string) error {
@@ -346,7 +346,7 @@ func (p *Plugin) MakePrimary(ctx context.Context, address string) error {
 <!-- /ds:block hash=76703e -->
 
 <!-- ds:block id=plugin-remove-2wyf2vx8 -->
-**Plugin.Remove** · [`plugin/email/email.go:1342-1345`](../../plugin/email/email.go#L1342-L1345)
+**Plugin.Remove** · [`plugin/email/email.go:1363-1366`](../../plugin/email/email.go#L1363-L1366)
 
 ```go
 func (p *Plugin) Remove(ctx context.Context, address string) error {
@@ -359,7 +359,7 @@ func (p *Plugin) Remove(ctx context.Context, address string) error {
 Each row of the list is an `Address`:
 
 <!-- ds:block id=address-rpwjw8k5 -->
-**Address** · [`plugin/email/email.go:1185-1189`](../../plugin/email/email.go#L1185-L1189)
+**Address** · [`plugin/email/email.go:1206-1210`](../../plugin/email/email.go#L1206-L1210)
 
 ```go
 type Address struct {
@@ -437,7 +437,7 @@ curl -s -X POST localhost:8081/auth/email/undo-change -H "$O" -d '{"token":"bGky
 The Go methods:
 
 <!-- ds:block id=plugin-change-scvhtqjv -->
-**Plugin.Change** · [`plugin/email/email.go:1351-1354`](../../plugin/email/email.go#L1351-L1354)
+**Plugin.Change** · [`plugin/email/email.go:1372-1375`](../../plugin/email/email.go#L1372-L1375)
 
 ```go
 func (p *Plugin) Change(ctx context.Context, address string) error {
@@ -448,7 +448,7 @@ func (p *Plugin) Change(ctx context.Context, address string) error {
 <!-- /ds:block hash=1ba586 -->
 
 <!-- ds:block id=plugin-confirmchange-nnwjd6cx -->
-**Plugin.ConfirmChange** · [`plugin/email/email.go:1379-1381`](../../plugin/email/email.go#L1379-L1381)
+**Plugin.ConfirmChange** · [`plugin/email/email.go:1400-1402`](../../plugin/email/email.go#L1400-L1402)
 
 ```go
 func (p *Plugin) ConfirmChange(ctx context.Context, t auth.Token) (VerifyResult, error) {
@@ -458,7 +458,7 @@ func (p *Plugin) ConfirmChange(ctx context.Context, t auth.Token) (VerifyResult,
 <!-- /ds:block hash=b6380a -->
 
 <!-- ds:block id=plugin-undochange-dfs5h6pe -->
-**Plugin.UndoChange** · [`plugin/email/email.go:1387-1390`](../../plugin/email/email.go#L1387-L1390)
+**Plugin.UndoChange** · [`plugin/email/email.go:1408-1411`](../../plugin/email/email.go#L1408-L1411)
 
 ```go
 func (p *Plugin) UndoChange(ctx context.Context, t auth.Token) error {
@@ -559,7 +559,7 @@ curl -s -c alice.txt -X POST localhost:8081/auth/email/sign-in-code -H "$O" -d '
 The Go methods and the result:
 
 <!-- ds:block id=plugin-sendcode-fym6bpqv -->
-**Plugin.SendCode** · [`plugin/email/email.go:2051-2054`](../../plugin/email/email.go#L2051-L2054)
+**Plugin.SendCode** · [`plugin/email/email.go:2077-2080`](../../plugin/email/email.go#L2077-L2080)
 
 ```go
 func (p *Plugin) SendCode(ctx context.Context, address string) error {
@@ -570,7 +570,7 @@ func (p *Plugin) SendCode(ctx context.Context, address string) error {
 <!-- /ds:block hash=b27884 -->
 
 <!-- ds:block id=plugin-signincode-huj2ynaq -->
-**Plugin.SignInCode** · [`plugin/email/email.go:2066-2068`](../../plugin/email/email.go#L2066-L2068)
+**Plugin.SignInCode** · [`plugin/email/email.go:2092-2094`](../../plugin/email/email.go#L2092-L2094)
 
 ```go
 func (p *Plugin) SignInCode(ctx context.Context, address, code string) (CodeSignInResult, error) {
@@ -580,7 +580,7 @@ func (p *Plugin) SignInCode(ctx context.Context, address, code string) (CodeSign
 <!-- /ds:block hash=4cbf55 -->
 
 <!-- ds:block id=codesigninresult-w7mbekyk -->
-**CodeSignInResult** · [`plugin/email/email.go:2040-2045`](../../plugin/email/email.go#L2040-L2045)
+**CodeSignInResult** · [`plugin/email/email.go:2066-2071`](../../plugin/email/email.go#L2066-L2071)
 
 ```go
 type CodeSignInResult struct {
