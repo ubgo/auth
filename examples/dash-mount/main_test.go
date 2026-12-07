@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -12,16 +11,14 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ubgo/auth/authtest"
 )
 
 // newTestServer runs the app on a test server with its own database.
 func newTestServer(t *testing.T) (*httptest.Server, *app) {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+(&url.URL{Path: filepath.Join(t.TempDir(), "app.db")}).EscapedPath()+"?"+sqlitePragmas)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", "file:"+(&url.URL{Path: filepath.Join(t.TempDir(), "app.db")}).EscapedPath()+"?"+sqlitePragmas)
 	var h http.Handler
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { h.ServeHTTP(w, r) }))
 	t.Cleanup(srv.Close)

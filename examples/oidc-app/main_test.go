@@ -9,7 +9,6 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"html"
@@ -30,6 +29,7 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/authui/social"
 	"github.com/ubgo/auth/oidcclient"
 	"github.com/ubgo/auth/plugin/email"
@@ -146,10 +146,7 @@ func newWorld(t *testing.T) *world {
 		},
 	}
 
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "t.db")+"?_txlock=immediate&_pragma=busy_timeout(5000)")
-	if err != nil {
-		t.Fatal(err)
-	}
+	db := authtest.OpenGuardedDB(t, "sqlite", "file:"+filepath.Join(t.TempDir(), "t.db")+"?_txlock=immediate&_pragma=busy_timeout(5000)")
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
 	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(loginURL), jwt.SignOnly())
 	w.op = oauthprovider.New(jw,

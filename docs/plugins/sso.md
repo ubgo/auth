@@ -182,7 +182,7 @@ So an IdP you have not verified can create new accounts but cannot take over an 
 The plugin names no organization module. Give it an adapter:
 
 <!-- ds:block id=organizations-ad677n7w -->
-**Organizations** · [`plugin/sso/hooks.go:116-125`](../../plugin/sso/hooks.go#L116-L125)
+**Organizations** · [`plugin/sso/hooks.go:121-130`](../../plugin/sso/hooks.go#L121-L130)
 
 ```go
 type Organizations interface {
@@ -203,12 +203,13 @@ With it, registering under an organization needs its owner or admin, `organizati
 The [`sso-domains`](../../examples/sso-domains) example answers the three questions from `plugin/organization`. The plugin is created once and passed both to `auth.WithPlugins` and to the adapter:
 
 <!-- ds:block id=ssodomains-newauth-6p3kw8zn -->
-**newAuth** · [`examples/sso-domains/main.go:96-114`](../../examples/sso-domains/main.go#L96-L114)
+**newAuth** · [`examples/sso-domains/main.go:96-117`](../../examples/sso-domains/main.go#L96-L117)
 
 ```go
 func newAuth(db *sql.DB, secret []byte, m email.Mailer, resolver sso.TXTResolver) (*auth.Auth, error) {
 	orgs := organization.New()
-	return auth.New(
+	ad := &orgAdapter{orgs: orgs}
+	a, err := auth.New(
 		auth.WithDB(db, sqlb.SQLiteDialect{}),
 		auth.WithBaseURL(baseURL),
 		auth.WithSecret(secret),
@@ -219,19 +220,21 @@ func newAuth(db *sql.DB, secret []byte, m email.Mailer, resolver sso.TXTResolver
 			sso.New(
 				sso.WithDomainVerification(sso.DomainVerification{Resolver: resolver}),
 				sso.ProvidersLimit(5), // self-service registration is off by default
-				sso.WithOrganizations(orgAdapter{orgs: orgs, db: db}, sso.OrganizationProvisioning{}),
+				sso.WithOrganizations(ad, sso.OrganizationProvisioning{}),
 				sso.WithSAMLOptions(sso.SAMLOptions{EnableSingleLogout: true}),
 			),
 		),
 	)
+	ad.a = a // BySlug reads through it
+	return a, err
 }
 ```
-<!-- /ds:block hash=e85ff4 -->
+<!-- /ds:block hash=fa688c -->
 
 `Role` maps the organization plugin's `ErrNotMember` to "not a member" rather than an error, so the sso plugin can answer the caller instead of failing:
 
 <!-- ds:block id=ssodomains-role-5j8rv3kc -->
-**orgAdapter.Role** · [`examples/sso-domains/main.go:129-138`](../../examples/sso-domains/main.go#L129-L138)
+**orgAdapter.Role** · [`examples/sso-domains/main.go:134-143`](../../examples/sso-domains/main.go#L134-L143)
 
 ```go
 func (o orgAdapter) Role(ctx context.Context, orgID, userID string) (string, bool, error) {
@@ -247,10 +250,10 @@ func (o orgAdapter) Role(ctx context.Context, orgID, userID string) (string, boo
 ```
 <!-- /ds:block hash=3affb6 -->
 
-`BySlug` reads the organization table with its typed columns, because reads are open to the app:
+`BySlug` reads the organization table with its typed columns, because reads are open to the app, and reads it through `a.Conn(ctx)`: the sso plugin asks inside the sign-in's transaction, which already holds a connection, so a read on the app's own `*sql.DB` would take a second one and deadlock the pool under load ([Transactions › Step 6](../concepts/transactions.md#step-6--hooks-run-inside-the-transaction)). The adapter keeps the `*auth.Auth` that `newAuth` sets once `auth.New` returns:
 
 <!-- ds:block id=ssodomains-byslug-8k2nw5qr -->
-**orgAdapter.BySlug** · [`examples/sso-domains/main.go:145-162`](../../examples/sso-domains/main.go#L145-L162)
+**orgAdapter.BySlug** · [`examples/sso-domains/main.go:152-173`](../../examples/sso-domains/main.go#L152-L173)
 
 ```go
 func (o orgAdapter) BySlug(ctx context.Context, slug string) (string, bool, error) {
@@ -263,7 +266,11 @@ func (o orgAdapter) BySlug(ctx context.Context, slug string) (string, bool, erro
 	if err != nil {
 		return "", false, err
 	}
-	switch err := sqlb.One(ctx, o.db, q); {
+	conn, err := o.a.Conn(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	switch err := sqlb.One(ctx, conn, q); {
 	case errors.Is(err, sqlb.ErrNoRows):
 		return "", false, nil
 	case err != nil:
@@ -272,12 +279,12 @@ func (o orgAdapter) BySlug(ctx context.Context, slug string) (string, bool, erro
 	return id, true, nil
 }
 ```
-<!-- /ds:block hash=e7e206 -->
+<!-- /ds:block hash=6f60f7 -->
 
 `AddMember` runs inside the sign-in's transaction, so a failure to join undoes the sign-in too:
 
 <!-- ds:block id=ssodomains-addmember-2w6qt9ny -->
-**orgAdapter.AddMember** · [`examples/sso-domains/main.go:169-171`](../../examples/sso-domains/main.go#L169-L171)
+**orgAdapter.AddMember** · [`examples/sso-domains/main.go:180-182`](../../examples/sso-domains/main.go#L180-L182)
 
 ```go
 func (o orgAdapter) AddMember(ctx context.Context, orgID, userID, role string) error {

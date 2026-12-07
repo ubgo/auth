@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/sqlb"
 	"modernc.org/sqlite"
 )
@@ -162,8 +163,7 @@ func openFaultDB(t *testing.T) (*sql.DB, *faults) {
 	t.Helper()
 	f := &faults{}
 	dsn := "file:" + filepath.Join(t.TempDir(), dbFile) + sqlitePragmas
-	db := sql.OpenDB(faultConnector{dsn: dsn, f: f})
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.GuardDB(t, faultConnector{dsn: dsn, f: f})
 	return db, f
 }
 

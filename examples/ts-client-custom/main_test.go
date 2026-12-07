@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -16,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/ubgo/auth/authcli"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/email"
 )
 
@@ -27,11 +27,7 @@ func discard(context.Context, email.Mail) error { return nil }
 // newTestApp builds the app exactly as main does, on a fresh SQLite file.
 func newTestApp(t *testing.T) http.Handler {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), "test.db")))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), "test.db")))
 	a, err := newAuth(db, email.MailerFunc(discard))
 	if err != nil {
 		t.Fatal(err)
@@ -117,11 +113,7 @@ func TestNickname_TheClientsCallsWork(t *testing.T) {
 //
 //ds:def id=tsclientcustom-fresh-5hm2qw8z
 func TestClient_GeneratedCopyIsCurrent(t *testing.T) {
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), "unused.db")))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), "unused.db")))
 	a, err := newAuth(db, email.MailerFunc(discard))
 	if err != nil {
 		t.Fatal(err)

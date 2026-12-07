@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/oauth"
 )
 
@@ -183,11 +183,7 @@ func newTestApp(t *testing.T) (*issuer, *auth.Auth, *logBuffer) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	logs := &logBuffer{}
 	a, err := newAuth(db, logMailer{}, newOAuth(srv.URL, bytes.Repeat([]byte{1}, auth.SealKeySize)), logs.printf)
 	if err != nil {

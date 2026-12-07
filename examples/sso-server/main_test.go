@@ -5,7 +5,6 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/base64"
 	"html"
 	"io"
@@ -18,6 +17,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/oauth"
 	"github.com/ubgo/auth/plugin/oauthprovider"
 )
@@ -50,10 +50,7 @@ func signIn(t *testing.T, email, client string) (*http.Response, oauthprovider.R
 	// http client (Go's cookie jar before 1.26) never sends it back over
 	// plain http, even to a loopback address.
 	baseURL = "https://" + srv.Listener.Addr().String()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "t.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	db := authtest.OpenGuardedDB(t, "sqlite", "file:"+filepath.Join(t.TempDir(), "t.db"))
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
 	a, op, err := newAuth(db, []byte(testSecret), key, fakeGoogle{email: email})
 	if err != nil {

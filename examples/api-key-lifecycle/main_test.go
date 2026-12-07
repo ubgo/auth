@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/access"
 	"github.com/ubgo/auth/plugin/apikey"
 	"github.com/ubgo/auth/plugin/email"
@@ -222,12 +223,7 @@ func newTestAppOn(t *testing.T, db *sql.DB, ac *access.AccessControl) testApp {
 // openTestDB opens a fresh SQLite file for one test.
 func openTestDB(t *testing.T) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	return db
+	return authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 }
 
 // discardMail drops the verification mail sign-up sends; these tests do not

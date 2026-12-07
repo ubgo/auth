@@ -194,14 +194,26 @@ func (x *app) onAccepted(ctx context.Context, acc invite.Accepted) error {
 	return err
 }
 
-// roleOf reads a member's role; a user with no row has none.
+// roleOf reads a member's role; a user with no row has none. It reads on
+// auth.Conn(ctx), never the plain *sql.DB: canCreate calls it inside the
+// transaction that creates the invite, which already holds a connection, and
+// a second one from the pool deadlocks it when every connection is held that
+// way. Outside a transaction (the page) Conn is the pool.
 func (x *app) roleOf(ctx context.Context, userID string) (Role, error) {
-	var role string
-	err := x.db.QueryRowContext(ctx, `SELECT role FROM app_member WHERE user_id = ?`, userID).Scan(&role)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
+	conn, err := x.auth.Conn(ctx)
+	if err != nil {
+		return "", err
 	}
-	return Role(role), err
+	rows, err := conn.QueryContext(ctx, `SELECT role FROM app_member WHERE user_id = ?`, userID)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	var role string
+	if rows.Next() {
+		err = rows.Scan(&role)
+	}
+	return Role(role), errors.Join(err, rows.Err())
 }
 
 // seedOwner creates the owner from Go: a user, a verified address, a password

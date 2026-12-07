@@ -95,7 +95,8 @@ func main() {
 //ds:def id=ssodomains-newauth-6p3kw8zn
 func newAuth(db *sql.DB, secret []byte, m email.Mailer, resolver sso.TXTResolver) (*auth.Auth, error) {
 	orgs := organization.New()
-	return auth.New(
+	ad := &orgAdapter{orgs: orgs}
+	a, err := auth.New(
 		auth.WithDB(db, sqlb.SQLiteDialect{}),
 		auth.WithBaseURL(baseURL),
 		auth.WithSecret(secret),
@@ -106,19 +107,23 @@ func newAuth(db *sql.DB, secret []byte, m email.Mailer, resolver sso.TXTResolver
 			sso.New(
 				sso.WithDomainVerification(sso.DomainVerification{Resolver: resolver}),
 				sso.ProvidersLimit(5), // self-service registration is off by default
-				sso.WithOrganizations(orgAdapter{orgs: orgs, db: db}, sso.OrganizationProvisioning{}),
+				sso.WithOrganizations(ad, sso.OrganizationProvisioning{}),
 				sso.WithSAMLOptions(sso.SAMLOptions{EnableSingleLogout: true}),
 			),
 		),
 	)
+	ad.a = a // BySlug reads through it
+	return a, err
 }
 
 // orgAdapter answers the sso plugin's questions about organizations from
 // plugin/organization. The sso plugin names no organization module, so an
 // app on its own workspace model writes these three methods over that.
+// The sso plugin calls them inside the library's transaction for the
+// request, so they read through a.Conn(ctx), never a *sql.DB of the app's.
 type orgAdapter struct {
 	orgs *organization.Plugin
-	db   *sql.DB
+	a    *auth.Auth // set once auth.New returns
 }
 
 // Role returns userID's role in orgID; ok is false for a non-member. The
@@ -138,8 +143,10 @@ func (o orgAdapter) Role(ctx context.Context, orgID, userID string) (string, boo
 }
 
 // BySlug finds an organization by its slug, for a sign-in that names
-// organizationSlug. It reads the plugin's table with its typed columns:
-// reads are open to the app.
+// organizationSlug. It reads the plugin's table with its typed columns
+// (reads are open to the app) on a.Conn(ctx): the sign-in's transaction
+// already holds a connection, and a second one from the pool deadlocks it
+// when every connection is held that way.
 //
 //ds:def id=ssodomains-byslug-8k2nw5qr
 func (o orgAdapter) BySlug(ctx context.Context, slug string) (string, bool, error) {
@@ -152,7 +159,11 @@ func (o orgAdapter) BySlug(ctx context.Context, slug string) (string, bool, erro
 	if err != nil {
 		return "", false, err
 	}
-	switch err := sqlb.One(ctx, o.db, q); {
+	conn, err := o.a.Conn(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	switch err := sqlb.One(ctx, conn, q); {
 	case errors.Is(err, sqlb.ErrNoRows):
 		return "", false, nil
 	case err != nil:

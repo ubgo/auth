@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha1" // the range API is keyed by SHA-1; it is an index, not a password hash
-	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
@@ -16,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/password"
 	"github.com/ubgo/auth/plugin/password/hibp"
@@ -75,11 +75,7 @@ func TestPolicies_ApplyToChange(t *testing.T) {
 // and a fake range API that knows one breached password.
 func newTestAuth(t *testing.T) *auth.Auth {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	srv := httptest.NewServer(http.HandlerFunc(rangeAPI))
 	t.Cleanup(srv.Close)
 	checker := hibp.New(hibp.WithBaseURL(srv.URL+"/range/"), hibp.WithHTTPClient(srv.Client()))

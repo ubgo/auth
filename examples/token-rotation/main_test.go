@@ -15,6 +15,7 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/authtest"
 )
 
 const (
@@ -179,11 +180,7 @@ type testApp struct {
 // rotation on, or with the same refresh interval and sink and no rotation.
 func newTestApp(t *testing.T, rotate bool, more ...auth.Option) *testApp {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	app := &testApp{now: time.Date(2026, 10, 13, 12, 0, 0, 0, time.UTC)}
 	sink := auth.SecuritySinkFunc(func(_ context.Context, batch []auth.SecurityEvent) error {
 		app.mu.Lock()

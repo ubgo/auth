@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/hex"
 	"errors"
 	"os"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/admin"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/password"
@@ -440,11 +440,8 @@ func TestImport_UnconfiguredProviderIsANote(t *testing.T) {
 // without the two-factor key.
 func newTestAuth(t *testing.T, withTOTP bool) (*auth.Auth, deps) {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
+	var err error
 	var key []byte
 	if withTOTP {
 		key, err = hex.DecodeString(testTOTPKey)
@@ -550,11 +547,7 @@ func adminColumns(t *testing.T, a *auth.Auth, userID string) admin.AdminColumns 
 // tableCount counts the tables in a SQLite file.
 func tableCount(t *testing.T, path string) int {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(path))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(path))
 	var n int
 	if err := db.QueryRow("SELECT count(*) FROM sqlite_master WHERE type = 'table'").Scan(&n); err != nil {
 		t.Fatal(err)

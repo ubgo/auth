@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/cookiejar"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/phone"
 )
 
@@ -105,11 +105,7 @@ func TestPhoneNumbers_InternationalFormatFromAnotherCountry(t *testing.T) {
 // that records texts instead of printing them.
 func newTestAuth(t *testing.T) (*auth.Auth, *smsbox) {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	box := &smsbox{}
 	a, err := newAuth(db, box)
 	if err != nil {

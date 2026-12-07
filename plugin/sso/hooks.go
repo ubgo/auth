@@ -110,7 +110,12 @@ type ResolveUserFunc func(ctx context.Context, c *auth.Call, in ResolveInput) (D
 
 // Organizations is the organization system the plugin consults. The
 // organization plugin is a separate module this one does not import; an
-// app adapts it (or its own) in a few lines, shown in the README.
+// app adapts it (or its own) in a few lines, shown in the README. The
+// plugin calls these methods inside the library's transaction for the
+// request (a sign-in, a provider registration), so an adapter reads and
+// writes through auth.Conn(ctx) or the library's Go API with this ctx,
+// never a *sql.DB of the app's own (docs/concepts/transactions.md, "Hooks
+// run inside the transaction").
 //
 //ds:def id=organizations-ad677n7w owner=@khanakia stability=stable
 type Organizations interface {

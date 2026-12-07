@@ -17,6 +17,7 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/oauth"
 	"github.com/ubgo/auth/plugin/oauth/oauthdev"
 )
@@ -254,12 +255,7 @@ func newTestApp(t *testing.T, set func(*config)) *testApp {
 // openTestDB opens a fresh SQLite file for one test.
 func openTestDB(t *testing.T) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	return db
+	return authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 }
 
 // browser is a client with a cookie jar that does not follow redirects, so

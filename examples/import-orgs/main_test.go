@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"os"
 	"path/filepath"
@@ -10,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/admin"
 	"github.com/ubgo/auth/plugin/organization"
 )
@@ -24,11 +24,8 @@ type world struct {
 
 func newWorld(t *testing.T, userIDs ...string) *world {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), dbFile))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", "file:"+filepath.Join(t.TempDir(), dbFile))
+	var err error
 	w := &world{}
 	if w.a, w.org, w.ad, err = newAuth(db); err != nil {
 		t.Fatal(err)

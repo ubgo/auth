@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/password"
 	"github.com/ubgo/sqlb"
@@ -78,11 +79,7 @@ func TestDBAuto(t *testing.T) {
 	if got := p.auth.Engine(); got != auth.EngineSQLite {
 		t.Fatalf("Engine() = %q, want %q", got, auth.EngineSQLite)
 	}
-	db, err := sql.Open(fakeDriverName, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, fakeDriverName, "")
 	if _, err := newApp(db); !errors.Is(err, auth.ErrUnknownDialect) {
 		t.Fatalf("newApp on an unknown database = %v, want ErrUnknownDialect", err)
 	}
@@ -192,11 +189,7 @@ func TestFetchMetadata(t *testing.T) {
 // account created the way main creates it (twice, to prove a restart is safe).
 func newTestApp(t *testing.T) (*app, *sql.DB) {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	p, err := newApp(db)
 	if err != nil {
 		t.Fatal(err)

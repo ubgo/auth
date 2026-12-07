@@ -53,12 +53,13 @@ ok  	github.com/ubgo/auth/examples/sso-domains	1.304s
 Domain verification, organizations and single logout are three options of `sso.New`. The resolver is nil in `main` (the real DNS) and a fake in the test:
 
 <!-- ds:block id=ssodomains-newauth-6p3kw8zn -->
-**newAuth** · [`examples/sso-domains/main.go:96-114`](main.go#L96-L114)
+**newAuth** · [`examples/sso-domains/main.go:96-117`](main.go#L96-L117)
 
 ```go
 func newAuth(db *sql.DB, secret []byte, m email.Mailer, resolver sso.TXTResolver) (*auth.Auth, error) {
 	orgs := organization.New()
-	return auth.New(
+	ad := &orgAdapter{orgs: orgs}
+	a, err := auth.New(
 		auth.WithDB(db, sqlb.SQLiteDialect{}),
 		auth.WithBaseURL(baseURL),
 		auth.WithSecret(secret),
@@ -69,19 +70,21 @@ func newAuth(db *sql.DB, secret []byte, m email.Mailer, resolver sso.TXTResolver
 			sso.New(
 				sso.WithDomainVerification(sso.DomainVerification{Resolver: resolver}),
 				sso.ProvidersLimit(5), // self-service registration is off by default
-				sso.WithOrganizations(orgAdapter{orgs: orgs, db: db}, sso.OrganizationProvisioning{}),
+				sso.WithOrganizations(ad, sso.OrganizationProvisioning{}),
 				sso.WithSAMLOptions(sso.SAMLOptions{EnableSingleLogout: true}),
 			),
 		),
 	)
+	ad.a = a // BySlug reads through it
+	return a, err
 }
 ```
-<!-- /ds:block hash=e85ff4 -->
+<!-- /ds:block hash=fa688c -->
 
-The sso plugin names no organization module; the app answers its three questions from `plugin/organization`. Finding an organization by slug reads the plugin's table with its typed columns, because reads are open to the app:
+The sso plugin names no organization module; the app answers its three questions from `plugin/organization`. Finding an organization by slug reads the plugin's table with its typed columns, because reads are open to the app, through `a.Conn(ctx)`: the sso plugin asks inside the sign-in's transaction, and a read on the app's own `*sql.DB` would take a second pool connection while that one is held:
 
 <!-- ds:block id=ssodomains-byslug-8k2nw5qr -->
-**orgAdapter.BySlug** · [`examples/sso-domains/main.go:145-162`](main.go#L145-L162)
+**orgAdapter.BySlug** · [`examples/sso-domains/main.go:152-173`](main.go#L152-L173)
 
 ```go
 func (o orgAdapter) BySlug(ctx context.Context, slug string) (string, bool, error) {
@@ -94,7 +97,11 @@ func (o orgAdapter) BySlug(ctx context.Context, slug string) (string, bool, erro
 	if err != nil {
 		return "", false, err
 	}
-	switch err := sqlb.One(ctx, o.db, q); {
+	conn, err := o.a.Conn(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	switch err := sqlb.One(ctx, conn, q); {
 	case errors.Is(err, sqlb.ErrNoRows):
 		return "", false, nil
 	case err != nil:
@@ -103,7 +110,7 @@ func (o orgAdapter) BySlug(ctx context.Context, slug string) (string, bool, erro
 	return id, true, nil
 }
 ```
-<!-- /ds:block hash=e7e206 -->
+<!-- /ds:block hash=6f60f7 -->
 
 Limits of this example: one IdP and one domain. Logout messages must be signed by the IdP's certificate, which is the default; `SAMLOptions.AllowUnsignedLogoutRequests` relaxes it and lets anyone who knows a NameID and SessionIndex sign that person out.
 

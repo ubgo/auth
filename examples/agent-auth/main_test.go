@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/agentauth"
 	"github.com/ubgo/auth/plugin/agentauth/agentclient"
 )
@@ -141,11 +141,7 @@ func TestAgentAuth_UnknownHostIsRefused(t *testing.T) {
 // newTestAuth builds the app on a fresh SQLite file.
 func newTestAuth(t *testing.T) (*auth.Auth, *agentauth.Plugin) {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	ag := newAgentAuth(newLedger())
 	a, err := newAuth(db, logMailer{}, ag)
 	if err != nil {

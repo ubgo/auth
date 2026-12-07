@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authcli"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/admin"
 	"github.com/ubgo/auth/plugin/audit"
 	"github.com/ubgo/auth/plugin/email"
@@ -182,11 +182,7 @@ func TestAdminOps_ImpersonationIsLimitedVisibleAndStoppable(t *testing.T) {
 // newTestApp builds the app on a fresh SQLite file with a recording mailbox.
 func newTestApp(t *testing.T) (*auth.Auth, *admin.Plugin, *mailbox) {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	box := &mailbox{}
 	a, ad, err := newAuth(db, box)
 	if err != nil {

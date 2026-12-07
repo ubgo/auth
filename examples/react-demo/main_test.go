@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -15,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/oauth"
 	"github.com/ubgo/auth/plugin/organization"
 )
@@ -174,11 +174,7 @@ func env(vars map[string]string) func(string) string {
 // provider pointed at the app's base URL, as main does.
 func newTestDemo(t *testing.T) (demo, *devMailbox, http.Handler) {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	box := &devMailbox{}
 	pretend := newDevOAuth(baseURL)
 	// The token exchange is server to server; a plain HTTP server stands in

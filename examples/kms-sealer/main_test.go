@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/password"
 	"github.com/ubgo/auth/plugin/twofactor"
 )
@@ -145,11 +146,7 @@ type testApp struct {
 // newTestApp builds and migrates the app on a fresh SQLite file.
 func newTestApp(t *testing.T) *testApp {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	kms, err := newFakeKMS()
 	if err != nil {
 		t.Fatal(err)

@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"database/sql"
 	"errors"
 	"io"
 	"io/fs"
@@ -21,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/email"
 )
 
@@ -102,11 +102,7 @@ func requireNode(t *testing.T) string {
 // file and a random port.
 func startAPI(t *testing.T) *httptest.Server {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), "test.db")))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), "test.db")))
 	a, err := newAuth(db, email.MailerFunc(func(context.Context, email.Mail) error { return nil }))
 	if err != nil {
 		t.Fatal(err)

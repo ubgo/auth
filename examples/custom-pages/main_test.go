@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/authui"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/oauth"
@@ -97,11 +97,7 @@ func TestCustomPages_FormsStillWork(t *testing.T) {
 // no network.
 func newTestHandler(t *testing.T) http.Handler {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	a, err := newAuth(db, discardMailer{}, []oauth.Provider{oauth.GitHub("test-client", "test-secret")})
 	if err != nil {
 		t.Fatal(err)

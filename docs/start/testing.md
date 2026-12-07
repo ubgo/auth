@@ -259,7 +259,7 @@ Check: after `e.Auth.SignOut(ctx)` the effects hold an `auth.EffectClearSession`
 
 ## Another database
 
-`authtest.WithDB(db, dialect)` runs the same tests on a Postgres or MySQL your suite reset itself, so the engine rules (collation, timestamps) are covered too; `authtest.WithSQLite(driver, dsn)` uses another SQLite driver or a file. The harness guards only the SQLite it opens; open a `WithDB` pool through `auth.NewPoolGuard` or `auth.OpenGuardedDB` yourself ([Transactions › Step 6](../concepts/transactions.md#step-6--hooks-run-inside-the-transaction)).
+`authtest.WithDB(db, dialect)` runs the same tests on a Postgres or MySQL your suite reset itself, so the engine rules (collation, timestamps) are covered too; `authtest.WithSQLite(driver, dsn)` uses another SQLite driver or a file. The harness guards only the SQLite it opens; open a `WithDB` pool, or any pool a test opens itself, with [`authtest.OpenGuardedDB(t, driverName, dsn)`](ds:block?id=authtest-openguardeddb-dk96v4nj) in place of `sql.Open` (or [`authtest.GuardDB(t, connector)`](ds:block?id=authtest-guarddb-mhavmbr2) for a connector of your own), which guards it, closes it when the test ends and fails the test then for every violation ([Transactions › Step 6](../concepts/transactions.md#step-6--hooks-run-inside-the-transaction)).
 
 ## What can go wrong
 

@@ -1,0 +1,9 @@
+func OpenGuardedDB(t testing.TB, driverName, dsn string) *sql.DB {
+	t.Helper()
+	db, g, err := wrappedDB(driverName, dsn, nil, true)
+	if err != nil {
+		t.Fatalf("authtest.OpenGuardedDB: open %s: %v (import the driver in the test)", driverName, err)
+	}
+	closeAtEnd(t, db, g)
+	return db
+}

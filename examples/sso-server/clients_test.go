@@ -4,12 +4,12 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
-	"database/sql"
 	"errors"
 	"path/filepath"
 	"slices"
 	"testing"
 
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/oauthprovider"
 )
 
@@ -20,10 +20,7 @@ const signedOutURI = "https://wiki.example.com/signed-out"
 // the client administration runs from Go.
 func newProvider(t *testing.T) *oauthprovider.Plugin {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "t.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	db := authtest.OpenGuardedDB(t, "sqlite", "file:"+filepath.Join(t.TempDir(), "t.db"))
 	_, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)

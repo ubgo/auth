@@ -63,6 +63,8 @@ func (x *app) canCreate(ctx context.Context, inviter auth.User, in invite.Reques
 ```
 <!-- /ds:block hash=2f88f2 -->
 
+`CanCreate` runs inside the transaction that creates the invite, so the example's `roleOf` reads the member table through `a.Conn(ctx)`, not the app's own `*sql.DB`: that transaction already holds a connection, and a second one from the pool deadlocks it under load ([Transactions › Step 6](../concepts/transactions.md#step-6--hooks-run-inside-the-transaction)).
+
 `OnAccepted` runs inside the transaction that records the use. Write on `a.Conn(ctx)`, which is that transaction; a write on your plain `*sql.DB` would survive a rollback of the sign-up. Return an error and the use and the sign-up are undone together:
 
 <!-- ds:block id=app-onaccepted-k24c93ra -->
@@ -90,7 +92,7 @@ Check: [`TestInviteOnly_SignUpNeedsAnInvite`](../../examples/invite-only/main_te
 `Required` refuses only a client's sign-up. Users your app creates from Go are never refused, so `auth admin create`, imports and a start-up seed keep working. An invite-only app needs one such account, or nobody can ever create the first invite. The example seeds its owner in one transaction, so a second start finds the address taken and creates nothing:
 
 <!-- ds:block id=app-seedowner-jwm9s54q -->
-**app.seedOwner** · [`examples/invite-only/main.go:212-227`](../../examples/invite-only/main.go#L212-L227)
+**app.seedOwner** · [`examples/invite-only/main.go:224-239`](../../examples/invite-only/main.go#L224-L239)
 
 ```go
 func (x *app) seedOwner(ctx context.Context) error {
@@ -155,7 +157,7 @@ The link opens `DefaultPage` (`/invite?token=…`, or your own with `Links`). Th
 The example mounts the page beside the library's routes:
 
 <!-- ds:block id=app-handler-ppk4r4z7 -->
-**app.handler** · [`examples/invite-only/main.go:233-239`](../../examples/invite-only/main.go#L233-L239)
+**app.handler** · [`examples/invite-only/main.go:245-251`](../../examples/invite-only/main.go#L245-L251)
 
 ```go
 func (x *app) handler() http.Handler {
@@ -169,7 +171,7 @@ func (x *app) handler() http.Handler {
 <!-- /ds:block hash=40e562 -->
 
 <!-- ds:block id=invitepagehtml-2kr6tty7 -->
-**invitePageHTML** · [`examples/invite-only/main.go:246-265`](../../examples/invite-only/main.go#L246-L265)
+**invitePageHTML** · [`examples/invite-only/main.go:258-277`](../../examples/invite-only/main.go#L258-L277)
 
 ```go
 const invitePageHTML = `<!doctype html>
@@ -214,7 +216,7 @@ curl -s -b bob.txt localhost:8081/me
 The sign-up spends the invite, whatever the method, because a data hook on user creation reads the [`Invite-Token`](ds:block?id=inviteheader-b6pq8rb7) header or the cookie. An OAuth sign-up's callback carries the cookie too. A bad invite refuses the sign-up, so nobody ends up with an account nobody invited. The same hook on session creation lets an existing user who signs in with an invite in the cookie or header use it; there an invalid invite is ignored rather than refusing the sign-in:
 
 <!-- ds:block id=plugin-datahooks-8kkfp2xr -->
-**Plugin.DataHooks** · [`plugin/invite/invite.go:424-447`](../../plugin/invite/invite.go#L424-L447)
+**Plugin.DataHooks** · [`plugin/invite/invite.go:427-450`](../../plugin/invite/invite.go#L427-L450)
 
 ```go
 func (p *Plugin) DataHooks() auth.DataHooks {
@@ -247,7 +249,7 @@ func (p *Plugin) DataHooks() auth.DataHooks {
 Each use is one guarded update: the invite must still be pending, unexpired and have uses left, so two sign-ups racing for the last use cannot both get it, and one user uses one invite once:
 
 <!-- ds:block id=plugin-use-cza5uksu -->
-**Plugin.use** · [`plugin/invite/invite.go:541-577`](../../plugin/invite/invite.go#L541-L577)
+**Plugin.use** · [`plugin/invite/invite.go:544-580`](../../plugin/invite/invite.go#L544-L580)
 
 ```go
 func (p *Plugin) use(ctx context.Context, tok auth.Token, userID string, newAccount bool) error {

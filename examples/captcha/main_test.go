@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/cookiejar"
@@ -14,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/captcha"
 	"github.com/ubgo/auth/plugin/email"
 )
@@ -138,11 +138,7 @@ type signUpAnswer struct {
 // newTestApp builds the app on a fresh SQLite file against the fake provider.
 func newTestApp(t *testing.T, siteVerifyURL string) *auth.Auth {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	a, err := newAuth(db, &mailbox{}, newVerifier(testSecret, siteVerifyURL))
 	if err != nil {
 		t.Fatal(err)

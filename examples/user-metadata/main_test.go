@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/cookiejar"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/admin"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/metadata"
@@ -266,11 +266,7 @@ type signUpAnswer struct {
 // newTestApp builds the app on a fresh SQLite file.
 func newTestApp(t *testing.T, opts ...metadata.Option) (*auth.Auth, *metadata.Plugin, *admin.Plugin) {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	a, md, ad, err := newAuth(db, discardMailer{}, opts...)
 	if err != nil {
 		t.Fatal(err)

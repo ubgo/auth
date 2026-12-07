@@ -166,7 +166,7 @@ func WithBaseURL(u string) Option { return func(s *settings) { s.baseURL = u } }
 // deadlocks a real pool under load. A test that only asserts one violation
 // keeps the guard and calls Env.PoolGuard.Reset instead. The guard applies
 // to the SQLite New opens (WithSQLite included), never to a WithDB pool,
-// which the test opened itself (wrap it with auth.NewPoolGuard), so this
+// which the test opened itself (open it with OpenGuardedDB), so this
 // option changes nothing there.
 //
 //ds:def id=authtest-withoutpoolguard-9zm79ah4 owner=@khanakia stability=stable
@@ -240,14 +240,7 @@ func openSQLite(t testing.TB, driver, dsn string, f *Faults, guard bool) (*sql.D
 	// open; never let the pool close them all between two requests.
 	db.SetConnMaxIdleTime(0)
 	db.SetConnMaxLifetime(0)
-	t.Cleanup(func() {
-		if g != nil {
-			for _, v := range g.Violations() {
-				t.Errorf("authtest: %v\n%s", v, v.Stack)
-			}
-		}
-		_ = db.Close()
-	})
+	closeAtEnd(t, db, g)
 	return db, sqlb.SQLiteDialect{}, g
 }
 

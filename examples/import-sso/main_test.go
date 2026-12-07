@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"encoding/base64"
 	"encoding/csv"
 	"errors"
@@ -12,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/sso"
 	"github.com/ubgo/auth/plugin/sso/ssotest"
@@ -30,11 +30,7 @@ const (
 // newWorld is a migrated database holding Ada, as import-users leaves it.
 func newWorld(t *testing.T, opts ...sso.Option) (*auth.Auth, *sso.Plugin) {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), dbFile))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", "file:"+filepath.Join(t.TempDir(), dbFile))
 	a, p, err := newAuth(db, baseURL, []byte(testSecret), opts...)
 	if err != nil {
 		t.Fatal(err)

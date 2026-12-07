@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"database/sql"
 	"encoding/json"
 	"html"
 	"io"
@@ -13,6 +12,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/ubgo/auth/authtest"
 )
 
 var (
@@ -48,11 +49,7 @@ func TestSAMLIdP_SignInToTheDemoSP(t *testing.T) {
 	spSrv := httptest.NewServer(spMux)
 	defer spSrv.Close()
 
-	db, err := sql.Open("sqlite", "file:"+t.TempDir()+"/idp.db?"+sqlitePragmas)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := authtest.OpenGuardedDB(t, "sqlite", "file:"+t.TempDir()+"/idp.db?"+sqlitePragmas)
 	key, cert, err := signingKey(func(string) string { return "" })
 	if err != nil {
 		t.Fatal(err)

@@ -3,11 +3,11 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"errors"
 	"strings"
 	"testing"
 
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/apikey"
 )
 
@@ -15,10 +15,7 @@ import (
 func newTestAuth(t *testing.T) (*apikey.Plugin, func(name string) (string, string, string)) {
 	t.Helper()
 	ctx := context.Background()
-	db, err := sql.Open("sqlite", memoryDSN)
-	if err != nil {
-		t.Fatal(err)
-	}
+	db := authtest.OpenGuardedDB(t, "sqlite", memoryDSN)
 	db.SetMaxOpenConns(1)
 	a, ak, err := newAuth(db)
 	if err != nil {

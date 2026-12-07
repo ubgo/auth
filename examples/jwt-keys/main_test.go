@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"crypto"
-	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
@@ -14,6 +13,7 @@ import (
 	"time"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/jwt"
 	"github.com/ubgo/auth/plugin/password"
 )
@@ -163,11 +163,7 @@ type testApp struct {
 // newTestApp builds the app on a fresh SQLite file with clock as its time.
 func newTestApp(t *testing.T, seed []byte, rsaKey crypto.Signer, clock *fakeClock) testApp {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	jw := newJWT(seed, rsaKey)
 	a, err := newAuth(db, jw, auth.WithClock(clock.Now))
 	if err != nil {

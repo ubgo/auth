@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/oauth"
 	"github.com/ubgo/auth/plugin/oauthproxy"
 )
@@ -164,12 +165,7 @@ func newTestHandlerOn(t *testing.T, db *sql.DB, d deployment) http.Handler {
 // openTestDB opens a fresh SQLite file for one deployment.
 func openTestDB(t *testing.T) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	return db
+	return authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 }
 
 // countUsers counts the deployment's users. Reading auth tables is allowed;

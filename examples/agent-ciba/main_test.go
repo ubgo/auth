@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/agentauth"
 	"github.com/ubgo/auth/plugin/agentauth/agentclient"
 	"github.com/ubgo/auth/plugin/passkey"
@@ -212,11 +212,7 @@ type errorAnswer struct {
 // notification channel.
 func newTestAuth(t *testing.T, notify notifyFunc) (*auth.Auth, *agentauth.Plugin) {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	pk := passkey.New(passkey.DisplayName(appName))
 	ag := newAgentAuth(pk, notify, newBank())
 	a, err := newAuth(db, logMailer{}, pk, ag)

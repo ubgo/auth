@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -17,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/deviceauth"
 	"github.com/ubgo/auth/plugin/email"
 )
@@ -129,11 +129,7 @@ func printedCode(t *testing.T, printed string) string {
 // __Host- and Secure) and returns it with a browser that has signed up.
 func newTestServer(t *testing.T) (*httptest.Server, *browser) {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	a, err := newAuth(db, logMailer{})
 	if err != nil {
 		t.Fatal(err)

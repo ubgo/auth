@@ -7,6 +7,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/ubgo/auth/authtest"
 )
 
 // The program runs end to end: the keys bound to acme, the departed
@@ -36,10 +38,7 @@ func TestOrgBoundKeys_Run(t *testing.T) {
 //ds:def id=testorgboundkeys-rollback-6xq2nw8m owner=@khanakia stability=stable
 func TestOrgBoundKeys_RollbackKeepsKeys(t *testing.T) {
 	ctx := context.Background()
-	db, err := sql.Open("sqlite", memoryDSN)
-	if err != nil {
-		t.Fatal(err)
-	}
+	db := authtest.OpenGuardedDB(t, "sqlite", memoryDSN)
 	db.SetMaxOpenConns(1)
 	a, ak, org, err := newAuth(db)
 	if err != nil {

@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -11,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/audit"
 	"github.com/ubgo/auth/plugin/email"
 )
@@ -29,11 +29,7 @@ const (
 // app's func, and the stored rows (read from the database, not through the
 // plugin) hold the masked address and email and not the raw ones.
 func TestAuditRedaction(t *testing.T) {
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	a, au, err := newApp(db, discardMailer{})
 	if err != nil {
 		t.Fatal(err)
