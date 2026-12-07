@@ -45,6 +45,7 @@ func NewMemoryStore() *MemoryStore {
 
 var (
 	_ oauthprovider.Store           = (*MemoryStore)(nil)
+	_ oauthprovider.ClientUseStore  = (*MemoryStore)(nil)
 	_ oauthprovider.LiveTokenLister = (*MemoryStore)(nil)
 )
 
@@ -162,16 +163,51 @@ func (m *MemoryStore) DeleteClient(_ context.Context, id string) (bool, error) {
 	return ok, nil
 }
 
-// clientMatches reports whether c passes f.
+// clientMatches reports whether c passes f's conditions (not its paging).
 func clientMatches(f oauthprovider.ClientFilter, c oauthprovider.ClientRecord) bool {
 	if f.OwnerID != nil && (c.OwnerID == nil || *c.OwnerID != *f.OwnerID) {
 		return false
 	}
-	return f.ReferenceID == nil || (c.ReferenceID != nil && *c.ReferenceID == *f.ReferenceID)
+	if f.ReferenceID != nil && (c.ReferenceID == nil || *c.ReferenceID != *f.ReferenceID) {
+		return false
+	}
+	origin := c.Origin
+	if origin == "" {
+		origin = oauthprovider.ClientOriginUnknown
+	}
+	switch {
+	case len(f.Origins) > 0 && !slices.Contains(f.Origins, origin):
+		return false
+	case f.Unowned && (c.OwnerID != nil || c.ReferenceID != nil):
+		return false
+	case f.NeverUsed && c.LastUsedAt != nil:
+		return false
+	case f.CreatedBefore != nil && !c.CreatedAt.Before(*f.CreatedBefore):
+		return false
+	case f.UsedBefore != nil && (c.LastUsedAt == nil || !c.LastUsedAt.Before(*f.UsedBefore)):
+		return false
+	case f.UsedSince != nil && (c.LastUsedAt == nil || c.LastUsedAt.Before(*f.UsedSince)):
+		return false
+	}
+	return true
 }
 
 // Clients implements oauthprovider.Store.
-func (m *MemoryStore) Clients(_ context.Context, f oauthprovider.ClientFilter) ([]oauthprovider.ClientRecord, error) {
+func (m *MemoryStore) Clients(ctx context.Context, f oauthprovider.ClientFilter) ([]oauthprovider.ClientRecord, error) {
+	out, err := m.matchingClients(ctx, f)
+	if err != nil {
+		return nil, err
+	}
+	out = out[min(max(f.Offset, 0), len(out)):]
+	if f.Limit > 0 && len(out) > f.Limit {
+		out = out[:f.Limit]
+	}
+	return out, nil
+}
+
+// matchingClients is every client f's conditions select, oldest first,
+// ties by id.
+func (m *MemoryStore) matchingClients(_ context.Context, f oauthprovider.ClientFilter) ([]oauthprovider.ClientRecord, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := []oauthprovider.ClientRecord{}
@@ -191,8 +227,30 @@ func (m *MemoryStore) Clients(_ context.Context, f oauthprovider.ClientFilter) (
 
 // CountClients implements oauthprovider.Store.
 func (m *MemoryStore) CountClients(ctx context.Context, f oauthprovider.ClientFilter) (int64, error) {
-	all, err := m.Clients(ctx, f)
+	all, err := m.matchingClients(ctx, f)
 	return int64(len(all)), err
+}
+
+// ClientInUse implements oauthprovider.ClientUseStore.
+func (m *MemoryStore) ClientInUse(_ context.Context, id string, now time.Time) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, c := range m.codes {
+		if c.ClientID == id && c.ConsumedAt == nil && c.ExpiresAt.After(now) {
+			return true, nil
+		}
+	}
+	for _, t := range m.tokens {
+		if t.ClientID != id || t.RevokedAt != nil {
+			continue
+		}
+		access := t.AccessRevokedAt == nil && t.AccessExpiresAt.After(now)
+		refresh := t.RefreshHash != nil && t.RotatedAt == nil && t.RefreshExpiresAt != nil && t.RefreshExpiresAt.After(now)
+		if access || refresh {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // InsertCode implements oauthprovider.Store.

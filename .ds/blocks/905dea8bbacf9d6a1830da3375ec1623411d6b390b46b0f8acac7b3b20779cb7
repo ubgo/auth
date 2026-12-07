@@ -1,0 +1,32 @@
+func TestClientUse_EveryWayInRecordsItsOrigin(t *testing.T) {
+	const doc = "https://tool.example.com/oauth/client.json"
+	fetch := oauthprovider.CIMDFetch(func(context.Context, string) ([]byte, error) {
+		return []byte(`{"client_id":"` + doc + `","client_name":"Tool","redirect_uris":["` + acmeCallback + `"],"token_endpoint_auth_method":"none"}`), nil
+	})
+	eachEngine(t, func(t *testing.T, e *env) {
+		x := newClientUseEnv(t, e, &sweptLog{}, oauthprovider.ClientIDMetadataDocuments(fetch), oauthprovider.AllowDynamicRegistration(), oauthprovider.OwnerClients())
+		op := x.client(t, oauthprovider.ClientSpec{})
+		owned := must[oauthprovider.Registration](t)(x.op.CreateOwnedClient(request(x.a, x.token), oauthprovider.ClientMetadata{Name: "Mine", RedirectURIs: []string{opRedirect}}))
+		anonReg := x.register(t)
+		signedIn := must[oauthprovider.Registration](t)(x.op.Register(request(x.a, x.token), oauthprovider.ClientMetadata{Name: "Signed", RedirectURIs: []string{acmeCallback}, AuthMethod: oauthprovider.AuthMethodNone, ApplicationType: "native"}))
+		if _, err := x.op.Authorize(request(x.a, x.token), authzFor(oauthprovider.Registration{Client: oauthprovider.Client{ClientID: doc}}, acmeDocs)); err != nil {
+			t.Fatalf("authorize the document client: %v", err)
+		}
+		x.legacyClient(t, "cl_legacy", e.clock.Now())
+		for id, want := range map[string]oauthprovider.ClientOrigin{
+			op.ClientID: oauthprovider.ClientOriginOperator, owned.ClientID: oauthprovider.ClientOriginOperator,
+			anonReg.ClientID: oauthprovider.ClientOriginRegistration, signedIn.ClientID: oauthprovider.ClientOriginRegistration,
+			doc: oauthprovider.ClientOriginDocument, "cl_legacy": oauthprovider.ClientOriginUnknown,
+		} {
+			if got := x.clientOf(t, id).Origin; got != want {
+				t.Errorf("%s: origin %q, want %q", id, got, want)
+			}
+		}
+		// The origin and the last use stay out of every answer a client or
+		// an owner reads.
+		raw := must[[]byte](t)(json.Marshal(anonReg))
+		if bytes.Contains(raw, []byte(`"origin"`)) || bytes.Contains(raw, []byte(`last_used`)) {
+			t.Fatalf("the registration answer carries the origin or the last use: %s", raw)
+		}
+	})
+}

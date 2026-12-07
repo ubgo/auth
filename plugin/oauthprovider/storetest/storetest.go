@@ -104,12 +104,13 @@ func fullClient(id, owner, ref string, created time.Time) oauthprovider.ClientRe
 		DPoPBound: true, ApplicationType: str("web"), ClientCredentialsScopes: str("api"), ReferenceID: str(ref),
 		Metadata: str(`{"tier":"gold"}`), SecretExpiresAt: at(24 * time.Hour), SoftwareID: str("sw"), SoftwareVersion: str("1.2"),
 		SoftwareStatement: str("eyJ.statement"), CIMDExpiresAt: at(time.Hour), CIMDETag: str(`"v1"`), CIMDLastModified: str("Wed, 30 Sep 2026 11:00:00 GMT"),
+		Origin: oauthprovider.ClientOriginRegistration, LastUsedAt: at(-2 * time.Hour),
 	}
 }
 
 // bareClient is a public client with every optional field unset.
 func bareClient(id string, created time.Time) oauthprovider.ClientRecord {
-	return oauthprovider.ClientRecord{ID: id, Name: id, RedirectURIs: "https://app.example/cb", Scopes: "openid", GrantTypes: "authorization_code", AuthMethod: "none", RequirePKCE: true, CreatedAt: created, UpdatedAt: created}
+	return oauthprovider.ClientRecord{ID: id, Name: id, RedirectURIs: "https://app.example/cb", Scopes: "openid", GrantTypes: "authorization_code", AuthMethod: "none", RequirePKCE: true, CreatedAt: created, UpdatedAt: created, Origin: oauthprovider.ClientOriginOperator}
 }
 
 // code is a live, unspent code of user at client, stored under the hash of
@@ -417,6 +418,114 @@ var cases = map[string]func(t T, s oauthprovider.Store){
 		if got, want := ids(oauthprovider.ClientFilter{}), "cl_storetest_2,cl_storetest_3,cl_storetest_0,cl_storetest_1"; got != want {
 			t.Fatalf("Clients(all) = %s, want %s", got, want)
 		}
+	},
+	"client: filters by origin, ownership and use, pages, and counts (ClientUseStore)": func(t T, s oauthprovider.Store) {
+		if _, ok := s.(oauthprovider.ClientUseStore); !ok {
+			return
+		}
+		ctx := context.Background()
+		mk := func(id string, origin oauthprovider.ClientOrigin, owned bool, created time.Duration, used *time.Time) {
+			c := bareClient(id, now.Add(created))
+			c.Origin, c.LastUsedAt = origin, used
+			if owned {
+				c.OwnerID = str(UserA)
+			}
+			must(t, s.InsertClient(ctx, c))
+		}
+		mk("cl_storetest_op", oauthprovider.ClientOriginOperator, false, -5*time.Hour, nil)
+		mk("cl_storetest_reg_never", oauthprovider.ClientOriginRegistration, false, -4*time.Hour, nil)
+		mk("cl_storetest_reg_old", oauthprovider.ClientOriginRegistration, false, -3*time.Hour, at(-2*time.Hour))
+		mk("cl_storetest_doc_new", oauthprovider.ClientOriginDocument, false, -2*time.Hour, at(-time.Minute))
+		mk("cl_storetest_reg_owned", oauthprovider.ClientOriginRegistration, true, -time.Hour, nil)
+		mk("cl_storetest_unknown", oauthprovider.ClientOriginUnknown, false, 0, nil)
+		ids := func(f oauthprovider.ClientFilter, wantCount int64) string {
+			got, err := s.Clients(ctx, f)
+			must(t, err)
+			n, err := s.CountClients(ctx, f)
+			must(t, err)
+			if n != wantCount {
+				t.Fatalf("CountClients(%+v) = %d, want %d (paging never narrows a count)", f, n, wantCount)
+			}
+			out := make([]string, len(got))
+			for i, c := range got {
+				out[i] = strings.TrimPrefix(c.ID, "cl_storetest_")
+			}
+			return strings.Join(out, ",")
+		}
+		self := []oauthprovider.ClientOrigin{oauthprovider.ClientOriginRegistration, oauthprovider.ClientOriginDocument}
+		for _, tc := range []struct {
+			f     oauthprovider.ClientFilter
+			want  string
+			count int64
+		}{
+			{oauthprovider.ClientFilter{Origins: self}, "reg_never,reg_old,doc_new,reg_owned", 4},
+			{oauthprovider.ClientFilter{Origins: self, Unowned: true}, "reg_never,reg_old,doc_new", 3},
+			{oauthprovider.ClientFilter{Origins: []oauthprovider.ClientOrigin{oauthprovider.ClientOriginUnknown}}, "unknown", 1},
+			{oauthprovider.ClientFilter{NeverUsed: true}, "op,reg_never,reg_owned,unknown", 4},
+			{oauthprovider.ClientFilter{Origins: self, NeverUsed: true, CreatedBefore: at(-time.Hour)}, "reg_never", 1},
+			{oauthprovider.ClientFilter{UsedBefore: at(-time.Hour)}, "reg_old", 1},
+			{oauthprovider.ClientFilter{UsedSince: at(-time.Hour)}, "doc_new", 1},
+			{oauthprovider.ClientFilter{UsedSince: at(-time.Minute)}, "doc_new", 1},
+			{oauthprovider.ClientFilter{Limit: 2}, "op,reg_never", 6},
+			{oauthprovider.ClientFilter{Offset: 2, Limit: 3}, "reg_old,doc_new,reg_owned", 6},
+			{oauthprovider.ClientFilter{Offset: 5}, "unknown", 6},
+			{oauthprovider.ClientFilter{Offset: 9}, "", 6},
+		} {
+			if got := ids(tc.f, tc.count); got != tc.want {
+				t.Fatalf("Clients(%+v) = %s, want %s", tc.f, got, tc.want)
+			}
+		}
+		// A last use is written like any other field.
+		ok, err := s.UpdateClient(ctx, oauthprovider.ClientUpdate{ID: "cl_storetest_reg_never", Record: oauthprovider.ClientRecord{LastUsedAt: at(0)}, Fields: []oauthprovider.ClientField{oauthprovider.ClientFieldLastUsedAt}})
+		must(t, err)
+		got, err := s.Client(ctx, "cl_storetest_reg_never")
+		must(t, err)
+		if !ok || got.LastUsedAt == nil || !got.LastUsedAt.Equal(now) || got.Origin != oauthprovider.ClientOriginRegistration {
+			t.Fatalf("after a last-use write: %v, last used %s, origin %q", ok, show(got.LastUsedAt), got.Origin)
+		}
+	},
+	"client: in use while a code or a token is live (ClientUseStore)": func(t T, s oauthprovider.Store) {
+		us, ok := s.(oauthprovider.ClientUseStore)
+		if !ok {
+			return
+		}
+		ctx := context.Background()
+		must(t, s.InsertClient(ctx, bareClient(ClientA, now)))
+		inUse := func(what string, want bool) {
+			got, err := us.ClientInUse(ctx, ClientA, now)
+			must(t, err)
+			if got != want {
+				t.Fatalf("ClientInUse %s = %v, want %v", what, got, want)
+			}
+		}
+		inUse("with nothing", false)
+		c := code("co_storetest_1", "code-1", UserA, ClientA)
+		must(t, s.InsertCode(ctx, c))
+		inUse("with an open code", true)
+		_, _, err := s.RedeemCode(ctx, c.Hash, now)
+		must(t, err)
+		inUse("with a spent code", false)
+		expired := code("co_storetest_2", "code-2", UserA, ClientA)
+		expired.ExpiresAt = now.Add(-time.Second)
+		must(t, s.InsertCode(ctx, expired))
+		inUse("with an expired code", false)
+		// A token for another client never counts.
+		must(t, s.InsertToken(ctx, token("tk_storetest_b", "fam_b", UserA, ClientB, "")))
+		inUse("with another client's token", false)
+		tk := token("tk_storetest_1", "fam_1", UserA, ClientA, "")
+		tk.AccessExpiresAt = now.Add(-time.Minute)
+		must(t, s.InsertToken(ctx, tk))
+		inUse("with a live refresh token", true)
+		_, _, err = s.RotateRefresh(ctx, tk.RefreshHash, now)
+		must(t, err)
+		inUse("with a rotated refresh token and an expired access token", false)
+		live := token("tk_storetest_2", "fam_2", UserA, ClientA, "")
+		live.RefreshHash, live.RefreshExpiresAt = nil, nil
+		must(t, s.InsertToken(ctx, live))
+		inUse("with a live access token", true)
+		_, err = s.RevokeTokens(ctx, oauthprovider.TokenFilter{Family: "fam_2"}, now)
+		must(t, err)
+		inUse("with a revoked token", false)
 	},
 	"client: delete removes its codes, tokens and consents, and nobody else's": func(t T, s oauthprovider.Store) {
 		ctx := context.Background()

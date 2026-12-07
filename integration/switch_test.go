@@ -3,12 +3,14 @@ package integration
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/plugin/oauthprovider"
 	"github.com/ubgo/sqlb"
 	"github.com/ubgo/sqlb/contrib/migrate"
 )
@@ -67,6 +69,60 @@ func switchApp(t *testing.T, db *sql.DB, d sqlb.Dialect, prefix string) *auth.Au
 	return ddlApp(t, d, auth.WithDB(db, d), auth.WithTablePrefix(prefix), auth.WithSweepSchedule())
 }
 
+// laterChanges are the schema changes declared after the last numbered
+// release, which the switch from that release's database makes (and the
+// dry run before it lists) on every engine: the oauthprovider client's
+// origin and last use (its generation 2). Each is "<owner>: <object>" as
+// migrate.Change names it.
+func laterChanges(a *auth.Auth) []string {
+	op, client := a.PluginOwnerName(oauthprovider.PluginName), a.TableName(oauthprovider.TableClient)
+	return []string{
+		op + `: table "` + client + `" column "` + oauthprovider.ColOrigin + `"`,
+		op + `: table "` + client + `" column "` + oauthprovider.ColLastUsedAt + `"`,
+		op + `: table "` + client + `" index "` + client + `_origin_idx"`,
+	}
+}
+
+// checkSwitchChanges fails t for every schema change the switch made that
+// laterChanges does not list, and for every one it lists that the switch
+// did not make.
+func checkSwitchChanges(t *testing.T, a *auth.Auth, applied migrate.Changes) {
+	t.Helper()
+	want := laterChanges(a)
+	var made []string
+	for _, c := range applied {
+		if c.Script == nil && strings.HasPrefix(c.Object, "state") {
+			continue
+		}
+		got := c.Owner + ": " + c.Object
+		if !slices.Contains(want, got) {
+			t.Errorf("the switch changed the schema: %s", got)
+		}
+		made = append(made, got)
+	}
+	for _, w := range want {
+		if !slices.Contains(made, w) {
+			t.Errorf("the switch did not make %s; made %v", w, made)
+		}
+	}
+}
+
+// checkSwitchStatus fails t unless the status before the switch lists
+// exactly laterChanges: the rows Legacy will adopt count as applied, so
+// only what was declared since the last numbered release is pending.
+func checkSwitchStatus(t *testing.T, a *auth.Auth, st []auth.MigrationState) {
+	t.Helper()
+	later := laterChanges(a)
+	for _, s := range st {
+		if !slices.Contains(later, s.Owner+": "+s.Name) {
+			t.Errorf("status before the switch lists a change not declared since: %+v", s)
+		}
+	}
+	if len(st) != len(later) {
+		t.Errorf("status before the switch lists %d changes, want the %d declared since: %+v", len(st), len(later), st)
+	}
+}
+
 // autoRun is Migrate's own call, made here so the test reads the whole
 // Result: what was adopted, applied and found.
 func autoRun(t *testing.T, ctx context.Context, db *sql.DB, a *auth.Auth) (migrate.Result, error) {
@@ -84,8 +140,8 @@ func autoRun(t *testing.T, ctx context.Context, db *sql.DB, a *auth.Auth) (migra
 
 // TestSwitch_AnInstallOfTheLastNumberedReleaseIsAdoptedUnchanged is the
 // switch on every engine, plain and prefixed: every row of the old ledger is
-// adopted, nothing is applied and nothing is reported, and a second start
-// writes nothing.
+// adopted, nothing is applied but what was declared since (laterChanges),
+// nothing is reported, and a second start writes nothing.
 func TestSwitch_AnInstallOfTheLastNumberedReleaseIsAdoptedUnchanged(t *testing.T) {
 	for _, prefix := range []string{"", "t_"} {
 		for _, eng := range engines(t) {
@@ -95,25 +151,17 @@ func TestSwitch_AnInstallOfTheLastNumberedReleaseIsAdoptedUnchanged(t *testing.T
 				a := switchApp(t, db, d, prefix)
 				ms := legacyInstall(t, ctx, db, a)
 				// The dry run and the status gate an operator runs before the
-				// first start find nothing to do: the rows Legacy will adopt
-				// count as applied, the data steps a numbered migration did
+				// first start list exactly what was declared since
+				// (laterChanges): the rows Legacy will adopt count as applied,
+				// the data steps a numbered migration did
 				// (Once(...).IsMigration) included.
-				if st, err := a.MigrationStatus(ctx); err != nil || len(st) != 0 {
-					t.Fatalf("status before the switch: %v, %v", st, err)
-				}
-				if err := a.RequireSchema(ctx); err != nil {
-					t.Fatalf("RequireSchema before the switch: %v", err)
-				}
-				cfg, err := a.MigrateConfig()
+				st, err := a.MigrationStatus(ctx)
 				if err != nil {
-					t.Fatal(err)
+					t.Fatalf("status before the switch: %v", err)
 				}
-				cs, err := a.Contributions()
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := migrate.Check(ctx, db, cfg, cs...); err != nil {
-					t.Fatalf("migrate.Check before the switch: %v", err)
+				checkSwitchStatus(t, a, st)
+				if err := a.RequireSchema(ctx); !errors.Is(err, auth.ErrSchemaBehind) {
+					t.Fatalf("RequireSchema before the switch: %v, want ErrSchemaBehind for the changes declared since", err)
 				}
 
 				res, err := autoRun(t, ctx, db, a)
@@ -123,11 +171,7 @@ func TestSwitch_AnInstallOfTheLastNumberedReleaseIsAdoptedUnchanged(t *testing.T
 				if len(res.Adopted) != len(ms) {
 					t.Errorf("adopted %d rows, the old ledger has %d", len(res.Adopted), len(ms))
 				}
-				for _, c := range res.Applied {
-					if c.Script != nil || !strings.HasPrefix(c.Object, "state") {
-						t.Errorf("the switch changed the schema: %s: %s", c.Owner, c.Object)
-					}
-				}
+				checkSwitchChanges(t, a, res.Applied)
 				if len(res.Findings) != 0 {
 					t.Errorf("the switch reported %d findings:\n%v", len(res.Findings), res.Findings)
 				}

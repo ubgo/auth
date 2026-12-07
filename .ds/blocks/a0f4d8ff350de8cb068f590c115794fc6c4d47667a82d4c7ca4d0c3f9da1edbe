@@ -1,0 +1,23 @@
+func TestClientUse_NoTokenOutlivesItsClient(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		var op *oauthprovider.Plugin
+		var victim string
+		rule := func(ctx context.Context, req oauthprovider.AccessRequest) error {
+			if req.Client.ClientID == victim && req.Stage == oauthprovider.AccessStageCodeExchange {
+				return op.DeleteClient(ctx, victim)
+			}
+			return nil
+		}
+		x := newClientUseEnv(t, e, &sweptLog{}, oauthprovider.AccessRule(rule))
+		op = x.op
+		reg := x.register(t)
+		code := x.codeFor(t, x.token, reg, acmeDocs)
+		victim = reg.ClientID
+		if _, err := x.exchange(reg, code, ""); !errors.Is(err, oauthprovider.ErrInvalidClient) {
+			t.Fatalf("a token for a client deleted mid-request: %v, want ErrInvalidClient", err)
+		}
+		if toks := must[[]oauthprovider.TokenRecord](t)(x.op.Store().Tokens(context.Background(), oauthprovider.TokenFilter{ClientID: reg.ClientID})); len(toks) != 0 {
+			t.Fatalf("%d token rows outlived their client", len(toks))
+		}
+	})
+}

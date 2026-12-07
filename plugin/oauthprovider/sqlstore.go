@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/ubgo/auth"
@@ -75,6 +76,7 @@ func clientBindings(r *ClientRecord) []sqlb.Binding {
 		sqlb.Bind(ClientCIMDExpires, &r.CIMDExpiresAt), sqlb.Bind(ClientCIMDETag, &r.CIMDETag), sqlb.Bind(ClientCIMDLastMod, &r.CIMDLastModified),
 		sqlb.Bind(ClientSoftwareID, &r.SoftwareID), sqlb.Bind(ClientSoftwareVersion, &r.SoftwareVersion), sqlb.Bind(ClientSoftwareStatement, &r.SoftwareStatement),
 		sqlb.Bind(ClientJWKSURI, &r.JWKSURI), sqlb.Bind(ClientSecretEnc, &r.SecretEncrypted),
+		sqlb.Bind(ClientOriginCol, (*string)(&r.Origin)), sqlb.Bind(ClientLastUsed, &r.LastUsedAt),
 	}
 }
 
@@ -157,6 +159,8 @@ func clientAssignment(f ClientField, r ClientRecord) (sqlb.Assignment, bool) {
 		return sqlb.Set(ClientCIMDETag, r.CIMDETag), true
 	case ClientFieldCIMDLastModified:
 		return sqlb.Set(ClientCIMDLastMod, r.CIMDLastModified), true
+	case ClientFieldLastUsedAt:
+		return sqlb.Set(ClientLastUsed, r.LastUsedAt), true
 	}
 	return sqlb.Assignment{}, false
 }
@@ -169,6 +173,28 @@ func clientWhere(f ClientFilter) []sqlb.Predicate {
 	}
 	if f.ReferenceID != nil {
 		where = append(where, sqlb.Eq(ClientRefID, f.ReferenceID))
+	}
+	if len(f.Origins) > 0 {
+		origins := make([]string, len(f.Origins))
+		for i, o := range f.Origins {
+			origins[i] = string(o.orUnknown())
+		}
+		where = append(where, sqlb.In(ClientOriginCol, origins...))
+	}
+	if f.Unowned {
+		where = append(where, sqlb.IsNull(ClientOwner), sqlb.IsNull(ClientRefID))
+	}
+	if f.NeverUsed {
+		where = append(where, sqlb.IsNull(ClientLastUsed))
+	}
+	if f.CreatedBefore != nil {
+		where = append(where, sqlb.Less(ClientCreated, *f.CreatedBefore))
+	}
+	if f.UsedBefore != nil {
+		where = append(where, sqlb.Less(ClientLastUsed, f.UsedBefore))
+	}
+	if f.UsedSince != nil {
+		where = append(where, sqlb.GreaterEq(ClientLastUsed, f.UsedSince))
 	}
 	return where
 }
@@ -201,6 +227,7 @@ func (s sqlStore) InsertClient(ctx context.Context, r ClientRecord) error {
 		sqlb.Set(ClientSoftwareID, r.SoftwareID), sqlb.Set(ClientSoftwareVersion, r.SoftwareVersion),
 		sqlb.Set(ClientSoftwareStatement, r.SoftwareStatement),
 		sqlb.Set(ClientCIMDExpires, r.CIMDExpiresAt), sqlb.Set(ClientCIMDETag, r.CIMDETag), sqlb.Set(ClientCIMDLastMod, r.CIMDLastModified),
+		sqlb.Set(ClientOriginCol, string(r.Origin.orUnknown())), sqlb.Set(ClientLastUsed, r.LastUsedAt),
 	))
 	return exists("insert client", err)
 }
@@ -249,8 +276,45 @@ func (s sqlStore) Clients(ctx context.Context, f ClientFilter) ([]ClientRecord, 
 	out := []ClientRecord{}
 	q := s.a().Select().Columns(clientBindings(&r)...).From(TableClient).Where(clientWhere(f)...).
 		Order(sqlb.OrderBy(ClientCreated, sqlb.SortAsc), sqlb.OrderBy(ClientIDCol, sqlb.SortAsc))
+	switch {
+	case f.Limit > 0:
+		q = q.Limit(f.Limit)
+	case f.Offset > 0:
+		// SQLite and MySQL take OFFSET only after a LIMIT.
+		q = q.Limit(math.MaxInt32)
+	}
+	if f.Offset > 0 {
+		q = q.Offset(f.Offset)
+	}
 	err := s.a().Each(ctx, q, func() error { out = append(out, r); return nil })
 	return out, err
+}
+
+// ClientInUse implements ClientUseStore: one bounded read of the codes and
+// one of the tokens, each at most one row.
+func (s sqlStore) ClientInUse(ctx context.Context, id string, now time.Time) (bool, error) {
+	var codeID string
+	err := s.a().One(ctx, s.a().Select().Columns(sqlb.Bind(CodeID, &codeID)).From(TableCode).
+		Where(sqlb.Eq(CodeClient, id), sqlb.IsNull(CodeConsumed), sqlb.Greater(CodeExpires, now)).Limit(1))
+	if err == nil {
+		return true, nil
+	}
+	if !errors.Is(err, sqlb.ErrNoRows) {
+		return false, err
+	}
+	var tokenID string
+	err = s.a().One(ctx, s.a().Select().Columns(sqlb.Bind(TokenID, &tokenID)).From(TableToken).
+		Where(sqlb.Eq(TokenClient, id), sqlb.IsNull(TokenRevoked), sqlb.Or(
+			sqlb.And(sqlb.Greater(TokenAccessExpires, now), sqlb.IsNull(TokenAccessRevoked)),
+			sqlb.And(sqlb.IsNotNull(TokenRefreshNull), sqlb.IsNull(TokenRotated), sqlb.Greater(TokenRefreshExpires, &now)),
+		)).Limit(1))
+	if err == nil {
+		return true, nil
+	}
+	if errors.Is(err, sqlb.ErrNoRows) {
+		return false, nil
+	}
+	return false, err
 }
 
 // CountClients implements Store.

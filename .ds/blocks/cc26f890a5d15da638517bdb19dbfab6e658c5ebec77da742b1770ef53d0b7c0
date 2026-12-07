@@ -1,0 +1,42 @@
+func TestClientSweep_IdleClientsGoUnlessTheServiceWasDormant(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		log := &sweptLog{}
+		x := newClientUseEnv(t, e, log)
+		ctx := context.Background()
+		idle, active := x.register(t), x.register(t)
+		x.use(t, idle)
+		x.use(t, active)
+		op := x.client(t, oauthprovider.ClientSpec{})
+		e.clock.Advance(cuIdle + time.Hour)
+
+		// Dormant: no self-registered client was used within the TTL.
+		res := must[oauthprovider.ClientSweepResult](t)(x.op.SweepClients(ctx, oauthprovider.ClientSweepOptions{}))
+		if !res.IdleHeld || len(res.Deleted) != 0 {
+			t.Fatalf("a dormant service swept %+v", res)
+		}
+		x.clientOf(t, idle.ClientID)
+		x.clientOf(t, active.ClientID)
+
+		// The service is back: one client signs in again.
+		x.use(t, active)
+		res = must[oauthprovider.ClientSweepResult](t)(x.op.SweepClients(ctx, oauthprovider.ClientSweepOptions{}))
+		if res.IdleHeld || len(res.Deleted) != 1 || res.Deleted[0].ClientID != idle.ClientID || res.Deleted[0].Rule != oauthprovider.ClientSweepIdle || res.Deleted[0].LastUsedAt == nil {
+			t.Fatalf("idle sweep = %+v", res)
+		}
+		x.gone(t, idle.ClientID)
+		x.clientOf(t, active.ClientID)
+		x.clientOf(t, op.ClientID)
+	})
+	// An idle client whose refresh token still lives stays.
+	eachEngine(t, func(t *testing.T, e *env) {
+		x := newClientUseEnv(t, e, &sweptLog{}, oauthprovider.RefreshTokenTTL(30*24*time.Hour))
+		idle, active := x.register(t), x.register(t)
+		x.use(t, idle)
+		e.clock.Advance(cuIdle + time.Hour)
+		x.use(t, active)
+		res := must[oauthprovider.ClientSweepResult](t)(x.op.SweepClients(context.Background(), oauthprovider.ClientSweepOptions{}))
+		if len(res.Deleted) != 0 || res.KeptInUse != 1 {
+			t.Fatalf("an idle client with a live refresh token: %+v", res)
+		}
+	})
+}

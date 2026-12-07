@@ -1,0 +1,39 @@
+func TestClientUse_ListClientsByOriginAndUse(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		x := newClientUseEnv(t, e, &sweptLog{})
+		ctx := context.Background()
+		op := x.client(t, oauthprovider.ClientSpec{})
+		var regs []oauthprovider.Registration
+		for range 3 {
+			e.clock.Advance(time.Second)
+			regs = append(regs, x.register(t))
+		}
+		x.use(t, regs[1])
+		ids := func(p oauthprovider.ClientPage) string {
+			out := []string{}
+			for _, c := range p.Clients {
+				out = append(out, c.ClientID)
+			}
+			return strings.Join(out, ",")
+		}
+		self := oauthprovider.SelfRegisteredOrigins
+		page := must[oauthprovider.ClientPage](t)(x.op.ListClients(ctx, oauthprovider.ClientQuery{Origins: self}))
+		if got, want := ids(page), regs[0].ClientID+","+regs[1].ClientID+","+regs[2].ClientID; got != want || page.Total != 3 {
+			t.Fatalf("self-registered = %s (%d), want %s", got, page.Total, want)
+		}
+		if page.Clients[1].LastUsedAt == nil || page.Clients[1].Origin != oauthprovider.ClientOriginRegistration {
+			t.Fatalf("the list lacks the origin or the last use: %+v", page.Clients[1])
+		}
+		page = must[oauthprovider.ClientPage](t)(x.op.ListClients(ctx, oauthprovider.ClientQuery{Origins: self, NeverUsed: true, Limit: 1, Page: 2}))
+		if got := ids(page); got != regs[2].ClientID || page.Total != 2 || page.Page != 2 || page.Limit != 1 {
+			t.Fatalf("never used, page 2 of 1 = %s total %d page %d limit %d", got, page.Total, page.Page, page.Limit)
+		}
+		page = must[oauthprovider.ClientPage](t)(x.op.ListClients(ctx, oauthprovider.ClientQuery{Origins: []oauthprovider.ClientOrigin{oauthprovider.ClientOriginOperator}}))
+		if got := ids(page); got != op.ClientID {
+			t.Fatalf("operator clients = %s", got)
+		}
+		if _, err := x.op.ListClients(ctx, oauthprovider.ClientQuery{Origins: []oauthprovider.ClientOrigin{"admin"}}); !errors.Is(err, oauthprovider.ErrBadClientOrigin) {
+			t.Fatalf("unknown origin: %v", err)
+		}
+	})
+}

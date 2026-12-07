@@ -116,6 +116,9 @@ Options go to `oauthprovider.New`; the CIMD options go to `ClientIDMetadataDocum
 | `CacheResources(ttl)`, `CacheResourcesIn(kv, ttl)` | off: every issuance reads the resource row | ttl 0 is 1 minute; at most 15 minutes | How long resource policies are kept in memory or in a shared store |
 | `RateLimit(endpoint, n, window)`, `NoDefaultRateLimits()` | [per endpoint](ds:block?id=oauthprovider-defaultratelimits-q7v3mx2k): token 300 a minute, sized for an app server that refreshes many users' tokens from one address | `n` 0 removes that endpoint's limit | Calls per client IP; see [rate limits](../plugins/oauthprovider.md#rate-limits-and-a-server-that-refreshes-for-many-users) |
 | `ClientAuthFailureLimit(n, window)` | [20 a minute](ds:block?id=oauthprovider-defaultclientauthfailures-r6m2kx9p) per address | refused | Failed client authentications per address (IPv6 per /64); past it every client authentication from that address is refused for the window |
+| [`ClientLastUsedWriteInterval(d)`](ds:block?id=oauthprovider-clientlastusedwriteinterval-6tq3vn8w) | [5 minutes](ds:block?id=oauthprovider-defaultclientlastusedwriteinterval-4mv9kq2t) | written on every issuance; negative refused | How often a client's last use (`Client.LastUsedAt`) is written, in the token request's transaction |
+| [`SweepNeverUsedClients(ttl)`](ds:block?id=oauthprovider-sweepneverusedclients-3kx7wq5m) | off | off; under [one hour](ds:block?id=oauthprovider-minclientsweepttl-9wd2kv6n) refused | A self-registered client nobody owns with no token in `ttl` since it registered is deleted by `Sweep` / `SweepClients` |
+| [`SweepIdleClients(ttl)`](ds:block?id=oauthprovider-sweepidleclients-8nv4kd2q) | off | off; under one hour, or not longer than the write interval, refused | The same for a client whose last token is older than `ttl`; held back while no self-registered client was used within `ttl` |
 
 ### Hooks and seams
 

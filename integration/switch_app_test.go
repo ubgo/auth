@@ -93,11 +93,7 @@ func TestSwitch_OneAutoForTheWholeApplication(t *testing.T) {
 			if len(res.Adopted) != len(ms) {
 				t.Errorf("adopted %d rows, the old ledger has %d", len(res.Adopted), len(ms))
 			}
-			for _, c := range res.Applied {
-				if c.Script != nil || !strings.HasPrefix(c.Object, "state") {
-					t.Errorf("the switch changed the schema: %s: %s", c.Owner, c.Object)
-				}
-			}
+			checkSwitchChanges(t, a, res.Applied)
 			if len(res.Findings) != 0 {
 				t.Errorf("the switch reported %d findings:\n%v", len(res.Findings), res.Findings)
 			}
