@@ -216,7 +216,9 @@ func (o *Op[In, Out]) unwired() error {
 
 // Call runs the operation from Go code: a service, a CLI, a GraphQL resolver.
 // When ctx carries a request, the call uses that request's session and client
-// and its effects reach that request's response.
+// and its effects reach that request's response, and the request's Origin is
+// checked as for the transport's own call, unless the app checked it itself
+// and says so with WithOriginChecked.
 func (o *Op[In, Out]) Call(ctx context.Context, in In) (Out, error) {
 	var zero Out
 	if o.a == nil {
@@ -227,11 +229,13 @@ func (o *Op[In, Out]) Call(ctx context.Context, in In) (Out, error) {
 
 // Invoke runs the operation for a transport. The input is decoded inside the
 // pipeline, after the origin and requirement checks, so a cross-site request
-// is refused before its body is even read.
+// is refused before its body is even read. A WithOriginChecked mark on ctx is
+// ignored: only the app's own Go call (Call) may vouch for the origin.
 func (o *Op[In, Out]) Invoke(ctx context.Context, decode func(dst any) error) (any, error) {
 	if o.a == nil {
 		return nil, o.unwired()
 	}
+	ctx = withoutOriginChecked(ctx)
 	return execute(ctx, o.a, o, func() (prepared[any], error) {
 		var in In
 		if err := decode(&in); err != nil {

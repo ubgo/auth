@@ -1,0 +1,3 @@
+func WithOriginChecked(ctx context.Context) context.Context {
+	return context.WithValue(ctx, originCheckedKey{}, true)
+}

@@ -33,7 +33,8 @@ const (
 // visits can POST to the auth routes and the browser attaches the session
 // cookie, so another site can change the password (where no fresh sign-in is
 // required), revoke sessions, unlink a provider, create an API key or sign
-// the user out. Prefer the switches that keep the check: WithTrustedOrigins
+// the user out; and the sign-in check goes with it, so another site can sign
+// the user in to an account of its choosing (login CSRF). Prefer the switches that keep the check: WithTrustedOrigins
 // (patterns and custom schemes), WithTrustedOriginFunc, or bearer mode, which
 // carries no cookie and is never origin-checked. Use this only behind
 // another CSRF defence the app runs itself (a proxy that checks Origin, a

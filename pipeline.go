@@ -250,8 +250,11 @@ func executeCall[T any](ctx context.Context, a *Auth, op Operation, prepare func
 				}
 			}
 		}
-		// Inside the transaction, so a sign-in refused for the device cap
-		// rolls its session back.
+		// Inside the transaction, so a sign-in refused for its origin or
+		// for the device cap rolls its session back.
+		if err := a.checkSignInOrigin(c); err != nil {
+			return err
+		}
 		if err := a.checkDeviceCap(c); err != nil {
 			return err
 		}
@@ -291,12 +294,15 @@ func executeCall[T any](ctx context.Context, a *Auth, op Operation, prepare func
 // a cross-site POST also sends an Origin, so a missing one is not an innocent
 // case worth accommodating.
 //
-// Under WithFetchMetadata a mutation the browser marks cross-site is refused
-// the same way without a cookie, which closes login CSRF: the sign-in that
-// has no cookie yet. A trusted origin passes either check, so an admin app on
-// another site keeps working. WithoutCSRFCheck skips both.
+// A sign-in has no cookie yet; checkSignInOrigin refuses it after the
+// operation ran, when it would hand a session cookie to a page on a site
+// that is not trusted (login CSRF). Under WithFetchMetadata a mutation the
+// browser marks cross-site is also refused here, cookie or not. A trusted
+// origin passes every check, so an admin app on another site keeps working.
+// WithoutCSRFCheck skips them all, and a Go call marked WithOriginChecked
+// skips them too.
 func (a *Auth) checkOrigin(c *Call) error {
-	if a.noCSRFCheck || c.Op.Kind != Mutation || c.Op.CrossSiteForm {
+	if a.noCSRFCheck || c.Op.Kind != Mutation || c.Op.CrossSiteForm || originChecked(c.ctx) {
 		// A cross-site form arrives from another site by definition; it
 		// carries no credential (the pipeline dropped it), so there is
 		// nothing for the check to protect.
@@ -413,12 +419,17 @@ func OriginOf(raw string) string { return originOf(raw) }
 // OriginTruster plugin added, a subdomain of a wildcard pattern
 // ("https://*.example.com"), or one the WithTrustedOriginFunc function
 // accepts. A server-rendered form uses it to refuse a cross-site POST,
-// including a sign-in, where no session cookie exists yet for the pipeline's
-// own check to look at. An empty origin is never trusted.
+// including a sign-in, before doing any work (the pipeline's own sign-in
+// check refuses one only once it would set a session cookie). An empty
+// origin, and OpaqueOrigin, are never trusted.
 //
 //ds:def id=core-trustsorigin-pvpqhgyd owner=@khanakia stability=stable
 func (a *Auth) TrustsOrigin(origin string) bool {
-	if origin == "" {
+	// OpaqueOrigin names no site: any page can make its own request send
+	// it (a sandboxed frame, Referrer-Policy no-referrer), so not even a
+	// lenient WithTrustedOriginFunc may trust it. An app that checked such
+	// a request itself says so with WithOriginChecked.
+	if origin == "" || origin == OpaqueOrigin {
 		return false
 	}
 	if _, ok := a.trustedOrigins[origin]; ok {

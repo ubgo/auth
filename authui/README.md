@@ -91,7 +91,7 @@ Every other error is the plugin's own (wrong password, invalid token, rate limit
 
 | Property | Pinned by |
 |---|---|
-| Every POST, sign-in included, is refused unless its Origin is trusted. The pipeline cannot check a sign-in (no session cookie exists yet), and without this a hostile page could sign a visitor into the attacker's account (login CSRF). | `TestUI_CrossSiteFormIsRefused` (integration), `TestRender_ReferrerPolicyKeepsTheOriginOfAFormPost` |
+| Every POST, sign-in included, is refused unless its Origin is trusted. The pipeline's own sign-in check refuses a sign-in from an untrusted origin only once it would set a session cookie; this refuses every form POST (sign-up, reset, a code request) from another site before any work. | `TestUI_CrossSiteFormIsRefused` (integration), `TestRender_ReferrerPolicyKeepsTheOriginOfAFormPost` |
 | Pages send `Referrer-Policy: same-origin`. It keeps a token in the URL from leaking to another site while a form posted to this site still carries its Origin. Under `no-referrer`, browsers send `Origin: null` and every form would be refused. | `TestRender_ReferrerPolicyKeepsTheOriginOfAFormPost` |
 | Pages send `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'; form-action 'self'`, so they cannot be framed or post elsewhere. | `TestGetPages_RenderWithTheirFormsAndOptions` |
 | Pages send `Cache-Control: no-store` and `X-Frame-Options: DENY`: the settings page (sessions with their addresses and browsers) and the reset page (a reset token in a hidden field) are never served again from a shared cache or the back/forward cache, and older browsers refuse to frame them too. | `TestRender_PagesAreNotCachedOrFramed` |

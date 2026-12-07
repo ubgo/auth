@@ -140,7 +140,7 @@ HTTP/1.1 303 See Other
 Location: /settings?notice=verified
 ```
 
-Every form POST, the sign-in form included, is refused unless it comes from the app's own origin. For sign-in this is the only defence against login CSRF (a hostile page signing a visitor in to the attacker's account), because no session cookie exists yet:
+Every form POST, the sign-in form included, is refused unless it comes from the app's own origin. For sign-in it is the first defence against login CSRF (a hostile page signing a visitor in to the attacker's account; the pipeline's sign-in check refuses the same request again before it sets a cookie), and for the other forms it stops another site posting them at all:
 
 ```sh
 curl -si -X POST localhost:8081/login -H 'Origin: https://evil.example' \
