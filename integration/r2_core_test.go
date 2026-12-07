@@ -65,6 +65,7 @@ func TestDeleteAccount_DeletesAtOnceAndClearsTheSession(t *testing.T) {
 	})
 }
 
+//ds:def id=testdeleteaccount-needsafreshsession-vza6uwsm
 func TestDeleteAccount_NeedsAFreshSession(t *testing.T) {
 	e := newFaultEnv(t)
 	a := coreAuth(t, e.env, nil, auth.WithAccountDeletion(auth.AccountDeletion{}))

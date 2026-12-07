@@ -1,0 +1,32 @@
+func TestTrustsReturnURL_PathVectors(t *testing.T) {
+	a, err := newAuth(auth.WithPlugins(newTestPlugin()), auth.WithTrustedOrigins("https://app.example.com", "https://*.example.org", "myapp://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := loadReturnPathVectors(t)
+	for _, s := range v.Accept {
+		if !a.TrustsReturnURL(s) {
+			t.Errorf("TrustsReturnURL(%q) = false, want true", s)
+		}
+	}
+	for _, s := range v.Refuse {
+		if a.TrustsReturnURL(s) {
+			t.Errorf("TrustsReturnURL(%q) = true, want false", s)
+		}
+	}
+	for _, ok := range []string{"https://app.example.com/a?b=c#d", "https://x.example.org/", "myapp://signed-in", "HTTPS://app.example.com/"} {
+		if !a.TrustsReturnURL(ok) {
+			t.Errorf("TrustsReturnURL(%q) = false, want true", ok)
+		}
+	}
+	for _, bad := range []string{
+		"https://app.example.com/a\tb", "https://app.example.com\t.evil.example/", "https://app.example.com/\u0085",
+		"https://evil.example\uff0f.example.org/", "https://evil.example\u2215x.example.org/", "https://app.example.com/a b",
+		"https://app.example.com\\@evil.example/", "https://app.example.com/" + strings.Repeat("a", auth.MaxReturnURLLength),
+		"myapp://x\u200b", "javascript:alert(1)//https://app.example.com/",
+	} {
+		if a.TrustsReturnURL(bad) {
+			t.Errorf("TrustsReturnURL(%q) = true, want false", bad)
+		}
+	}
+}

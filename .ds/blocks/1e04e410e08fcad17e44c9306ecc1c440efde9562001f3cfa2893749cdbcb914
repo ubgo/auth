@@ -1,0 +1,12 @@
+func TestDeleteAccount_NeedsAFreshSession(t *testing.T) {
+	e := newFaultEnv(t)
+	a := coreAuth(t, e.env, nil, auth.WithAccountDeletion(auth.AccountDeletion{}))
+	u, tok := coreSignedIn(t, a)
+	e.clock.Advance(auth.DefaultFreshWindow + time.Minute)
+	if _, err := a.DeleteAccount(freshRequest(a, tok)); !errors.Is(err, auth.ErrFreshSessionRequired) {
+		t.Fatalf("stale session: %v, want ErrFreshSessionRequired", err)
+	}
+	if _, err := a.User(context.Background(), u.ID); err != nil {
+		t.Fatalf("the refused call must change nothing: %v", err)
+	}
+}

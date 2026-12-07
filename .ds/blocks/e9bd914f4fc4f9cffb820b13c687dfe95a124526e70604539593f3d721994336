@@ -1,0 +1,45 @@
+func TestWithRateLimit_IsAFloorUnderEveryOperation(t *testing.T) {
+	clk := &movingClock{t: time.Unix(1_700_000_000, 0)}
+	a, p := limitedAuth(t, clk, auth.WithRateLimit(3, time.Minute))
+	// echo: the plugin's rule of 2 is tighter and still wins.
+	if n := callsUntilLimited(t, a, p.echo, "203.0.113.7", 10); n != 2 {
+		t.Fatalf("echo: want the plugin's 2, got %d", n)
+	}
+	// issue: no plugin rule, the blanket one applies, per operation and per
+	// address.
+	call := func(ip string) error {
+		ctx := a.WithRequest(context.Background(), auth.Request{Client: auth.Client{IP: ip}})
+		_, err := p.issue.Call(ctx, struct{}{})
+		return err
+	}
+	for range 3 {
+		if err := call("203.0.113.7"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := call("203.0.113.7"); !errors.Is(err, auth.ErrRateLimited) {
+		t.Fatalf("fourth call from one address: %v", err)
+	}
+	if err := call("203.0.113.8"); err != nil {
+		t.Fatalf("another address has its own counter: %v", err)
+	}
+	if _, err := p.fail.Call(a.WithRequest(context.Background(), auth.Request{Client: auth.Client{IP: "203.0.113.7"}}), struct{}{}); !errors.Is(err, errOpFailed) {
+		t.Fatalf("the counter is per operation: fail from the same address must run: %v", err)
+	}
+	// A Go call with no address is not counted by the blanket rule either.
+	for range 5 {
+		if _, err := p.issue.Call(context.Background(), struct{}{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The window reopens.
+	clk.t = clk.t.Add(time.Minute)
+	if err := call("203.0.113.7"); err != nil {
+		t.Fatalf("after the window: %v", err)
+	}
+	for name, opt := range map[string]auth.Option{"no limit": auth.WithRateLimit(0, time.Minute), "no window": auth.WithRateLimit(1, 0)} {
+		if _, err := newAuth(auth.WithPlugins(newTestPlugin()), opt); !errors.Is(err, auth.ErrBadOperation) {
+			t.Errorf("%s: got %v, want ErrBadOperation", name, err)
+		}
+	}
+}

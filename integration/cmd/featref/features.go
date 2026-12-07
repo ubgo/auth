@@ -614,6 +614,7 @@ var areas = []area{
 			{Feature: "Test a plugin: fresh database, recorded messages, the clock", Package: "auth", Guide: "extending/09-testing-plugins.md|Step 1", Example: "plugin-delivery", Uses: `_test|testing`},
 			{Feature: "Test an OAuth provider with the conformance kit", Package: "plugin/oauth/oauthtest", Guide: "extending/09-testing-plugins.md|Step 8", Example: "oauth-providers", Uses: `oauthtest\.`},
 			{Feature: "Ship a plugin as its own module", Package: "auth", Guide: "extending/10-ship-a-plugin.md|Step 1"},
+			{Feature: "Security checklist for a new plugin, option or route", Package: "auth", Guide: "extending/12-security-checklist.md|1. Session freshness"},
 		},
 	},
 }

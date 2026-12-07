@@ -309,6 +309,8 @@ func TestReauth_PasskeyFollowsUserVerification(t *testing.T) {
 // TestReauth_RateLimitedPerAccount: password re-authentication is bounded per
 // account like sign-in, so a stolen session gets no more guesses than the
 // sign-in form; past the limit even the right password is refused.
+//
+//ds:def id=testreauth-ratelimitedperaccount-ppsjxrks
 func TestReauth_RateLimitedPerAccount(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		em, pw := e.emailPlugin(), e.passwordPlugin()

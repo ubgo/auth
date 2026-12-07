@@ -402,6 +402,8 @@ func TestErrorOf(t *testing.T) {
 
 // TestToken_NeverPrints proves the redaction holds on every formatting path a
 // careless log line could take.
+//
+//ds:def id=testtoken-neverprints-556jpjvu
 func TestToken_NeverPrints(t *testing.T) {
 	const raw = "sentinel-secret-9f2c"
 	tok := auth.Token(raw)

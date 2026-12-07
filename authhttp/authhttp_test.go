@@ -156,6 +156,7 @@ func TestHandler_ErrorsUseTheirCodeAndStatus(t *testing.T) {
 	}
 }
 
+//ds:def id=testhandler-origincheckoncookiemutations-bmyqzbtm
 func TestHandler_OriginCheckOnCookieMutations(t *testing.T) {
 	a, _ := setup(t)
 	h := authhttp.Handler(a, authhttp.Prefix(prefix))

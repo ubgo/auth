@@ -81,6 +81,7 @@ func TestAdmin_BanFindAndLastAdmin(t *testing.T) {
 	})
 }
 
+//ds:def id=testadmin-impersonationisvisiblelimitedandstoppable-rtetc569
 func TestAdmin_ImpersonationIsVisibleLimitedAndStoppable(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		em, pw, ad := e.emailPlugin(), e.passwordPlugin(), admin.New()

@@ -86,7 +86,7 @@ A plugin README answers an app author's questions in the order they come up. The
 5. **Routes and Go API**: a table of every route with its Go method, its requirement (`Public`, `SignedIn`, `FreshSignIn`) and its rate limit.
 6. **Tables and columns**: what the plugin adds to the schema, and which of it an app may read.
 7. **Errors**: every `auth.NewError` the plugin answers, with code, status and when.
-8. **Security notes**: what the plugin guarantees and the test that pins each guarantee.
+8. **Security notes**: what the plugin guarantees and the test that pins each guarantee, item by item from the [security checklist](12-security-checklist.md).
 9. **Example**: a link to a complete program with a real transcript.
 
 Check: every number the README states (a limit, a TTL, a length) comes from a named constant in the code, and every error text is pasted from the code, not retyped.

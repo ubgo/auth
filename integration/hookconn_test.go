@@ -68,6 +68,8 @@ func (p *hookConnPlugin) Operations() []auth.Operation { return []auth.Operation
 // and all hang until their deadline when it reads through the app's own
 // *sql.DB, which needs a second connection while the transaction holds the
 // first.
+//
+//ds:def id=testhookconn-poolofndoesnotdeadlock-t7dujbaj
 func TestHookConn_PoolOfNDoesNotDeadlock(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		const n = 3

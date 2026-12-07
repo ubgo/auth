@@ -70,6 +70,8 @@ func (p *Plugin) checkURL(raw string) (string, error) {
 
 // guardDial is the net.Dialer Control hook: it runs after DNS, with the
 // address about to be connected, so no name and no rebinding gets past it.
+//
+//ds:def id=webhook-guarddial-f485amrs
 func guardDial(_, address string, _ syscall.RawConn) error {
 	host, _, err := net.SplitHostPort(address)
 	if err != nil {

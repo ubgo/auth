@@ -335,6 +335,7 @@ func (a *Auth) sessionVisibleTo(s *Session, op OpInfo) bool {
 	return true
 }
 
+//ds:def id=core-checkrequirement-anbysega
 func (a *Auth) checkRequirement(c *Call) error {
 	if c.Op.Require != Public {
 		if err := a.checkSessionTasks(c); err != nil {

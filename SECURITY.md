@@ -34,4 +34,6 @@ This is an authentication library, so almost every defect in how it decides who 
 - A secret (password, token, code, sealed provider token) written to a log, an error, a JSON body or the database in plain form.
 - Request data reaching SQL text rather than a bound parameter.
 
+Every new plugin, option and route is reviewed against the [security checklist](docs/extending/12-security-checklist.md), which lists these properties with the test that proves each.
+
 Out of scope: weaknesses that need the attacker to control the application's configuration or its database, denial of service by volume alone (the rate limits are the mitigation and their numbers are configuration), and bugs in the application's own queries over the auth tables.

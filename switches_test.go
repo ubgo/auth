@@ -229,6 +229,7 @@ func TestWithRateRules_ReplacesThePluginsRules(t *testing.T) {
 	}
 }
 
+//ds:def id=testwithratelimit-isafloorundereveryoperation-xtxc54wx
 func TestWithRateLimit_IsAFloorUnderEveryOperation(t *testing.T) {
 	clk := &movingClock{t: time.Unix(1_700_000_000, 0)}
 	a, p := limitedAuth(t, clk, auth.WithRateLimit(3, time.Minute))

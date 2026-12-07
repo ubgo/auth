@@ -58,4 +58,6 @@ A core plugin is one the maintainers commit to keep working across releases; a c
 
 ## Pull requests
 
+A new plugin, option, route or hook passes the [security checklist](docs/extending/12-security-checklist.md) (session freshness, impersonation, rate limits on every path, CSRF and origin, SSRF, open redirect, a second pool connection inside the library's transaction, secure defaults with a documented way back, timing and enumeration, secrets in logs), and the pull request's "Security review" answers each item, or says why it does not apply.
+
 Keep a pull request to one change; it lands squash-merged, so main gets one commit for it. Update the README, the example READMEs, and CHANGELOG.md for anything a user can see; tag a security fix **[security]** and a breaking change **[breaking]**.

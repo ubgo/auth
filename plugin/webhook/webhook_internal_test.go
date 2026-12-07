@@ -75,6 +75,8 @@ func TestCheckURL_Matrix(t *testing.T) {
 // post itself never looks at the URL; with AllowPrivateNetworks the same send
 // arrives. A name ("localhost") is resolved first and refused the same way,
 // which is what stops DNS rebinding.
+//
+//ds:def id=testpost-dialguard-zsmtnwnn
 func TestPost_DialGuard(t *testing.T) {
 	var hits atomic.Int64
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { hits.Add(1) }))
