@@ -21,7 +21,8 @@ import (
 // with the delete path every other removal uses.
 
 // ClientOrigin is how a client came to be. It is written once, when the
-// client is stored, and never changes.
+// client is stored, and never changes, except that AdoptClient records it
+// for a client stored before it was (ClientOriginUnknown).
 type ClientOrigin string
 
 // The origins a client can have.
@@ -97,7 +98,8 @@ var (
 	// is not a ClientUseStore.
 	ErrClientUseStore = errors.New("oauthprovider: the store is not a ClientUseStore, so it cannot tell whether a client is in use")
 	// ErrBadClientOrigin is a ListClients query naming an origin outside
-	// ClientOriginValues.
+	// ClientOriginValues, or an AdoptClient origin outside it, unknown or
+	// "".
 	ErrBadClientOrigin = errors.New("oauthprovider: unknown client origin")
 )
 

@@ -278,8 +278,9 @@ type ClientRecord struct {
 	CIMDETag                         *string
 	CIMDLastModified                 *string
 	// Origin is how the client came to be, written once at insert and
-	// never updated. The provider always writes one; a store may hand ""
-	// back as ClientOriginUnknown, and the provider reads "" as that too.
+	// never updated, except by AdoptClient from ClientOriginUnknown. The
+	// provider always writes one; a store may hand "" back as
+	// ClientOriginUnknown, and the provider reads "" as that too.
 	Origin ClientOrigin
 	// LastUsedAt is when a token was last issued to the client, nil when
 	// none was since it was recorded.
@@ -293,7 +294,8 @@ type ClientRecord struct {
 
 // ClientField names one field of a ClientRecord that UpdateClient can
 // write. The values are the SQL column names, so the SQL store maps them
-// one to one; ID, CreatedAt, Discovery and Origin are never updated.
+// one to one; ID, CreatedAt and Discovery are never updated, and Origin
+// only by AdoptClient, from ClientOriginUnknown.
 type ClientField string
 
 // The fields UpdateClient can write, each the ClientRecord field of the
@@ -340,6 +342,11 @@ const (
 	// ClientFieldLastUsedAt is the last token issuance, which the provider
 	// writes at most once per ClientLastUsedWriteInterval.
 	ClientFieldLastUsedAt ClientField = ColLastUsedAt
+	// ClientFieldOrigin is the client's origin, which the provider writes
+	// only from AdoptClient, and only over ClientOriginUnknown. A store of
+	// the app's own written before it answers ErrBadClientField, and only
+	// AdoptClient fails.
+	ClientFieldOrigin ClientField = ColOrigin
 )
 
 // ClientFields is every field UpdateClient can write, for a store that
@@ -353,7 +360,7 @@ var ClientFields = []ClientField{
 	ClientFieldBackchannelLogoutSessionRequired, ClientFieldDPoPBound, ClientFieldApplicationType, ClientFieldClientCredentialsScopes,
 	ClientFieldReferenceID, ClientFieldMetadata, ClientFieldSecretExpiresAt, ClientFieldSoftwareID, ClientFieldSoftwareVersion,
 	ClientFieldSoftwareStatement, ClientFieldCIMDExpiresAt, ClientFieldCIMDETag, ClientFieldCIMDLastModified,
-	ClientFieldLastUsedAt,
+	ClientFieldLastUsedAt, ClientFieldOrigin,
 }
 
 // ClientUpdate is one UpdateClient: the client, the fields to write and
@@ -456,6 +463,8 @@ func (u ClientUpdate) Apply(dst *ClientRecord) error {
 			out.CIMDLastModified = r.CIMDLastModified
 		case ClientFieldLastUsedAt:
 			out.LastUsedAt = r.LastUsedAt
+		case ClientFieldOrigin:
+			out.Origin = r.Origin
 		default:
 			return fmt.Errorf("%w: %q", ErrBadClientField, f)
 		}

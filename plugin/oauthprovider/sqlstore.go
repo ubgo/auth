@@ -162,6 +162,8 @@ func clientAssignment(f ClientField, r ClientRecord) (sqlb.Assignment, bool) {
 		return sqlb.Set(ClientCIMDLastMod, r.CIMDLastModified), true
 	case ClientFieldLastUsedAt:
 		return sqlb.Set(ClientLastUsed, r.LastUsedAt), true
+	case ClientFieldOrigin:
+		return sqlb.Set(ClientOriginCol, string(r.Origin.orUnknown())), true
 	}
 	return sqlb.Assignment{}, false
 }
