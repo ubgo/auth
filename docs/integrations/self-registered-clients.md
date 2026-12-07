@@ -117,7 +117,7 @@ func TestConnectors_TheBudgetEvictsTheOldestWaiting(t *testing.T) {
 
 ## Step 3 — Know where each client came from and when it was last used
 
-Every client carries a `ClientOrigin`, written once when it is stored: [`operator`](ds:block?id=oauthprovider-clientoriginoperator-5qw8nv2k) for the ones you made, [`registration`](ds:block?id=oauthprovider-clientoriginregistration-8kd3mw7x) for dynamic registration, [`cimd`](ds:block?id=oauthprovider-clientorigindocument-2vn6qk9d) for a client ID metadata document, `discovered` for an extension's discoverer, and [`unknown`](ds:block?id=oauthprovider-clientoriginunknown-7hx4pd3w) for a row stored before the column existed, which is never cleaned up. `Client.LastUsedAt` is when a token was last issued to it, written at most once per [`ClientLastUsedWriteInterval`](ds:block?id=oauthprovider-clientlastusedwriteinterval-6tq3vn8w) ([five minutes](ds:block?id=oauthprovider-defaultclientlastusedwriteinterval-4mv9kq2t) by default). Neither appears in any answer a client or an owner reads.
+Every client carries a `ClientOrigin`, written once when it is stored (and, for a client stored before origins were recorded, once by [`AdoptClient`](ds:block?id=oauthprovider-adoptclient-4nq7kw2v)): [`operator`](ds:block?id=oauthprovider-clientoriginoperator-5qw8nv2k) for the ones you made, [`registration`](ds:block?id=oauthprovider-clientoriginregistration-8kd3mw7x) for dynamic registration, [`cimd`](ds:block?id=oauthprovider-clientorigindocument-2vn6qk9d) for a client ID metadata document, `discovered` for an extension's discoverer, and [`unknown`](ds:block?id=oauthprovider-clientoriginunknown-7hx4pd3w) for a row stored before the column existed, which is never cleaned up. `Client.LastUsedAt` is when a token was last issued to it, written at most once per [`ClientLastUsedWriteInterval`](ds:block?id=oauthprovider-clientlastusedwriteinterval-6tq3vn8w) ([five minutes](ds:block?id=oauthprovider-defaultclientlastusedwriteinterval-4mv9kq2t) by default). Neither appears in any answer a client or an owner reads.
 
 [`ListClients`](ds:block?id=oauthprovider-listclients-7vk2nq4w) lists stored clients by origin, with a never-used filter and pages, for your own tooling (a plain Go method, never a route):
 
@@ -136,6 +136,18 @@ func (a *app) waitingClients(ctx context.Context) ([]oauthprovider.Client, error
 <!-- /ds:block hash=0cd5c5 -->
 
 From the shell: `myapp auth oauth-client list --origin registration --never-used`; `list` alone shows every client's origin and last use.
+
+### Moving clients from an older store
+
+An app that takes over the database of an older login service, or upgrades one that ran dynamic registration before origins were recorded, finds its AI tools' clients reading `unknown`: the sweep, the budgets and the self-registered filters never touch them, so they look like your own apps. The move usually knows better (the old service's own tables say which clients registered themselves, and its tokens say when each last got one). Record it once per client with [`AdoptClient(ctx, clientID, ClientAdoption{Origin, LastUsedAt})`](ds:block?id=oauthprovider-adoptclient-4nq7kw2v), a Go method for your migration, never a route: `Origin` is `ClientOriginRegistration` (or `ClientOriginDocument`) for a client that registered itself, `LastUsedAt` the last token time the old service knows, or nil. It returns whether anything was written.
+
+- A client of `unknown` origin gets the origin and the last use; from then on it is swept, counted and listed like any client that registered itself.
+- A client that already has that origin keeps it and only a later last use is written, so running the move twice changes nothing (`changed` is false).
+- A client with another origin is [`ErrClientOriginSet`](ds:block?id=oauthprovider-errclientoriginset-7wn3kq8d) and nothing is written: a recorded origin never changes.
+- The last use only moves forward (an older time never hides a token issued since), at the database's precision (microseconds); a time after now is written as now, since the old service's clock may run ahead. `nil` leaves it as stored, and a never-used adopted client meets `SweepNeverUsedClients` counted from the day it was created.
+- `ErrBadClientOrigin` for `unknown`, `""` or a value outside `ClientOriginValues`; `ErrClientNotFound` for an unknown client; `ErrForbidden` for a trusted client. A store of your own must be a `ClientUseStore` whose `UpdateClient` writes `ClientFieldOrigin` (`ClientUpdate.Apply` does); one that does not know the field fails the call with `ErrBadClientField` and writes nothing.
+
+Adopt before the first sweep runs with the rules on, or with a dry run first (`auth oauth-client sweep --dry-run`): a never-used client registered long ago is deleted at the next sweep once it is adopted. [`TestClientAdopt_AnOldClientJoinsTheSweep`](ds:block?id=testclientadopt-sweep-6kw3nq8v&assert=true), [`TestClientAdopt_ARecordedOriginNeverChanges`](ds:block?id=testclientadopt-origin-3vq8kw5n&assert=true), [`TestClientAdopt_LastUseNeverMovesBack`](ds:block?id=testclientadopt-lastuse-8nm2wq4k&assert=true) and [`TestClientAdopt_Refusals`](ds:block?id=testclientadopt-refusals-5wk9mv2q&assert=true) pin each rule on every engine.
 
 ## Step 4 — Clear out the clients nobody uses
 
@@ -218,7 +230,8 @@ ok  	github.com/ubgo/auth/examples/connector-registrations	0.444s
 | Every registration from one office counts against one budget | They share one address (or one IPv6 /64, or the block `auth.WithIPv6Prefix` sets), or the proxy's address is seen | `authhttp.TrustedProxies` behind a proxy; raise the per-address budget for a known network |
 | Registrations answer `temporarily_unavailable` (429) | The budget is full of clients in the middle of a sign-in, or owned ones | Raise the budget; run the sweep |
 | A connector people use was deleted | Its last token is older than the idle TTL | Lengthen `SweepIdleClients`; tokens refreshed by the tool keep it in use |
-| Old clients from before the upgrade are never swept | Their origin is `unknown` | Delete them yourself after checking `ListClients`; the sweep never deletes them |
+| Old clients from before the upgrade are never swept | Their origin is `unknown` | Record the origin of the ones that registered themselves with `AdoptClient` ([Moving clients from an older store](#moving-clients-from-an-older-store)), or delete them yourself after checking `ListClients` |
+| `AdoptClient` answers `ErrClientOriginSet` | The client's origin was recorded already, as another one | Nothing to do for that client: a recorded origin never changes |
 
 ## Next
 

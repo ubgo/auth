@@ -24,7 +24,8 @@ func TestClientFields_EveryStoreWritesEach(t *testing.T) {
 			t.Errorf("Apply(%q) = %v", f, err)
 		}
 	}
-	// Every ClientRecord field but the three never updated is in the list:
+	// Every ClientRecord field but the three never updated (and the
+	// registration source, written once at insert) is in the list:
 	// writing all of them from a record yields that record.
 	at := time.Date(2026, 9, 30, 12, 0, 0, 0, time.UTC)
 	s := func(v string) *string { return &v }
@@ -35,7 +36,7 @@ func TestClientFields_EveryStoreWritesEach(t *testing.T) {
 		JWKS: s("j"), JWKSURI: s("ju"), Discovery: s("d"), FetchedAt: &at, SubjectType: s("st"), BackchannelLogoutURI: s("b"),
 		BackchannelLogoutSessionRequired: true, DPoPBound: true, ApplicationType: s("a"), ClientCredentialsScopes: s("cc"), ReferenceID: s("ref"),
 		Metadata: s("{}"), SecretExpiresAt: &at, SoftwareID: s("si"), SoftwareVersion: s("sv"), SoftwareStatement: s("ss"),
-		CIMDExpiresAt: &at, CIMDETag: s("et"), CIMDLastModified: s("lm"),
+		CIMDExpiresAt: &at, CIMDETag: s("et"), CIMDLastModified: s("lm"), LastUsedAt: &at, Origin: ClientOriginRegistration,
 	}
 	dst := ClientRecord{ID: src.ID, CreatedAt: src.CreatedAt, Discovery: src.Discovery}
 	if err := (ClientUpdate{Record: src, Fields: ClientFields}).Apply(&dst); err != nil {
