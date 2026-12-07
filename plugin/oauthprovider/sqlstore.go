@@ -475,6 +475,21 @@ func (s sqlStore) Tokens(ctx context.Context, f TokenFilter) ([]TokenRecord, err
 	return out, err
 }
 
+// LiveTokens implements LiveTokenLister: one keyset page by id, so a walk
+// over a large table never reads a row twice or holds one long read.
+func (s sqlStore) LiveTokens(ctx context.Context, q LiveTokenQuery) ([]TokenRecord, error) {
+	where := tokenWhere(TokenFilter{ClientID: q.ClientID, UserID: q.UserID, OnlyUnrevoked: true})
+	where = append(where, sqlb.Or(sqlb.Greater(TokenAccessExpires, q.Now), sqlb.Greater(TokenRefreshExpires, &q.Now)))
+	if q.After != "" {
+		where = append(where, sqlb.Greater(TokenID, q.After))
+	}
+	var r TokenRecord
+	var out []TokenRecord
+	sel := s.a().Select().Columns(tokenBindings(&r)...).From(TableToken).Where(where...).Order(sqlb.OrderBy(TokenID, sqlb.SortAsc)).Limit(q.Limit)
+	err := s.a().Each(ctx, sel, func() error { out = append(out, r); return nil })
+	return out, err
+}
+
 // EndTokenSession implements Store.
 func (s sqlStore) EndTokenSession(ctx context.Context, id string, now time.Time, revokeRefresh bool) error {
 	set := []sqlb.Assignment{sqlb.Set(TokenAccessExpires, now)}
@@ -607,4 +622,7 @@ func (s sqlStore) DeleteUser(ctx context.Context, userID string) error {
 	return nil
 }
 
-var _ Store = sqlStore{}
+var (
+	_ Store           = sqlStore{}
+	_ LiveTokenLister = sqlStore{}
+)

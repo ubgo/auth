@@ -1,0 +1,46 @@
+func TestOAuthProvider_RevokeRefusedClientAccess(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		var mu sync.Mutex
+		allow := map[string]oauthprovider.AllowList{}
+		x := newAccessEnv(t, e, oauthprovider.ClientAccess(oauthprovider.AllowListAccess(func(_ context.Context, c oauthprovider.Client) (oauthprovider.AllowList, bool) {
+			mu.Lock()
+			defer mu.Unlock()
+			v, ok := allow[c.ClientID]
+			return v, ok
+		})))
+		set := func(clientID string, emails ...string) {
+			mu.Lock()
+			defer mu.Unlock()
+			allow[clientID] = oauthprovider.AllowList{Emails: emails}
+		}
+		ctx := context.Background()
+		hr, wiki := x.register(t), x.register(t)
+		set(hr.ClientID, alice, bobAddress)
+		set(wiki.ClientID, alice, bobAddress)
+		aliceHR := must[oauthprovider.TokenResponse](t)(x.exchange(hr, x.codeFor(t, x.token, hr), ""))
+		bobHR := must[oauthprovider.TokenResponse](t)(x.exchange(hr, x.codeFor(t, x.bobToken, hr, acmeDocs), ""))
+		bobWiki := must[oauthprovider.TokenResponse](t)(x.exchange(wiki, x.codeFor(t, x.bobToken, wiki), ""))
+
+		set(hr.ClientID, alice)
+		res := must[oauthprovider.RevokeRefusedResult](t)(x.op.RevokeRefused(ctx, oauthprovider.RevokeRefusedRequest{ClientID: hr.ClientID}))
+		want := oauthprovider.RevokeRefusedResult{Checked: 2, Revoked: 1, ByResource: map[string]int64{acmeDocs: 1}, ByClient: map[string]int64{hr.ClientID: 1},
+			Grants: []oauthprovider.RevokedGrant{{UserID: x.bob.ID, ClientID: hr.ClientID, Resources: []string{acmeDocs}, Tokens: 1}}}
+		if !reflect.DeepEqual(res, want) {
+			t.Fatalf("pass at hr = %+v, want %+v", res, want)
+		}
+		if _, err := x.refresh(hr, bobHR.RefreshToken); !errors.Is(err, oauthprovider.ErrInvalidGrant) {
+			t.Fatalf("Bob's refresh at hr: %v", err)
+		}
+		for name, tok := range map[string]string{"Alice at hr": aliceHR.AccessToken, "Bob at wiki": bobWiki.AccessToken} {
+			if _, err := x.op.VerifyAccessToken(ctx, tok); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+		}
+
+		set(wiki.ClientID, alice)
+		res = must[oauthprovider.RevokeRefusedResult](t)(x.op.RevokeRefused(ctx, oauthprovider.RevokeRefusedRequest{}))
+		if res.Revoked != 1 || !maps.Equal(res.ByResource, map[string]int64{"": 1}) || !maps.Equal(res.ByClient, map[string]int64{wiki.ClientID: 1}) {
+			t.Fatalf("pass over every client = %+v; want Bob's token at wiki, issued for no resource", res)
+		}
+	})
+}

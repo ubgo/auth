@@ -1,0 +1,29 @@
+func TestOAuthProvider_RevokeRefusedFaults(t *testing.T) {
+	sweepFaults(t, func(t *testing.T, e *faultEnv) func(ctx context.Context) error {
+		l := newLists()
+		x := newAccessEnv(t, e.env, oauthprovider.AccessRule(l.rule()))
+		agent := x.register(t)
+		var toks []oauthprovider.TokenResponse
+		for range 3 {
+			toks = append(toks, must[oauthprovider.TokenResponse](t)(x.exchange(agent, x.codeFor(t, x.token, agent, acmeDocs), "")))
+		}
+		l.set(acmeDocs, bobAddress)
+		return func(ctx context.Context) error {
+			res, err := x.op.RevokeRefused(ctx, oauthprovider.RevokeRefusedRequest{BatchSize: 2})
+			if err != nil {
+				l.set(acmeDocs, alice, bobAddress)
+				defer l.set(acmeDocs, bobAddress)
+				var gone int64
+				for _, tk := range toks {
+					if _, verr := x.op.VerifyAccessToken(context.Background(), tk.AccessToken); verr != nil {
+						gone++
+					}
+				}
+				if gone != res.Revoked {
+					t.Errorf("a failed pass reported %d revoked, %d are", res.Revoked, gone)
+				}
+			}
+			return err
+		}
+	})
+}

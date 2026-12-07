@@ -1,0 +1,70 @@
+func TestOAuthProvider_RevokeRefusedLoop(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		l := newLists()
+		x := newAccessEnv(t, e, oauthprovider.AccessRule(l.rule()))
+		ctx := context.Background()
+		agent, other := x.register(t), x.register(t)
+		// Alice: one sign-in for docs, refreshed twice, so three live rows
+		// (each access token lives on) share one decision.
+		first := must[oauthprovider.TokenResponse](t)(x.exchange(agent, x.codeFor(t, x.token, agent, acmeDocs), ""))
+		second := must[oauthprovider.TokenResponse](t)(x.refresh(agent, first.RefreshToken))
+		aliceDocs := must[oauthprovider.TokenResponse](t)(x.refresh(agent, second.RefreshToken))
+		bobDocs := must[oauthprovider.TokenResponse](t)(x.exchange(agent, x.codeFor(t, x.bobToken, agent, acmeDocs), ""))
+		bobBilling := must[oauthprovider.TokenResponse](t)(x.exchange(agent, x.codeFor(t, x.bobToken, agent, acmeBilling), ""))
+		bobOther := must[oauthprovider.TokenResponse](t)(x.exchange(other, x.codeFor(t, x.bobToken, other, acmeDocs), ""))
+		own := must[oauthprovider.TokenResponse](t)(x.op.IssueTokens(ctx, oauthprovider.IssueRequest{GrantType: "urn:example:job", ClientID: agent.ClientID, Scopes: []string{acmeScope}, Resource: acmeDocs}))
+		verify := func(name, token string, want error) {
+			t.Helper()
+			if _, err := x.op.VerifyAccessToken(ctx, token); !errors.Is(err, want) {
+				t.Fatalf("%s: VerifyAccessToken = %v, want %v", name, err, want)
+			}
+		}
+
+		res := must[oauthprovider.RevokeRefusedResult](t)(x.op.RevokeRefused(ctx, oauthprovider.RevokeRefusedRequest{}))
+		if res.Checked != 6 || res.Revoked != 0 || len(res.Grants) != 0 {
+			t.Fatalf("nobody refused: %+v; want 6 checked (the client's own token never), none revoked", res)
+		}
+
+		// Alice off docs, Bob off billing; a pass over docs only.
+		l.set(acmeDocs, bobAddress)
+		l.set(acmeBilling)
+		asked := l.count()
+		res = must[oauthprovider.RevokeRefusedResult](t)(x.op.RevokeRefused(ctx, oauthprovider.RevokeRefusedRequest{Resource: acmeDocs}))
+		want := oauthprovider.RevokeRefusedResult{Checked: 5, Revoked: 3, ByResource: map[string]int64{acmeDocs: 3}, ByClient: map[string]int64{agent.ClientID: 3},
+			Grants: []oauthprovider.RevokedGrant{{UserID: x.user.ID, ClientID: agent.ClientID, Resources: []string{acmeDocs}, Tokens: 3}}}
+		if !reflect.DeepEqual(res, want) {
+			t.Fatalf("docs pass = %+v, want %+v", res, want)
+		}
+		if n := l.count() - asked; n != 3 {
+			t.Fatalf("the rule was asked %d times; want 3 (Alice once for her three rows, Bob once per client)", n)
+		}
+		if _, err := x.refresh(agent, aliceDocs.RefreshToken); !errors.Is(err, oauthprovider.ErrInvalidGrant) {
+			t.Fatalf("Alice's refresh after the pass: %v", err)
+		}
+		verify("Bob's docs", bobDocs.AccessToken, nil)
+		verify("Bob's docs at the other client", bobOther.AccessToken, nil)
+
+		// Alice back on docs: her tokens stay revoked, not merely refused.
+		l.set(acmeDocs, alice, bobAddress)
+		for name, tok := range map[string]string{"first": first.AccessToken, "second": second.AccessToken, "third": aliceDocs.AccessToken} {
+			verify("Alice's "+name+" docs token, allowed again", tok, oauthprovider.ErrInvalidToken)
+		}
+
+		// Every resource, one token per transaction.
+		res = must[oauthprovider.RevokeRefusedResult](t)(x.op.RevokeRefused(ctx, oauthprovider.RevokeRefusedRequest{BatchSize: 1}))
+		want = oauthprovider.RevokeRefusedResult{Checked: 3, Revoked: 1, ByResource: map[string]int64{acmeBilling: 1}, ByClient: map[string]int64{agent.ClientID: 1},
+			Grants: []oauthprovider.RevokedGrant{{UserID: x.bob.ID, ClientID: agent.ClientID, Resources: []string{acmeBilling}, Tokens: 1}}}
+		if !reflect.DeepEqual(res, want) {
+			t.Fatalf("batched pass = %+v, want %+v", res, want)
+		}
+		l.set(acmeBilling, bobAddress)
+		verify("Bob's billing, allowed again", bobBilling.AccessToken, oauthprovider.ErrInvalidToken)
+		verify("Bob's docs", bobDocs.AccessToken, nil)
+		verify("the client's own token", own.AccessToken, nil)
+
+		res = must[oauthprovider.RevokeRefusedResult](t)(x.op.RevokeRefused(ctx, oauthprovider.RevokeRefusedRequest{}))
+		if res.Checked != 2 || res.Revoked != 0 {
+			t.Fatalf("a second pass = %+v; want Bob's two docs tokens checked, nothing revoked", res)
+		}
+	})
+}

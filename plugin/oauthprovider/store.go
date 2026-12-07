@@ -198,6 +198,38 @@ var ErrEmptyFilter = errors.New("oauthprovider: store filter selects by nothing"
 // ErrBadClientField is a ClientUpdate naming a field outside ClientFields.
 var ErrBadClientField = errors.New("oauthprovider: unknown client field")
 
+// LiveTokenLister is the optional Store method RevokeRefused walks the live
+// tokens with, a page at a time. It is apart from Store so a custom store
+// written before it keeps compiling; such a store makes RevokeRefused
+// answer ErrLiveTokensUnsupported until it adds the method. The SQL store
+// and storetest's MemoryStore have it, and storetest checks it on any store
+// that does.
+// ds:def id=livetokenlister-g9wcmgas owner=@khanakia stability=stable
+type LiveTokenLister interface {
+	// LiveTokens returns, ordered by ID, at most q.Limit tokens with an ID
+	// greater than q.After whose RevokedAt is unset and whose access token
+	// or refresh token expires after q.Now, narrowed to q.ClientID and
+	// q.UserID when set. A page shorter than q.Limit is the last one. It
+	// may return a row whose access token is revoked on its own or whose
+	// refresh token is spent, as long as one of the two expires after
+	// q.Now; the caller tells those apart.
+	LiveTokens(ctx context.Context, q LiveTokenQuery) ([]TokenRecord, error)
+}
+
+// LiveTokenQuery is one page of LiveTokens.
+type LiveTokenQuery struct {
+	// ClientID and UserID narrow the page when set; neither is required, so
+	// a page may span every client and person.
+	ClientID string
+	UserID   string
+	// After is the last ID of the previous page; "" starts at the first.
+	After string
+	// Limit is the page size; it must be above zero.
+	Limit int
+	// Now is the instant a token's expiry is compared with.
+	Now time.Time
+}
+
 // ClientRecord is a client as stored. The list fields hold what the
 // provider writes (RedirectURIs and PostLogoutRedirectURIs newline-joined,
 // Scopes, GrantTypes, Contacts and ClientCredentialsScopes space-joined); a

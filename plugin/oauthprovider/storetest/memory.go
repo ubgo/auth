@@ -43,7 +43,10 @@ func NewMemoryStore() *MemoryStore {
 	}
 }
 
-var _ oauthprovider.Store = (*MemoryStore)(nil)
+var (
+	_ oauthprovider.Store           = (*MemoryStore)(nil)
+	_ oauthprovider.LiveTokenLister = (*MemoryStore)(nil)
+)
 
 // key is the map key of a hash.
 func key(h []byte) string { return hex.EncodeToString(h) }
@@ -465,6 +468,31 @@ func (m *MemoryStore) Tokens(_ context.Context, f oauthprovider.TokenFilter) ([]
 		if tokenMatches(f, t) {
 			out = append(out, cloneToken(t))
 		}
+	}
+	return out, nil
+}
+
+// LiveTokens implements oauthprovider.LiveTokenLister.
+func (m *MemoryStore) LiveTokens(_ context.Context, q oauthprovider.LiveTokenQuery) ([]oauthprovider.TokenRecord, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	f := oauthprovider.TokenFilter{ClientID: q.ClientID, UserID: q.UserID, OnlyUnrevoked: true}
+	var out []oauthprovider.TokenRecord
+	for _, id := range slices.Sorted(maps.Keys(m.tokens)) {
+		t := m.tokens[id]
+		live := q.Now.Before(t.AccessExpiresAt) || (t.RefreshExpiresAt != nil && q.Now.Before(*t.RefreshExpiresAt))
+		if m.flaw == flawLiveTokensKeepAfter {
+			live = live && id >= q.After
+		} else {
+			live = live && id > q.After
+		}
+		if !live || !tokenMatches(f, t) {
+			continue
+		}
+		if len(out) == q.Limit {
+			break
+		}
+		out = append(out, cloneToken(t))
 	}
 	return out, nil
 }

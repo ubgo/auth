@@ -1,0 +1,59 @@
+func TestOAuthProvider_RevokeRefusedStaleGuard(t *testing.T) {
+	for _, guard := range []bool{false, true} {
+		name := "without the guard the token comes back"
+		if guard {
+			name = "the guard revokes it"
+		}
+		t.Run(name, func(t *testing.T) {
+			eachEngine(t, func(t *testing.T, e *env) {
+				l := newLists()
+				rule := l.rule()
+				var inWindow func(ctx context.Context)
+				x := newAccessEnv(t, e, oauthprovider.AccessRule(func(ctx context.Context, req oauthprovider.AccessRequest) error {
+					err := rule(ctx, req)
+					if w := inWindow; w != nil && req.Stage == oauthprovider.AccessStageIssueTokens {
+						inWindow = nil
+						w(ctx)
+					}
+					return err
+				}))
+				ctx := context.Background()
+				agent := x.register(t)
+				before := must[oauthprovider.TokenResponse](t)(x.exchange(agent, x.codeFor(t, x.token, agent, acmeDocs), ""))
+				inWindow = func(ctx context.Context) {
+					l.set(acmeDocs, bobAddress)
+					res, err := x.op.RevokeRefused(ctx, oauthprovider.RevokeRefusedRequest{})
+					if err != nil || res.Revoked != 1 {
+						t.Fatalf("the revoke loop in the window = %+v, %v; want Alice's earlier token revoked", res, err)
+					}
+				}
+				stale := must[oauthprovider.TokenResponse](t)(x.op.IssueTokens(ctx, oauthprovider.IssueRequest{GrantType: "urn:example:refresh", ClientID: agent.ClientID,
+					UserID: x.user.ID, Scopes: []string{"offline_access", acmeScope}, Resource: acmeDocs}))
+				if inWindow != nil || stale.RefreshToken == "" {
+					t.Fatalf("the window was never reached or no refresh token: %+v", stale)
+				}
+				if _, err := x.op.VerifyAccessToken(ctx, stale.AccessToken); !errors.Is(err, oauthprovider.ErrInvalidToken) {
+					t.Fatalf("the racing token while Alice is off docs: %v", err)
+				}
+				if guard {
+					res := must[oauthprovider.RevokeRefusedResult](t)(x.op.RevokeRefused(ctx, oauthprovider.RevokeRefusedRequest{UserID: x.user.ID}))
+					if res.Revoked != 1 || len(res.Grants) != 1 || res.Grants[0].UserID != x.user.ID {
+						t.Fatalf("the guard = %+v; want the racing token revoked", res)
+					}
+				}
+				l.set(acmeDocs, alice, bobAddress)
+				_, verr := x.op.VerifyAccessToken(ctx, stale.AccessToken)
+				_, rerr := x.refresh(agent, stale.RefreshToken)
+				if guard && (!errors.Is(verr, oauthprovider.ErrInvalidToken) || !errors.Is(rerr, oauthprovider.ErrInvalidGrant)) {
+					t.Fatalf("after the guard and the re-allow: access %v, refresh %v; want both refused", verr, rerr)
+				}
+				if !guard && (verr != nil || rerr != nil) {
+					t.Fatalf("without the guard: access %v, refresh %v; the race should revive the token, or this test no longer reproduces it", verr, rerr)
+				}
+				if _, err := x.op.VerifyAccessToken(ctx, before.AccessToken); !errors.Is(err, oauthprovider.ErrInvalidToken) {
+					t.Fatalf("the token revoked by the loop, allowed again: %v", err)
+				}
+			})
+		})
+	}
+}

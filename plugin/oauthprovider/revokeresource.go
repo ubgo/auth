@@ -65,23 +65,15 @@ func (p *Plugin) RevokeUserForResource(ctx context.Context, in RevokeResourceReq
 		if err != nil {
 			return err
 		}
-		now := p.core.Now()
 		for _, t := range toks {
 			if !slices.Contains(splitResources(deref(t.Resource)), in.Resource) {
 				continue
 			}
-			// By id, so each row is counted once even when a concurrent
-			// revoke reached it first (RevokeTokens changes unrevoked rows
-			// only).
-			n, err := p.store.RevokeTokens(ctx, TokenFilter{ID: t.ID}, now)
+			n, err := p.revokeRow(ctx, t)
 			if err != nil {
 				return err
 			}
-			if n > 0 {
-				revoked += n
-				p.emitToken(ctx, TokenEvent{Kind: TokenEventRevoked, Reason: RevokeReasonAdmin, ClientID: t.ClientID, UserID: in.UserID,
-					SessionID: deref(t.SessionID), Family: t.Family, TokenID: t.ID, Resource: deref(t.Resource)})
-			}
+			revoked += n
 		}
 		return nil
 	})
