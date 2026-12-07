@@ -490,6 +490,9 @@ type ClientFilter struct {
 	NeverUsed bool
 	// CreatedBefore selects clients created strictly before it.
 	CreatedBefore *time.Time
+	// CreatedSince selects clients created at or after it
+	// (MaxNewRegistrations counts the ones registered within its window).
+	CreatedSince *time.Time
 	// UsedBefore selects clients whose LastUsedAt is set and strictly
 	// before it; a client never used is not selected.
 	UsedBefore *time.Time

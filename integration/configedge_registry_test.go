@@ -502,6 +502,7 @@ var edgeRegistry = map[string]any{
 	"oauthprovider.SweepNeverUsedClients":            oauthprovider.SweepNeverUsedClients,
 	"oauthprovider.MaxUnusedRegistrations":           oauthprovider.MaxUnusedRegistrations,
 	"oauthprovider.MaxUnusedRegistrationsPerSource":  oauthprovider.MaxUnusedRegistrationsPerSource,
+	"oauthprovider.MaxNewRegistrations":              oauthprovider.MaxNewRegistrations,
 	"oauthprovider.CIMDAllow":                        oauthprovider.CIMDAllow,
 	"oauthprovider.CIMDAllowOrigins":                 oauthprovider.CIMDAllowOrigins,
 	"oauthprovider.CIMDFetch":                        oauthprovider.CIMDFetch,
