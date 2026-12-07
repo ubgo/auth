@@ -144,7 +144,7 @@ The `state` and `nonce` in the URL are the ones in the cookie. The `code_challen
 The login server first checks the request itself: the `client_id` must be a registered, enabled client, and the `redirect_uri` must be one it registered, compared as an exact string. No prefix match, no wildcard, no clean-up, so `https://wiki.example.com/callback/../evil` is not `https://wiki.example.com/callback`:
 
 <!-- ds:block id=oauthprovider-redirectaccepted-44z4eb9d -->
-**Plugin.redirectAccepted** · [`plugin/oauthprovider/authorize.go:304-310`](../../plugin/oauthprovider/authorize.go#L304-L310)
+**Plugin.redirectAccepted** · [`plugin/oauthprovider/authorize.go:312-318`](../../plugin/oauthprovider/authorize.go#L312-L318)
 
 ```go
 func (p *Plugin) redirectAccepted(uri string, registered []string) bool {
@@ -245,7 +245,7 @@ browser: GET https://login.example.com/no-access
 Priya is on the list, so the login server issues a code. It asks the rule once more (whatever route led here), then stores the code with the client, the user, the session, the redirect URI, the `code_challenge` and the `nonce`, and an expiry:
 
 <!-- ds:block id=oauthprovider-issuecode-fyj9g3rp -->
-**Plugin.issueCode** · [`plugin/oauthprovider/authorize.go:732-756`](../../plugin/oauthprovider/authorize.go#L732-L756)
+**Plugin.issueCode** · [`plugin/oauthprovider/authorize.go:754-778`](../../plugin/oauthprovider/authorize.go#L754-L778)
 
 ```go
 func (p *Plugin) issueCode(ctx context.Context, c *auth.Call, z authzContext, scopes []string, ref string) (AuthorizeResult, error) {
@@ -388,7 +388,7 @@ wiki → login: POST https://login.example.com/oauth2/token
 On the login server, the code is spent first. The provider's store marks it used only if it was not used yet, in one step (one UPDATE in the SQL store); a second use of a spent code is a replay and revokes everything issued from it:
 
 <!-- ds:block id=oauthprovider-redeemcode-adngtvxm -->
-**Plugin.redeemCode** · [`plugin/oauthprovider/authorize.go:772-797`](../../plugin/oauthprovider/authorize.go#L772-L797)
+**Plugin.redeemCode** · [`plugin/oauthprovider/authorize.go:794-819`](../../plugin/oauthprovider/authorize.go#L794-L819)
 
 ```go
 func (p *Plugin) redeemCode(ctx context.Context, code string) (codeRow, error) {
@@ -423,7 +423,7 @@ func (p *Plugin) redeemCode(ctx context.Context, code string) (codeRow, error) {
 Then the code must belong to this client and this redirect URI, and the verifier must match the stored challenge. The login server hashes the verifier itself and compares:
 
 <!-- ds:block id=oauthprovider-checkpkce-jb5yqv5r -->
-**checkPKCE** · [`plugin/oauthprovider/authorize.go:804-818`](../../plugin/oauthprovider/authorize.go#L804-L818)
+**checkPKCE** · [`plugin/oauthprovider/authorize.go:826-840`](../../plugin/oauthprovider/authorize.go#L826-L840)
 
 ```go
 func checkPKCE(r codeRow, verifier string) error {
@@ -445,7 +445,7 @@ func checkPKCE(r codeRow, verifier string) error {
 <!-- /ds:block hash=7107ba -->
 
 <!-- ds:block id=oauthprovider-s256-3ek42s37 -->
-**s256** · [`plugin/oauthprovider/authorize.go:376-379`](../../plugin/oauthprovider/authorize.go#L376-L379)
+**s256** · [`plugin/oauthprovider/authorize.go:384-387`](../../plugin/oauthprovider/authorize.go#L384-L387)
 
 ```go
 func s256(verifier string) string {
@@ -462,7 +462,7 @@ So a stolen code is useless on its own. Whoever takes it from the URL, a log or 
 A failed attempt spends the code. When the verifier, the `redirect_uri` or the client is wrong, or the client fails to authenticate, the request is refused and its transaction rolls back, and then a separate write marks the code used, so the rollback does not bring it back:
 
 <!-- ds:block id=oauthprovider-burncode-k4p9vz2h -->
-**Plugin.burnCode** · [`plugin/oauthprovider/authorize.go:869-883`](../../plugin/oauthprovider/authorize.go#L869-L883)
+**Plugin.burnCode** · [`plugin/oauthprovider/authorize.go:891-905`](../../plugin/oauthprovider/authorize.go#L891-L905)
 
 ```go
 func (p *Plugin) burnCode(ctx context.Context, code, family string, refusal error) error {

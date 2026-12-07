@@ -580,7 +580,13 @@ func (p *Plugin) resourceKnown(ctx context.Context, identifier string) (bool, er
 // EnforcePerClientResources(false)), and the scopes are narrowed to its
 // allowlist (invalid_scope when nothing is left). It answers the effective
 // scopes and the policy.
+//
+// Under ResourceScopePolicy the scopes are narrowed to what the resources serve
+// instead (servedScopes).
 func (p *Plugin) resourcePolicy(ctx context.Context, identifier, clientID string, scopes []string) ([]string, Resource, error) {
+	if p.scopeRules != nil {
+		return p.servedScopes(ctx, identifier, clientID, scopes)
+	}
 	ids := splitResources(identifier)
 	if len(ids) <= 1 {
 		return p.resourcePolicyOne(ctx, identifier, clientID, scopes)
@@ -604,18 +610,9 @@ func (p *Plugin) resourcePolicyOne(ctx context.Context, identifier, clientID str
 	if identifier == "" {
 		return scopes, Resource{}, nil
 	}
-	r, err := p.policyOf(ctx, identifier)
+	r, err := p.resourceAccess(ctx, identifier, clientID)
 	if err != nil {
 		return nil, Resource{}, err
-	}
-	if !p.perClientOff {
-		ok, err := p.linked(ctx, clientID, identifier)
-		if err != nil {
-			return nil, Resource{}, err
-		}
-		if !ok {
-			return nil, Resource{}, ErrInvalidTarget
-		}
 	}
 	if r.AllowedScopes != nil {
 		var kept []string
@@ -630,6 +627,26 @@ func (p *Plugin) resourcePolicyOne(ctx context.Context, identifier, clientID str
 		scopes = kept
 	}
 	return scopes, r, nil
+}
+
+// resourceAccess is a resource's policy for a client: the resource exists
+// and is enabled (policyOf), and the client is linked to it unless
+// EnforcePerClientResources(false).
+func (p *Plugin) resourceAccess(ctx context.Context, identifier, clientID string) (Resource, error) {
+	r, err := p.policyOf(ctx, identifier)
+	if err != nil {
+		return Resource{}, err
+	}
+	if !p.perClientOff {
+		ok, err := p.linked(ctx, clientID, identifier)
+		if err != nil {
+			return Resource{}, err
+		}
+		if !ok {
+			return Resource{}, ErrInvalidTarget
+		}
+	}
+	return r, nil
 }
 
 // checkRequestedResources refuses a registration's resource that is
