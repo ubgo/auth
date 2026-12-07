@@ -365,6 +365,10 @@ type Plugin struct {
 	clientReference func(ctx context.Context, c *auth.Call) string
 	// consentTTL is ConsentTTL: 0 is a consent that never expires.
 	consentTTL time.Duration
+	// consentEvery is ConsentEveryTime; consentEveryWhen are
+	// ConsentEveryTimeWhen's rules.
+	consentEvery     bool
+	consentEveryWhen []ConsentEveryTimeFunc
 	// The end-session options of logout.go: the confirmation's lifetime,
 	// how long past its exp an id_token_hint is still accepted, and the
 	// post-logout redirect decision.

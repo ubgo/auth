@@ -277,6 +277,8 @@ The client's name is one it chose when it registered itself, with no session, so
 
 A stored consent is reused for the same client and scopes; `ConsentTTL(d)` makes it expire `d` after the person last approved (default 0: it does not expire), and `prompt=consent` asks again. The person lists and withdraws consents at `/auth/oauthprovider/consents` and `revoke-consent`, which also revokes the tokens issued under them.
 
+To ask every time a connector authorizes, whatever was approved before, set [`ConsentEveryTime()`](ds:block?id=oauthprovider-consenteverytime-8rm3kq6v), or [`ConsentEveryTimeWhen(func(ctx, client, resources) (bool, error))`](ds:block?id=oauthprovider-consenteverytimewhen-4tz9ph2c) to ask every time only for the MCP servers (or the self-registered clients) it names while your own clients keep their remembered consent. It acts as `prompt=consent` on every such request: no ConsentPage or `prompt=none` answers `consent_required`. A `SkipConsent` client is still never asked (the rule is not even called for it): that flag is your decision for one first-party client. Each approval is still recorded, so the person's consent list shows the connector and `revoke-consent` ends its tokens; `ConsentTTL` no longer matters for those requests. A rule that fails fails the authorization rather than skipping the page ([`TestOAuthProvider_ConsentEveryTime`](ds:block?id=testoauthprovider-consenteverytime-6nb2wq8x&assert=true), [`TestOAuthProvider_ConsentEveryTimeWhen`](ds:block?id=testoauthprovider-consenteverytimewhen-2vr7kd4m&assert=true)).
+
 ## Registration and client ID metadata documents
 
 Registration with no session is what lets any AI tool connect, and it is also open to anyone. What the provider already holds:
@@ -358,6 +360,8 @@ The login server (`oauthprovider.New`):
 | `ConsentTTL(d)` | [0](ds:block?id=oauthprovider-consentttl-2dhamaaw), never expires | A stored consent expires `d` after the last approval |
 | `AccessTokenEmail()` | off | Puts the person's verified primary address in every access token, for an MCP server that decides by address |
 | `AccessTokenEmailForResources(ids...)`, `AccessTokenEmailWhen(rule)` | none | The address only in tokens whose resources are all chosen, so the app's own clients' tokens stay as they were ([the person's address](#the-persons-address-in-the-token)) |
+| `ConsentEveryTime()`, `ConsentEveryTimeWhen(rule)` | off: a stored consent is reused | Ask at every authorization (all clients, or those the rule names) except `SkipConsent` clients; approvals are still recorded ([consent](#consent)) |
+| `AccessTokenEmail()` | off | Puts the person's verified primary address in the access token, for an MCP server that decides by address |
 | `AccessTokenClaims(fn)` | none | Adds your own claims to JWT access tokens |
 | `ClientIDMetadataDocuments(...)` with `CIMDProfileMCP()`, `CIMDAllow(fn)`, `CIMDAllowOrigins(origins...)`, `CIMDRevalidate(d)` | off | Client ID metadata documents |
 | `RateLimit(endpoint, n, window)` | [per endpoint and address](ds:block?id=oauthprovider-defaultratelimits-q7v3mx2k) | Per-address limits, register and token included |

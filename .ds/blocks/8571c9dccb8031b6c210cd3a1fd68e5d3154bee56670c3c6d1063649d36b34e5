@@ -1,0 +1,1 @@
+func ConsentEveryTime() Option { return func(p *Plugin) { p.consentEvery = true } }
