@@ -105,7 +105,7 @@ func TestDeviceAuth_ApprovalSignsTheDeviceInOnce(t *testing.T) {
 		if v.Status != deviceauth.StatusPending || v.Owned || v.ClientID != "" || v.Scope != "" {
 			t.Fatalf("anonymous verify = %+v", v)
 		}
-		if err := w.dp.Approve(request(w.a, w.aliceTok), code.UserCode); !errors.Is(err, deviceauth.ErrNotClaimed) {
+		if err := w.dp.Approve(request(w.a, w.aliceTok), code.UserCode); !errors.Is(err, deviceauth.ErrInvalidUserCode) {
 			t.Fatalf("approve before the claim: %v", err)
 		}
 		// Alice opens the page signed in and claims it; Bob then cannot.
@@ -117,10 +117,10 @@ func TestDeviceAuth_ApprovalSignsTheDeviceInOnce(t *testing.T) {
 		if v.Owned || v.ClientID != "" {
 			t.Fatalf("stranger verify = %+v", v)
 		}
-		if err := w.dp.Approve(request(w.a, w.bobTok), code.UserCode); !errors.Is(err, deviceauth.ErrNotOwner) {
+		if err := w.dp.Approve(request(w.a, w.bobTok), code.UserCode); !errors.Is(err, deviceauth.ErrInvalidUserCode) {
 			t.Fatalf("stranger approve: %v", err)
 		}
-		if err := w.dp.Deny(request(w.a, w.bobTok), code.UserCode); !errors.Is(err, deviceauth.ErrNotOwner) {
+		if err := w.dp.Deny(request(w.a, w.bobTok), code.UserCode); !errors.Is(err, deviceauth.ErrInvalidUserCode) {
 			t.Fatalf("stranger deny: %v", err)
 		}
 		if err := w.dp.Approve(anon(w.a), code.UserCode); !errors.Is(err, auth.ErrSignedOut) {
@@ -233,7 +233,7 @@ func TestDeviceAuth_ClientsBindingAndGenerators(t *testing.T) {
 		if v.Owned {
 			t.Fatal("alice claimed a code bound to bob")
 		}
-		if err := w.dp.Approve(request(w.a, w.aliceTok), bound.UserCode); !errors.Is(err, deviceauth.ErrNotOwner) {
+		if err := w.dp.Approve(request(w.a, w.aliceTok), bound.UserCode); !errors.Is(err, deviceauth.ErrInvalidUserCode) {
 			t.Fatalf("alice approving bob's code: %v", err)
 		}
 		if err := w.dp.Approve(request(w.a, w.bobTok), bound.UserCode); err != nil {
