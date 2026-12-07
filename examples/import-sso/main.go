@@ -111,12 +111,19 @@ func main() {
 	}
 }
 
+// maxImportedProviders bounds how many providers one import may register.
+const maxImportedProviders = 10000
+
 // newAuth wires what the import writes through: the sso plugin, and email
 // and password because auth.New refuses an app nobody could sign in to.
 // AUTH_SECRET must be the app's: provider keys are sealed with it. opts are
-// the app's sso options; the test passes sso.TrustProviders.
+// the app's sso options; the test passes sso.TrustProviders. The import
+// registers every provider as the owner, so registration is opened for as
+// many as a project holds (it is off by default), and the imported
+// providers' domains, which the operator configured in Supabase, route
+// email sign-ins without the plugin's DNS proof (RouteUnverifiedDomains).
 func newAuth(db *sql.DB, base string, secret []byte, opts ...sso.Option) (*auth.Auth, *sso.Plugin, error) {
-	p := sso.New(opts...)
+	p := sso.New(append([]sso.Option{sso.ProvidersLimit(maxImportedProviders), sso.RouteUnverifiedDomains()}, opts...)...)
 	a, err := auth.New(
 		auth.WithDB(db, sqlb.SQLiteDialect{}),
 		auth.WithBaseURL(base),

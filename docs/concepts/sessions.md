@@ -133,7 +133,7 @@ Check: `select token_hash from auth_session` shows 32-byte hashes and nothing th
 A browser gets a cookie: `__Host-auth_session`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, with the session's expiry. The `__Host-` prefix means the browser refuses the cookie from any other host, port or scheme, and `HttpOnly` keeps it from scripts. The transport's options only add to this: `authhttp.SameSiteStrict()` for `Strict` on every cookie but the flow cookie, `authhttp.PartitionedCookies()` for CHIPS, and `authhttp.CookiePrefix("myapp")` to rename the cookies behind the `__Host-` part; see [security](security.md#step-2--the-cookie). A sign-in without "remember me" gets a cookie with no expiry, which the browser drops when it closes; the server still ends it after [twelve hours](ds:block?id=core-defaulttransientidle-7mhdjdth) unused.
 
 <!-- ds:block id=authhttp-cookie-hnq6pz4u -->
-**config.cookie** · [`authhttp/authhttp.go:1528-1555`](../../authhttp/authhttp.go#L1528-L1555)
+**config.cookie** · [`authhttp/authhttp.go:1532-1559`](../../authhttp/authhttp.go#L1532-L1559)
 
 ```go
 func (cfg config) cookie(name, value string, expiresAt time.Time) *http.Cookie {

@@ -74,6 +74,23 @@ func (e *Effects) SetCookie(name, value string, expiresAt time.Time) error {
 	return nil
 }
 
+// SetCrossSiteCookie is SetCookie for a value the browser must send back on
+// a cross-site POST, such as a SAML IdP's post to the assertion consumer
+// service, which a SameSite=Lax cookie never rides: the transport gives it
+// SameSite=None (keeping Secure and HttpOnly; where cookies are not Secure,
+// as under authhttp.WeakenCookies, it stays Lax, since browsers refuse
+// SameSite=None without Secure). Use it only to bind a flow to the browser
+// that started it, never for a credential: a cookie sent cross-site is
+// exactly what CSRF rides on. A CrossSiteForm operation reads it with
+// Call.Cookie like any plugin cookie.
+func (e *Effects) SetCrossSiteCookie(name, value string, expiresAt time.Time) error {
+	if err := CheckCookieName(name); err != nil {
+		return err
+	}
+	e.add(Effect{Kind: EffectCookie, Name: name, Value: value, ExpiresAt: expiresAt, CrossSite: true})
+	return nil
+}
+
 // Cookie returns the value of plugin cookie name as the client sent it, and
 // whether it sent one. A Go call, or a transport without cookies, has none.
 func (c *Call) Cookie(name string) (string, bool) { return RequestCookie(c.ctx, name) }

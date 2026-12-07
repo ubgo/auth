@@ -88,6 +88,9 @@ func (p *Plugin) doRegister(ctx context.Context, c *auth.Call, in RegisterReques
 	if err := p.checkFieldInput(in.AdditionalFields, true); err != nil {
 		return RegisterResult{}, err
 	}
+	if in.SAMLConfig != nil && in.SAMLConfig.AllowIdPInitiated && !p.selfIdPInitiated {
+		return RegisterResult{}, fmt.Errorf("%w: allowIdpInitiated is the operator's choice (AllowSelfServiceIdPInitiated)", ErrBadProvider)
+	}
 	pr := Provider{Fields: in.AdditionalFields, ProviderID: in.ProviderID, Issuer: strings.TrimSpace(in.Issuer), Domain: strings.Join(splitDomains(in.Domain), domainListSep),
 		OrganizationID: in.OrganizationID, UserID: c.User.ID, OIDC: in.OIDCConfig, SAML: in.SAMLConfig}
 	if pr.OIDC != nil {
@@ -273,6 +276,9 @@ func (p *Plugin) doUpdate(ctx context.Context, c *auth.Call, in UpdateRequest) (
 		next.OIDC = &o
 	}
 	if in.SAMLConfig != nil {
+		if in.SAMLConfig.AllowIdPInitiated && !p.selfIdPInitiated {
+			return SanitizedProvider{}, fmt.Errorf("%w: allowIdpInitiated is the operator's choice (AllowSelfServiceIdPInitiated)", ErrBadProvider)
+		}
 		s := *in.SAMLConfig
 		if prev.SAML != nil {
 			s.PrivateKey = firstOf(s.PrivateKey, prev.SAML.PrivateKey)

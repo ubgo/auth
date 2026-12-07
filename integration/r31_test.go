@@ -46,7 +46,9 @@ type r31User struct {
 func r31Setup(t *testing.T, e *env, opts ...sso.Option) *r31World {
 	t.Helper()
 	idp := ssotest.NewOIDC(t)
-	p := sso.New(append([]sso.Option{sso.WithTrustedOrigins(idp.URL)}, opts...)...)
+	// Self-service registration and unverified routing on, as these tests
+	// were written before both became opt-in.
+	p := sso.New(append([]sso.Option{sso.WithTrustedOrigins(idp.URL), sso.ProvidersLimit(10), sso.RouteUnverifiedDomains()}, opts...)...)
 	a := e.newAuth(t, []auth.Option{auth.WithSecret(r31Secret)}, e.emailPlugin(), p)
 	w := &r31World{a: a, sso: p, web: newApp(t, a), idp: idp}
 	w.admin = w.user(t, "admin@corp.test")

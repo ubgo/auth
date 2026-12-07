@@ -116,7 +116,7 @@ SQL
 [`examples/import-sso`](../../examples/import-sso) registers each one with [`plugin/sso`](../plugins/sso.md) through `RegisterProvider`, so the metadata is checked as it would be for a new registration, and owned by an imported administrator (`-owner`). It keeps Supabase's SP entity id (`https://<ref>.supabase.co/auth/v1/sso/saml/metadata`), so at the IdP only the ACS URL changes, and maps the attribute mapping onto the plugin's:
 
 <!-- ds:block id=samlmapping-9t3pv6hd -->
-**samlMapping** · [`examples/import-sso/main.go:203-240`](../../examples/import-sso/main.go#L203-L240)
+**samlMapping** · [`examples/import-sso/main.go:210-247`](../../examples/import-sso/main.go#L210-L247)
 
 ```go
 func samlMapping(raw string) (sso.SAMLMapping, []string, error) {

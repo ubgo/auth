@@ -72,7 +72,10 @@ Network: every IdP call goes through a client that refuses redirects and refuses
 | Option | Effect |
 |---|---|
 | `WithDefaultProviders(...)` | Providers in code, treated as verified, never editable |
-| `ProvidersLimit(n)` / `WithProvidersLimit(fn)` | Providers per user (default 10; 0 turns registration off) |
+| `ProvidersLimit(n)` / `WithProvidersLimit(fn)` | Providers per user (default 0: self-service registration off) |
+| `RouteUnverifiedDomains()` | Email-domain routing may pick a registered provider whose domain is unverified (off: only verified ones, and default providers) |
+| `AllowSelfServiceIdPInitiated()` | Register and update may set `allowIdpInitiated`, and a stored provider's flag counts (off: the operator decides) |
+| `SAMLUnboundFlows()` | SP-initiated SAML is no longer bound to the starting browser by a cross-site cookie (off: bound, login CSRF refused) |
 | `WithDomainVerification(DomainVerification{TokenPrefix, Resolver})` | DNS proof of each domain before sign-in |
 | `WithOrganizations(o, OrganizationProvisioning{...})` | Org owner/admin checks, `organizationSlug` routing, joining on sign-in |
 | `TrustEmailVerified()` | Take the IdP's `email_verified` |

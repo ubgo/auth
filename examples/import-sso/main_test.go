@@ -133,7 +133,15 @@ func signInAfterImport(t *testing.T, opts ...sso.Option) (sso.CallbackResult, er
 	reqID, acs, relay := ssotest.AuthnRequest(t, start.URL)
 	as := idp.Valid(acs, spEntity, reqID, adaEmail)
 	as.Attributes = map[string][]string{"mail": {adaEmail}}
-	return p.ACS(a.WithRequest(ctx, auth.Request{Transport: auth.TransportHTTP}), sso.ACSRequest{SAMLResponse: idp.Response(as), RelayState: relay})
+	// The browser sends back the cookie that binds the sign-in to it.
+	var bound string
+	for _, ef := range auth.RequestEffects(browser) {
+		if ef.Kind == auth.EffectCookie && ef.CrossSite {
+			bound = ef.Value
+		}
+	}
+	cookie := func(string) (string, bool) { return bound, bound != "" }
+	return p.ACS(a.WithRequest(ctx, auth.Request{Transport: auth.TransportHTTP, Cookie: cookie}), sso.ACSRequest{SAMLResponse: idp.Response(as), RelayState: relay})
 }
 
 // metadataXML is IdP metadata as Supabase stores it: entity id, signing

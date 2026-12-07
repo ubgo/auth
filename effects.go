@@ -80,7 +80,8 @@ var EffectKindValues = []EffectKind{EffectIssueSession, EffectClearSession, Effe
 //     device token.
 //   - EffectHeader: Name (the header) and Value.
 //   - EffectCookie: Name (the plugin cookie, CheckCookieName), Value and
-//     ExpiresAt; a zero ExpiresAt deletes the cookie.
+//     ExpiresAt; a zero ExpiresAt deletes the cookie; CrossSite
+//     (Effects.SetCrossSiteCookie) sends it with cross-site requests too.
 //
 //ds:def id=core-effect-t9y8u9f5 owner=@khanakia stability=stable
 type Effect struct {
@@ -99,6 +100,10 @@ type Effect struct {
 	// Name is the response header an EffectHeader sets, or the plugin
 	// cookie an EffectCookie sets.
 	Name string
+	// CrossSite asks the transport to send an EffectCookie with a
+	// cross-site request too (authhttp: SameSite=None, still Secure and
+	// HttpOnly): Effects.SetCrossSiteCookie.
+	CrossSite bool
 	// Replaces is set on an EffectIssueSession whose token takes the place
 	// of the one the request presented, for the same sign-in: a refresh
 	// that changed the token (WithTokenRotation, a resealed stateless

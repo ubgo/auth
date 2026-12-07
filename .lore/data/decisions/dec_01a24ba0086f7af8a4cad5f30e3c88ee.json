@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-06T13:51:48.960Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "sso-saml-binding-registration",
+      "commit": "77e82bbdf7e88fb5d1a0df7027676a9fcfcb9e78",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "Decided 2026-12-06 (phase 2c audit M-3, M-4, M-5). The SAML binding uses a new core effect, Effects.SetCrossSiteCookie (SameSite=None, Secure, HttpOnly; Lax where cookies are insecure), holding sha256 of the RelayState and checked in constant time at the ACS; chosen over a same-site relay GET because the ACS POST carries the whole response and a second hop would need storing it. CrossSiteForm ops already read plugin cookies, so no pipeline change. DefaultProvidersLimit is 0; stored providers (all come from self-service registration) route by email domain only when DomainVerified, RouteUnverifiedDomains opts back; allowIdpInitiated is refused at register/update and ignored on stored rows unless AllowSelfServiceIdPInitiated; SLO URL goes through checkURL. SAMLUnboundFlows opts out of the binding.",
+  "created_at": "2026-12-06T13:51:48.960000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a24ba0086f7af8a4cad5f30e3c88ee",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "sso: SAML bound to the starting browser by a cross-site cookie; self-service registration, unverified routing and self-service IdP-initiated off by default",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-06T13:51:48.960000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

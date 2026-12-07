@@ -21,10 +21,10 @@ This is `plugin/sso`. For a fixed list of social providers (Google, GitHub), use
 go get github.com/ubgo/auth/plugin/sso
 ```
 
-Add `sso.New()` to the plugin list; everything else is optional. The `sso` example wires it beside email and passwords, with any providers known at deploy time:
+Add `sso.New()` to the plugin list; everything else is optional. Providers known at deploy time go in `WithDefaultProviders`; letting signed-in users register their own is off until you set `ProvidersLimit(n)` (or `WithProvidersLimit`), and in production pairs with `WithDomainVerification`. The `sso` example wires it beside email and passwords, opening registration and unverified routing to keep the demo short:
 
 <!-- ds:block id=sso-newauth-4p8vx2nd -->
-**newAuth** · [`examples/sso/main.go:136-147`](../../examples/sso/main.go#L136-L147)
+**newAuth** · [`examples/sso/main.go:136-152`](../../examples/sso/main.go#L136-L152)
 
 ```go
 func newAuth(db *sql.DB, secret []byte, m email.Mailer, providers []sso.Provider, opts ...sso.Option) (*auth.Auth, error) {
@@ -35,17 +35,22 @@ func newAuth(db *sql.DB, secret []byte, m email.Mailer, providers []sso.Provider
 		auth.WithPlugins(
 			email.New(email.Login(), email.Recover(), email.WithMailer(m)),
 			password.New(),
-			sso.New(append([]sso.Option{sso.WithDefaultProviders(providers...)}, opts...)...),
+			// ProvidersLimit opens self-service registration (off by
+			// default), and RouteUnverifiedDomains lets a work email reach
+			// a registered provider whose domain nobody proved. Both keep
+			// this demo short; in production pair registration with
+			// sso.WithDomainVerification instead, as examples/sso-domains does.
+			sso.New(append([]sso.Option{sso.WithDefaultProviders(providers...), sso.ProvidersLimit(5), sso.RouteUnverifiedDomains()}, opts...)...),
 		),
 	)
 }
 ```
-<!-- /ds:block hash=75be4b -->
+<!-- /ds:block hash=f67e74 -->
 
 Providers you know when you deploy can live in code instead of rows. They are matched before any registered provider, count as domain-verified, and cannot be edited or shadowed through the API:
 
 <!-- ds:block id=withdefaultproviders-qph6yfbg -->
-**WithDefaultProviders** · [`plugin/sso/plugin.go:91-98`](../../plugin/sso/plugin.go#L91-L98)
+**WithDefaultProviders** · [`plugin/sso/plugin.go:97-104`](../../plugin/sso/plugin.go#L97-L104)
 
 ```go
 func WithDefaultProviders(ps ...Provider) Option {
@@ -84,7 +89,7 @@ Check: `TestSSO_OIDCSignInByWorkEmail` in `examples/sso` configures the provider
 
 ## Step 2 — Register a provider
 
-A signed-in user registers a provider for themselves, or for an organization they own or administer (`WithOrganizations`). The plugin checks the configuration before it stores anything: for OIDC it fetches the discovery document, requires `issuer`, `authorization_endpoint`, `token_endpoint` and `jwks_uri`, and refuses an issuer that does not match; every URL must be https and must not point at a private address.
+With `ProvidersLimit(n)` set (registration is off by default: `403 sso.registration_disabled`), a signed-in user registers a provider for themselves, or for an organization they own or administer (`WithOrganizations`). Anyone who may register can name any domain and any IdP, so a registered provider is picked by email domain only once `WithDomainVerification` has verified it (`RouteUnverifiedDomains()` lifts this); sign-in by `providerId` is unaffected. A registration may not set `allowIdpInitiated` (the operator's choice, `AllowSelfServiceIdPInitiated()` lifts this), and a SAML IdP's SLO URL is held to the SSO URL's rule (https, no private address), since the SLO endpoint redirects the browser to it. The plugin checks the configuration before it stores anything: for OIDC it fetches the discovery document, requires `issuer`, `authorization_endpoint`, `token_endpoint` and `jwks_uri`, and refuses an issuer that does not match; every URL must be https and must not point at a private address.
 
 ```http
 POST /auth/sso/register
@@ -198,7 +203,7 @@ With it, registering under an organization needs its owner or admin, `organizati
 The [`sso-domains`](../../examples/sso-domains) example answers the three questions from `plugin/organization`. The plugin is created once and passed both to `auth.WithPlugins` and to the adapter:
 
 <!-- ds:block id=ssodomains-newauth-6p3kw8zn -->
-**newAuth** · [`examples/sso-domains/main.go:96-113`](../../examples/sso-domains/main.go#L96-L113)
+**newAuth** · [`examples/sso-domains/main.go:96-114`](../../examples/sso-domains/main.go#L96-L114)
 
 ```go
 func newAuth(db *sql.DB, secret []byte, m email.Mailer, resolver sso.TXTResolver) (*auth.Auth, error) {
@@ -213,6 +218,7 @@ func newAuth(db *sql.DB, secret []byte, m email.Mailer, resolver sso.TXTResolver
 			orgs,
 			sso.New(
 				sso.WithDomainVerification(sso.DomainVerification{Resolver: resolver}),
+				sso.ProvidersLimit(5), // self-service registration is off by default
 				sso.WithOrganizations(orgAdapter{orgs: orgs, db: db}, sso.OrganizationProvisioning{}),
 				sso.WithSAMLOptions(sso.SAMLOptions{EnableSingleLogout: true}),
 			),
@@ -220,12 +226,12 @@ func newAuth(db *sql.DB, secret []byte, m email.Mailer, resolver sso.TXTResolver
 	)
 }
 ```
-<!-- /ds:block hash=85ec2d -->
+<!-- /ds:block hash=e85ff4 -->
 
 `Role` maps the organization plugin's `ErrNotMember` to "not a member" rather than an error, so the sso plugin can answer the caller instead of failing:
 
 <!-- ds:block id=ssodomains-role-5j8rv3kc -->
-**orgAdapter.Role** · [`examples/sso-domains/main.go:128-137`](../../examples/sso-domains/main.go#L128-L137)
+**orgAdapter.Role** · [`examples/sso-domains/main.go:129-138`](../../examples/sso-domains/main.go#L129-L138)
 
 ```go
 func (o orgAdapter) Role(ctx context.Context, orgID, userID string) (string, bool, error) {
@@ -244,7 +250,7 @@ func (o orgAdapter) Role(ctx context.Context, orgID, userID string) (string, boo
 `BySlug` reads the organization table with its typed columns, because reads are open to the app:
 
 <!-- ds:block id=ssodomains-byslug-8k2nw5qr -->
-**orgAdapter.BySlug** · [`examples/sso-domains/main.go:144-161`](../../examples/sso-domains/main.go#L144-L161)
+**orgAdapter.BySlug** · [`examples/sso-domains/main.go:145-162`](../../examples/sso-domains/main.go#L145-L162)
 
 ```go
 func (o orgAdapter) BySlug(ctx context.Context, slug string) (string, bool, error) {
@@ -271,7 +277,7 @@ func (o orgAdapter) BySlug(ctx context.Context, slug string) (string, bool, erro
 `AddMember` runs inside the sign-in's transaction, so a failure to join undoes the sign-in too:
 
 <!-- ds:block id=ssodomains-addmember-2w6qt9ny -->
-**orgAdapter.AddMember** · [`examples/sso-domains/main.go:168-170`](../../examples/sso-domains/main.go#L168-L170)
+**orgAdapter.AddMember** · [`examples/sso-domains/main.go:169-171`](../../examples/sso-domains/main.go#L169-L171)
 
 ```go
 func (o orgAdapter) AddMember(ctx context.Context, orgID, userID, role string) error {
@@ -344,7 +350,9 @@ Every SAML response passes these checks in order; each refusal is logged with it
 
 An `EncryptedAssertion` is decrypted with the provider's `decryptionKey` (or `privateKey`) and then checked exactly like a plain one: it must still be signed, and one encrypted to another key is refused.
 
-An unsolicited (IdP-initiated) response is refused unless `SAMLOptions.AllowIdPInitiated` or the provider's `allowIdpInitiated` is set; it must then name the provider as its RelayState and must not carry an `InResponseTo`.
+An SP-initiated sign-in is bound to the browser that started it: sign-in sets a cross-site plugin cookie (`__Host-auth_sso_saml`, `SameSite=None`, holding a hash of the RelayState), and the ACS accepts that RelayState only from the browser holding it, so an IdP response an attacker obtained for their own account cannot be posted into a victim's browser (login CSRF): `sso.state_invalid` (`TestSSO_SAMLBoundToTheStartingBrowser`). `SAMLUnboundFlows()` turns the binding off.
+
+An unsolicited (IdP-initiated) response is bound to no browser, so it is login CSRF by design; it is refused unless `SAMLOptions.AllowIdPInitiated` or the `allowIdpInitiated` of a provider in `WithDefaultProviders` is set (a registered provider's flag counts only under `AllowSelfServiceIdPInitiated()`); it must then name the provider as its RelayState and must not carry an `InResponseTo`.
 
 ## SAML single logout
 
@@ -392,7 +400,10 @@ The test builds the IdP's messages with `sso.LogoutDocument` and `sso.RedirectUR
 | Prove domain ownership before a provider signs anyone in | `sso.WithDomainVerification(sso.DomainVerification{TokenPrefix, Resolver})` | registration answers a token; sign-in waits for `verify-domain` |
 | Providers that belong to organizations | `sso.WithOrganizations(adapter, sso.OrganizationProvisioning{DefaultRole, Role, Disabled})` | owner or admin registers; people join on sign-in |
 | Single logout | `sso.WithSAMLOptions(sso.SAMLOptions{EnableSingleLogout: true})` | logout route, SLO endpoint, session records |
-| IdP dashboard tiles | `SAMLOptions.AllowIdPInitiated` or the provider's `allowIdpInitiated` | unsolicited responses accepted, RelayState naming the provider |
+| Let signed-in users register providers | `sso.ProvidersLimit(n)`, `sso.WithProvidersLimit(fn)` | off by default (`sso.registration_disabled`); pair with `WithDomainVerification` |
+| Route email to registered providers nobody verified | `sso.RouteUnverifiedDomains()` | email-domain routing picks a registered provider without domain proof |
+| IdP dashboard tiles | `SAMLOptions.AllowIdPInitiated`, or `allowIdpInitiated` on a default provider (`sso.AllowSelfServiceIdPInitiated()` for registered ones) | unsolicited responses accepted, RelayState naming the provider |
+| A SAML client that cannot keep the binding cookie | `sso.SAMLUnboundFlows()` | SP-initiated SAML no longer bound to the starting browser (login CSRF possible) |
 | One redirect, ACS and SLO URL per provider | `sso.PerProviderPaths()` and `p.ProviderPaths(…)` | per-provider URLs |
 | Trust a provider for linking without DNS | `sso.TrustProviders(ids…)` | existing users with a matching verified email are linked |
 | Your own linking decision | `sso.WithResolveUser(fn)` | decides before the default rules |
@@ -424,7 +435,7 @@ Pitfalls:
 | `sso.provider_not_found` | 404 | No provider matched the sign-in |
 | `sso.target_required` | 400 | The sign-in named no email, domain, organization or provider |
 | `sso.domain_unverified` | 401 | Domain verification is on and the provider is not verified |
-| `sso.state_invalid` | 400 | The flow expired, or the callback came from another browser |
+| `sso.state_invalid` | 400 | The flow expired, or the callback came from another browser. For SAML also: the ACS post arrived without the binding cookie. Under `authhttp.WeakenCookies` with `Insecure` (plain http) the cookie cannot be `SameSite=None`, so a cross-site IdP's post never carries it: serve https, use an IdP on the same site, or `SAMLUnboundFlows()` in development only |
 | `sso.provider_changed` | 409 | The provider's identity fields changed during the flow |
 | `sso.account_exists` | 409 | A user with this email exists and the provider may not link to it |
 | `sso.sign_up_disabled` | 403 | `DisableImplicitSignUp` without `requestSignUp` |

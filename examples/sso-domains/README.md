@@ -53,7 +53,7 @@ ok  	github.com/ubgo/auth/examples/sso-domains	1.304s
 Domain verification, organizations and single logout are three options of `sso.New`. The resolver is nil in `main` (the real DNS) and a fake in the test:
 
 <!-- ds:block id=ssodomains-newauth-6p3kw8zn -->
-**newAuth** · [`examples/sso-domains/main.go:96-113`](main.go#L96-L113)
+**newAuth** · [`examples/sso-domains/main.go:96-114`](main.go#L96-L114)
 
 ```go
 func newAuth(db *sql.DB, secret []byte, m email.Mailer, resolver sso.TXTResolver) (*auth.Auth, error) {
@@ -68,6 +68,7 @@ func newAuth(db *sql.DB, secret []byte, m email.Mailer, resolver sso.TXTResolver
 			orgs,
 			sso.New(
 				sso.WithDomainVerification(sso.DomainVerification{Resolver: resolver}),
+				sso.ProvidersLimit(5), // self-service registration is off by default
 				sso.WithOrganizations(orgAdapter{orgs: orgs, db: db}, sso.OrganizationProvisioning{}),
 				sso.WithSAMLOptions(sso.SAMLOptions{EnableSingleLogout: true}),
 			),
@@ -75,12 +76,12 @@ func newAuth(db *sql.DB, secret []byte, m email.Mailer, resolver sso.TXTResolver
 	)
 }
 ```
-<!-- /ds:block hash=85ec2d -->
+<!-- /ds:block hash=e85ff4 -->
 
 The sso plugin names no organization module; the app answers its three questions from `plugin/organization`. Finding an organization by slug reads the plugin's table with its typed columns, because reads are open to the app:
 
 <!-- ds:block id=ssodomains-byslug-8k2nw5qr -->
-**orgAdapter.BySlug** · [`examples/sso-domains/main.go:144-161`](main.go#L144-L161)
+**orgAdapter.BySlug** · [`examples/sso-domains/main.go:145-162`](main.go#L145-L162)
 
 ```go
 func (o orgAdapter) BySlug(ctx context.Context, slug string) (string, bool, error) {

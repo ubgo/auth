@@ -1448,7 +1448,11 @@ func applyEffects(w http.ResponseWriter, r *http.Request, effects []auth.Effect,
 		case auth.EffectCookie:
 			// The core checked the name; the attributes are the library's,
 			// whatever the plugin wanted.
-			http.SetCookie(w, cfg.cookie(cfg.pluginCookieName(e.Name), e.Value, e.ExpiresAt))
+			c := cfg.cookie(cfg.pluginCookieName(e.Name), e.Value, e.ExpiresAt)
+			if e.CrossSite && c.Secure {
+				c.SameSite = http.SameSiteNoneMode
+			}
+			http.SetCookie(w, c)
 		case auth.EffectRedirect:
 			w.Header().Set(headerLocation, e.URL)
 			w.WriteHeader(http.StatusFound)

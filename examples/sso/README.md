@@ -1,6 +1,6 @@
 # SSO: sign a company's people in through their own identity provider
 
-Enterprise single sign-on next to email and password. One OpenID Connect provider is configured in code from environment variables; any signed-in user can register more providers (OIDC or SAML) at run time, so a customer's admin connects their Okta, Entra ID or Google Workspace without a deploy. A person types their work email and the domain picks the provider.
+Enterprise single sign-on next to email and password. One OpenID Connect provider is configured in code from environment variables; any signed-in user can register more providers (OIDC or SAML) at run time (`sso.ProvidersLimit(5)`; registration is off by default, and `sso.RouteUnverifiedDomains()` lets email routing reach them without domain proof, which a production app replaces with `sso.WithDomainVerification`, see [sso-domains](../sso-domains/)), so a customer's admin connects their Okta, Entra ID or Google Workspace without a deploy. A person types their work email and the domain picks the provider.
 
 ## Run it
 
@@ -119,7 +119,7 @@ func providerFromEnv(getenv func(string) string) (sso.Provider, bool) {
 The plugin goes next to email and password; `auth.WithSecret` is required because provider secrets are sealed at rest:
 
 <!-- ds:block id=sso-newauth-4p8vx2nd -->
-**newAuth** · [`examples/sso/main.go:136-147`](main.go#L136-L147)
+**newAuth** · [`examples/sso/main.go:136-152`](main.go#L136-L152)
 
 ```go
 func newAuth(db *sql.DB, secret []byte, m email.Mailer, providers []sso.Provider, opts ...sso.Option) (*auth.Auth, error) {
@@ -130,12 +130,17 @@ func newAuth(db *sql.DB, secret []byte, m email.Mailer, providers []sso.Provider
 		auth.WithPlugins(
 			email.New(email.Login(), email.Recover(), email.WithMailer(m)),
 			password.New(),
-			sso.New(append([]sso.Option{sso.WithDefaultProviders(providers...)}, opts...)...),
+			// ProvidersLimit opens self-service registration (off by
+			// default), and RouteUnverifiedDomains lets a work email reach
+			// a registered provider whose domain nobody proved. Both keep
+			// this demo short; in production pair registration with
+			// sso.WithDomainVerification instead, as examples/sso-domains does.
+			sso.New(append([]sso.Option{sso.WithDefaultProviders(providers...), sso.ProvidersLimit(5), sso.RouteUnverifiedDomains()}, opts...)...),
 		),
 	)
 }
 ```
-<!-- /ds:block hash=75be4b -->
+<!-- /ds:block hash=f67e74 -->
 
 `main_test.go` runs three things against `plugin/sso/ssotest`: the OIDC round trip from `SSO_*` variables (sign-in by work email, the IdP's consent, the callback, `/me`, and a second sign-in reaching the same account); a SAML provider registered over HTTP by a signed-in admin, then a person signing in through it with a signed assertion posted to the ACS; and the refusals above. The test passes `sso.WithTrustedOrigins` for the fake IdP, because the plugin's network guard refuses loopback and private addresses otherwise.
 

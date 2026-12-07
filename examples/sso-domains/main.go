@@ -105,6 +105,7 @@ func newAuth(db *sql.DB, secret []byte, m email.Mailer, resolver sso.TXTResolver
 			orgs,
 			sso.New(
 				sso.WithDomainVerification(sso.DomainVerification{Resolver: resolver}),
+				sso.ProvidersLimit(5), // self-service registration is off by default
 				sso.WithOrganizations(orgAdapter{orgs: orgs, db: db}, sso.OrganizationProvisioning{}),
 				sso.WithSAMLOptions(sso.SAMLOptions{EnableSingleLogout: true}),
 			),
