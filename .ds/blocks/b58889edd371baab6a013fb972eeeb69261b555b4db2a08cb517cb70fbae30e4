@@ -1,0 +1,70 @@
+func TestOAuthProvider_AccessTokenEmailPerResource(t *testing.T) {
+	const (
+		mcp     = "https://mcp.example.com/mcp"
+		own     = "https://api.example.com/own"
+		runtime = "https://runtime.example.com/mcp"
+	)
+	eachEngine(t, func(t *testing.T, e *env) {
+		ctx := context.Background()
+		var mu sync.Mutex
+		chosen := map[string]bool{}
+		var failRule error
+		when := func(_ context.Context, resource string) (bool, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			return chosen[resource], failRule
+		}
+		o := newOPEnv(t, e, oauthprovider.Scopes("openid", "email", "offline_access", "mcp:tools", "api:read"), oauthprovider.ProtectedResource(mcp, "mcp:tools"),
+			oauthprovider.ProtectedResource(own, "api:read"), oauthprovider.RegistrationDefaultResources(mcp, own),
+			oauthprovider.AccessTokenEmailForResources(mcp), oauthprovider.AccessTokenEmailWhen(when))
+		reg := o.client(t, oauthprovider.ClientSpec{SkipConsent: true})
+		bob := must[password.SignInResult](t)(o.pw.SignUp(anon(o.a), password.SignUpRequest{Identifier: "bob@example.com", Password: secret, Name: "Bob"}))
+		issue := func(userID, resource string) (oauthprovider.TokenResponse, error) {
+			return o.op.IssueTokens(ctx, oauthprovider.IssueRequest{GrantType: "urn:example:test", ClientID: reg.ClientID, UserID: userID, Scopes: []string{"mcp:tools", "api:read"}, Resource: resource})
+		}
+		emailOf := func(tok oauthprovider.TokenResponse) any {
+			intro := must[oauthprovider.Introspection](t)(o.op.Introspect(anon(o.a), oauthprovider.IntrospectRequest{Token: tok.AccessToken, ClientID: reg.ClientID, ClientSecret: reg.Secret, ClientAuthMethod: oauthprovider.AuthMethodBasic}))
+			return intro.Extra["email"]
+		}
+		jwtEmail := func(tok oauthprovider.TokenResponse, audience string) string {
+			v := jwt.Verifier{Keys: jwt.KeysFromJWKS(o.jw.PublicKeys()), Issuer: testBaseURL, Audience: audience, Now: e.clock.Now, Types: []string{oauthprovider.AccessTokenType}}
+			return string(must[jwt.Verified](t)(v.Verify(tok.AccessToken)).Extra["email"])
+		}
+
+		mcpTok := must[oauthprovider.TokenResponse](t)(issue(o.user.ID, mcp))
+		if got := jwtEmail(mcpTok, mcp); got != `"`+alice+`"` || emailOf(mcpTok) != alice {
+			t.Fatalf("MCP server token: JWT %s, introspection %v", got, emailOf(mcpTok))
+		}
+		if got := jwtEmail(must[oauthprovider.TokenResponse](t)(issue(o.user.ID, own)), own); got != "" {
+			t.Fatalf("own API token carries %s", got)
+		}
+		if got := emailOf(must[oauthprovider.TokenResponse](t)(issue(o.user.ID, ""))); got != nil {
+			t.Fatalf("a token for no resource carries %v", got)
+		}
+		if got := jwtEmail(must[oauthprovider.TokenResponse](t)(issue(o.user.ID, mcp+" "+own)), own); got != "" {
+			t.Fatalf("a token for the MCP server and the own API carries %s", got)
+		}
+		if got := jwtEmail(must[oauthprovider.TokenResponse](t)(issue(bob.User.ID, mcp)), mcp); got != "" {
+			t.Fatalf("an unverified address in the MCP server token: %s", got)
+		}
+
+		// A registry resource added at run time, chosen by the app's rule.
+		must[oauthprovider.Resource](t)(o.op.CreateResource(ctx, oauthprovider.Resource{Identifier: runtime}))
+		must[bool](t)(o.op.LinkClient(ctx, runtime, reg.ClientID))
+		if got := jwtEmail(must[oauthprovider.TokenResponse](t)(issue(o.user.ID, runtime)), runtime); got != "" {
+			t.Fatalf("run-time resource before it is chosen carries %s", got)
+		}
+		mu.Lock()
+		chosen[runtime] = true
+		mu.Unlock()
+		if got := jwtEmail(must[oauthprovider.TokenResponse](t)(issue(o.user.ID, runtime)), runtime); got != `"`+alice+`"` {
+			t.Fatalf("run-time resource once chosen carries %q", got)
+		}
+		mu.Lock()
+		failRule = errors.New("rule store down")
+		mu.Unlock()
+		if tok, err := issue(o.user.ID, runtime); err == nil {
+			t.Fatalf("a failing rule issued a token: %s", tok.TokenType)
+		}
+	})
+}

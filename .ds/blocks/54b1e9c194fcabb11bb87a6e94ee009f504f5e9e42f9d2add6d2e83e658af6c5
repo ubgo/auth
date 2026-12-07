@@ -1,0 +1,8 @@
+func AccessTokenEmailWhen(fn AccessTokenEmailFunc) Option {
+	return func(p *Plugin) {
+		if p.optErrs.RefuseNil("oauthprovider.AccessTokenEmailWhen", fn) {
+			return
+		}
+		p.accessEmailFor = append(p.accessEmailFor, fn)
+	}
+}

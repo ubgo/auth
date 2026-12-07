@@ -364,12 +364,18 @@ func (p *Plugin) accessClaimsFor(ctx context.Context, is issuance) (map[string]a
 			}
 		}
 	}
-	if p.accessEmail && is.userID != "" {
-		ec, err := p.verifiedEmailClaims(ctx, is.userID)
+	if is.userID != "" {
+		on, err := p.emailClaimFor(ctx, is.resource)
 		if err != nil {
 			return nil, err
 		}
-		override(ec)
+		if on {
+			ec, err := p.verifiedEmailClaims(ctx, is.userID)
+			if err != nil {
+				return nil, err
+			}
+			override(ec)
+		}
 	}
 	override(is.accessClaims)
 	if p.accessClaims != nil {

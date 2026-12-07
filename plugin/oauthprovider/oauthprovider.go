@@ -356,7 +356,11 @@ type Plugin struct {
 	// AccessTokenEmail.
 	registrationPolicy RegistrationPolicyFunc
 	accessEmail        bool
-	clientReference    func(ctx context.Context, c *auth.Call) string
+	// accessEmailFor are AccessTokenEmailForResources and
+	// AccessTokenEmailWhen: the claim only in tokens whose resources they
+	// all name.
+	accessEmailFor  []AccessTokenEmailFunc
+	clientReference func(ctx context.Context, c *auth.Call) string
 	// consentTTL is ConsentTTL: 0 is a consent that never expires.
 	consentTTL time.Duration
 	// The end-session options of logout.go: the confirmation's lifetime,
@@ -682,6 +686,9 @@ func (p *Plugin) Validate(c *auth.Config) error {
 		return ErrNoJWT
 	}
 	p.hasSecret = c.HasSecret()
+	if err := p.validateAccessEmail(); err != nil {
+		return err
+	}
 	if err := p.validateSecretUsers(); err != nil {
 		return err
 	}
