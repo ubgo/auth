@@ -409,6 +409,9 @@ func (p *Plugin) resolveClient(ctx context.Context, id string) (clientRow, error
 // client.
 func (p *Plugin) checkMetadata(m ClientMetadata) (ClientMetadata, error) {
 	m.Name = strings.TrimSpace(auth.TruncateRunes(m.Name, maxNameRunes))
+	if p.dpopOff {
+		m.DPoPBoundAccessTokens = false // DisableDPoP: registered without it, as RFC 7591 allows
+	}
 	if m.AuthMethod == "" {
 		m.AuthMethod = AuthMethodBasic
 	}

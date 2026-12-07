@@ -1,0 +1,44 @@
+func TestOAuthProvider_DisableDPoPForResourcesOverBoundState(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		_, signing, _ := ed25519.GenerateKey(rand.Reader)
+		signer := func() *jwt.Plugin {
+			return jwt.New(jwt.WithSigningKey(signing), jwt.Issuer(testBaseURL), jwt.SignOnly())
+		}
+		secret := []auth.Option{auth.WithSecret([]byte(strings.Repeat("s", auth.MinSecretSize)))}
+		opts := func(extra ...oauthprovider.Option) []oauthprovider.Option {
+			return append([]oauthprovider.Option{oauthprovider.Scopes("openid", "offline_access", "mcp:tools", "api:read"), oauthprovider.ProtectedResource(dpopOffMCP, "mcp:tools"),
+				oauthprovider.ProtectedResource(dpopOwnAPI, "api:read"), oauthprovider.RegistrationDefaultResources(dpopOffMCP, dpopOwnAPI)}, extra...)
+		}
+		on := newOPEnvJWT(t, e, signer(), secret, opts()...)
+		key := newDPoPKey(t, e.clock.Now)
+		tokenURL := testBaseURL + "/oauth2/token"
+		reg := on.client(t, oauthprovider.ClientSpec{SkipConsent: true})
+		bound := map[string]string{}
+		for _, resource := range []string{dpopOffMCP, dpopOwnAPI} {
+			in := authzReq(reg.ClientID)
+			in.Scope, in.Resource = "openid offline_access mcp:tools api:read", resource
+			req := exchange(reg, on.code(t, in), opVerifier)
+			req.DPoPProof = key.proof(t, "POST", tokenURL, "", 0, nil)
+			tok := must[oauthprovider.TokenResponse](t)(on.op.Token(anon(on.a), req))
+			if tok.TokenType != "DPoP" || tok.RefreshToken == "" {
+				t.Fatalf("%s: bound tokens = %s, refresh %t", resource, tok.TokenType, tok.RefreshToken != "")
+			}
+			bound[resource] = tok.RefreshToken
+		}
+
+		jw := signer()
+		op := oauthprovider.New(jw, append([]oauthprovider.Option{oauthprovider.Issuer(testBaseURL), oauthprovider.LoginPage("/login"), oauthprovider.ConsentPage("/consent")},
+			opts(oauthprovider.DisableDPoPForResources(dpopOffMCP))...)...)
+		a := e.newAuth(t, secret, e.emailPlugin(), e.passwordPlugin(), jw, op)
+		refresh := func(rt string) (oauthprovider.TokenResponse, error) {
+			return op.Token(anon(a), oauthprovider.TokenRequest{GrantType: "refresh_token", RefreshToken: rt, ClientID: reg.ClientID, ClientSecret: reg.Secret,
+				ClientAuthMethod: oauthprovider.AuthMethodBasic, DPoPProof: key.proof(t, "POST", tokenURL, "", 0, nil)})
+		}
+		if _, err := refresh(bound[dpopOffMCP]); !errors.Is(err, oauthprovider.ErrInvalidGrant) {
+			t.Fatalf("a bound refresh token for the MCP server, DPoP off for it: %v", err)
+		}
+		if res, err := refresh(bound[dpopOwnAPI]); err != nil || res.TokenType != "DPoP" {
+			t.Fatalf("the own API's bound refresh token, DPoP off for the MCP server only: %+v %v", res, err)
+		}
+	})
+}

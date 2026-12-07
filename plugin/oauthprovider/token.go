@@ -273,7 +273,11 @@ func (p *Plugin) refresh(ctx context.Context, client clientRow, in TokenRequest)
 			return TokenResponse{}, err
 		}
 		if found {
-			if _, err := p.tokenBinding(ctx, in.DPoPProof, deref(r.jkt), deref(r.jkt) != ""); err != nil {
+			off, err := p.dpopOffForResources(ctx, deref(r.resource))
+			if err != nil {
+				return TokenResponse{}, err
+			}
+			if _, err := p.tokenBinding(ctx, in.DPoPProof, deref(r.jkt), deref(r.jkt) != "", off); err != nil {
 				return TokenResponse{}, p.refuseRefresh(ctx, hash, err)
 			}
 			return res, nil
@@ -472,9 +476,19 @@ func (p *Plugin) issue(ctx context.Context, is issuance) (TokenResponse, error) 
 		}
 	}
 	required := is.client.c.DPoPBoundAccessTokens || is.expectedJKT != "" || pol.DPoPRequired
+	dpopOff, err := p.dpopOffForResources(ctx, is.resource)
+	if err != nil {
+		return TokenResponse{}, err
+	}
+	switch {
+	case dpopOff && pol.DPoPRequired:
+		return TokenResponse{}, p.dpopRequiredRefused(ctx, is)
+	case dpopOff && is.presetJKT != "":
+		return TokenResponse{}, ErrDPoPDisabled
+	}
 	if is.presetJKT != "" {
 		is.jkt = is.presetJKT
-	} else if is.jkt, err = p.tokenBinding(ctx, is.proof, is.expectedJKT, required); err != nil {
+	} else if is.jkt, err = p.tokenBinding(ctx, is.proof, is.expectedJKT, required, dpopOff); err != nil {
 		return TokenResponse{}, err
 	}
 	now := p.core.Now()

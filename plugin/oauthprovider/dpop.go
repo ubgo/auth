@@ -64,7 +64,7 @@ var ErrBadDPoPAlgorithms = errors.New("oauthprovider: DPoPSigningAlgorithms need
 // challenge.
 func DPoPSigningAlgorithms(algs ...jwt.Alg) Option {
 	return func(p *Plugin) {
-		p.dpopAlgs = make([]string, 0, len(algs))
+		p.dpopAlgs, p.dpopAlgsSet = make([]string, 0, len(algs)), true
 		for _, a := range algs {
 			p.dpopAlgs = append(p.dpopAlgs, string(a))
 		}
@@ -235,8 +235,12 @@ func validJKT(s string) bool {
 // required when the client asks for bound tokens, the resource requires
 // them, or the grant is bound (a code issued with dpop_jkt, a bound refresh
 // token), and must then match that key. No proof and no requirement is an
-// unbound (Bearer) token.
-func (p *Plugin) tokenBinding(ctx context.Context, proof, expected string, required bool) (string, error) {
+// unbound (Bearer) token. off is DPoP being off for the request's
+// resources (dpopOffForResources).
+func (p *Plugin) tokenBinding(ctx context.Context, proof, expected string, required, off bool) (string, error) {
+	if off {
+		return dpopOffBinding(expected)
+	}
 	if proof == "" {
 		if required {
 			return "", ErrInvalidDPoPProof
