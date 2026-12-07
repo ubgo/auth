@@ -138,10 +138,14 @@ type LogoutResult struct {
 }
 
 // validate checks an IDTokenConfig: a JWKSURL needs issuers to compare
-// against, and ProfileFromToken needs a verifier to run.
+// against, ProfileFromToken needs a verifier to run, and every owned domain
+// must be a plain host name (ParseOwnedDomains).
 func (c IDTokenConfig) validate() error {
 	if (c.Enabled() && len(c.Issuers) == 0) || (c.ProfileFromToken && !c.Enabled()) {
 		return ErrIDTokenConfig
+	}
+	if _, err := ParseOwnedDomains(c.OwnedDomains...); err != nil {
+		return fmt.Errorf("%w: %w", ErrIDTokenConfig, err)
 	}
 	return nil
 }
@@ -215,11 +219,16 @@ func (p *Plugin) verifyNative(ctx context.Context, c *auth.Call, prov IDTokenVer
 	// cookie-free POST.
 	profile, err := prov.VerifyIDToken(ctx, p.hc, idToken, nonce)
 	switch {
+	case errors.Is(err, ErrOwnedDomain):
+		c.Auth.Logger().Info("oauth: id token refused", "provider", prov.Name(), "error", err)
+		p.noteWorkspaceRefusal(c, prov.Name(), err, ErrNotWorkspaceAccount, true)
+		return Profile{}, ErrNotWorkspaceAccount
 	case errors.Is(err, ErrJWKSFailed):
 		c.Auth.Logger().Warn("oauth: key set", "provider", prov.Name(), "error", err)
 		return Profile{}, ErrProviderFailed
 	case errors.Is(err, ErrIDTokenInvalid), errors.Is(err, ErrNonceRequired), errors.Is(err, ErrIDTokenUnsupported):
 		c.Auth.Logger().Info("oauth: id token refused", "provider", prov.Name(), "error", err)
+		p.noteWorkspaceRefusal(c, prov.Name(), err, ErrIDTokenInvalid, true)
 		return Profile{}, err
 	case err != nil:
 		c.Auth.Logger().Warn("oauth: id token", "provider", prov.Name(), "error", err)

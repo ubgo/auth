@@ -149,13 +149,15 @@ func (p *Plugin) refusesChange(provider string) bool {
 	return p.refuseChange || slices.Contains(p.refuseChangeFor, provider)
 }
 
-// OperationHooks reports the address changes a call found, after its
-// transaction ended, to the OnAddressChange hooks. None without the option.
+// OperationHooks reports the address changes and Workspace refusals a call
+// found, after its transaction ended, to the OnAddressChange and
+// OnWorkspaceRefused hooks. None without either option.
 func (p *Plugin) OperationHooks() []auth.OperationHook {
-	if len(p.onChange) == 0 {
+	if len(p.onChange) == 0 && len(p.onWorkspace) == 0 {
 		return nil
 	}
 	return []auth.OperationHook{{Finally: func(ctx context.Context, c *auth.Call, err error) {
+		p.reportWorkspaceRefusals(ctx, c)
 		for _, ev := range p.changes.take(c) {
 			ev.Recorded = !ev.Refused && err == nil
 			for _, fn := range p.onChange {

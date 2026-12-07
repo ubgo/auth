@@ -20,6 +20,7 @@ func TestOptions_RefuseNil(t *testing.T) {
 		"oauth.CallbackURL":        oauth.CallbackURL(nil),
 		"oauth.OnResolved":         oauth.OnResolved(nil),
 		"oauth.OnAddressChange":    oauth.OnAddressChange(nil),
+		"oauth.OnWorkspaceRefused": oauth.OnWorkspaceRefused(nil),
 		"oauth.PostLogoutURL":      oauth.PostLogoutURL(nil),
 		"oauth.StoreTokensWith":    oauth.StoreTokensWith(nil),
 		"oauth.ValidateProfile":    oauth.ValidateProfile(nil),
