@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-06T11:38:03.646Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "admin-role-grant-ceiling",
+      "commit": "3ede16026d3a618d197d9d394ab473eae498465d",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "Context: phase 2c audit P6: set-role and set-admin checked only user:set-role, so any role holding it (a support role assigning plan roles) could grant itself admin or demote admins. Chosen: before writing, every role being granted and every role the target holds now (taking is changing) that the caller does not hold itself is compared permission by permission over DefaultStatements plus RoleCeilingPermissions: if the Authorizer grants the role a permission (AccessRequest{Roles:[role]}, as CheckRolePermission) that the caller is not allowed (the operation's own may check), the call is ErrRoleAboveCaller (403). UncappedRoleGrants() is the exact opt-back [breaking][security]. Go SetRoleFor/Grant stay uncapped (operator). Consequence: the built-in admin cannot grant or revoke a custom role holding impersonate-admins. Alternatives: a separate user:set-admin-role action (breaks every app's authorizer table that does not know the new action, and does not cap non-admin custom roles); refusing self-target (does not stop granting a friend; the subset check already covers self).",
+  "created_at": "2026-12-06T11:38:03.646000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a24b2593837a7c8fe11b2df8522203",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "Admin role grants are capped by the granter (grant ceiling)",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-06T11:38:03.646000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

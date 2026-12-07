@@ -1,0 +1,10 @@
+func RoleCeilingPermissions(perms Permissions) Option {
+	return func(p *Plugin) {
+		if p.ceilingExtra == nil {
+			p.ceilingExtra = Permissions{}
+		}
+		for res, acts := range perms {
+			p.ceilingExtra[res] = append(p.ceilingExtra[res], acts...)
+		}
+	}
+}

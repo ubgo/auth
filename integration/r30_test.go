@@ -1732,8 +1732,15 @@ func TestR30_AdminRoles(t *testing.T) {
 			t.Fatalf("no role: %v", err)
 		}
 		// A role in AdminRoles makes an admin: protected, flagged, listed.
+		// super holds impersonate-admins, which the admin lacks, so the
+		// grant ceiling refuses the admin handing it out
+		// (TestSetRole_CannotGrantAboveOwnPermissions); the operator seeds
+		// it from Go.
 		carol := r30AdminUser(t, e, w, "carol@example.com")
-		if err := w.ad.SetRole(boss(), admin.SetRoleRequest{UserID: carol.User.ID, Role: admin.Roles{"super"}}); err != nil {
+		if err := w.ad.SetRole(boss(), admin.SetRoleRequest{UserID: carol.User.ID, Role: admin.Roles{"super"}}); !errors.Is(err, admin.ErrRoleAboveCaller) {
+			t.Fatalf("an admin grants super: %v", err)
+		}
+		if err := w.ad.SetRoleFor(context.Background(), carol.User.ID, "super"); err != nil {
 			t.Fatal(err)
 		}
 		if err := w.ad.Ban(boss(), carol.User.ID, ""); !errors.Is(err, admin.ErrAdminTarget) {
@@ -1760,8 +1767,18 @@ func TestR30_AdminRoles(t *testing.T) {
 		if _, err := w.ad.Impersonate(request(w.a, carol.Token), admin.ImpersonateRequest{UserID: w.boss.User.ID}); err != nil {
 			t.Fatalf("super impersonates an admin: %v", err)
 		}
-		// set-admin and set-role move the flag together; the last admin stays.
-		if err := w.ad.SetAdmin(boss(), carol.User.ID, false); err != nil {
+		// set-admin and set-role move the flag together; the last admin
+		// stays. The admin cannot take super's rights (the ceiling); super
+		// gives them up itself.
+		if err := w.ad.SetAdmin(boss(), carol.User.ID, false); !errors.Is(err, admin.ErrRoleAboveCaller) {
+			t.Fatalf("an admin revokes a super: %v", err)
+		}
+		// carol's session was parked by her impersonation above: a new one.
+		_, carolTok, err := w.a.CreateSession(context.Background(), carol.User.ID, auth.Client{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := w.ad.SetAdmin(request(w.a, carolTok), carol.User.ID, false); err != nil {
 			t.Fatal(err)
 		}
 		if roles(carol.User.ID) != admin.RoleUser {
