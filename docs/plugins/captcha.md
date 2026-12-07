@@ -49,7 +49,7 @@ Check: `auth.New` fails with `captcha.ErrNothingProtected` when none of the oper
 
 ## Step 2 — Decide which operations are protected
 
-With no option the plugin guards [this list](ds:block?id=defaultprotected-captcha-9vx4tn2c), narrowed to the operations the registered plugins provide. The list is every way an anonymous request can create an account, prove a password, or make the app send a message, `emailchallenge.start` and `email.resend` included; `captcha.Unprotect(ids...)` takes ids off it for a route served from a page that cannot show the widget. In the example only the password plugin's four are present.
+With no option the plugin guards [this list](ds:block?id=defaultprotected-captcha-9vx4tn2c), narrowed to the operations the registered plugins provide. The list is every way an anonymous request can create an account, prove a password, or make the app send a message, `emailchallenge.start` and `email.resend` included. Account creation includes the routes a bot can run for free: a guest (`anonymous.sign-in`), a passkey sign-up (`passkey.sign-up-begin`, since a software authenticator costs nothing) and a wallet sign-in (`siwe.verify`). A guest matters most: its session is signed in, so without the captcha a bot would make guests and send mail and texts through `email.add`, `phone.add` and `invite.create`. Those signed-in routes are not on the list themselves: every account behind them was created through a guarded route, and their own rate rules bound each account. `captcha.Unprotect(ids...)` takes ids off the list for a route served from a page that cannot show the widget (an app that creates guests silently on page load runs the widget invisibly first, or takes `anonymous.sign-in` off and accepts the risk). In the example only the password plugin's four are present.
 
 To guard a different set, name the ids:
 
@@ -106,7 +106,7 @@ curl -s -c alice.txt -X POST localhost:8081/auth/password/sign-up -H "$O" -H 'X-
 A page that uses the ready-made pages of `authui` or a GraphQL client sends the same header: the check is the hook below, which every transport runs. It is a `Precheck`: the provider is asked before the operation's transaction opens, so a flood of bot requests holds no database connection while the provider answers (up to `DefaultTimeout` each).
 
 <!-- ds:block id=plugin-operationhooks-captcha-4qt7mw9n -->
-**Plugin.OperationHooks** · [`plugin/captcha/captcha.go:360-386`](../../plugin/captcha/captcha.go#L360-L386)
+**Plugin.OperationHooks** · [`plugin/captcha/captcha.go:369-395`](../../plugin/captcha/captcha.go#L369-L395)
 
 ```go
 func (p *Plugin) OperationHooks() []auth.OperationHook {
@@ -148,7 +148,7 @@ Each verification is bounded by [10 seconds](ds:block?id=defaulttimeout-captcha-
 Anything that can say "human" or "bot" for a request is a `Verifier`:
 
 <!-- ds:block id=verifier-captcha-5hw8rd7b -->
-**Verifier** · [`plugin/captcha/captcha.go:120-122`](../../plugin/captcha/captcha.go#L120-L122)
+**Verifier** · [`plugin/captcha/captcha.go:129-131`](../../plugin/captcha/captcha.go#L129-L131)
 
 ```go
 type Verifier interface {
