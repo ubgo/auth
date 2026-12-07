@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"net/url"
 	"reflect"
 	"slices"
@@ -461,7 +462,7 @@ func (p *Plugin) checkMetadata(m ClientMetadata) (ClientMetadata, error) {
 	if err := p.checkSubjectType(m); err != nil {
 		return m, err
 	}
-	if m.BackchannelLogoutURI != "" && !validBackchannelURI(m.BackchannelLogoutURI) {
+	if m.BackchannelLogoutURI != "" && !p.validBackchannelURI(m.BackchannelLogoutURI) {
 		return m, ErrInvalidClientMetadata
 	}
 	if err := p.checkClientKeys(m); err != nil {
@@ -572,14 +573,30 @@ func portOf(u *url.URL) string {
 }
 
 // validBackchannelURI is a back-channel logout target: an absolute https
-// URL, or http on a loopback host, with no fragment or credentials, since
-// the provider posts to it from the server.
-func validBackchannelURI(raw string) bool {
+// URL with no fragment and no user information, whose host is not a
+// literal non-public address (auth.PublicAddr) nor localhost. A name that
+// resolves to one is refused when the delivery dials. Under
+// AllowPrivateBackchannel the rule is the one for local development: https
+// anywhere, or http on a loopback host.
+func (p *Plugin) validBackchannelURI(raw string) bool {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || u.Fragment != "" || strings.Contains(raw, "#") || u.User != nil {
 		return false
 	}
-	return u.Scheme == schemeHTTPS || (u.Scheme == schemeHTTP && isLoopback(u.Hostname()))
+	if p.privateBackchannel {
+		return u.Scheme == schemeHTTPS || (u.Scheme == schemeHTTP && isLoopback(u.Hostname()))
+	}
+	if u.Scheme != schemeHTTPS {
+		return false
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if host == hostLocalhost || strings.HasSuffix(host, "."+hostLocalhost) {
+		return false
+	}
+	if ip, err := netip.ParseAddr(host); err == nil && !auth.PublicAddr(ip) {
+		return false
+	}
+	return true
 }
 
 // validWebURL accepts an absolute http(s) URL with no user information, for

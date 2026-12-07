@@ -290,18 +290,14 @@ var (
 	errRedirect    = errors.New("sso: provider endpoints must not redirect")
 )
 
-// cgnat is the carrier-grade NAT range, private in practice.
-var cgnat = netip.MustParsePrefix("100.64.0.0/10")
-
-// PublicAddr reports whether ip is publicly routable: not loopback,
-// private (RFC 1918, fc00::/7), link-local (169.254.0.0/16, which holds
-// the cloud metadata address, and fe80::/10), carrier-grade NAT,
-// multicast or unspecified.
-func PublicAddr(ip netip.Addr) bool {
-	ip = ip.Unmap()
-	return ip.IsValid() && !ip.IsLoopback() && !ip.IsPrivate() && !ip.IsLinkLocalUnicast() && !ip.IsLinkLocalMulticast() &&
-		!ip.IsInterfaceLocalMulticast() && !ip.IsMulticast() && !ip.IsUnspecified() && !cgnat.Contains(ip)
-}
+// PublicAddr reports whether ip is publicly routable. It is
+// auth.PublicAddr, the one list every fetcher of the library uses: not
+// loopback, private (RFC 1918, fc00::/7), link-local (169.254.0.0/16, which
+// holds the cloud metadata address, and fe80::/10), carrier-grade NAT,
+// NAT64 or 6to4 (which embed any IPv4 address), multicast, unspecified or
+// another special-purpose range. Kept for callers of this package; new code
+// calls auth.PublicAddr.
+func PublicAddr(ip netip.Addr) bool { return auth.PublicAddr(ip) }
 
 // guardedClient is the default IdP client: no redirects, no proxy, and a
 // dialer that refuses a private address after DNS resolution, so a name

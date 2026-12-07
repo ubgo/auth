@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/ubgo/auth"
 	"net"
 	"net/http"
 	"net/netip"
@@ -29,41 +30,13 @@ import (
 //
 // AllowPrivateNetworks turns both off, for local development only.
 
-// blockedPrefixes are the non-public ranges netip's predicates do not cover.
-var blockedPrefixes = []netip.Prefix{
-	netip.MustParsePrefix("0.0.0.0/8"),       // "this network"
-	netip.MustParsePrefix("100.64.0.0/10"),   // carrier-grade NAT, often internal
-	netip.MustParsePrefix("192.0.0.0/24"),    // IETF protocol assignments
-	netip.MustParsePrefix("192.0.2.0/24"),    // documentation
-	netip.MustParsePrefix("198.18.0.0/15"),   // benchmarking
-	netip.MustParsePrefix("198.51.100.0/24"), // documentation
-	netip.MustParsePrefix("203.0.113.0/24"),  // documentation
-	netip.MustParsePrefix("240.0.0.0/4"),     // reserved
-	netip.MustParsePrefix("64:ff9b::/96"),    // NAT64: maps to any IPv4, private included
-	netip.MustParsePrefix("64:ff9b:1::/48"),  // local-use NAT64
-	netip.MustParsePrefix("2001:db8::/32"),   // documentation
-}
-
 // errPrivateAddress is what the dial guard answers; it carries the address
 // so the delivery's last_error says what was refused.
 var errPrivateAddress = errors.New("webhook: refused to connect to a non-public address")
 
 // publicAddr reports whether ip is a public unicast address a webhook may
-// reach. An IPv4 address written as IPv6 (::ffff:10.0.0.1) is judged as the
-// IPv4 one, or it would slip past every IPv4 rule.
-func publicAddr(ip netip.Addr) bool {
-	ip = ip.Unmap()
-	if !ip.IsValid() || !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() ||
-		ip.IsLinkLocalUnicast() || ip.IsMulticast() || ip.IsUnspecified() || ip.IsInterfaceLocalMulticast() {
-		return false
-	}
-	for _, p := range blockedPrefixes {
-		if p.Contains(ip) {
-			return false
-		}
-	}
-	return true
-}
+// reach: auth.PublicAddr, the one list every fetcher of the library uses.
+func publicAddr(ip netip.Addr) bool { return auth.PublicAddr(ip) }
 
 // checkURL validates an endpoint URL at registration. It returns the URL in
 // its canonical form.

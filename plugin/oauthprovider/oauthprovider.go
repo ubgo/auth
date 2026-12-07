@@ -297,8 +297,10 @@ type Plugin struct {
 	pairwise string
 	// requestURIResolver is RequestURIResolver.
 	requestURIResolver RequestURIResolverFunc
-	// backchannelClient is BackchannelHTTPClient.
-	backchannelClient *http.Client
+	// backchannelClient is BackchannelHTTPClient; privateBackchannel is
+	// AllowPrivateBackchannel.
+	backchannelClient  *http.Client
+	privateBackchannel bool
 	// dpopMaxAge is DPoPProofMaxAge; dpopAlgs DPoPSigningAlgorithms.
 	dpopMaxAge time.Duration
 	dpopAlgs   []string

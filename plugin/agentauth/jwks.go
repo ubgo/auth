@@ -14,6 +14,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/ubgo/auth"
 )
 
 // JWKS defaults. The refetch interval bounds how often an unknown kid
@@ -90,17 +92,11 @@ func validJWKSURL(raw string) bool {
 	return true
 }
 
-// cgnat is the carrier-grade NAT range, private in practice.
-var cgnat = netip.MustParsePrefix("100.64.0.0/10")
-
-// publicAddr reports whether ip is publicly routable: not loopback,
-// private, link-local (which holds the cloud metadata address), CGNAT,
-// multicast or unspecified.
-func publicAddr(ip netip.Addr) bool {
-	ip = ip.Unmap()
-	return ip.IsValid() && !ip.IsLoopback() && !ip.IsPrivate() && !ip.IsLinkLocalUnicast() && !ip.IsLinkLocalMulticast() &&
-		!ip.IsInterfaceLocalMulticast() && !ip.IsMulticast() && !ip.IsUnspecified() && !cgnat.Contains(ip)
-}
+// publicAddr reports whether ip is publicly routable: auth.PublicAddr, the
+// one list every fetcher of the library uses (loopback, private,
+// link-local with the cloud metadata address, CGNAT, NAT64, 6to4,
+// multicast, unspecified and the other special-purpose ranges refused).
+func publicAddr(ip netip.Addr) bool { return auth.PublicAddr(ip) }
 
 // guardedJWKSClient refuses a private address at connect time, after DNS,
 // so a name that resolves to 169.254.169.254 or flips to 127.0.0.1 between

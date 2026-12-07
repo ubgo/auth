@@ -415,7 +415,7 @@ func TestC2_GuardedClientTrustAndPublicDial(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "http://192.0.2.1/x", nil) // TEST-NET-1: public, unrouted
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "http://192.88.99.1:81/x", nil) // public (the retired 6to4 relay anycast), unlikely to answer
 	if _, err := guardedClient(200*time.Millisecond, nil).Do(req); err == nil || errors.Is(err, errPrivateHost) {
 		t.Fatalf("a public address was refused as private: %v", err)
 	}

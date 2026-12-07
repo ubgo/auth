@@ -144,7 +144,7 @@ func TestOptionsPass_PostBackchannelLogout(t *testing.T) {
 	t.Cleanup(slow.Close)
 	ctx := context.Background()
 	l := func(u string) BackchannelLogout { return BackchannelLogout{ClientID: "c", URI: u, LogoutToken: "tok"} }
-	p := New(nil)
+	p := New(nil, AllowPrivateBackchannel())
 	for code, ok := range map[int]bool{http.StatusOK: true, http.StatusNoContent: true, http.StatusInternalServerError: false, http.StatusFound: false} {
 		err := p.PostBackchannelLogout(ctx, l(status(code).URL))
 		var se *BackchannelStatusError
@@ -152,14 +152,14 @@ func TestOptionsPass_PostBackchannelLogout(t *testing.T) {
 			t.Errorf("status %d: %v", code, err)
 		}
 	}
-	if err := New(nil, BackchannelTimeout(50*time.Millisecond)).PostBackchannelLogout(ctx, l(slow.URL)); err == nil {
+	if err := New(nil, AllowPrivateBackchannel(), BackchannelTimeout(50*time.Millisecond)).PostBackchannelLogout(ctx, l(slow.URL)); err == nil {
 		t.Fatal("a slow client outlived BackchannelTimeout")
 	}
 	long := &http.Client{Timeout: time.Minute}
-	if err := New(nil, BackchannelTimeout(50*time.Millisecond), BackchannelHTTPClient(long)).PostBackchannelLogout(ctx, l(slow.URL)); err == nil {
+	if err := New(nil, AllowPrivateBackchannel(), BackchannelTimeout(50*time.Millisecond), BackchannelHTTPClient(long)).PostBackchannelLogout(ctx, l(slow.URL)); err == nil {
 		t.Fatal("a custom client's longer timeout lifted BackchannelTimeout")
 	}
-	if err := New(nil, BackchannelTimeout(0)).PostBackchannelLogout(ctx, l(slow.URL)); err != nil {
+	if err := New(nil, AllowPrivateBackchannel(), BackchannelTimeout(0)).PostBackchannelLogout(ctx, l(slow.URL)); err != nil {
 		t.Fatalf("BackchannelTimeout(0) still bounded the delivery: %v", err)
 	}
 }

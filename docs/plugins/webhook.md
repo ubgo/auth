@@ -149,7 +149,7 @@ func receiver(secret string, out io.Writer) http.Handler {
 
 A webhook URL is chosen by whoever can register an endpoint, and the request is made from inside your network, so the plugin refuses to reach anything that is not a public address:
 
-- **At registration**, `CreateEndpoint` and `UpdateEndpoint` refuse a URL that is not `https`, carries credentials (`https://user:pass@…`) or a fragment, or names `localhost` or a literal loopback, private, link-local, carrier-grade NAT, documentation, multicast or reserved address (IPv4 written as IPv6 included): `webhook.ErrBadURL` or `webhook.ErrDestinationRefused`.
+- **At registration**, `CreateEndpoint` and `UpdateEndpoint` refuse a URL that is not `https`, carries credentials (`https://user:pass@…`) or a fragment, or names `localhost` or a literal loopback, private, link-local, carrier-grade NAT, NAT64, 6to4, documentation, multicast or reserved address (IPv4 written as IPv6 included; the list is `auth.PublicAddr`, shared by every fetcher of the library): `webhook.ErrBadURL` or `webhook.ErrDestinationRefused`.
 - **On every connection**, the address actually dialled, after DNS, is checked the same way, so a public name that resolves to `10.0.0.5`, or is re-pointed there later, is refused before a byte is sent (the delivery's `LastError` says `refused to connect to a non-public address`). Redirects are never followed: a `3xx` is a failed delivery, as the spec says. Proxies from the environment are not used, since the guard would then check the proxy instead of the receiver.
 
 `webhook.AllowPrivateNetworks()` turns both off and allows `http://`. It exists for local development and tests, and is the only way past the guard.

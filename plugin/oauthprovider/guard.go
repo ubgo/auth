@@ -23,7 +23,9 @@ import (
 // refusals carry the RFC 6750 / RFC 9728 challenge.
 type ResourceGuard struct {
 	// Issuer and Audience are what a JWT access token must name: the
-	// provider and this resource. Both required.
+	// provider and this resource. Both required: a guard missing either
+	// refuses every token (401 invalid_token), rather than accept tokens
+	// issued by anyone or for any other resource.
 	Issuer   string
 	Audience string
 	// Keys resolves key ids, usually jwt.NewRemoteKeys(<issuer>/oauth2/jwks,
@@ -122,9 +124,16 @@ func (g ResourceGuard) satisfied(granted []string, required string) bool {
 // check.
 var errNotVerifiable = errors.New("oauthprovider: token not verifiable")
 
+// errGuardIncomplete is a ResourceGuard without Issuer or Audience: it
+// fails closed, since jwt.Verifier reads an empty value as "do not check".
+var errGuardIncomplete = errors.New("oauthprovider: ResourceGuard needs Issuer and Audience")
+
 // verify checks a JWT access token offline, or an opaque one remotely. A
 // DPoP-bound token (cnf.jkt) is refused: the guard checks no proofs.
 func (g ResourceGuard) verify(ctx context.Context, token string) (GuardedToken, error) {
+	if g.Issuer == "" || g.Audience == "" {
+		return GuardedToken{}, errGuardIncomplete
+	}
 	if g.Force && g.IntrospectURL != "" {
 		return g.introspect(ctx, token)
 	}
