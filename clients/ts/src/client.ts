@@ -564,12 +564,14 @@ export interface EmailchallengeContextResult {
   ipAddress?: string;
   userAgent?: string;
   expiresAt?: string | null;
+  needsMatch?: boolean;
 }
 
 /** The JSON of Go type emailchallenge.Result. */
 export interface EmailchallengeResult {
   state?: string;
   pollToken?: string;
+  match?: string;
   expiresAt?: string | null;
   user?: AuthUserView | null;
   created?: boolean;
@@ -583,6 +585,7 @@ export interface EmailchallengeStartOrToken {
   pollToken?: string;
   otp?: string;
   token?: string;
+  match?: string;
 }
 
 /** The JSON of Go type emailchallenge.TokenRequest. */

@@ -55,7 +55,10 @@ func TestEmailChallenge_LinkOnPhoneSignsInLaptop(t *testing.T) {
 		t.Fatalf("poll before the confirm = %+v, want pending: opening the link must approve nothing", got)
 	}
 
-	approved := post[emailchallenge.Result](t, phone, "/auth/emailchallenge/approve", fields{"token": token}, http.StatusOK)
+	if !ctx.NeedsMatch || started.Match == "" {
+		t.Fatalf("context = %+v, start = %+v: number matching must be asked for", ctx, started)
+	}
+	approved := post[emailchallenge.Result](t, phone, "/auth/emailchallenge/approve", fields{"token": token, "match": started.Match}, http.StatusOK)
 	if approved.State != emailchallenge.StateApproved {
 		t.Fatalf("approve = %+v", approved)
 	}
