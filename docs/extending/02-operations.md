@@ -354,7 +354,7 @@ Check: `auth.RequestEffects(ctx)` after a call lists what the transport will app
 A `RateLimiter` plugin declares limits per operation, by client address or by the account the input names. The pipeline counts by address before anything else, so a flood costs one counter increment, and by account after the input is decoded and before the transaction opens, so a failed call cannot roll its own count back.
 
 <!-- ds:block id=core-ratelimiter-fw2aw5xj -->
-**RateLimiter** · [`ratelimit.go:84-86`](../../ratelimit.go#L84-L86)
+**RateLimiter** · [`ratelimit.go:85-87`](../../ratelimit.go#L85-L87)
 
 ```go
 type RateLimiter interface {
@@ -364,7 +364,7 @@ type RateLimiter interface {
 <!-- /ds:block hash=694d5a -->
 
 <!-- ds:block id=core-raterule-m3gp9xc5 -->
-**RateRule** · [`ratelimit.go:61-79`](../../ratelimit.go#L61-L79)
+**RateRule** · [`ratelimit.go:62-80`](../../ratelimit.go#L62-L80)
 
 ```go
 type RateRule struct {
@@ -402,7 +402,7 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 For a `ByIdentifier` rule the input names the account by implementing `Identified`; the password plugin's sign-in request returns the identifier typed, so one account is limited whichever address attacks it.
 
 <!-- ds:block id=core-identified-azphw6e8 -->
-**Identified** · [`ratelimit.go:92-94`](../../ratelimit.go#L92-L94)
+**Identified** · [`ratelimit.go:93-95`](../../ratelimit.go#L93-L95)
 
 ```go
 type Identified interface {
@@ -410,6 +410,8 @@ type Identified interface {
 }
 ```
 <!-- /ds:block hash=3bb4eb -->
+
+When the identifier is a value of an identifier kind (an address, a number), implement [`KindIdentified`](ds:block?id=core-kindidentified-7wm3qk9x) as well: `RateIdentifierOf` returns the kind (or `""` to detect it, as a sign-in field that takes several kinds does) and the value as typed, and the pipeline counts the kind's normalized form, the one the operation stores. Each spelling of one number (`+1 555 0100`, `+1-555-0100`) then shares one budget, and an app's `WithNormalizer` decides what is one value; a value no kind accepts is counted trimmed and lower-cased, never on an empty key. The email, phone, magic-link and email-challenge plugins do it.
 
 A budget that is neither per address nor per account (per signed-in user, per tenant, per API key, per device) is a [`ByFunc`](ds:block?id=core-ratekey-byfunc-7nq4wz2k) rule: its [`KeyFunc`](ds:block?id=core-ratekeyfunc-3vd8kq6m) derives the key from the call after the input is decoded, the value is hashed like every other key, and an error from it fails the call. See [Rate limits](../concepts/rate-limits.md). The tickets plugin limits minting per signed-in user, whatever address they come from:
 

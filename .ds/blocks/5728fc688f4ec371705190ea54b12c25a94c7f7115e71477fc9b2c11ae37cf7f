@@ -1,0 +1,4 @@
+type KindIdentified interface {
+	Identified
+	RateIdentifierOf() (kind IdentifierKindName, raw string)
+}

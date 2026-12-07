@@ -107,7 +107,7 @@ If you did not ask for this, ignore this email.
 From Go:
 
 <!-- ds:block id=plugin-send-hhu67e5t -->
-**Plugin.Send** · [`plugin/magiclink/magiclink.go:404-407`](../../plugin/magiclink/magiclink.go#L404-L407)
+**Plugin.Send** · [`plugin/magiclink/magiclink.go:410-413`](../../plugin/magiclink/magiclink.go#L410-L413)
 
 ```go
 func (p *Plugin) Send(ctx context.Context, identifier string) error {
@@ -197,7 +197,7 @@ curl -s -X POST localhost:8081/auth/magiclink/sign-in -H "$O" -d '{"token":"3Am-
 From Go, and the result:
 
 <!-- ds:block id=plugin-signin-5g4s8hte -->
-**Plugin.SignIn** · [`plugin/magiclink/magiclink.go:434-436`](../../plugin/magiclink/magiclink.go#L434-L436)
+**Plugin.SignIn** · [`plugin/magiclink/magiclink.go:440-442`](../../plugin/magiclink/magiclink.go#L440-L442)
 
 ```go
 func (p *Plugin) SignIn(ctx context.Context, t auth.Token) (SignInResult, error) {
@@ -207,7 +207,7 @@ func (p *Plugin) SignIn(ctx context.Context, t auth.Token) (SignInResult, error)
 <!-- /ds:block hash=83a61e -->
 
 <!-- ds:block id=signinresult-pzyseqwp -->
-**SignInResult** · [`plugin/magiclink/magiclink.go:392-398`](../../plugin/magiclink/magiclink.go#L392-L398)
+**SignInResult** · [`plugin/magiclink/magiclink.go:398-404`](../../plugin/magiclink/magiclink.go#L398-L404)
 
 ```go
 type SignInResult struct {

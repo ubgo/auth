@@ -1,4 +1,4 @@
-# docsync refs format=2 extract=6 repo=auth commit=4a0181d scanned_at=2026-12-07T08:53:01Z
+# docsync refs format=2 extract=6 repo=auth commit=d5248e4 scanned_at=2026-12-07T08:53:14Z
 id	repo	doc	line	verb	carrier	acked_hash	seen_hash	sentence_hash	env	args
 defaultsessioncachettl-8knzqpgz	auth	README.md	181	block	link		cce38a4c4ea1c121549f0c91e33aba9d27a751ef86c84fde51749414341e364d	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=defaultsessioncachettl-8knzqpgz
 maxsessioncachettl-2sh2x4n6	auth	README.md	181	block	link		dacb38de707bb81a9c0beb0a097ee7ce0bb5267d7ac576965643fe0b207a19a4	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=maxsessioncachettl-2sh2x4n6
@@ -840,9 +840,10 @@ core-ratelimiter-fw2aw5xj	auth	docs/extending/02-operations.md	356	block	block		
 core-raterule-m3gp9xc5	auth	docs/extending/02-operations.md	366	block	block	39938653208c423634451456ee94de3b1394d87f431816b0683fdcc785e6d1ee	15343cf0082d7feb4f2e61389f9d3d05494d52687fea28dfdd0d38117fa84362			id=core-raterule-m3gp9xc5
 devices-ratelimits-4gjqnrum	auth	docs/extending/02-operations.md	392	block	block		bb44becc444274d3f7df1ec782851a15f39835a70636e3ba18ba7535a9777181			id=devices-ratelimits-4gjqnrum
 core-identified-azphw6e8	auth	docs/extending/02-operations.md	404	block	block		3bb4eb89dceb7d5cb7dc9234bd10f3303d93aba6d5f9a4f6797364a52285c987			id=core-identified-azphw6e8
-core-ratekey-byfunc-7nq4wz2k	auth	docs/extending/02-operations.md	414	block	link		43dae2dcd1668226c1298413cc453ba179fb869bb1a1beae8da2b49cf4e977cc	f98a33b04004f7935864ed0abbc15cbddc5ebc0e89cf8a26230715d3dda06b5d		id=core-ratekey-byfunc-7nq4wz2k
-core-ratekeyfunc-3vd8kq6m	auth	docs/extending/02-operations.md	414	block	link		ae8588ac85537ecc618ce0da868df18a0a7e603f4f2358a722b44c74b708ed72	f98a33b04004f7935864ed0abbc15cbddc5ebc0e89cf8a26230715d3dda06b5d		id=core-ratekeyfunc-3vd8kq6m
-tickets-ratelimits-5nq8wk3d	auth	docs/extending/02-operations.md	416	block	block		8a8f9df3702fbfd620bef7cd0d5a933bf41eddc314b90883380d5fdf8729f7e9			id=tickets-ratelimits-5nq8wk3d
+core-kindidentified-7wm3qk9x	auth	docs/extending/02-operations.md	414	block	link		5728fc688f4ec371705190ea54b12c25a94c7f7115e71477fc9b2c11ae37cf7f	e8db7d9943dfd732b3e13e958f23c3f0aeab38c0175bdb89c618c6231aea2fd9		id=core-kindidentified-7wm3qk9x
+core-ratekey-byfunc-7nq4wz2k	auth	docs/extending/02-operations.md	416	block	link		43dae2dcd1668226c1298413cc453ba179fb869bb1a1beae8da2b49cf4e977cc	f98a33b04004f7935864ed0abbc15cbddc5ebc0e89cf8a26230715d3dda06b5d		id=core-ratekey-byfunc-7nq4wz2k
+core-ratekeyfunc-3vd8kq6m	auth	docs/extending/02-operations.md	416	block	link		ae8588ac85537ecc618ce0da868df18a0a7e603f4f2358a722b44c74b708ed72	f98a33b04004f7935864ed0abbc15cbddc5ebc0e89cf8a26230715d3dda06b5d		id=core-ratekeyfunc-3vd8kq6m
+tickets-ratelimits-5nq8wk3d	auth	docs/extending/02-operations.md	418	block	block		8a8f9df3702fbfd620bef7cd0d5a933bf41eddc314b90883380d5fdf8729f7e9			id=tickets-ratelimits-5nq8wk3d
 guard-requires-sr5wkkdp	auth	docs/extending/03-hooks.md	15	block	block		02ef7ef63e1f9779e0634bf9a4dcdf96beb27455189bbc2231756b8a4c48fad8			id=guard-requires-sr5wkkdp
 guard-interfaces-wyabf8bu	auth	docs/extending/03-hooks.md	25	block	block		14ad5f63920735527077843cf8553579f881721c55909ef63f38c2a7771ef26f			id=guard-interfaces-wyabf8bu
 guard-new-yjmedx8z	auth	docs/extending/03-hooks.md	42	block	block		8a06b047123370b41cc714cf7b8527d914109e962be1d78c0c26eb03ec06455e			id=guard-new-yjmedx8z

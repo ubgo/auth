@@ -12,7 +12,7 @@ Sign-in, sign-up and "forgot password" are the operations an attacker hammers. T
 A rule names an operation, a key and a budget: so many calls per window. Three keys exist. `ByIP` counts per client address and stops one machine from trying many accounts; `ByIdentifier` counts per normalized identifier in the input and stops many machines from trying one account; [`ByFunc`](ds:block?id=core-ratekey-byfunc-7nq4wz2k) counts per whatever the rule's `KeyFunc` returns (the signed-in user, a tenant, an API key, a device header), for every budget the first two cannot express. A rule may also `Derive` a group from the value — the first digits of a phone number, the domain of an address — so a whole range or provider shares one counter.
 
 <!-- ds:block id=core-raterule-m3gp9xc5 -->
-**RateRule** · [`ratelimit.go:61-79`](../../ratelimit.go#L61-L79)
+**RateRule** · [`ratelimit.go:62-80`](../../ratelimit.go#L62-L80)
 
 ```go
 type RateRule struct {
@@ -38,7 +38,7 @@ type RateRule struct {
 <!-- /ds:block hash=399386 -->
 
 <!-- ds:block id=core-ratekeys-n636dm3p -->
-**ByIP** · [`ratelimit.go:22`](../../ratelimit.go#L22-L22)
+**ByIP** · [`ratelimit.go:23`](../../ratelimit.go#L23-L23)
 
 ```go
 "ip"
@@ -95,7 +95,7 @@ Check: five wrong passwords for one account answer `auth.rate_limited` on the si
 A refused call is `auth.rate_limited` (429). The error carries the rule's window, an upper bound on the wait because a fixed window may reopen sooner; `auth.RetryAfter` reads it, and `authhttp` sets `Retry-After` in whole seconds on the response. A plugin with a limit of its own (an API key's quota) answers the same error with `auth.RateLimitedFor(retry)`, so clients meet one code.
 
 <!-- ds:block id=core-retryafter-c4y8e9t7 -->
-**RetryAfter** · [`ratelimit.go:482-488`](../../ratelimit.go#L482-L488)
+**RetryAfter** · [`ratelimit.go:519-525`](../../ratelimit.go#L519-L525)
 
 ```go
 func RetryAfter(err error) (time.Duration, bool) {
@@ -125,7 +125,7 @@ By default counters live in this process's memory. That is correct for one insta
 Whichever store you pick, it never sees an email, a phone number or an IP: the key it gets is the rule's operation and kind in clear, then a SHA-256 hash of the value (shaped `<operation>|identifier|<rule index>|9f2c…`). A dump of the rate table or of Redis therefore lists no addresses.
 
 <!-- ds:block id=core-ratestore-fwswxsb9 -->
-**RateStore** · [`ratelimit.go:116-118`](../../ratelimit.go#L116-L118)
+**RateStore** · [`ratelimit.go:153-155`](../../ratelimit.go#L153-L155)
 
 ```go
 type RateStore interface {
@@ -135,7 +135,7 @@ type RateStore interface {
 <!-- /ds:block hash=c0e5e5 -->
 
 <!-- ds:block id=core-newmemoryratestore-zegx546n -->
-**NewMemoryRateStore** · [`ratelimit.go:514-516`](../../ratelimit.go#L514-L516)
+**NewMemoryRateStore** · [`ratelimit.go:551-553`](../../ratelimit.go#L551-L553)
 
 ```go
 func NewMemoryRateStore(now func() time.Time) RateStore {
@@ -184,7 +184,7 @@ A plugin of yours declares rules with `RateLimiter`; the input names its account
 An app sets rules from outside too. `auth.WithRateRules(rules...)` takes rules in the same shape: a rule for an operation a plugin already limits replaces that plugin's rules for the operation, so a budget that is too tight or too loose for your users becomes the one you state; a rule for an operation with none adds the first. What an app cannot do is remove a limit: every rule needs a `Limit` of one or more, and `auth.WithDisabledOperations` is the way to switch an operation off entirely.
 
 <!-- ds:block id=opt-withraterules-3pxw7hgf -->
-**WithRateRules** · [`ratelimit.go:145-147`](../../ratelimit.go#L145-L147)
+**WithRateRules** · [`ratelimit.go:182-184`](../../ratelimit.go#L182-L184)
 
 ```go
 func WithRateRules(rules ...RateRule) Option {
@@ -196,7 +196,7 @@ func WithRateRules(rules ...RateRule) Option {
 `auth.WithRateLimit(limit, window)` is the floor: one `ByIP` limit on every operation, counted per operation and per address, on top of whatever the plugins declare. The plugins' rules stay the ceiling on the sensitive operations; the blanket one catches a flood of requests to an operation nobody thought to limit. It is off by default, because the right number depends on what sits in front of the app.
 
 <!-- ds:block id=opt-withratelimit-6kq2mz4d -->
-**WithRateLimit** · [`ratelimit.go:157-159`](../../ratelimit.go#L157-L159)
+**WithRateLimit** · [`ratelimit.go:194-196`](../../ratelimit.go#L194-L196)
 
 ```go
 func WithRateLimit(limit int, window time.Duration) Option {
@@ -238,7 +238,7 @@ func WithoutServerCallRateLimits() Option { return func(s *settings) { s.noServe
 <!-- /ds:block hash=2b2acf -->
 
 <!-- ds:block id=opt-withrateexempt-4qz8vn7m -->
-**WithRateExempt** · [`ratelimit.go:177-184`](../../ratelimit.go#L177-L184)
+**WithRateExempt** · [`ratelimit.go:214-221`](../../ratelimit.go#L214-L221)
 
 ```go
 func WithRateExempt(fn RateExemptFunc) Option {
@@ -255,7 +255,7 @@ func WithRateExempt(fn RateExemptFunc) Option {
 Addresses are canonicalized before counting (`::1` and `0:0:0:0:0:0:0:1` are one counter, an IPv4-mapped address is its IPv4 address), and an IPv6 address is counted by its /64 ([`DefaultIPv6Prefix`](ds:block?id=core-defaultipv6prefix-7mw3kq9t)), the allocation one home line or phone receives, so an attacker rotating through the 2^64 addresses it owns hits one counter. `auth.WithIPv6Prefix(bits)` changes the block: a shorter prefix such as 56 or 48 counts a whole site as one client, and `auth.WithIPv6Prefix(128)` (or 0) counts every address on its own, which was the default before the change and is only right when separate people share a /64 (a carrier-grade translator, a hosting network) and a rotating client may escape the limit.
 
 <!-- ds:block id=opt-withipv6prefix-8cfh3b2a -->
-**WithIPv6Prefix** · [`ratelimit.go:219-221`](../../ratelimit.go#L219-L221)
+**WithIPv6Prefix** · [`ratelimit.go:256-258`](../../ratelimit.go#L256-L258)
 
 ```go
 func WithIPv6Prefix(bits int) Option {

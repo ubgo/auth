@@ -1144,6 +1144,13 @@ type AddressRequest struct {
 // changing the case of an address does not reset its limit.
 func (r AddressRequest) RateIdentifier() string { return fold(r.Email) }
 
+// RateIdentifierOf names the address for the core to normalize with the
+// email kind's normalizer, so an app's WithNormalizer (dots, +tags) counts
+// every spelling of one address together (auth.KindIdentified).
+func (r AddressRequest) RateIdentifierOf() (auth.IdentifierKindName, string) {
+	return KindEmail, r.Email
+}
+
 // AddressCodeRequest names an address and the code mailed to it, for
 // verify-code and confirm-change-code under VerifyByCode.
 type AddressCodeRequest struct {
@@ -1153,6 +1160,13 @@ type AddressCodeRequest struct {
 
 // RateIdentifier counts guesses per normalized address.
 func (r AddressCodeRequest) RateIdentifier() string { return fold(r.Email) }
+
+// RateIdentifierOf names the address for the core to normalize with the
+// email kind's normalizer, so an app's WithNormalizer (dots, +tags) counts
+// every spelling of one address together (auth.KindIdentified).
+func (r AddressCodeRequest) RateIdentifierOf() (auth.IdentifierKindName, string) {
+	return KindEmail, r.Email
+}
 
 // CheckCodeRequest names a code to look at without spending it: the kind of
 // code, the address it was mailed to, and the code.
@@ -1165,6 +1179,13 @@ type CheckCodeRequest struct {
 // RateIdentifier counts peeks per normalized address, in the same budget as
 // guesses.
 func (r CheckCodeRequest) RateIdentifier() string { return fold(r.Email) }
+
+// RateIdentifierOf names the address for the core to normalize with the
+// email kind's normalizer, so an app's WithNormalizer (dots, +tags) counts
+// every spelling of one address together (auth.KindIdentified).
+func (r CheckCodeRequest) RateIdentifierOf() (auth.IdentifierKindName, string) {
+	return KindEmail, r.Email
+}
 
 // VerifyResult is the output of verify and confirm-change: the normalized
 // address now verified, which the page can show.
@@ -2017,6 +2038,11 @@ type CodeRequest struct {
 
 // RateIdentifier counts guesses per address.
 func (r CodeRequest) RateIdentifier() string { return fold(r.Email) }
+
+// RateIdentifierOf names the address for the core to normalize with the
+// email kind's normalizer, so an app's WithNormalizer (dots, +tags) counts
+// every spelling of one address together (auth.KindIdentified).
+func (r CodeRequest) RateIdentifierOf() (auth.IdentifierKindName, string) { return KindEmail, r.Email }
 
 // UnmarshalJSON keeps the top-level keys that are not the request's own, so
 // sign-up fields may sit beside email and code; auth.Auth.MergeFields then
