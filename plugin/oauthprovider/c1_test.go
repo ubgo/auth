@@ -246,7 +246,7 @@ func TestC1_GuardRefusals(t *testing.T) {
 	}
 	srv := httptest.NewServer(http.NotFoundHandler())
 	srv.Close()
-	if _, err := (ResourceGuard{IntrospectURL: srv.URL}).verify(ctx, "opaque"); err == nil || errors.Is(err, errNotVerifiable) {
+	if _, err := (ResourceGuard{Issuer: testIssuer, Audience: "https://api.example", IntrospectURL: srv.URL}).verify(ctx, "opaque"); err == nil || errors.Is(err, errNotVerifiable) {
 		t.Fatalf("unreachable introspection: %v", err)
 	}
 }
@@ -329,7 +329,7 @@ func TestC1_GuardIntrospectionNoRedirect(t *testing.T) {
 		http.Redirect(w, r, "/elsewhere", http.StatusFound)
 	}))
 	defer srv.Close()
-	if _, err := (ResourceGuard{IntrospectURL: srv.URL}).verify(context.Background(), "opaque"); !errors.Is(err, errNotVerifiable) || followed {
+	if _, err := (ResourceGuard{Issuer: testIssuer, Audience: "https://api.example", IntrospectURL: srv.URL}).verify(context.Background(), "opaque"); !errors.Is(err, errNotVerifiable) || followed {
 		t.Fatalf("redirected introspection: %v, followed %v", err, followed)
 	}
 }

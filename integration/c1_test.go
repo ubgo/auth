@@ -1432,7 +1432,7 @@ func TestOAuthProvider_SignerOutage(t *testing.T) {
 		jw := jwt.New(jwt.WithSigner(flakySigner{key: key, down: down, keyless: keyless}), jwt.Issuer(testBaseURL), jwt.SignOnly())
 		o := newOPEnvJWT(t, e, jw, []auth.Option{auth.WithLogger(slog.New(slog.NewTextHandler(logs, nil)))},
 			oauthprovider.Scopes("openid", "profile", "email", "offline_access", "api:read"), oauthprovider.ProtectedResource(api, "api:read"), oauthprovider.EnforcePerClientResources(false),
-			oauthprovider.BackchannelHTTPClient(rp.Client()))
+			oauthprovider.BackchannelHTTPClient(rp.Client()), oauthprovider.AllowPrivateBackchannel())
 		reg := o.client(t, oauthprovider.ClientSpec{SkipConsent: true, ClientMetadata: oauthprovider.ClientMetadata{BackchannelLogoutURI: rp.URL + "/bc"}})
 		code := o.code(t, authzReq(reg.ClientID))
 		in := authzReq(reg.ClientID)
@@ -1682,7 +1682,7 @@ func TestOAuthProvider_BackchannelNoRedirect(t *testing.T) {
 		}))
 		t.Cleanup(rp.Close)
 		logs := &syncBuffer{}
-		o := newOPEnvWith(t, e, []auth.Option{auth.WithSecret([]byte(strings.Repeat("s", auth.MinSecretSize))), auth.WithLogger(slog.New(slog.NewTextHandler(logs, nil)))})
+		o := newOPEnvWith(t, e, []auth.Option{auth.WithSecret([]byte(strings.Repeat("s", auth.MinSecretSize))), auth.WithLogger(slog.New(slog.NewTextHandler(logs, nil)))}, oauthprovider.AllowPrivateBackchannel())
 		reg := o.client(t, oauthprovider.ClientSpec{SkipConsent: true, ClientMetadata: oauthprovider.ClientMetadata{BackchannelLogoutURI: rp.URL + "/bc"}})
 		must[oauthprovider.TokenResponse](t)(o.op.Token(anon(o.a), exchange(reg, o.code(t, authzReq(reg.ClientID)), opVerifier)))
 		if err := o.a.SignOut(request(o.a, o.token)); err != nil {

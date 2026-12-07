@@ -61,7 +61,7 @@ Encrypted assertions (`samlConfig.decryptionKey` + `decryptionCertificate`, or `
 
 Single logout (`SAMLOptions.EnableSingleLogout`): an SP-initiated LogoutRequest is signed with the SP key when one is set; the IdP's LogoutRequest and LogoutResponse must be signed (`AllowUnsignedLogoutRequests`/`AllowUnsignedLogoutResponses` relax this), by the provider's certificate, with its issuer and, when present, this SP's SLO URL as Destination. A LogoutResponse must answer a pending request, once.
 
-Network: every IdP call goes through a client that refuses redirects and refuses loopback, private, link-local (cloud metadata) and carrier-grade-NAT addresses at connect time, after DNS. `WithTrustedOrigins` lets an on-premises IdP through.
+Network: every IdP call goes through a client that refuses redirects and refuses loopback, private, link-local (cloud metadata), carrier-grade-NAT, NAT64, 6to4 and the other special-purpose addresses at connect time, after DNS (`auth.PublicAddr`, the one list every fetcher of the library uses). `WithTrustedOrigins` lets an on-premises IdP through.
 
 ## Accounts and linking
 

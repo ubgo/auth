@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"slices"
@@ -35,9 +36,39 @@ const (
 )
 
 // BackchannelHTTPClient replaces the client that delivers logout tokens,
-// for tests or an egress proxy; it must not follow redirects. The default
-// follows none and times out after BackchannelTimeout.
+// for tests or an egress proxy; it must not follow redirects, and it takes
+// over the address guard: the default client connects only to public
+// addresses (auth.DialPublicOnly after DNS, so a client's
+// backchannel_logout_uri cannot make the provider POST into its own
+// network), uses no proxy from the environment, follows no redirect and
+// times out after BackchannelTimeout.
 func BackchannelHTTPClient(c *http.Client) Option { return func(p *Plugin) { p.backchannelClient = c } }
+
+// AllowPrivateBackchannel lets back-channel logout reach private and
+// loopback addresses, for local development and for clients on the
+// provider's own network: registration then accepts http on a loopback
+// host and an https URL at any address, and the default client dials any
+// address. Off by default: whoever registers or edits a client chooses its
+// backchannel_logout_uri, and every sign-out would otherwise POST from
+// inside the provider's network to the address they chose (blind SSRF).
+func AllowPrivateBackchannel() Option { return func(p *Plugin) { p.privateBackchannel = true } }
+
+// defaultBackchannelClient is the delivery client without
+// BackchannelHTTPClient: no redirect, no proxy from the environment, and,
+// unless AllowPrivateBackchannel, a dialer that refuses every non-public
+// address after DNS resolution.
+func (p *Plugin) defaultBackchannelClient() *http.Client {
+	noRedirect := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	if p.privateBackchannel {
+		return &http.Client{Timeout: p.backchannelTimeout, CheckRedirect: noRedirect}
+	}
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.Proxy = nil
+	// One client per delivery: no idle connection outlives it.
+	tr.DisableKeepAlives = true
+	tr.DialContext = (&net.Dialer{Timeout: DefaultBackchannelTimeout, Control: auth.DialPublicOnly}).DialContext
+	return &http.Client{Timeout: p.backchannelTimeout, Transport: tr, CheckRedirect: noRedirect}
+}
 
 // BackchannelLogoutTokenTTL overrides DefaultBackchannelLogoutTokenTTL. It
 // is at least a second (ErrBadTTL otherwise): a logout token must carry an
@@ -232,14 +263,15 @@ func (e *BackchannelStatusError) Error() string {
 func (e *BackchannelStatusError) Is(target error) bool { return target == ErrBackchannelStatus }
 
 // PostBackchannelLogout is the default BackchannelDelivery: one POST of the
-// logout token to l.URI, as a form, through BackchannelHTTPClient (or a
-// client that follows no redirect), bounded by BackchannelTimeout. A 200 or
+// logout token to l.URI, as a form, through BackchannelHTTPClient (or the
+// default client: public addresses only unless AllowPrivateBackchannel, no
+// redirect, no proxy), bounded by BackchannelTimeout. A 200 or
 // 204 answer is success (section 2.8 asks for 200; many frameworks answer
 // 204); any other status is ErrBackchannelStatus.
 func (p *Plugin) PostBackchannelLogout(ctx context.Context, l BackchannelLogout) error {
 	client := p.backchannelClient
 	if client == nil {
-		client = &http.Client{Timeout: p.backchannelTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		client = p.defaultBackchannelClient()
 	}
 	if p.backchannelTimeout > 0 {
 		var cancel context.CancelFunc

@@ -129,7 +129,7 @@ Options go to `oauthprovider.New`; the CIMD options go to `ClientIDMetadataDocum
 | [`ScopeClaims(map)`](ds:block?id=oauthprovider-scopeclaims-ukr5yn84) | OpenID Connect Core 5.4 | Which scope releases which built-in claim; nil is the default, an empty map releases none by scope |
 | `ValidateRedirectURI(fn)`, `ValidatePostLogoutRedirectURI(fn)` | exact match | Widen or narrow the redirect match at authorize and end-session; an accepted URI must still be absolute with no fragment or credentials |
 | [`OnTokenEvent(fn)`](ds:block?id=oauthprovider-ontokenevent-kzgnhsu3) | none | Every issuance after its commit and every revocation with its reason; never sees a token |
-| [`BackchannelDelivery(fn)`](ds:block?id=oauthprovider-backchanneldelivery-cxz4bac5), `BackchannelHTTPClient(c)` | one POST, no redirects, no retry | How signed logout tokens are delivered (queue, retry, outbox) |
+| [`BackchannelDelivery(fn)`](ds:block?id=oauthprovider-backchanneldelivery-cxz4bac5), `BackchannelHTTPClient(c)` | one POST, no redirects, no retry, public addresses only | How signed logout tokens are delivered (queue, retry, outbox) |
 | [`RenderPage(fn)`](ds:block?id=oauthprovider-renderpage-rmzvn2hv) | built-in English pages | The error, logout confirmation and logged-out pages |
 | `SelectAccount(g)`, `PostLogin(g)`, `SignupRedirect(fn)` | none | Gates between sign-in and consent |
 | `RequestURIResolver(fn)` | `request_uri` not supported | Pushed or stored authorization requests |

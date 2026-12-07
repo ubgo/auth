@@ -322,7 +322,7 @@ func TestOAuthProvider_BackchannelLogout(t *testing.T) {
 			got <- r.PostForm.Get("logout_token")
 		}))
 		t.Cleanup(rp.Close)
-		o := newOPEnv(t, e)
+		o := newOPEnv(t, e, oauthprovider.AllowPrivateBackchannel())
 		reg := o.client(t, oauthprovider.ClientSpec{SkipConsent: true, ClientMetadata: oauthprovider.ClientMetadata{BackchannelLogoutURI: rp.URL + "/bc", BackchannelLogoutSessionRequired: true}})
 		online := authzReq(reg.ClientID)
 		online.Scope = "openid"
