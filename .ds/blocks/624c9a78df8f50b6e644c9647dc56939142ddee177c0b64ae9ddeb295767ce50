@@ -1,0 +1,28 @@
+func TestRegistrationBudget_OnlyNeverUsedSelfRegisteredClientsCountOrGo(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		log := &sweptLog{}
+		x := newBudgetEnv(t, e, log, oauthprovider.MaxUnusedRegistrations(1), oauthprovider.AllowDynamicRegistration())
+		op := x.client(t, oauthprovider.ClientSpec{})
+		owned := must[oauthprovider.Registration](t)(x.op.Register(request(x.a, x.token), oauthprovider.ClientMetadata{Name: "Signed", RedirectURIs: []string{acmeCallback}, AuthMethod: oauthprovider.AuthMethodNone, ApplicationType: "native"}))
+		used := x.mustRegisterFrom(t, "198.51.100.1")
+		x.use(t, used)
+		pending := x.mustRegisterFrom(t, "198.51.100.1")
+		x.codeFor(t, x.token, pending, acmeDocs)
+		if _, err := x.registerFrom(t, "198.51.100.1"); !errors.Is(err, oauthprovider.ErrRegistrationLimit) {
+			t.Fatalf("a registration with only an in-use client to evict: %v, want ErrRegistrationLimit", err)
+		}
+		for _, id := range []string{op.ClientID, owned.ClientID, used.ClientID, pending.ClientID} {
+			if !x.exists(t, id) {
+				t.Fatalf("%s was evicted", id)
+			}
+		}
+		if len(log.ids()) != 0 {
+			t.Fatalf("evicted %v", log.ids())
+		}
+		// Over HTTP the refusal is the RFC's temporarily_unavailable.
+		body := `{"client_name":"Late","redirect_uris":["` + acmeCallback + `"],"token_endpoint_auth_method":"none","application_type":"native"}`
+		if w := c1Do(x.op.Handler(), http.MethodPost, "/oauth2/register", "application/json", body, nil); w.Code != http.StatusTooManyRequests || c1Error(w) != "temporarily_unavailable" {
+			t.Fatalf("HTTP refusal = %d %s", w.Code, w.Body)
+		}
+	})
+}

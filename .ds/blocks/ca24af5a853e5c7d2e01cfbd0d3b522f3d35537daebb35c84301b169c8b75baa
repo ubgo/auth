@@ -1,0 +1,36 @@
+func TestRegistrationBudget_ParallelRegistrationsNeverExceedIt(t *testing.T) {
+	const budget, perSource, racers = 3, 2, 16
+	eachEngine(t, func(t *testing.T, e *env) {
+		x := newBudgetEnv(t, e, &sweptLog{}, oauthprovider.MaxUnusedRegistrations(budget), oauthprovider.MaxUnusedRegistrationsPerSource(perSource))
+		var wg sync.WaitGroup
+		errs := make([]error, racers)
+		for i := range racers {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				_, errs[i] = x.op.Register(from(x.a, fmt.Sprintf("198.51.100.%d", i%4)), oauthprovider.ClientMetadata{Name: "Agent", RedirectURIs: []string{acmeCallback}, AuthMethod: oauthprovider.AuthMethodNone, ApplicationType: "native"})
+			}()
+		}
+		wg.Wait()
+		ok := 0
+		for _, err := range errs {
+			switch {
+			case err == nil:
+				ok++
+			case !errors.Is(err, oauthprovider.ErrRegistrationLimit):
+				t.Errorf("a parallel registration failed with %v", err)
+			}
+		}
+		if ok == 0 {
+			t.Fatal("no parallel registration succeeded")
+		}
+		if n := x.waiting(t); n > budget {
+			t.Fatalf("%d clients waiting, over the budget of %d", n, budget)
+		}
+		var n int64
+		q := x.a.Select().Columns(sqlb.Bind(sqlb.Count(), &n)).From(oauthprovider.TableClient).Where(sqlb.IsNotNull(oauthprovider.ClientSource))
+		if err := x.a.One(context.Background(), q); err != nil || n > budget {
+			t.Fatalf("%d tagged clients stored, over the budget of %d: %v", n, budget, err)
+		}
+	})
+}

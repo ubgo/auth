@@ -1,0 +1,24 @@
+func TestRegistrationBudget_PerSourceEvictsTheSourcesOwnOldest(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		log := &sweptLog{}
+		x := newBudgetEnv(t, e, log, oauthprovider.MaxUnusedRegistrationsPerSource(2))
+		a1 := x.mustRegisterFrom(t, "198.51.100.1")
+		b1 := x.mustRegisterFrom(t, "198.51.100.2")
+		a2 := x.mustRegisterFrom(t, "198.51.100.1")
+		a3 := x.mustRegisterFrom(t, "198.51.100.1")
+		if x.exists(t, a1.ClientID) || !x.exists(t, a2.ClientID) || !x.exists(t, a3.ClientID) || !x.exists(t, b1.ClientID) {
+			t.Fatalf("after a third registration from one address: a1 %v a2 %v a3 %v b1 %v", x.exists(t, a1.ClientID), x.exists(t, a2.ClientID), x.exists(t, a3.ClientID), x.exists(t, b1.ClientID))
+		}
+		if got := log.ids(); !slices.Equal(got, []string{a1.ClientID}) || log.got[0].Rule != oauthprovider.ClientSweepEvicted {
+			t.Fatalf("hook = %+v", log.got)
+		}
+		x.gone(t, a1.ClientID)
+		// Two addresses of one /64 are one source.
+		v1 := x.mustRegisterFrom(t, "2001:db8:1:2::1")
+		x.mustRegisterFrom(t, "2001:db8:1:2::2")
+		x.mustRegisterFrom(t, "2001:db8:1:2:ffff::3")
+		if x.exists(t, v1.ClientID) {
+			t.Fatal("three registrations from one IPv6 /64 kept the first: the /64 was not one source")
+		}
+	})
+}

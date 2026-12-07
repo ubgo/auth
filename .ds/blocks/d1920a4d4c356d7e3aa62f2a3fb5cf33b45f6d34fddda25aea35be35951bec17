@@ -1,0 +1,20 @@
+func TestRegistrationBudget_TotalEvictsTheSourceFirstThenTheOldest(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		log := &sweptLog{}
+		x := newBudgetEnv(t, e, log, oauthprovider.MaxUnusedRegistrations(3), oauthprovider.MaxUnusedRegistrationsPerSource(10))
+		b1 := x.mustRegisterFrom(t, "198.51.100.2")
+		a1 := x.mustRegisterFrom(t, "198.51.100.1")
+		a2 := x.mustRegisterFrom(t, "198.51.100.1")
+		a3 := x.mustRegisterFrom(t, "198.51.100.1")
+		if x.exists(t, a1.ClientID) || !x.exists(t, b1.ClientID) || !x.exists(t, a2.ClientID) || !x.exists(t, a3.ClientID) {
+			t.Fatal("the total budget did not take the registering address's own oldest first")
+		}
+		c1 := x.mustRegisterFrom(t, "198.51.100.3")
+		if x.exists(t, b1.ClientID) || !x.exists(t, c1.ClientID) || x.waiting(t) != 3 {
+			t.Fatalf("a new address at the budget: b1 kept %v, waiting %d", x.exists(t, b1.ClientID), x.waiting(t))
+		}
+		if got := log.ids(); !slices.Equal(got, []string{a1.ClientID, b1.ClientID}) {
+			t.Fatalf("evicted %v", got)
+		}
+	})
+}

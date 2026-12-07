@@ -1,6 +1,10 @@
-github.com/ubgo/auth v0.1.8 h1:e5C5lJJOIupFaM8Vy0acBMjhbBlTafUrsGGUpkqXbNk=
-github.com/ubgo/auth v0.1.8/go.mod h1:orlEofooy4uqEEJT8iCpHiCyErZYQeCxj0K876bmUWE=
 github.com/ubgo/auth v0.1.11 h1:Nl0QLXuz30OX7pn0QniYhLnHve6dEDecuLMK49GLSPo=
 github.com/ubgo/auth v0.1.11/go.mod h1:orlEofooy4uqEEJT8iCpHiCyErZYQeCxj0K876bmUWE=
+github.com/ubgo/auth v0.1.8 h1:e5C5lJJOIupFaM8Vy0acBMjhbBlTafUrsGGUpkqXbNk=
+github.com/ubgo/auth v0.1.8/go.mod h1:orlEofooy4uqEEJT8iCpHiCyErZYQeCxj0K876bmUWE=
 github.com/ubgo/sqlb v0.1.1 h1:/D1jcjUIjv5HaZuHRVwfyo5OYIbGkmvLe3vISIX2ta8=
 github.com/ubgo/sqlb v0.1.1/go.mod h1:OD0l9pgY+j8GjpFMHcN364SKaFnNXIuZk3FAzJHG71U=
+github.com/ubgo/sqlb v0.1.9 h1:YhYHJGeEoAabzSUX1COS+VWXJIPW9B2G5bTi+ffFM8M=
+github.com/ubgo/sqlb v0.1.9/go.mod h1:OD0l9pgY+j8GjpFMHcN364SKaFnNXIuZk3FAzJHG71U=
+github.com/ubgo/sqlb/contrib/migrate v0.1.13 h1:fDmjVWkweBYItgGqnyeCY/eCBnPZhTKcXToNdomJinI=
+github.com/ubgo/sqlb/contrib/migrate v0.1.13/go.mod h1:RzwPk78zwuS6VbH4wYv/IdzpXx03dSDkc2w+JSDyIRU=

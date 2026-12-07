@@ -188,6 +188,8 @@ func clientMatches(f oauthprovider.ClientFilter, c oauthprovider.ClientRecord) b
 		return false
 	case f.UsedSince != nil && (c.LastUsedAt == nil || c.LastUsedAt.Before(*f.UsedSince)):
 		return false
+	case len(f.Sources) > 0 && (c.RegistrationSource == nil || !slices.Contains(f.Sources, *c.RegistrationSource)):
+		return false
 	}
 	return true
 }

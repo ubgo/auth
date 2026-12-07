@@ -1,0 +1,1 @@
+func MaxUnusedRegistrations(n int) Option { return func(p *Plugin) { p.budgetTotal = n } }

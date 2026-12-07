@@ -284,6 +284,11 @@ type ClientRecord struct {
 	// LastUsedAt is when a token was last issued to the client, nil when
 	// none was since it was recorded.
 	LastUsedAt *time.Time
+	// RegistrationSource is the keyed tag of the address that registered
+	// the client (MaxUnusedRegistrationsPerSource), nil for every other
+	// client. Written once at insert; never on Client, so no API or JSON
+	// returns it.
+	RegistrationSource *string
 }
 
 // ClientField names one field of a ClientRecord that UpdateClient can
@@ -482,6 +487,8 @@ type ClientFilter struct {
 	// UsedSince selects clients whose LastUsedAt is set and at or after
 	// it.
 	UsedSince *time.Time
+	// Sources selects clients whose RegistrationSource is one of these.
+	Sources []string
 	// Offset skips that many selected clients and Limit, when positive,
 	// returns at most that many (Clients only; CountClients counts every
 	// selected client).

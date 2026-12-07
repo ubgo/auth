@@ -673,6 +673,7 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `oauthprovider.invalid_redirect_uri` | 400 | A redirect URI is not an absolute https URL, a loopback http URL or a private-use scheme, or carries a fragment. |
 | `oauthprovider.invalid_client_metadata` | 400 | The client metadata is not valid. |
 | `oauthprovider.registration_closed` | 403 | Dynamic client registration is not open. |
+| `oauthprovider.registration_limit` | 429 | Too many clients are waiting for their first sign-in. Try again later. |
 | `oauthprovider.invalid_redirect_target` | 400 | The client is unknown or the redirect URI is not registered for it. |
 | `oauthprovider.invalid_target` | 400 | The requested resource is unknown or not allowed. |
 | `oauthprovider.request_not_supported` | 400 | Request objects are not supported. |

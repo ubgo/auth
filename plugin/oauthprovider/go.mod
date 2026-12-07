@@ -7,5 +7,6 @@ go 1.24.0
 
 require (
 	github.com/ubgo/auth v0.1.11
-	github.com/ubgo/sqlb v0.1.1
+	github.com/ubgo/sqlb v0.1.9
+	github.com/ubgo/sqlb/contrib/migrate v0.1.13
 )

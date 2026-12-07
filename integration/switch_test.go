@@ -72,14 +72,19 @@ func switchApp(t *testing.T, db *sql.DB, d sqlb.Dialect, prefix string) *auth.Au
 // laterChanges are the schema changes declared after the last numbered
 // release, which the switch from that release's database makes (and the
 // dry run before it lists) on every engine: the oauthprovider client's
-// origin and last use (its generation 2). Each is "<owner>: <object>" as
-// migrate.Change names it.
+// origin and last use (its generation 2), its registration source, the
+// lock table and the lock row it seeds (generation 3). Each is "<owner>: <object>" as migrate.Change
+// names it.
 func laterChanges(a *auth.Auth) []string {
 	op, client := a.PluginOwnerName(oauthprovider.PluginName), a.TableName(oauthprovider.TableClient)
 	return []string{
 		op + `: table "` + client + `" column "` + oauthprovider.ColOrigin + `"`,
 		op + `: table "` + client + `" column "` + oauthprovider.ColLastUsedAt + `"`,
 		op + `: table "` + client + `" index "` + client + `_origin_idx"`,
+		op + `: table "` + client + `" column "` + oauthprovider.ColRegistrationSource + `"`,
+		op + `: table "` + client + `" index "` + client + `_source_idx"`,
+		op + `: table "` + a.TableName(oauthprovider.TableLock) + `"`,
+		op + `: statement "seed_lock_rows"`,
 	}
 }
 

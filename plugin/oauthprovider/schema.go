@@ -6,6 +6,7 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/sqlb"
+	"github.com/ubgo/sqlb/contrib/migrate"
 )
 
 // The plugin's tables. No foreign keys (ADR-0002): UserTables names the
@@ -63,6 +64,21 @@ const (
 	// ColLastUsedAt is when a token was last issued to the client, written
 	// at most once per ClientLastUsedWriteInterval (generation 2).
 	ColLastUsedAt = "last_used_at"
+	// ColRegistrationSource is the keyed tag of the address that registered
+	// the client (MaxUnusedRegistrationsPerSource), never returned by any
+	// API (generation 3).
+	ColRegistrationSource = "registration_source"
+	// ColTakenAt is when a lock row of TableNameLock was last taken.
+	ColTakenAt = "taken_at"
+)
+
+// TableNameLock holds one row per lock the plugin takes inside a request's
+// transaction (generation 3): the registration budget's.
+//
+//ds:def id=oauthprovider-tablelock-8vq3wn5k owner=@khanakia stability=stable
+const (
+	TableNameLock  = "auth_oauth_lock"
+	TableAliasLock = "oalk"
 )
 
 // auth_oauth_code columns.
@@ -115,6 +131,12 @@ var (
 	// ClientOriginCol and ClientLastUsed are generation 2's columns.
 	ClientOriginCol = sqlb.Col[string](TableClient, ColOrigin)
 	ClientLastUsed  = sqlb.Col[*time.Time](TableClient, ColLastUsedAt)
+	// ClientSource is generation 3's registration source tag.
+	ClientSource = sqlb.Col[*string](TableClient, ColRegistrationSource)
+
+	TableLock   = sqlb.Table{Name: TableNameLock, Alias: TableAliasLock}
+	LockID      = sqlb.Col[string](TableLock, ColID)
+	LockTakenAt = sqlb.Col[*time.Time](TableLock, ColTakenAt)
 
 	TableCode       = sqlb.Table{Name: TableNameCode, Alias: TableAliasCode}
 	CodeID          = sqlb.Col[string](TableCode, ColID)
@@ -304,6 +326,7 @@ const (
 	migrationRound14         = "0014_oauth_provider_revocation_replay_consent_resources"
 	idxClientUser            = "_user_idx"
 	idxClientOrigin          = "_origin_idx"
+	idxClientSource          = "_source_idx"
 	idxTokenFamily           = "_family_idx"
 	idxTokenUser             = "_user_idx"
 	idxCodeUser              = "_user_idx"
@@ -312,7 +335,7 @@ const (
 
 // Tables declares the four tables and their aliases.
 func (p *Plugin) Tables() []sqlb.Table {
-	return []sqlb.Table{TableClient, TableCode, TableToken, TableConsent, TableAssertion, TableResource, TableClientResource}
+	return []sqlb.Table{TableClient, TableCode, TableToken, TableConsent, TableAssertion, TableResource, TableClientResource, TableLock}
 }
 
 // UserTables names every user column, so DeleteUser removes the user's
@@ -328,8 +351,9 @@ func (p *Plugin) UserTables() []auth.UserTable {
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema. 1 is the shape the numbered
-// migrations left; 2 adds the client's origin and last use.
-const Generation = 2
+// migrations left; 2 adds the client's origin and last use; 3 the
+// registration source and the lock table.
+const Generation = 3
 
 // sqlFalse and sqlOne are the SQL literal defaults the numbered migrations
 // gave the NOT NULL columns they added to tables with rows.
@@ -396,8 +420,13 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 					// never swept or counted.
 					{Name: ColOrigin, Type: auth.ColumnKey, Default: sqlOriginUnknown},
 					null(ColLastUsedAt, auth.ColumnTimestamp),
+					// generation 3
+					null(ColRegistrationSource, auth.ColumnKey),
 				},
-				Indexes: []auth.SchemaIndex{index(idxClientUser, ColUserID), index(idxClientOrigin, ColOrigin, ColLastUsedAt)},
+				Indexes: []auth.SchemaIndex{
+					index(idxClientUser, ColUserID), index(idxClientOrigin, ColOrigin, ColLastUsedAt),
+					index(idxClientSource, ColRegistrationSource),
+				},
 			},
 			{
 				Table: TableCode,
@@ -462,6 +491,11 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 				},
 			},
 			{
+				Table:      TableLock,
+				PrimaryKey: []string{ColID},
+				Columns:    []auth.SchemaColumn{col(ColID, auth.ColumnKey), null(ColTakenAt, auth.ColumnTimestamp)},
+			},
+			{
 				Table:      TableClientResource,
 				PrimaryKey: []string{ColClientID, ColResourceID},
 				Columns: []auth.SchemaColumn{
@@ -470,9 +504,16 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 				},
 			},
 		},
+		// The registration lock's row, so the first budgeted registrations
+		// never race to make it (takeLock still makes it if it is gone).
+		Statements: []migrate.Statement{migrate.Once(statementLockRows, migrate.Write(
+			sqlb.NewInsert(p.core.Dialect()).Into(TableLock).Row(sqlb.Set(LockID, LockRegistration))))},
 		History: history,
 	}, nil
 }
+
+// statementLockRows names the data step that seeds TableNameLock.
+const statementLockRows = "seed_lock_rows"
 
 // legacyMigrations is the plugin's numbered migrations, FROZEN as the
 // releases before auto mode ran them, in the order they ran (0007 after

@@ -97,6 +97,8 @@ func rfcCode(err error) string {
 		return "invalid_redirect"
 	case errors.Is(err, ErrRegistrationClosed), errors.Is(err, ErrNoAccess):
 		return "access_denied"
+	case errors.Is(err, ErrRegistrationLimit):
+		return "temporarily_unavailable"
 	case strings.HasPrefix(info.Code, PluginName+"."):
 		return strings.TrimPrefix(info.Code, PluginName+".")
 	case info.Status == http.StatusTooManyRequests:
