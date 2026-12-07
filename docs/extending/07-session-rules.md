@@ -38,6 +38,8 @@ The alias rule, exactly: `auth.New` renders every plugin's predicates once and r
 
 Check: with the plugin registered, suspend an account and request `/me`: `401` with `auth.signed_out`. `plugin/admin` bans users the same way, with `banned_at`.
 
+A plugin that acts for a user without a session (an OAuth provider redeeming a refresh token, a token minted for a job) asks the same conditions with [`Auth.CheckedUser(ctx, userID)`](ds:block?id=core-checkeduser-5mq8vx2r): the user when every condition holds, `auth.ErrUserRefused` when the user exists but a condition refuses them, `auth.ErrUserNotFound` otherwise. `plugin/oauthprovider` asks it at every grant for a user, so a suspended or banned user's refresh tokens stop at once, including ones no session end revoked.
+
 ## Step 2 — Set the column from an operation
 
 The condition reads a column; an operation writes it, through `auth.SetUserColumn`, which refuses a column the plugin did not add.

@@ -587,6 +587,8 @@ Error codes and the userinfo answer are fixed (`invalid_redirect`, `invalid_user
 
 A company login usually lets everyone into one app and only a few people into another. `oauthprovider.ClientAccess` is that rule: it gets the client and the signed-in user with their verified addresses, and refuses with an error. It is asked at authorize, on continue and consent, when a code is issued and at every token grant for a user, so taking someone off a list also stops their next refresh. A refused user lands on `NoAccessPage` and the client gets no code. `AllowList{Domains, Emails}` with `AllowListAccess` covers the common case of per-app lists keyed by the client's name; the lists are plain Go values the app loads from its own configuration.
 
+A banned or deactivated user needs no `ClientAccess` rule: every grant for a user (a code exchange, a refresh, an extension grant, `IssueTokens`) asks the app's session checks through `auth.Auth.CheckedUser`, so a user that `plugin/admin`'s ban, `plugin/scim`'s deactivation or the app's own `SessionChecker` refuses gets `invalid_grant` and their refresh token's family is revoked; their access tokens stop at userinfo, `VerifyAccessToken` and introspection at once ([session rules](../extending/07-session-rules.md)).
+
 The rule gets the client as `Client` returns it, with its `ReferenceID`, owner and redirect addresses, not only its name and id. An app that registers one client per tenant keys its lists on the reference, and a client of another tenant, or of none, lets nobody in:
 
 <!-- ds:block id=testoauthprovider-clientaccessfullclient-k7v2qd9m -->
@@ -922,6 +924,7 @@ Every method with its route and types: [TypeScript client reference › oauthpro
 | Authorize answers `invalid_client` for an https `client_id` | `ClientIDMetadataDocuments` is off, the document could not be fetched (not a public address, a redirect, over 5 KB, not 200 JSON), `CIMDAllow` said no, or the document sets a member only the server decides | Serve the document publicly; remove the forbidden member |
 | Authorize answers 429 `temporarily_unavailable` for a metadata document | The CIMD fetch governor refused: too many fetches in flight or in the last minute | Retry; raise `CIMDPolicy` limits |
 | `invalid_client` with a `private_key_jwt` assertion | The `aud` is not the endpoint or issuer URL, `exp` is more than 5 minutes ahead, the `jti` was used before, or the key's `alg` (or curve) is not the header's | Fix the assertion; mint a fresh `jti` per request |
+| A refresh answers `invalid_grant` (and userinfo `invalid_token`) for a user who still exists | A session check refuses the user: an admin ban, a SCIM deactivation or the app's own `SessionChecker`; the refused refresh token's family is revoked, so it does not come back when the ban lifts | Lift the ban, then the user signs in again through the client for new tokens |
 
 ## Next
 

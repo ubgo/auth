@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-06T09:21:29.687Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "oauthprovider-refuse-banned-user",
+      "commit": "4b9e992db0f120a93895e079e74e73136ea098d5",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "Decided 2026-12-06. A banned user's refresh token still got 200 at the token endpoint (confirmed by test: code-flow, session-less and IssueTokens tokens all survived BanFor). Fix: core Auth.CheckedUser(ctx, id) applies every SessionChecker predicate to a user without a session (left join on an impossible session row so session-column predicates fail closed), returning ErrUserRefused or ErrUserNotFound; oauthprovider's userExists (code, refresh, extension grants, IssueTokens) uses it, answers invalid_grant and burns the refresh family, and userinfo answers invalid_token. Chosen over an admin-specific hook in the provider so any SessionChecker (an app's suspension) is honoured. One PR across core and oauthprovider; release core first.",
+  "created_at": "2026-12-06T09:21:29.687000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a24aa88bd576b49bc149444071aa4b",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "oauthprovider asks the core's session checks at every grant (ban stops refresh)",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-06T09:21:29.687000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

@@ -317,22 +317,29 @@ func (p *Plugin) refresh(ctx context.Context, client clientRow, in TokenRequest)
 }
 
 // refuseRefresh is err, and revokes the family too (burnRefresh) when err
-// says the request failed a binding of the token: its user is gone, or its
-// DPoP proof is of another key.
+// says the request failed a binding of the token: its user is gone or
+// refused (banned), or its DPoP proof is of another key.
 func (p *Plugin) refuseRefresh(ctx context.Context, hash []byte, err error) error {
-	if errors.Is(err, ErrInvalidUser) || isDPoPOtherKey(err) {
+	if errors.Is(err, ErrInvalidUser) || errors.Is(err, auth.ErrUserRefused) || isDPoPOtherKey(err) {
 		return p.burnRefresh(ctx, hash, err)
 	}
 	return err
 }
 
-// userExists checks that a grant's user still exists: a deleted user is
-// invalid_grant, and a failed read is its own error, so a database blip
-// never tells the client its grant is dead.
+// userExists checks that a grant's user still exists and may act: a
+// deleted user is invalid_user, one a SessionChecker refuses (an admin ban,
+// an app's own check) is invalid_grant carrying auth.ErrUserRefused, and a
+// failed read is its own error, so a database blip never tells the client
+// its grant is dead. Every grant for a user passes here (code, refresh,
+// extension grants, IssueTokens), so a ban stops a refresh token that no
+// session end revoked: one with no session, or issued after the ban.
 func (p *Plugin) userExists(ctx context.Context, id string) error {
-	_, err := p.core.User(ctx, id)
-	if errors.Is(err, auth.ErrUserNotFound) {
+	_, err := p.core.CheckedUser(ctx, id)
+	switch {
+	case errors.Is(err, auth.ErrUserNotFound):
 		return ErrInvalidUser
+	case errors.Is(err, auth.ErrUserRefused):
+		return errors.Join(ErrInvalidGrant, auth.ErrUserRefused)
 	}
 	return err
 }
@@ -735,7 +742,8 @@ func (p *Plugin) VerifyAccessToken(ctx context.Context, token string) (AccessTok
 }
 
 // active reports whether a token row's access (or refresh) token is usable:
-// not revoked, not expired, its client enabled. A failed read is an error,
+// not revoked, not expired, its client enabled, its user present and not
+// refused by a session check. A failed read is an error,
 // never "inactive": a resource server may cache an inactive answer, and a
 // database blip must not read as a revocation.
 func (p *Plugin) active(ctx context.Context, r tokenRow, refresh bool) (bool, error) {
@@ -764,6 +772,18 @@ func (p *Plugin) active(ctx context.Context, r tokenRow, refresh bool) (bool, er
 	// still verifies until it expires.
 	for _, res := range splitResources(deref(r.resource)) {
 		if ok, err := p.resourceKnown(ctx, res); err != nil || !ok {
+			return false, err
+		}
+	}
+	// A token that acts for a user is inactive once a session check refuses
+	// that user (an admin ban), at once and not at its expiry, or once the
+	// user is gone.
+	if r.user != nil {
+		_, err := p.core.CheckedUser(ctx, *r.user)
+		if errors.Is(err, auth.ErrUserRefused) || errors.Is(err, auth.ErrUserNotFound) {
+			return false, nil
+		}
+		if err != nil {
 			return false, err
 		}
 	}
@@ -825,8 +845,8 @@ func (p *Plugin) doUserInfo(ctx context.Context, _ *auth.Call, in UserInfoReques
 	} else if !live {
 		return nil, ErrInvalidToken
 	}
-	u, err := p.core.User(ctx, t.UserID)
-	if errors.Is(err, auth.ErrUserNotFound) {
+	u, err := p.core.CheckedUser(ctx, t.UserID)
+	if errors.Is(err, auth.ErrUserNotFound) || errors.Is(err, auth.ErrUserRefused) {
 		return nil, ErrInvalidToken
 	}
 	if err != nil {
