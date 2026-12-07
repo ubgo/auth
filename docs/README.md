@@ -66,6 +66,7 @@ Read in this order to go from nothing to a production setup. Each step is one gu
 | Understand or write the app side of the SSO login server | [How an OIDC login works](concepts/oidc-login-flow.md) | [sso-client](../examples/sso-client/) |
 | Sign people in to my Go app through a login server, keep them signed in for days, and drop removed users within a minute | [OIDC client](integrations/oidc-client.md) | [oidc-app](../examples/oidc-app/) |
 | Be an OAuth / OpenID Connect provider or guard an MCP server | [OAuth provider](plugins/oauthprovider.md) | [oauth-provider](../examples/oauth-provider/) |
+| Let AI tools add my MCP servers as connectors: they register themselves, people sign in and approve, and each MCP server, in its own process, accepts only tokens issued for itself | [Protect MCP servers](integrations/mcp-servers.md) | [mcp-remote-server](../examples/mcp-remote-server/), [mcp-access-rules](../examples/mcp-access-rules/) |
 | Let SAML services (wikis, ticketing, vendor tools) sign in with your app | [SAML identity provider](plugins/samlidp.md) | [saml-idp](../examples/saml-idp/) |
 | Let agents act for my users | [Agent auth](plugins/agentauth.md) | [agent-auth](../examples/agent-auth/) |
 | Gate an internal tool with no user database | [Login gate](integrations/login-gate.md) | [login-gate](../examples/login-gate/) |
@@ -196,6 +197,7 @@ A typed TypeScript client generated from the same operations the Go server serve
 | A login gate with no database: internal tools, prototypes, serverless | [login gate](integrations/login-gate.md) |
 | One company login (an SSO / OpenID Connect server) for your own apps, with per-app access and provider-only sign-in pages | [SSO login server](integrations/sso-server.md) |
 | A Go app (or a TypeScript server) that signs people in through such a login server, keeps them signed in for days and re-checks every minute | [OIDC client](integrations/oidc-client.md) |
+| MCP servers in their own processes that accept only tokens your login server issued for them, for AI tools' connectors | [Protect MCP servers](integrations/mcp-servers.md) |
 
 ## Migrating from another system
 

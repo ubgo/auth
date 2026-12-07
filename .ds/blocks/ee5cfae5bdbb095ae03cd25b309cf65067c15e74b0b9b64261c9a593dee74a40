@@ -1,0 +1,6 @@
+func (a *app) removeAccess(ctx context.Context, userID, address, resource string) (int64, error) {
+	a.mu.Lock()
+	a.access[resource] = slices.DeleteFunc(a.access[resource], func(e string) bool { return e == address })
+	a.mu.Unlock()
+	return a.provider.RevokeUserForResource(ctx, oauthprovider.RevokeResourceRequest{UserID: userID, Resource: resource})
+}

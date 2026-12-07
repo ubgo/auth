@@ -1,0 +1,12 @@
+func TestMCPRemote_ExpiredTokenIsRefused(t *testing.T) {
+	a := newTestApp(t)
+	alice := a.person(t, "Alice", aliceEmail)
+	tok := alice.token(docs.url, clientScope)
+	if got := call(t, a.docs, tok.AccessToken); got.status != http.StatusOK {
+		t.Fatalf("fresh token = %+v", got)
+	}
+	a.env.Clock.Advance(pastExpiry)
+	if got := call(t, a.docs, tok.AccessToken); got.status != http.StatusUnauthorized || !strings.Contains(got.challenge, `error="invalid_token"`) {
+		t.Fatalf("expired token = %+v", got)
+	}
+}

@@ -1,0 +1,15 @@
+func TestMCPRemote_TokenForOneServerIsRefusedAtAnother(t *testing.T) {
+	a := newTestApp(t)
+	bob := a.person(t, "Bob", bobEmail)
+	docsTok := bob.token(docs.url, clientScope)
+	if got := call(t, a.docs, docsTok.AccessToken); got.status != http.StatusOK {
+		t.Fatalf("bob's docs token at docs = %+v", got)
+	}
+	got := call(t, a.billing, docsTok.AccessToken)
+	if got.status != http.StatusUnauthorized || !strings.Contains(got.challenge, `error="invalid_token"`) || !strings.Contains(got.challenge, `resource_metadata="`+billing.metadataURL()+`"`) {
+		t.Fatalf("bob's docs token at billing = %+v", got)
+	}
+	if got := call(t, a.billing, bob.token(billing.url, clientScope).AccessToken); got.status != http.StatusOK {
+		t.Fatalf("bob's billing token at billing = %+v", got)
+	}
+}

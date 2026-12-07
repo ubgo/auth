@@ -1,0 +1,20 @@
+func TestMCPRemote_RemovedPersonLastsAtMostTheTokenLifetime(t *testing.T) {
+	a := newTestApp(t)
+	bob := a.person(t, "Bob", bobEmail)
+	docsTok, billingTok := bob.token(docs.url, clientScope), bob.token(billing.url, clientScope)
+	n, err := a.removeAccess(context.Background(), bob.user.ID, bobEmail, docs.url)
+	if err != nil || n == 0 {
+		t.Fatalf("removeAccess = %d, %v", n, err)
+	}
+	bob.refresh(docsTok.RefreshToken).Expect(http.StatusBadRequest)
+	if got := call(t, a.docs, docsTok.AccessToken); got.status != http.StatusOK {
+		t.Fatalf("docs token right after removal = %+v; the docs server checks signatures only", got)
+	}
+	if got := call(t, a.billing, billingTok.AccessToken); got.status != http.StatusOK {
+		t.Fatalf("billing token after the docs removal = %+v", got)
+	}
+	a.env.Clock.Advance(pastExpiry)
+	if got := call(t, a.docs, docsTok.AccessToken); got.status != http.StatusUnauthorized {
+		t.Fatalf("docs token past its lifetime = %+v", got)
+	}
+}

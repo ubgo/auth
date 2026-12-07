@@ -15,6 +15,8 @@ import (
 // A resource server in another process: ResourceGuard verifies JWT access
 // tokens offline and opaque ones by introspection, checks scopes (with a
 // custom matcher), and answers the MCP challenges.
+//
+//ds:def id=testoauthprovider-resourceguard-pfa5wqu3 owner=@khanakia stability=stable
 func TestOAuthProvider_ResourceGuard(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		const mcpURL = "https://mcp.example.com/mcp"

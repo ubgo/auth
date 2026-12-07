@@ -1,0 +1,40 @@
+type ResourceGuard struct {
+	// Issuer and Audience are what a JWT access token must name: the
+	// provider and this resource. Both required: a guard missing either
+	// refuses every token (401 invalid_token), rather than accept tokens
+	// issued by anyone or for any other resource.
+	Issuer   string
+	Audience string
+	// Keys resolves key ids, usually jwt.NewRemoteKeys(<issuer>/oauth2/jwks,
+	// nil).Lookup.
+	Keys func(kid string) (crypto.PublicKey, bool)
+	// IntrospectURL, ClientID and ClientSecret verify opaque tokens by
+	// introspection (client_secret_basic); empty refuses opaque tokens.
+	IntrospectURL, ClientID, ClientSecret string
+	// Force introspects every token, JWTs too: a revoked JWT is refused at once
+	// rather than at its expiry. It needs IntrospectURL.
+	Force bool
+	// AllowMissingAudience accepts an introspected token that names no
+	// audience: a token issued without a resource. Off, such a token is
+	// refused, since nothing says it was meant for this resource.
+	AllowMissingAudience bool
+	// ChallengeScopes are the scopes a 401 challenge names; nil names
+	// Scopes.
+	ChallengeScopes []string
+	// HTTPClient makes the introspection request; nil is a client with a
+	// 5-second timeout.
+	HTTPClient *http.Client
+	// Scopes must all be granted; ScopeSatisfied replaces the exact match.
+	Scopes         []string
+	ScopeSatisfied func(granted []string, required string) bool
+	// ResourceMetadataURL is named in challenges; JSONRPC answers in the
+	// MCP JSON-RPC error envelope.
+	ResourceMetadataURL string
+	JSONRPC             bool
+	// Now is the clock; nil is time.Now.
+	Now func() time.Time
+	// Leeway is the clock skew allowed on a JWT's exp and nbf, passed to
+	// jwt.Verifier as is: 0 is jwt.DefaultLeeway (30 seconds), and the
+	// smallest positive value allows practically none.
+	Leeway time.Duration
+}
