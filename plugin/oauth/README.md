@@ -277,6 +277,7 @@ Unlinking the last way into an account answers the core's `auth.last_sign_in_met
 
 | Property | Pinned by |
 |---|---|
+| A provider account linked to an existing account, asked for or by a matching verified address, tells the user's verified identities (the core's [sign-in method notice](../../docs/concepts/sessions.md#tell-the-user-when-a-way-to-sign-in-is-added-on-by-default), off with `auth.WithoutSignInMethodNotices`); a user the provider creates tells nobody | `integration/TestMethodNotice_ProviderLink` |
 | PKCE S256 on every flow unless the provider sets `NoPKCE` (never with `PublicClient`); the verifier is sent at the exchange and differs from the challenge | `TestPKCEChallengeIsS256`, `TestOAuth_SignInCreatesUserThenLinksByVerifiedEmail`, `TestNoPKCE_LeavesTheChallengeAndVerifierOut`, `TestValidate_NoPKCEAndCallbackParams` |
 | The client secret never appears in the browser URL | `TestAuthCodeURL_CarriesStateAndChallenge` |
 | A callback is accepted only in the browser that started it (flow cookie), the login-CSRF defence | `TestOAuth_CallbackNeedsTheFlowCookie` |

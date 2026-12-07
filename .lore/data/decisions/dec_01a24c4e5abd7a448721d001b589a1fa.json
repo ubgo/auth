@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-06T17:02:13.303Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "sign-in-method-added-notice",
+      "commit": "77e82bbdf7e88fb5d1a0df7027676a9fcfcb9e78",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "Context: phase 2c follow-up to audit P1/P-O1 (defence in depth beside the fresh-session rule of PR #55). Whoever holds a session can add a way in of their own (verify an address or number, link a provider account) and keep access after the session ends. Chosen: a core purpose PurposeSignInMethodAdded with SignInMethodAddedData and English DefaultSubject/DefaultText, the pattern of PurposeUnknownDevice, so every delivering plugin has wording and apps override per locale; NotifySignInMethodAdded sends it in the operation's transaction (delivery after commit) to every verified identity of a kind with CanLogin or CanRecover and a Deliverer, except the identity just added; email (verify link and code), phone (verify) and oauth (link to an existing user, explicit or by matching verified address) call it. Not at sign-up (nothing else verified), not in the email change flow (its undo mail to the old address already covers it), not for admin SetFor, not in Quiet contexts. Default on wherever a deliverer is configured; auth.WithoutSignInMethodNotices turns it off. Recipients are all verified login or recovery identities, not only the best recovery channel, because a thief cannot then silence the one channel. Not done: sso and ldap linking (their linking is being reworked in open PRs #77 and #83; they can call NotifySignInMethodAdded once those land); passkeys and passwords are not identities and are out of this change.",
+  "created_at": "2026-12-06T17:02:13.303000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a24c4e5abd7a448721d001b589a1fa",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "Sign-in method notice: tell every verified identity when an address, number or provider account is added (on by default)",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-06T17:02:13.303000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

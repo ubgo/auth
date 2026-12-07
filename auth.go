@@ -205,6 +205,9 @@ type Auth struct {
 	// trackIP is false under WithoutIPTracking: sessions store no address.
 	trackIP bool
 
+	// methodNotice is false under WithoutSignInMethodNotices.
+	methodNotice bool
+
 	// fetchMetadata is set by WithFetchMetadata: a cross-site mutation is
 	// refused even without a cookie.
 	fetchMetadata bool
@@ -429,6 +432,8 @@ type settings struct {
 	// and WithDeviceRecognizer.
 	unknownDevice    bool
 	deviceRecognizer DeviceRecognizer
+	// noMethodNotice is WithoutSignInMethodNotices.
+	noMethodNotice bool
 	// securitySinks are the WithSecuritySink and WithSecurityLog sinks.
 	securitySinks []securitySinkSpec
 	// geoLocator, geoRules, travelRule and travelHistory are the geo options;
@@ -668,7 +673,7 @@ func New(opts ...Option) (*Auth, error) {
 	s.cfg.DeliveryOutbox = s.outbox
 	a := &Auth{
 		cfg: s.cfg, plugins: s.plugins, db: s.db, clock: s.clock, ids: s.ids, logger: s.logger, policy: s.policy,
-		originFunc: s.originFunc, observer: s.observer, tracer: s.tracer, background: s.background, trackIP: !s.noIPTracking,
+		originFunc: s.originFunc, observer: s.observer, tracer: s.tracer, background: s.background, trackIP: !s.noIPTracking, methodNotice: !s.noMethodNotice,
 		defaultLocale: s.defaultLocale, messages: s.messages, sessionExtras: s.sessionExtras, deferRefresh: s.deferRefresh,
 		fetchMetadata: s.fetchMetadata, loopbackReturn: s.loopbackReturn, scopedSessions: s.scopedSessions,
 		noCSRFCheck: s.noCSRFCheck, noOriginCheck: s.noOriginCheck,

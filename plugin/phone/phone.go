@@ -906,6 +906,15 @@ func (p *Plugin) doVerify(ctx context.Context, c *auth.Call, in CodeRequest) (au
 	if _, err := c.Auth.VerifyIdentity(ctx, idn.ID); err != nil {
 		return auth.Done{}, err
 	}
+	// The number is now a way to sign in: tell the user's other verified
+	// identities (auth.NotifySignInMethodAdded), unless it was verified
+	// already.
+	if !idn.Verified() {
+		added := auth.SignInMethodAddedData{Method: PluginName, Value: idn.Value, IP: c.Client.IP, UserAgent: c.Client.UserAgent}
+		if err := c.Auth.NotifySignInMethodAdded(ctx, c.User.ID, idn.ID, added); err != nil {
+			return auth.Done{}, err
+		}
+	}
 	if p.multiple {
 		return auth.Done{OK: true}, p.promoteIfNone(ctx, c.User.ID, idn.ID)
 	}

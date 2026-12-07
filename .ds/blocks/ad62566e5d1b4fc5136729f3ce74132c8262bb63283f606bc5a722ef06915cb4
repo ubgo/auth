@@ -1,0 +1,33 @@
+func (a *Auth) NotifySignInMethodAdded(ctx context.Context, userID, except string, d SignInMethodAddedData) error {
+	if !a.methodNotice || isQuiet(ctx) {
+		return nil
+	}
+	if d.At.IsZero() {
+		d.At = a.now()
+	}
+	if !a.trackIP {
+		d.IP = ""
+	}
+	m := Message{Purpose: PurposeSignInMethodAdded, Data: d, DefaultSubject: signInMethodSubject, DefaultText: signInMethodText(d)}
+	for _, k := range a.cfg.Identifiers {
+		if !k.CanLogin && !k.CanRecover {
+			continue
+		}
+		ids, err := a.VerifiedIdentities(ctx, userID, k.Name)
+		if err != nil {
+			return err
+		}
+		for _, idn := range ids {
+			if idn.ID == except {
+				continue
+			}
+			if err := a.Deliver(ctx, idn, m); err != nil {
+				if errors.Is(err, ErrNoDeliverer) {
+					break
+				}
+				return err
+			}
+		}
+	}
+	return nil
+}

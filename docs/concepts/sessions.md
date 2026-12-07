@@ -880,6 +880,22 @@ func TestUnknownDevice_MailsOnceForANewDevice(t *testing.T) {
 ```
 <!-- /ds:block hash=1f7dc6 -->
 
+### Tell the user when a way to sign in is added (on by default)
+
+Whoever holds a user's session, a stolen cookie or a laptop left open, can add a way in of their own: an email address or a phone number they then verify, or a provider account they link. From then on they can sign in as the user from anywhere, whatever happens to that session. So the moment one is added, the library tells the user's other verified identities, every one of them: a message of purpose [`PurposeSignInMethodAdded`](ds:block?id=core-purposesigninmethodadded-4wq9nk2v) ("A new way to sign in was added to your account"), whose [data](ds:block?id=core-signinmethodaddeddata-7nk3wq5v) names what was added (the address, the number, or the provider and the address it gave), the device, the IP address and the time, and says what to do if it was not them. The new address or number itself is not told.
+
+| What was added | When the notice goes | Plugin |
+|---|---|---|
+| An email address | when it is verified, by link or code (`email.verify`, `email.verify-code`) | email |
+| A phone number | when it is verified (`phone.verify`) | phone |
+| A provider account | when it is linked to an existing account, asked for or by a matching verified address | oauth |
+
+It goes to every verified identity of a kind that signs in or recovers and has a delivering plugin (email with a mailer, phone with an SMS sender), after the operation commits, through the delivery outbox when there is one, with the English text as the default wording and the app's own templates (per locale, through the delivering plugin) winning over it: an app with templates of its own adds one for this purpose (`sign_in_method_added`), or its users get the English text. Nobody is told at sign-up, when the user has nothing verified yet, nor in a `Quiet` context (an import). A user who signs in only with a provider has no verified identity to tell; the audit log still records the operation. An admin's `SetFor` and the email change flow (which mails the old address an undo link) do not send it.
+
+[`auth.WithoutSignInMethodNotices()`](ds:block?id=opt-withoutsigninmethodnotices-2kq8wn5v) turns it off, for an app that tells its users itself or adds identities in bulk from server-side code. A plugin of the app's own that adds a way in calls [`a.NotifySignInMethodAdded(ctx, userID, newIdentityID, data)`](ds:block?id=core-notifysigninmethodadded-9vw3kq7n) in its operation's transaction.
+
+Check: `TestMethodNotice_AddressAndNumber`, `TestMethodNotice_ProviderLink`, `TestMethodNotice_Off` and `TestMethodNotice_Faults` in `integration/` on every engine.
+
 ### Refuse a sign-in from an impossible place: WithImpossibleTravel
 
 The unknown-device mail tells the user after the fact. `auth.WithImpossibleTravel` judges the sign-in itself, where the session is created: a sign-in too far from the user's previous one for the time between them is refused with `403 auth.impossible_travel` (or only logged, or challenged), and no session is created. The previous sign-in is read from the user's sessions and, under `auth.WithSessionArchive`, the revoked ones. It needs a GeoIP source of your own; see [Geo rules](geo-rules.md), Step 3.
@@ -894,6 +910,7 @@ The unknown-device mail tells the user after the fact. `auth.WithImpossibleTrave
 - `auth.fresh_session_required` (403) on `/auth/account/delete` — the session is older than the fresh window; [re-authenticate](#prove-it-is-still-you-re-authentication) and retry. `auth.no_recovery_channel` (409) with `ConfirmByLink` — the user has no verified address or number to send the link to.
 - Every session signed out on its first request after setting `auth.WithSession` — a `SessionConfig` with a field left at zero; set `IdleTimeout`, `MaxLifetime` and `RefreshAfter` together.
 - A user gets no unknown-device mail — the notification is off (it needs `auth.WithUnknownDeviceNotification()`), the user has no verified address, or the browser's user agent is one the user has signed in from before (versions are ignored). `auth.New` refuses `WithDeviceRecognizer` without the notification, and the notification with `WithStatelessSessions` and no recognizer.
+- A user gets "A new way to sign in was added to your account" and did not add anything — someone with their session added an address, a number or a provider account. They sign in, remove it (`email.remove`, `phone.remove`, `oauth.unlink`), change their password and sign out every other session; the notice names what was added and from which device.
 - `auth.field_invalid` (400) on `/auth/profile` — the field is not listed in `WithProfileFields`, or its JSON type does not match the column (a number for a text column).
 - `auth.New` fails on `WithSessionArchive` — the session store is not the SQL one, or sessions are stateless; on `WithDeviceSessionExtras` — `WithMultiSession` or `WithSessionExtras` is missing.
 - `auth: a session check can use only auth_session and auth_user: …` at start — a plugin's session condition names `auth_session` but the store does not join it (memory, Redis, stateless). Use the SQL store or a condition on `auth_user` only.
