@@ -1708,6 +1708,15 @@ func TestC4_Passkey_IDSourceFailure(t *testing.T) {
 // a row written in the operation's transaction, so a failure to write it
 // fails the passkey sign-up that tells an address's owner and the
 // organization invitation, instead of losing the message.
+//
+// The send itself runs after the commit, in the background, and writes the
+// outbox row's state from there; a failure of those writes is logged and the
+// row is retried by SendOutbox, never the caller's error. Left to the
+// scheduler, those background calls sometimes landed inside the sweep's
+// counting window (before Disarm) and were reported as swallowed. So each
+// setup waits for its own deliveries before the sweep arms, each operation
+// waits for its send before it returns, and the post-commit calls, always the
+// last ones counted, are named in swallowOK.
 func TestC4_OutboxDeliveryFaultSweeps(t *testing.T) {
 	outbox := []auth.Option{auth.WithDeliveryOutbox(sessKey)}
 	t.Run("passkey sign-up over a taken address", func(t *testing.T) {
@@ -1718,11 +1727,13 @@ func TestC4_OutboxDeliveryFaultSweeps(t *testing.T) {
 			dev := newAuthenticator(t)
 			begin := must[passkey.BeginResult](t)(pk.SignUpBegin(anon(a), passkey.SignUpBeginRequest{Identifier: aliceRaw, Name: "Mallory"}))
 			cred := dev.register(t, begin.Options)
+			a.WaitDeliveries()
 			return func(context.Context) error {
 				_, err := pk.SignUpFinish(anon(a), passkey.FinishRequest{Ceremony: begin.Ceremony, Credential: cred})
+				a.WaitDeliveries()
 				return err
 			}
-		})
+		}, 16, 17) // the post-commit send of the notice to alice
 	})
 	t.Run("organization invite", func(t *testing.T) {
 		sweepFaults(t, func(t *testing.T, fe *faultEnv) func(context.Context) error {
@@ -1730,10 +1741,13 @@ func TestC4_OutboxDeliveryFaultSweeps(t *testing.T) {
 			a := fe.newAuth(t, outbox, em, pw, org)
 			owner := signUpVerified(t, fe.env, a, pw, em)
 			o := must[organization.Org](t)(org.Create(request(a, owner.Token), organization.CreateRequest{Name: "Acme", Slug: "acme"}))
+			a.WaitDeliveries()
 			return func(context.Context) error {
-				return org.Invite(request(a, owner.Token), organization.InviteRequest{OrgID: o.ID, Email: "dave@example.com", Role: organization.RoleMember})
+				err := org.Invite(request(a, owner.Token), organization.InviteRequest{OrgID: o.ID, Email: "dave@example.com", Role: organization.RoleMember})
+				a.WaitDeliveries()
+				return err
 			}
-		})
+		}, 10) // the post-commit send of the invitation
 	})
 }
 
