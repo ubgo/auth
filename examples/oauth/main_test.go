@@ -18,6 +18,7 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/oauth"
 )
@@ -260,12 +261,7 @@ func writeJSON[T any](w http.ResponseWriter, v T) {
 // openTestDB opens a fresh SQLite file for one test.
 func openTestDB(t *testing.T) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	return db
+	return authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 }
 
 // newTestAuth builds the app's Auth with the fake issuer as its provider,

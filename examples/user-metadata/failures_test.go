@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/admin"
 	"github.com/ubgo/auth/plugin/metadata"
 )
@@ -189,11 +190,7 @@ func TestMetadata_StorageFailures(t *testing.T) {
 // handler.
 func newRawApp(t *testing.T, before func(*sql.DB), handler ...*http.Handler) (*sql.DB, *metadata.Plugin, string) {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	if before != nil {
 		before(db)
 	}

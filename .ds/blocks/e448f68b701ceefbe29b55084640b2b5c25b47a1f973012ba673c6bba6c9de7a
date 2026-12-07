@@ -1,0 +1,10 @@
+func GuardDB(t testing.TB, c driver.Connector) *sql.DB {
+	t.Helper()
+	if c == nil {
+		t.Fatal("authtest.GuardDB: the connector is nil")
+	}
+	g := auth.NewPoolGuard(c)
+	db := sql.OpenDB(g)
+	closeAtEnd(t, db, g)
+	return db
+}

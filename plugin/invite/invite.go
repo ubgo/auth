@@ -268,7 +268,10 @@ func HideInviter() Option { return func(p *Plugin) { p.shareInviter = false } }
 // CanCreate decides who may create which invite: return an error (such as
 // ErrForbidden) to refuse. Without it every signed-in user may create an
 // invite with no role, and any role is refused; under Required() that needs
-// AnyMemberInvites.
+// AnyMemberInvites. fn runs inside the transaction that creates the invite,
+// so it reads through auth.Conn(ctx), never a *sql.DB of the app's own,
+// which would take a second pool connection while this one is held
+// (docs/concepts/transactions.md, "Hooks run inside the transaction").
 func CanCreate(fn func(ctx context.Context, inviter auth.User, in Request) error) Option {
 	return func(p *Plugin) {
 		if p.optErrs.RefuseNil("invite.CanCreate", fn) {

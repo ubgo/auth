@@ -53,7 +53,7 @@ func WithUserColumns(cols ...ColumnExtension) Option {
 Check: `a.MigrationSQL()` now contains the plugin's part. For SQLite the example's test reads it back:
 
 <!-- ds:block id=testreferral-migrationiswrittenbythecore-kz5natn3 -->
-**TestReferral_MigrationIsWrittenByTheCore** · [`examples/custom-plugin/main_test.go:117-131`](../../examples/custom-plugin/main_test.go#L117-L131)
+**TestReferral_MigrationIsWrittenByTheCore** · [`examples/custom-plugin/main_test.go:118-132`](../../examples/custom-plugin/main_test.go#L118-L132)
 
 ```go
 func TestReferral_MigrationIsWrittenByTheCore(t *testing.T) {
@@ -113,7 +113,7 @@ The `ctx` the hook receives carries the transaction; pass it on, or the write es
 Check: a sign-up that fails after the hook ran leaves no user and no code. The example proves it with a second plugin that refuses the identity row:
 
 <!-- ds:block id=testreferral-failedsignupleavesnocode-wtf7tuzk -->
-**TestReferral_FailedSignUpLeavesNoCode** · [`examples/custom-plugin/main_test.go:83-111`](../../examples/custom-plugin/main_test.go#L83-L111)
+**TestReferral_FailedSignUpLeavesNoCode** · [`examples/custom-plugin/main_test.go:84-112`](../../examples/custom-plugin/main_test.go#L84-L112)
 
 ```go
 func TestReferral_FailedSignUpLeavesNoCode(t *testing.T) {

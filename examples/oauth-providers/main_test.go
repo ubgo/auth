@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/oauth"
 	"github.com/ubgo/auth/plugin/oauth/oauthtest"
 )
@@ -114,11 +114,7 @@ func newWorld(t *testing.T) world {
 	down := httptest.NewServer(http.NotFoundHandler())
 	down.Close() // a closed server: every request to it fails
 
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	a, err := newAuth(db,
 		corpProvider(corp.srv.URL, testClientID, testClientSecret),
 		gp,

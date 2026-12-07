@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/cookiejar"
@@ -12,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/password"
 	"github.com/ubgo/auth/plugin/username"
 )
@@ -93,11 +93,7 @@ func TestUsername_Refusals(t *testing.T) {
 // newTestAuth builds the app's Auth on a fresh SQLite file; mail is dropped.
 func newTestAuth(t *testing.T) *auth.Auth {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	a, err := newAuth(db, logMailer{})
 	if err != nil {
 		t.Fatal(err)

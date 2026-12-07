@@ -101,8 +101,7 @@ func TestWebhooks_ClaimedElsewhereIsNeverSentTwice(t *testing.T) {
 	}
 	race := &claimRace{base: authtest.DSNConnector(probe.Driver(), claimRaceDSN)}
 	_ = probe.Close() // only its driver was needed
-	db := sql.OpenDB(race)
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.GuardDB(t, race)
 
 	q := &queue{}
 	hooks := webhook.New(webhook.AllowPrivateNetworks())

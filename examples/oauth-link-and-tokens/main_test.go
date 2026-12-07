@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
@@ -16,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/oauth"
 )
@@ -152,11 +152,7 @@ func newTestApp(t *testing.T, expiresIn int) (*issuer, *auth.Auth, *oauth.Plugin
 	t.Cleanup(srv.Close)
 	idp = newIssuer(srv.URL, person, expiresIn)
 
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	box := &mailbox{}
 	oa := newOAuth(srv.URL, bytes.Repeat([]byte{1}, auth.SealKeySize))
 	a, err := newAuth(db, box, oa)

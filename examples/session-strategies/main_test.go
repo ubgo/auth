@@ -17,6 +17,7 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/sessiontest"
 )
@@ -275,11 +276,7 @@ func signInBearer(t *testing.T, b *browser) string {
 // that drops mail, and returns the database for the test's own reads.
 func newTestAuth(t *testing.T, cfg config) (*auth.Auth, *sql.DB) {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	a, err := newAuth(db, discard{}, cfg)
 	if err != nil {
 		t.Fatal(err)

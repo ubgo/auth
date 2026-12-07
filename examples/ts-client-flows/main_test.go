@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -14,6 +13,7 @@ import (
 	"time"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 )
 
 // nodeMinMajor and nodeMinMinor are the first Node version that runs a .ts
@@ -136,11 +136,7 @@ func requireNode(t *testing.T) string {
 func TestFlows_TheScriptRunsEveryFlow(t *testing.T) {
 	node := requireNode(t)
 	trackSources(t)
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), "test.db")))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), "test.db")))
 	key := bytes.Repeat([]byte{7}, auth.SealKeySize)
 	box := &devMailbox{}
 	a, err := newAuth(db, box, key)

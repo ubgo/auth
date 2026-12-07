@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/cookiejar"
@@ -17,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/deviceauth"
 	"github.com/ubgo/auth/plugin/jwt"
 	"github.com/ubgo/auth/plugin/oauthprovider"
@@ -143,11 +143,7 @@ func TestDeviceOAuth_CodesAreBoundToTheProvider(t *testing.T) {
 // Secure) and returns a signed-in browser for Alice.
 func newTestServer(t *testing.T) (*httptest.Server, *browser, app) {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	_, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)

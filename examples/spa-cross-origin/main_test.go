@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/cookiejar"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/email"
 )
 
@@ -161,11 +161,7 @@ func newTestAuth(t *testing.T) *auth.Auth {
 // test can add and remove origins while the server runs.
 func newTestAuthWith(t *testing.T, previews *previewOrigins) *auth.Auth {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	a, err := newAuth(db, email.MailerFunc(func(context.Context, email.Mail) error { return nil }), previews)
 	if err != nil {
 		t.Fatal(err)

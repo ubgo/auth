@@ -14,6 +14,7 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/authtest"
 )
 
 const (
@@ -84,11 +85,7 @@ type testApp struct {
 // fresh SQLite file.
 func newTestApp(t *testing.T, list auth.SessionRevocations) *testApp {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	key, err := sessionKey(testKeyHex)
 	if err != nil {
 		t.Fatal(err)

@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha1" // RFC 6238 TOTP is HMAC-SHA1, the algorithm every authenticator app uses
-	"database/sql"
 	"encoding/base32"
 	"encoding/binary"
 	"encoding/json"
@@ -19,6 +18,7 @@ import (
 	"time"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/password"
 	"github.com/ubgo/auth/plugin/twofactor"
@@ -133,11 +133,7 @@ func totp(t *testing.T, secretB32 string, at time.Time) string {
 // newTestAuth builds the app's Auth on a fresh SQLite file with a mail sink.
 func newTestAuth(t *testing.T) *auth.Auth {
 	t.Helper()
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
 	a, err := newAuth(db, email.MailerFunc(func(context.Context, email.Mail) error { return nil }), testKey)
 	if err != nil {
 		t.Fatal(err)
