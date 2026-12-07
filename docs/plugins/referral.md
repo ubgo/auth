@@ -66,22 +66,29 @@ func (x *app) reward(ctx context.Context, e referral.Event) {
 
 ## Step 2 — Sign up with a code
 
-Every new user gets a code of eight letters and digits, read from `GET /auth/referral/dashboard`. A sign-up brings someone's code in the [`Referral-Code`](ds:block?id=referralheader-dmcrtk6w) header, in any case, or, for an OAuth sign-up whose callback carries no header, through `POST /auth/referral/remember {"code"}` first, which keeps it in the cookie `__Host-auth_referral` for an hour. A code that names nobody refuses the sign-up with `400 referral.invalid_code`:
+Every new user gets a code of eight letters and digits, read from `GET /auth/referral/dashboard`. A sign-up brings someone's code in the [`Referral-Code`](ds:block?id=referralheader-dmcrtk6w) header, in any case, or, for an OAuth sign-up whose callback carries no header, through `POST /auth/referral/remember {"code"}` first, which keeps it in the cookie `__Host-auth_referral` for an hour. Only a self sign-up is referred: a request with no session or key and no signed-in user. A user someone else creates (an organization's add-member, an admin's create-user, SCIM provisioning) is never credited to the code that request carries, so an organization owner cannot mint rewarded referrals by adding addresses; `referral.AttributeWhen(fn)` replaces the rule. The rule reads the credential the request presents, not whether it is still accepted: a browser that still sends a session cookie the server no longer accepts (the session was ended elsewhere) does not count as a self sign-up, so that sign-up is not referred. A remembered cookie whose code names nobody (its owner was deleted since) is ignored, so it never blocks a browser's sign-ups. A typed header code that names nobody refuses the sign-up with `400 referral.invalid_code`:
 
 <!-- ds:block id=plugin-datahooks-h9da73gq -->
-**Plugin.DataHooks** · [`plugin/referral/referral.go:427-449`](../../plugin/referral/referral.go#L427-L449)
+**Plugin.DataHooks** · [`plugin/referral/referral.go:463-492`](../../plugin/referral/referral.go#L463-L492)
 
 ```go
 func (p *Plugin) DataHooks() auth.DataHooks {
 	return auth.DataHooks{User: auth.TableHooks[auth.User]{AfterCreate: func(ctx context.Context, _ sqlb.DBTX, u *auth.User) error {
-		code := requestCode(ctx)
+		code, typed := requestCode(ctx)
+		attribute := p.attributeWhen
+		if attribute == nil {
+			attribute = selfSignUp
+		}
+		if code != "" && !attribute(ctx, *u) {
+			code = ""
+		}
 		var referrer string
 		if code != "" {
 			id, ok, err := p.owner(ctx, code)
 			if err != nil {
 				return err
 			}
-			if !ok {
+			if !ok && typed {
 				return ErrInvalidCode
 			}
 			referrer = id
@@ -96,7 +103,7 @@ func (p *Plugin) DataHooks() auth.DataHooks {
 	}}}
 }
 ```
-<!-- /ds:block hash=dc3035 -->
+<!-- /ds:block hash=6b61d0 -->
 
 ```sh
 O='Origin: http://localhost:8081'
@@ -179,7 +186,7 @@ func (x *app) purchase(w http.ResponseWriter, r *http.Request) {
 Recording a step twice changes nothing and runs no callback; the step that completes the referral runs `AfterCompleted` once, after the commit:
 
 <!-- ds:block id=plugin-markstep-sk2dyp6p -->
-**Plugin.MarkStep** · [`plugin/referral/referral.go:608-635`](../../plugin/referral/referral.go#L608-L635)
+**Plugin.MarkStep** · [`plugin/referral/referral.go:651-678`](../../plugin/referral/referral.go#L651-L678)
 
 ```go
 func (p *Plugin) MarkStep(ctx context.Context, referredUserID, step string, metadata map[string]string) (StepResult, error) {
@@ -303,7 +310,7 @@ Every method with its route and types: [TypeScript client reference › referral
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `400 referral.invalid_code` at sign-up | The code names nobody; the sign-up is refused rather than completed without the referral | Call `remember` first on the landing page, which refuses a bad code before the visitor fills the form |
+| `400 referral.invalid_code` at sign-up | The `Referral-Code` header names nobody; the sign-up is refused rather than completed without the referral (a stale cookie is ignored instead) | Call `remember` first on the landing page, which refuses a bad code before the visitor fills the form |
 | An OAuth sign-up is not recorded as referred | The provider's callback carries no `Referral-Code` header | `POST /auth/referral/remember` before the redirect, so the cookie travels with the callback; it lasts an hour |
 | `referral.unknown_step` from `MarkStep` | A step that was not passed to `Steps` | Add it to `Steps`; names must match exactly |
 | `referral.not_found` from `MarkStep` | The user was not referred | Treat it as "nothing to record", as the example's purchase handler does |
