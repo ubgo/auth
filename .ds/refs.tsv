@@ -1,4 +1,4 @@
-# docsync refs format=2 extract=6 repo=auth commit=3b0e26b scanned_at=2026-12-07T09:02:55Z
+# docsync refs format=2 extract=6 repo=auth commit=1b25580 scanned_at=2026-12-07T09:03:12Z
 id	repo	doc	line	verb	carrier	acked_hash	seen_hash	sentence_hash	env	args
 defaultsessioncachettl-8knzqpgz	auth	README.md	182	block	link		cce38a4c4ea1c121549f0c91e33aba9d27a751ef86c84fde51749414341e364d	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=defaultsessioncachettl-8knzqpgz
 maxsessioncachettl-2sh2x4n6	auth	README.md	182	block	link		dacb38de707bb81a9c0beb0a097ee7ce0bb5267d7ac576965643fe0b207a19a4	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=maxsessioncachettl-2sh2x4n6
@@ -916,7 +916,7 @@ core-statement-bkwcgy25	auth	docs/extending/05-tables-and-migrations.md	252	bloc
 core-exec-yaek8r9j	auth	docs/extending/05-tables-and-migrations.md	262	block	block	737168072b23c7c09c299a4dbc7159dce3ff13e5550d2b511f070bf37cf09a87	fc7816eafe46528bd51b87dcf81d7de39185883f244c7517cccc9fb3185bd75c			id=core-exec-yaek8r9j
 core-one-gc295a2p	auth	docs/extending/05-tables-and-migrations.md	284	block	block	c426a76b4c640c7091815ac000a5da0120a8ee3410128aa47d55d2d2d71d1e63	558220c3c38e3ad14abd2d0fe66aa995aadbb74353b210ab55e6e0211d81d0bc			id=core-one-gc295a2p
 core-each-h7cmxjbg	auth	docs/extending/05-tables-and-migrations.md	302	block	block	72b98bddc57a8e9aabe771f38bdc516956e28ebe0489966873c2690143fa9af2	ac6cf55403544328fd3054ef032437ff72c982d0c1e6de8c3580c6bb9da3c703			id=core-each-h7cmxjbg
-core-tx-7y49gnwg	auth	docs/extending/05-tables-and-migrations.md	321	block	block		b245f87393bd6c29efbde02fa1c8aea03c005393d06a3bb4d7e15c960e5600fc			id=core-tx-7y49gnwg
+core-tx-7y49gnwg	auth	docs/extending/05-tables-and-migrations.md	321	block	block	5e2d1e9b28090df2792d666c6be7d1e745dda7d07f4cd4eedaf450b0db7116c9	b245f87393bd6c29efbde02fa1c8aea03c005393d06a3bb4d7e15c960e5600fc			id=core-tx-7y49gnwg
 devices-doadd-9uz3f877	auth	docs/extending/05-tables-and-migrations.md	362	block	block		d380a81152be39257b661197f1b4a204eccc9fcde31ea55461e9c26168726bd5			id=devices-doadd-9uz3f877
 devices-dolist-z8ny3ckw	auth	docs/extending/05-tables-and-migrations.md	398	block	block		1a0959c24a7f935dda9831046ef398e59ce05287a53eb6c74a0849e15e229dd7			id=devices-dolist-z8ny3ckw
 devices-doremove-625naawv	auth	docs/extending/05-tables-and-migrations.md	416	block	block		1df2329764ade685647575492ebbe839287fcec7899f1f9638c26e97ac435959			id=devices-doremove-625naawv
