@@ -1,0 +1,1 @@
+	ErrRegistrationLimit = auth.NewError("oauthprovider.registration_limit", http.StatusTooManyRequests, "Too many clients are waiting for their first sign-in. Try again later.")

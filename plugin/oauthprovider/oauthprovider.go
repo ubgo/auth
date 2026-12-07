@@ -227,6 +227,9 @@ type Plugin struct {
 	sweepNeverUsed, sweepIdle time.Duration
 	onSwept                   ClientSweptFunc
 	noLastUseOnce             sync.Once
+	// budgetTotal and budgetPerSource are MaxUnusedRegistrations and
+	// MaxUnusedRegistrationsPerSource; 0 is no cap.
+	budgetTotal, budgetPerSource int
 
 	// optErrs collects what the options found while they ran, such as a
 	// nil func or interface (auth.ErrNilOption); see OptionErr.
@@ -773,6 +776,9 @@ func (p *Plugin) Validate(c *auth.Config) error {
 	if err := p.validateClientUse(); err != nil {
 		return err
 	}
+	if err := p.validateRegistrationBudget(); err != nil {
+		return err
+	}
 	if p.cimd != nil && p.cimd.revalidate <= 0 {
 		return fmt.Errorf("%w: oauthprovider.CIMDRevalidate(%v)", ErrBadTTL, p.cimd.revalidate)
 	}
@@ -895,6 +901,9 @@ func (p *Plugin) Init(a *auth.Auth) error {
 		return err
 	}
 	if err := p.initClientUse(); err != nil {
+		return err
+	}
+	if err := p.initRegistrationBudget(); err != nil {
 		return err
 	}
 	p.warnOptIns(a)

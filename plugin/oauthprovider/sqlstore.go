@@ -77,6 +77,7 @@ func clientBindings(r *ClientRecord) []sqlb.Binding {
 		sqlb.Bind(ClientSoftwareID, &r.SoftwareID), sqlb.Bind(ClientSoftwareVersion, &r.SoftwareVersion), sqlb.Bind(ClientSoftwareStatement, &r.SoftwareStatement),
 		sqlb.Bind(ClientJWKSURI, &r.JWKSURI), sqlb.Bind(ClientSecretEnc, &r.SecretEncrypted),
 		sqlb.Bind(ClientOriginCol, (*string)(&r.Origin)), sqlb.Bind(ClientLastUsed, &r.LastUsedAt),
+		sqlb.Bind(ClientSource, &r.RegistrationSource),
 	}
 }
 
@@ -196,6 +197,13 @@ func clientWhere(f ClientFilter) []sqlb.Predicate {
 	if f.UsedSince != nil {
 		where = append(where, sqlb.GreaterEq(ClientLastUsed, f.UsedSince))
 	}
+	if len(f.Sources) > 0 {
+		sources := make([]*string, len(f.Sources))
+		for i := range f.Sources {
+			sources[i] = &f.Sources[i]
+		}
+		where = append(where, sqlb.In(ClientSource, sources...))
+	}
 	return where
 }
 
@@ -228,6 +236,7 @@ func (s sqlStore) InsertClient(ctx context.Context, r ClientRecord) error {
 		sqlb.Set(ClientSoftwareStatement, r.SoftwareStatement),
 		sqlb.Set(ClientCIMDExpires, r.CIMDExpiresAt), sqlb.Set(ClientCIMDETag, r.CIMDETag), sqlb.Set(ClientCIMDLastMod, r.CIMDLastModified),
 		sqlb.Set(ClientOriginCol, string(r.Origin.orUnknown())), sqlb.Set(ClientLastUsed, r.LastUsedAt),
+		sqlb.Set(ClientSource, r.RegistrationSource),
 	))
 	return exists("insert client", err)
 }
@@ -272,6 +281,11 @@ func (s sqlStore) DeleteClient(ctx context.Context, id string) (bool, error) {
 
 // Clients implements Store.
 func (s sqlStore) Clients(ctx context.Context, f ClientFilter) ([]ClientRecord, error) {
+	return s.clients(ctx, f, false)
+}
+
+// clients is Clients; latest makes it latestRead.
+func (s sqlStore) clients(ctx context.Context, f ClientFilter, latest bool) ([]ClientRecord, error) {
 	var r ClientRecord
 	out := []ClientRecord{}
 	q := s.a().Select().Columns(clientBindings(&r)...).From(TableClient).Where(clientWhere(f)...).
@@ -286,8 +300,31 @@ func (s sqlStore) Clients(ctx context.Context, f ClientFilter) ([]ClientRecord, 
 	if f.Offset > 0 {
 		q = q.Offset(f.Offset)
 	}
+	if latest {
+		q = s.latestRead(q)
+	}
 	err := s.a().Each(ctx, q, func() error { out = append(out, r); return nil })
 	return out, err
+}
+
+// latestRead makes sel read the newest committed rows on MySQL, where a
+// plain read in a transaction returns the snapshot of the transaction's
+// first read, which may predate a commit the transaction then waited for
+// (the registration lock). Postgres reads every commit before each
+// statement and SQLite has one writer, so both get sel unchanged; Postgres
+// would also refuse FOR UPDATE with COUNT.
+func (s sqlStore) latestRead(sel *sqlb.AnySelect) *sqlb.AnySelect {
+	if s.p.core.Engine() != auth.EngineMySQL {
+		return sel
+	}
+	return s.p.core.LockedRead(sel)
+}
+
+// countLatest is CountClients under latestRead.
+func (s sqlStore) countLatest(ctx context.Context, f ClientFilter) (int64, error) {
+	var n int64
+	err := s.a().One(ctx, s.latestRead(s.a().Select().Columns(sqlb.Bind(sqlb.Count(), &n)).From(TableClient).Where(clientWhere(f)...)))
+	return n, err
 }
 
 // ClientInUse implements ClientUseStore: one bounded read of the codes and
