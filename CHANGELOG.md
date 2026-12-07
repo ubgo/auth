@@ -233,6 +233,13 @@ Use case. acme turned on the SSO plugin with its defaults. mallory, an ordinary 
 - **[security]** plugin/sso: a SAML IdP's SLO URL is checked like its SSO URL at registration and update (https, no literal private address, the trusted-origins rules). Test (with the three above): `TestSSO_SelfServiceRegistrationClosedAndChecked`.
 - core: `Effects.SetCrossSiteCookie` sets a plugin cookie that rides cross-site requests (authhttp: `SameSite=None`, still `Secure` and `HttpOnly`; it stays Lax where cookies are not Secure), for a flow binding that must survive an IdP's cross-site POST; `Effect.CrossSite` marks it.
 - Examples: `sso` opens registration and unverified routing explicitly; `sso-domains` opens registration beside domain verification. Guides: [sso](docs/plugins/sso.md), the sso README. No schema or migration change.
+### Changed (plugin/deviceauth, not yet tagged)
+
+Use case. acme lets support staff impersonate users for an hour (sessions marked `ImpersonatedBy`, refused by every fresh-sign-in operation). An operator started a device flow with any client id, opened the user code while impersonating alice and approved it: the poller received an ordinary session of alice, with no impersonation mark and the normal weeks-long lifetime, indistinguishable from her own sign-in. The handoff plugin already refuses this. Separately, approve and deny looked a user code up with no rate rule and told an unknown code from a live unclaimed one (`device.not_claimed`) or one another user claimed (`device.not_owner`), so any signed-in account could test codes as fast as the server answered; the documented bound on guessing was the verify rule alone.
+
+- **[security]** plugin/deviceauth: an impersonation session cannot claim (verify), approve or deny a code: `auth.ErrImpersonationRefused`. Test: `TestDeviceAuth_ImpersonationCannotApprove`.
+- **[breaking] [security]** plugin/deviceauth: approve and deny answer `device.invalid_user_code` for a code that is unknown, unclaimed or claimed by another user (they answered `device.not_claimed` and `device.not_owner`; both errors stay defined), and have the verify limit per address and per user (`WithVerifyLimit` sets all three). What an app must change: a page that showed a message for `device.not_claimed` or `device.not_owner` shows it for `device.invalid_user_code`; there is no opt-back, since the distinct answers were the oracle. Test: `TestDeviceAuth_ApproveIsNoCodeOracle`.
+- Guide: [deviceauth](docs/plugins/deviceauth.md), the deviceauth README. No schema or migration change.
 
 ### Fixed (core, not yet tagged)
 

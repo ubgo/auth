@@ -66,8 +66,14 @@ func TestNew_DeclaresItsSurface(t *testing.T) {
 		t.Fatalf("routes = %s", got)
 	}
 	r := p.RateLimits()
-	if len(r) != 1 || r[0].Match != EndpointVerify || r[0].Limit != verifyLimit || r[0].Window != 10*time.Minute {
+	if len(r) != 5 || r[0].Match != EndpointVerify || r[0].Limit != verifyLimit || r[0].Window != 10*time.Minute {
 		t.Fatalf("rate rules = %+v", r)
+	}
+	// approve and deny are bounded like verify, by address and per user.
+	for i, want := range []auth.EndpointID{EndpointApprove, EndpointApprove, EndpointDeny, EndpointDeny} {
+		if got := r[i+1]; got.Match != want || got.Limit != verifyLimit || got.Window != 10*time.Minute {
+			t.Fatalf("rate rule %d = %+v", i+1, got)
+		}
 	}
 	if got := New(WithVerifyLimit(9, time.Hour)).RateLimits()[0]; got.Limit != 9 || got.Window != time.Hour {
 		t.Fatalf("WithVerifyLimit = %+v", got)

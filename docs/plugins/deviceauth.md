@@ -79,7 +79,7 @@ curl -s -X POST https://app.example.com/auth/device/code -d client_id=my-cli -d 
 The answer is RFC 8628 §3.2's:
 
 <!-- ds:block id=deviceauth-coderesult-8k2xm4wr -->
-**CodeResult** · [`plugin/deviceauth/deviceauth.go:509-516`](../../plugin/deviceauth/deviceauth.go#L509-L516)
+**CodeResult** · [`plugin/deviceauth/deviceauth.go:520-527`](../../plugin/deviceauth/deviceauth.go#L520-L527)
 
 ```go
 type CodeResult struct {
@@ -100,7 +100,7 @@ The user code is [8](ds:block?id=deviceauth-defaultusercodelength-2n7kv4xp) char
 Your page at `/device` reads `user_code` from its query (or asks the user to type it), makes sure the user is signed in, then calls the lookup. A signed-in caller claims a pending code that nobody claimed yet, and only the code's owner sees which client asked and for what:
 
 <!-- ds:block id=deviceauth-verifyresult-5m8qz3wn -->
-**VerifyResult** · [`plugin/deviceauth/deviceauth.go:552-562`](../../plugin/deviceauth/deviceauth.go#L552-L562)
+**VerifyResult** · [`plugin/deviceauth/deviceauth.go:563-573`](../../plugin/deviceauth/deviceauth.go#L563-L573)
 
 ```go
 type VerifyResult struct {
@@ -141,7 +141,7 @@ curl -s -X POST https://app.example.com/auth/device/token \
 Until the user decides it answers `400 {"error":"authorization_pending"}`; a poll inside the interval answers `slow_down` and adds [5 seconds](ds:block?id=deviceauth-slowdownstep-3k8xq2nv) to the interval for every later poll. After the approval, one poll receives the session:
 
 <!-- ds:block id=deviceauth-tokenresult-2v9kt5xq -->
-**TokenResult** · [`plugin/deviceauth/deviceauth.go:533-540`](../../plugin/deviceauth/deviceauth.go#L533-L540)
+**TokenResult** · [`plugin/deviceauth/deviceauth.go:544-551`](../../plugin/deviceauth/deviceauth.go#L544-L551)
 
 ```go
 type TokenResult struct {
@@ -222,7 +222,7 @@ func login(ctx context.Context, out io.Writer, c *deviceauth.Client) error {
 Steps 1 to 4 end with a session of the web app. A CLI that calls other services, or one registered as a client of your [OAuth provider](oauthprovider.md), wants OAuth tokens instead: an access token, a refresh token and an ID token. The [`oauthdevice`](../../plugin/deviceauth/oauthdevice/README.md) module is a `deviceauth.Grant`, the hook a grant uses to bind each new code:
 
 <!-- ds:block id=deviceauth-grant-7k3qm9wv -->
-**Grant** · [`plugin/deviceauth/deviceauth.go:341-343`](../../plugin/deviceauth/deviceauth.go#L341-L343)
+**Grant** · [`plugin/deviceauth/deviceauth.go:345-347`](../../plugin/deviceauth/deviceauth.go#L345-L347)
 
 ```go
 type Grant interface {
@@ -371,7 +371,7 @@ export async function deviceSignIn(show: (url: string, code: string) => void): P
 ```
 <!-- /ds:block hash=4a4367 -->
 
-The codes a frontend handles, explained in [What can go wrong](#what-can-go-wrong): on the page, `auth.signed_out` (sign in first and come back), `device.invalid_user_code`, `device.expired_user_code`, `device.already_processed`, `device.not_owner`; on the device, `device.authorization_pending` (keep polling), `device.polling_too_frequently` (add five seconds to the interval), `device.access_denied`, `device.expired_device_code` (start again), `device.invalid_client`.
+The codes a frontend handles, explained in [What can go wrong](#what-can-go-wrong): on the page, `auth.signed_out` (sign in first and come back), `device.invalid_user_code` (also what approve and deny answer for a code the caller has not claimed: open it with verify, signed in, first), `device.expired_user_code`, `device.already_processed`, `auth.impersonation_refused` (an admin acting as the user cannot approve a device); on the device, `device.authorization_pending` (keep polling), `device.polling_too_frequently` (add five seconds to the interval), `device.access_denied`, `device.expired_device_code` (start again), `device.invalid_client`.
 
 There is no runnable TypeScript example for device sign-in; the blocks above are type-checked by `task ts:check`, and `examples/device-login` runs the same flow: the approval page's two calls with curl, and a Go CLI (`go run ./device-login -login`) that asks for a code and polls the RFC handlers.
 
@@ -392,9 +392,9 @@ Every method with its route and types: [TypeScript client reference › device](
 | `expired_token` | The code outlived `WithExpiresIn`. | Start again with a new code. |
 | `access_denied` | The user denied it. | Stop polling. |
 | `invalid_grant` | Unknown or spent device code, another client id, or a client `ValidateClient` now refuses. | Start again; check the client id. |
-| `device.not_claimed` on approve | The page approved without the signed-in lookup first. | Call verify signed in, then approve. |
-| `device.not_owner` (403) on approve | Another signed-in user claimed the code first. | Start again with a new code. |
-| `auth.rate_limited` (429) on verify | Too many lookups from one address. | Wait for `Retry-After`. |
+| `device.invalid_user_code` on approve or deny | The code is unknown, was never opened with a signed-in verify, or another user claimed it first: one answer, so approve tells a guesser nothing. | Call verify signed in, then approve; if another user claimed it, start again with a new code. |
+| `auth.impersonation_refused` on verify, approve or deny | An impersonation session: approving would hand the device a full, unmarked session of the user. | Sign in as the user. |
+| `auth.rate_limited` (429) on verify, approve or deny | Too many lookups from one address (approve and deny also per user), the verify limit each. | Wait for `Retry-After`. |
 
 Known limits:
 
