@@ -238,17 +238,24 @@ func (p *Plugin) Claim(ctx context.Context, in ClaimRequest) (ClaimResult, error
 // someone enters the code, and resolving a login hint here would tell the
 // host whether the hint names an account. The request is marked
 // ApprovalKindClaim, so only its own code claims the agent; approving any
-// other request never claims it.
+// other request never claims it. Only the agent's own host may start the
+// claim unless ClaimByAnyHost is set.
 func (p *Plugin) doClaim(ctx context.Context, _ *auth.Call, in ClaimRequest) (ClaimResult, error) {
 	if in.Token == "" {
 		return ClaimResult{}, ErrAuthenticationRequired
 	}
-	if _, err := p.registerHost(ctx, RegisterRequest{Bearer: in.Bearer}, ModeDelegated); err != nil {
+	vh, err := p.registerHost(ctx, RegisterRequest{Bearer: in.Bearer}, ModeDelegated)
+	if err != nil {
 		return ClaimResult{}, err
 	}
 	agent, err := p.loadAgent(ctx, in.AgentID)
 	if err != nil {
 		return ClaimResult{}, err
+	}
+	// Only the agent's own host starts its claim (ClaimByAnyHost lifts
+	// this); another host is answered like an unknown agent id.
+	if !p.claimAnyHost && agent.HostID != vh.host.ID {
+		return ClaimResult{}, ErrAgentNotFound
 	}
 	if agent.Mode != string(ModeAutonomous) {
 		return ClaimResult{}, ErrUnsupportedMode

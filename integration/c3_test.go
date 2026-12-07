@@ -70,9 +70,10 @@ func TestAgentAuthFaults_HostsAndRegistration(t *testing.T) {
 	t.Run("claim a dynamic host", func(t *testing.T) {
 		aaSweep(t, dynamic, func(t *testing.T, x *aaEnv) func() error {
 			hk := aaNewKey(t)
-			x.register(t, hk, "", agentauth.RegisterRequest{})
+			_, reg := x.register(t, hk, "", agentauth.RegisterRequest{})
+			proof := x.hostTok(t, hk, reg.HostID).Token
 			return func() error {
-				_, err := x.ag.CreateHost(request(x.a, x.alice.Token), agentauth.CreateHostRequest{PublicKey: hk.pub})
+				_, err := x.ag.CreateHost(request(x.a, x.alice.Token), agentauth.CreateHostRequest{PublicKey: hk.pub, HostJWT: proof})
 				return err
 			}
 		})
@@ -658,7 +659,9 @@ func TestAgentAuth_CreateHostRefusals(t *testing.T) {
 		dk := aaNewKey(t)
 		_, dreg := x.register(t, dk, "", agentauth.RegisterRequest{})
 		bob := x.signUp(t, aaBob)
-		if err := create(bob.Token, agentauth.CreateHostRequest{PublicKey: dk.pub}); err != nil {
+		aaWant(t, "an unowned host without proof of its key", create(bob.Token, agentauth.CreateHostRequest{PublicKey: dk.pub}), agentauth.ErrHostAlreadyLinked)
+		aaWant(t, "an unowned host with another key's JWT", create(bob.Token, agentauth.CreateHostRequest{PublicKey: dk.pub, HostJWT: x.hostTok(t, aaNewKey(t), dreg.HostID).Token}), agentauth.ErrHostAlreadyLinked)
+		if err := create(bob.Token, agentauth.CreateHostRequest{PublicKey: dk.pub, HostJWT: x.hostTok(t, dk, dreg.HostID).Token}); err != nil {
 			t.Fatalf("bob claims: %v", err)
 		}
 		aaWant(t, "claimed by another user", create(x.alice.Token, agentauth.CreateHostRequest{PublicKey: dk.pub}), agentauth.ErrHostAlreadyLinked)
@@ -912,7 +915,7 @@ func TestAgentAuth_RevokeStatusIntrospectRotate(t *testing.T) {
 		// the host: she can revoke it.
 		dk := aaNewKey(t)
 		_, pending := x.register(t, dk, "", agentauth.RegisterRequest{})
-		if _, err := x.ag.CreateHost(request(x.a, x.alice.Token), agentauth.CreateHostRequest{PublicKey: dk.pub}); err != nil {
+		if _, err := x.ag.CreateHost(request(x.a, x.alice.Token), agentauth.CreateHostRequest{PublicKey: dk.pub, HostJWT: x.hostTok(t, dk, pending.HostID).Token}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := x.ag.Revoke(request(x.a, x.alice.Token), agentauth.RevokeRequest{AgentID: pending.AgentID}); err != nil {

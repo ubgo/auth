@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-06T12:48:32.219Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "agentauth-ciba-owner-budget",
+      "commit": "3ede16026d3a618d197d9d394ab473eae498465d",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "Decided 2026-12-06 (phase 2c audit MA-1, MA-2, MA-6, MA-7). CIBA requests reach only the host's owner or the agent's user (CIBAToAnyUser opts back; other hints are recorded like an unknown address so nothing is enumerated). A host budget grants only to agents acting for the host owner or for nobody (no opt-back: the old behaviour put one user's budget on another user's account). create-host links an ownerless host only with a host_jwt signed by its key (failures answer host_already_linked). Claims start only from the agent's own host (ClaimByAnyHost opts back; others get agent_not_found). Constraints: missing or non-scalar arguments break every operator. Alternatives rejected: a CIBAPolicy func (more surface, same default), a claim secret issued at registration (needs a schema change, avoided during the migration rewrite).",
+  "created_at": "2026-12-06T12:48:32.219000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a24b66196a7c319bd25e1c351b5ffc",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "agentauth: CIBA, budget, create-host and claim tied to the host's owner by default",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-06T12:48:32.219000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

@@ -245,6 +245,22 @@ func equals(actual any, operand Primitive) bool {
 	}
 }
 
+// hasRule reports whether c carries any operator the protocol defines.
+func (c Constraint) hasRule() bool {
+	return c.Eq != nil || c.Min != nil || c.Max != nil || c.In != nil || c.NotIn != nil
+}
+
+// scalar reports whether v is a value a constraint operand can compare: a
+// string, a boolean or a number. nil (a missing or null argument), objects
+// and lists are not.
+func scalar(v any) bool {
+	switch v.(type) {
+	case string, bool, float64, float32, int, int64, json.Number:
+		return true
+	}
+	return false
+}
+
 // check reports whether actual satisfies c, and the unknown operators c
 // carries.
 func (c Constraint) check(actual any) (ok bool, unknown []string) {
@@ -253,6 +269,13 @@ func (c Constraint) check(actual any) (ok bool, unknown []string) {
 	}
 	slices.Sort(unknown)
 	ok = true
+	// A missing argument, or one no operand can compare (an object or a
+	// list), breaks every rule on it, not_in included: otherwise leaving
+	// the argument out, or wrapping an excluded value in a list, would
+	// pass a not_in that an ExecuteFunc then reads as the excluded value.
+	if c.hasRule() && !scalar(actual) {
+		return false, unknown
+	}
 	if c.Eq != nil && !equals(actual, *c.Eq) {
 		ok = false
 	}
@@ -278,7 +301,8 @@ func (c Constraint) check(actual any) (ok bool, unknown []string) {
 // Validate checks args against the constraints: ErrUnknownConstraintOperator
 // when a rule names an operator the protocol does not define (checked
 // first), ErrConstraintViolated when an argument
-// breaks a rule. A missing argument breaks every rule on it.
+// breaks a rule. A missing argument, and an argument that is an object or
+// a list, breaks every rule on it, not_in included.
 func (cs Constraints) Validate(args map[string]any) error {
 	violated := false
 	for field, c := range cs {

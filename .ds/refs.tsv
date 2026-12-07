@@ -1,4 +1,4 @@
-# docsync refs format=2 extract=6 repo=auth commit=d3d24f1 scanned_at=2026-12-07T08:57:11Z
+# docsync refs format=2 extract=6 repo=auth commit=75442b6 scanned_at=2026-12-07T08:57:26Z
 id	repo	doc	line	verb	carrier	acked_hash	seen_hash	sentence_hash	env	args
 defaultsessioncachettl-8knzqpgz	auth	README.md	181	block	link		cce38a4c4ea1c121549f0c91e33aba9d27a751ef86c84fde51749414341e364d	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=defaultsessioncachettl-8knzqpgz
 maxsessioncachettl-2sh2x4n6	auth	README.md	181	block	link		dacb38de707bb81a9c0beb0a097ee7ce0bb5267d7ac576965643fe0b207a19a4	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=maxsessioncachettl-2sh2x4n6
@@ -1257,16 +1257,16 @@ newagentauth-agentauth-example	auth	docs/plugins/agentauth.md	21	block	block		18
 newauth-agentauth-example	auth	docs/plugins/agentauth.md	39	block	block		d3ee7e100023cb6ec78d4955b9b7a8f04f599ba380194be9c55d87dd56dadde8			id=newauth-agentauth-example
 newhandler-agentauth-example	auth	docs/plugins/agentauth.md	55	block	block		c38e42733fa308d578824b3159f38fe91547c2ef520859dc6eeb29547a0337ee			id=newhandler-agentauth-example
 ledger-execute-agentauth-example	auth	docs/plugins/agentauth.md	71	block	block	32a7e8f8c91bca8f2391df12497ee3e6660c97d890b4f8a5f60c58d795af1615	c998f66524de435e17f59d242a02f69c971adac303c7458657e1dc1d95552153			id=ledger-execute-agentauth-example
-approvalpagehtml-agentauth-example	auth	docs/plugins/agentauth.md	149	block	block		b3c7eaa8dcd9f505ec55040c71f8129d45b3fb010ad7f5ca04a5176350f940c1			id=approvalpagehtml-agentauth-example
-agentconnect-agentciba-example	auth	docs/plugins/agentauth.md	178	block	block		3effb461ceb7cde708ad8d5eaeda3235f4247eecbc95ec2e5819124fd9bf9d54			id=agentconnect-agentciba-example
-cibanotifier-agentciba-example	auth	docs/plugins/agentauth.md	198	block	block		5928465286e2a674d67e9ae70719573439d3879c60759d437edf569c9eafc92d			id=cibanotifier-agentciba-example
-inboxpagehtml-agentciba-example	auth	docs/plugins/agentauth.md	214	block	block		e7b504b0204eeefe739bc4453dee91ce4e8dbfddcf171ae076ef1bd08ca353ba			id=inboxpagehtml-agentciba-example
-newagentauth-agentciba-example	auth	docs/plugins/agentauth.md	254	block	block		1f6225046fe8c7b0c0f2519a2258d8afd793282ea8eae7574165ad3292dde545			id=newagentauth-agentciba-example
-openapispec-agentopenapi-example	auth	docs/plugins/agentauth.md	289	block	block	2d2fb0d7f50fc3680ece72f59f7fc896678497bd1136ad4b627ce12ca92207d4	35283717278324a53bc9a816a6982ef1d4fc85c890b42cfce830536cfaa16fb0			id=openapispec-agentopenapi-example
-newagentauth-agentopenapi-example	auth	docs/plugins/agentauth.md	315	block	block	beb786f6cebfb49cadf320843a72870c8391e0b99ea45ef3864353e2553fa86f	a9bd74e172e8e85596cd661d6be4973bd7d41162243692680f1434a2db5b9808			id=newagentauth-agentopenapi-example
-agentconnect-agentauth-example	auth	docs/plugins/agentauth.md	344	block	block		27c11845d895f569141a8a1ee728b20e57ebb2b65f114d461263e4167eec3219			id=agentconnect-agentauth-example
-agentasktopay-agentauth-example	auth	docs/plugins/agentauth.md	363	block	block		d20767050bef610ca9c110d3a2ac2b6643d3b4a7a7d926a0997b64342582e985			id=agentasktopay-agentauth-example
-agentpay-agentauth-example	auth	docs/plugins/agentauth.md	379	block	block		ca2e3a648544be17dcae58d56d6906590b4edf51d6c273a6c332898d1d223efb			id=agentpay-agentauth-example
+approvalpagehtml-agentauth-example	auth	docs/plugins/agentauth.md	151	block	block		b3c7eaa8dcd9f505ec55040c71f8129d45b3fb010ad7f5ca04a5176350f940c1			id=approvalpagehtml-agentauth-example
+agentconnect-agentciba-example	auth	docs/plugins/agentauth.md	180	block	block		3effb461ceb7cde708ad8d5eaeda3235f4247eecbc95ec2e5819124fd9bf9d54			id=agentconnect-agentciba-example
+cibanotifier-agentciba-example	auth	docs/plugins/agentauth.md	200	block	block		5928465286e2a674d67e9ae70719573439d3879c60759d437edf569c9eafc92d			id=cibanotifier-agentciba-example
+inboxpagehtml-agentciba-example	auth	docs/plugins/agentauth.md	216	block	block		e7b504b0204eeefe739bc4453dee91ce4e8dbfddcf171ae076ef1bd08ca353ba			id=inboxpagehtml-agentciba-example
+newagentauth-agentciba-example	auth	docs/plugins/agentauth.md	256	block	block		1f6225046fe8c7b0c0f2519a2258d8afd793282ea8eae7574165ad3292dde545			id=newagentauth-agentciba-example
+openapispec-agentopenapi-example	auth	docs/plugins/agentauth.md	291	block	block	2d2fb0d7f50fc3680ece72f59f7fc896678497bd1136ad4b627ce12ca92207d4	35283717278324a53bc9a816a6982ef1d4fc85c890b42cfce830536cfaa16fb0			id=openapispec-agentopenapi-example
+newagentauth-agentopenapi-example	auth	docs/plugins/agentauth.md	317	block	block	beb786f6cebfb49cadf320843a72870c8391e0b99ea45ef3864353e2553fa86f	a9bd74e172e8e85596cd661d6be4973bd7d41162243692680f1434a2db5b9808			id=newagentauth-agentopenapi-example
+agentconnect-agentauth-example	auth	docs/plugins/agentauth.md	346	block	block		27c11845d895f569141a8a1ee728b20e57ebb2b65f114d461263e4167eec3219			id=agentconnect-agentauth-example
+agentasktopay-agentauth-example	auth	docs/plugins/agentauth.md	365	block	block		d20767050bef610ca9c110d3a2ac2b6643d3b4a7a7d926a0997b64342582e985			id=agentasktopay-agentauth-example
+agentpay-agentauth-example	auth	docs/plugins/agentauth.md	381	block	block		ca2e3a648544be17dcae58d56d6906590b4edf51d6c273a6c332898d1d223efb			id=agentpay-agentauth-example
 newauth-7g3nq8wx	auth	docs/plugins/anonymous.md	17	block	block	accd895d54cb33b87d3d894a96e11510adbe606a33444ec7ac0b58f4c569c4bb	026e0068d45884897c4359fe0b43b57d32c5b31a4c9c549d66dc00087c827b21			id=newauth-7g3nq8wx
 movecart-2p9xr5kt	auth	docs/plugins/anonymous.md	38	block	block		31e66227baea1c140d607e50653e5cfa05853f3fccc657aba300a936857219c4			id=movecart-2p9xr5kt
 linkfunc-5r8nq3vd	auth	docs/plugins/anonymous.md	49	block	block		2b52b87b2f83a11da3c8b8a8274936b7f04a5cdfdd23f45bebd0679223a5cf11			id=linkfunc-5r8nq3vd

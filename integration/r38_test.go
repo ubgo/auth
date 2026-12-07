@@ -192,7 +192,8 @@ func TestAgentAuth_Claim(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		ev := &aaEvents{}
 		x := autonomousEnv(t, e, agentauth.OnEvent(ev.fn))
-		ak, reg := x.register(t, aaNewKey(t), "", agentauth.RegisterRequest{Name: "Deployer", Mode: agentauth.ModeAutonomous})
+		rk := aaNewKey(t)
+		ak, reg := x.register(t, rk, "", agentauth.RegisterRequest{Name: "Deployer", Mode: agentauth.ModeAutonomous})
 		ck, ch := x.host(t)
 		claim := func(b agentauth.Bearer, agentID string) (agentauth.ClaimResult, error) {
 			return x.ag.Claim(anon(x.a), agentauth.ClaimRequest{Bearer: b, AgentID: agentID})
@@ -212,7 +213,12 @@ func TestAgentAuth_Claim(t *testing.T) {
 		_, err = x.ag.ApproveCapability(request(x.a, x.alice.Token), agentauth.ApproveRequest{AgentID: reg.AgentID, Action: agentauth.ActionApprove, UserCode: "ABCD-EFGH"})
 		aaWant(t, "approval without a claim request", err, agentauth.ErrInvalidUserCode)
 
-		res, err := claim(x.hostTok(t, ck, ch.HostID), reg.AgentID)
+		// Only the agent's own host starts its claim: another host is
+		// answered like an unknown agent.
+		_, err = claim(x.hostTok(t, ck, ch.HostID), reg.AgentID)
+		aaWant(t, "another host", err, agentauth.ErrAgentNotFound)
+
+		res, err := claim(x.hostTok(t, rk, reg.HostID), reg.AgentID)
 		if err != nil || res.AgentID != reg.AgentID || res.HostID != reg.HostID || res.Mode != agentauth.ModeAutonomous || res.Status != agentauth.AgentActive ||
 			len(res.Grants) != 1 || res.Approval == nil || res.Approval.Method != agentauth.MethodDeviceAuthorization || res.Approval.UserCode == "" {
 			t.Fatalf("claim: %+v %v", res, err)
@@ -242,7 +248,7 @@ func TestAgentAuth_Claim(t *testing.T) {
 		}
 
 		// A new claim, approved by Bob with its code.
-		res, err = claim(x.hostTok(t, ck, ch.HostID), reg.AgentID)
+		res, err = claim(x.hostTok(t, rk, reg.HostID), reg.AgentID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -252,7 +258,7 @@ func TestAgentAuth_Claim(t *testing.T) {
 		}
 		_, err = x.ag.Session(anon(x.a), x.agentTok(t, ak, reg.AgentID))
 		aaWant(t, "claimed agent", err, agentauth.ErrAgentClaimed)
-		_, err = claim(x.hostTok(t, ck, ch.HostID), reg.AgentID)
+		_, err = claim(x.hostTok(t, rk, reg.HostID), reg.AgentID)
 		aaWant(t, "claiming a claimed agent", err, agentauth.ErrAgentClaimed)
 		// Bob now owns the host: he revokes it, Alice cannot.
 		_, err = x.ag.RevokeHost(request(x.a, x.alice.Token), agentauth.RevokeHostRequest{HostID: reg.HostID})
@@ -275,7 +281,9 @@ func TestAgentAuth_Claim(t *testing.T) {
 // HTTP.
 func TestAgentAuth_ClaimEdges(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
-		x := autonomousEnv(t, e)
+		// A host other than the agent's own starts these claims: the
+		// ClaimByAnyHost mode.
+		x := autonomousEnv(t, e, agentauth.ClaimByAnyHost())
 		hk := aaNewKey(t)
 		_, reg := x.register(t, hk, "", agentauth.RegisterRequest{Mode: agentauth.ModeAutonomous})
 		dyn := aaNewKey(t)
@@ -301,7 +309,7 @@ func TestAgentAuth_ClaimEdges(t *testing.T) {
 		// CreateHost.
 		h2 := aaNewKey(t)
 		_, reg2 := x.register(t, h2, "", agentauth.RegisterRequest{Mode: agentauth.ModeAutonomous})
-		if _, err := x.ag.CreateHost(request(x.a, x.alice.Token), agentauth.CreateHostRequest{PublicKey: h2.pub}); err != nil {
+		if _, err := x.ag.CreateHost(request(x.a, x.alice.Token), agentauth.CreateHostRequest{PublicKey: h2.pub, HostJWT: x.hostTok(t, h2, reg2.HostID).Token}); err != nil {
 			t.Fatal(err)
 		}
 		_, err = x.ag.Claim(anon(x.a), agentauth.ClaimRequest{Bearer: x.dynTok(t, dyn, map[string]any{"agent_public_key": nil}), AgentID: reg2.AgentID})
@@ -455,19 +463,19 @@ func TestAgentAuthFaults_Round38(t *testing.T) {
 	})
 	t.Run("claim", func(t *testing.T) {
 		aaSweep(t, auto, func(t *testing.T, x *aaEnv) func() error {
-			_, reg := x.register(t, aaNewKey(t), "", agentauth.RegisterRequest{Mode: agentauth.ModeAutonomous})
-			ck, ch := x.host(t)
+			rk := aaNewKey(t)
+			_, reg := x.register(t, rk, "", agentauth.RegisterRequest{Mode: agentauth.ModeAutonomous})
 			return func() error {
-				_, err := x.ag.Claim(anon(x.a), agentauth.ClaimRequest{Bearer: x.hostTok(t, ck, ch.HostID), AgentID: reg.AgentID})
+				_, err := x.ag.Claim(anon(x.a), agentauth.ClaimRequest{Bearer: x.hostTok(t, rk, reg.HostID), AgentID: reg.AgentID})
 				return err
 			}
 		})
 	})
 	t.Run("approve a claim", func(t *testing.T) {
 		aaSweep(t, auto, func(t *testing.T, x *aaEnv) func() error {
-			_, reg := x.register(t, aaNewKey(t), "", agentauth.RegisterRequest{Mode: agentauth.ModeAutonomous})
-			ck, ch := x.host(t)
-			res, err := x.ag.Claim(anon(x.a), agentauth.ClaimRequest{Bearer: x.hostTok(t, ck, ch.HostID), AgentID: reg.AgentID})
+			rk := aaNewKey(t)
+			_, reg := x.register(t, rk, "", agentauth.RegisterRequest{Mode: agentauth.ModeAutonomous})
+			res, err := x.ag.Claim(anon(x.a), agentauth.ClaimRequest{Bearer: x.hostTok(t, rk, reg.HostID), AgentID: reg.AgentID})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -479,9 +487,9 @@ func TestAgentAuthFaults_Round38(t *testing.T) {
 	})
 	t.Run("deny a claim", func(t *testing.T) {
 		aaSweep(t, auto, func(t *testing.T, x *aaEnv) func() error {
-			_, reg := x.register(t, aaNewKey(t), "", agentauth.RegisterRequest{Mode: agentauth.ModeAutonomous})
-			ck, ch := x.host(t)
-			res, err := x.ag.Claim(anon(x.a), agentauth.ClaimRequest{Bearer: x.hostTok(t, ck, ch.HostID), AgentID: reg.AgentID})
+			rk := aaNewKey(t)
+			_, reg := x.register(t, rk, "", agentauth.RegisterRequest{Mode: agentauth.ModeAutonomous})
+			res, err := x.ag.Claim(anon(x.a), agentauth.ClaimRequest{Bearer: x.hostTok(t, rk, reg.HostID), AgentID: reg.AgentID})
 			if err != nil {
 				t.Fatal(err)
 			}
