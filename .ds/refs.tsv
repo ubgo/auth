@@ -1,4 +1,4 @@
-# docsync refs format=2 extract=6 repo=auth commit=3bc7885 scanned_at=2026-12-07T08:56:44Z
+# docsync refs format=2 extract=6 repo=auth commit=bb554fc scanned_at=2026-12-07T08:56:58Z
 id	repo	doc	line	verb	carrier	acked_hash	seen_hash	sentence_hash	env	args
 defaultsessioncachettl-8knzqpgz	auth	README.md	181	block	link		cce38a4c4ea1c121549f0c91e33aba9d27a751ef86c84fde51749414341e364d	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=defaultsessioncachettl-8knzqpgz
 maxsessioncachettl-2sh2x4n6	auth	README.md	181	block	link		dacb38de707bb81a9c0beb0a097ee7ce0bb5267d7ac576965643fe0b207a19a4	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=maxsessioncachettl-2sh2x4n6
@@ -1736,7 +1736,7 @@ callbackurl-drghsqqe	auth	docs/plugins/oauth.md	1883	block	block	880a6e2992e2a94
 withhttpclient-yfjw32mp	auth	docs/plugins/oauth.md	1898	block	block	aa96ac0611f917032b4fd4e71d17fc23ddd861b9940e937ec197a4a83b4d81de	31fbeab9b560ac01ac38e12ffda72de44842c85a3dd7da0e2555cdb95c8dc76a			id=withhttpclient-yfjw32mp
 refresher-vxfv33e5	auth	docs/plugins/oauth.md	1908	block	block		fe039b217f87a97cb8b96ca1226f0fe2847a8de5c5d30a7c7b87199e6fafd58f			id=refresher-vxfv33e5
 discoverer-rc677yzv	auth	docs/plugins/oauth.md	1918	block	block		2a9de732c93f1de688fca4a73480a3662fce20d3fe7e8d7d543f45bfeb8c5958			id=discoverer-rc677yzv
-oauth2-vwfanjbg	auth	docs/plugins/oauth.md	1930	block	link	7d8de65879138ce90af6b16d318524397941cf8f729e851c07f920705175dd32	74a67a4cbd8b1710f346cbc56412d19d8f61b77a570e8699427e2577f71f47d7	79d451777a17f4e319249c4c0bcb5db16dac57995c79d7c24a3a34fdf5d646dd		id=oauth2-vwfanjbg
+oauth2-vwfanjbg	auth	docs/plugins/oauth.md	1930	block	link	e53bf18893c382eb2aaf836eade92780a283e8cc8026205eae94c0224564c159	74a67a4cbd8b1710f346cbc56412d19d8f61b77a570e8699427e2577f71f47d7	79d451777a17f4e319249c4c0bcb5db16dac57995c79d7c24a3a34fdf5d646dd		id=oauth2-vwfanjbg
 startiplimit-rfjh9rkw	auth	docs/plugins/oauth.md	1932	block	link		624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4	b3cc047652b989945f92b0f2e83c728a48286eb915cc51ba4b89ef7fea869362		id=startiplimit-rfjh9rkw
 flows-oauth-9vk3qm8w	auth	docs/plugins/oauth.md	1938	block	block		06e2d9de3f6fa03cd78b096f9a238c393eb42bb312f361db34a3153bbd2e4bf6			id=flows-oauth-9vk3qm8w
 tsp-oauth-accounts-3wk8qm5x	auth	docs/plugins/oauth.md	1951	block	block		c6f7ec65fdc3f0d429d64b70646844246f158e5cfed5966292ddd264229625b6			id=tsp-oauth-accounts-3wk8qm5x
