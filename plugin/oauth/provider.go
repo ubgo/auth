@@ -267,6 +267,11 @@ type OAuth2 struct {
 	// client: an app's own replacement is GetToken.
 	exchange func(ctx context.Context, hc *http.Client, code, redirectURI string) (TokenSet, error)
 	renew    func(ctx context.Context, hc *http.Client, refreshToken auth.Token) (TokenSet, error)
+	// anyTenantEmail is set by Microsoft for a multi-tenant alias: any
+	// Entra tenant may sign in through it and return whatever address its
+	// own admin set, so the address can never be trusted (TrustedProviders
+	// refuses such a provider; the nOAuth takeover).
+	anyTenantEmail bool
 
 	// The ID-token verifier is built once (one key cache); now is the test clock.
 	idOnce     sync.Once

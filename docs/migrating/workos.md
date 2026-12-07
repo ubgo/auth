@@ -65,7 +65,7 @@ func readWorkOS(in input) ([]record, error) {
 | `profile_picture_url` | `auth_user.image` | |
 | `created_at` | `auth_user.created_at` | |
 | password | none | WorkOS does not export hashes; every record carries the note `password not imported`, and step 4 says what the user does |
-| social sign-ins | none | WorkOS keeps the provider link in its own account; the user signs in with the provider here and the plugin links by verified address (`oauth.TrustedProviders`) |
+| social sign-ins | none | WorkOS keeps the provider link in its own account; the user signs in with the provider here and the plugin links by verified address, or import the link (`oauth.ImportAccount`); `oauth.TrustedProviders` only for a provider whose addresses you control (never a multi-tenant Microsoft app) |
 | SSO connections, Directory Sync | none | Re-created per customer with `plugin/sso` and `plugin/scim`, [step 5](#step-5--sso-connections-and-directory-sync) |
 | organizations, memberships, roles | not imported by import-users | The [organization plugin](../plugins/organization.md)'s `CreateFor` and `AddMember` load them; [`examples/import-orgs`](../../examples/import-orgs) shows the pattern for Auth0 and Clerk exports |
 | `metadata` | not imported | Your tables, joined on the kept id |
@@ -94,7 +94,7 @@ Nobody has a password, so the sign-in page needs one of these on day one:
 |---|---|---|
 | Set a password | Clicks "Forgot password", receives the reset mail at their verified address, chooses a password, is signed in | `plugin/password` with `email.Recover()`; the default |
 | Magic link | Types their address, clicks the mailed link | [`plugin/magiclink`](../plugins/magiclink.md); no password ever |
-| Social sign-in | Signs in with Google or Microsoft as before | [`plugin/oauth`](../plugins/oauth.md) with `TrustedProviders`, which links the provider account to the imported user by verified address |
+| Social sign-in | Signs in with Google or Microsoft as before | [`plugin/oauth`](../plugins/oauth.md): Google reports a verified address, which links the provider account to the imported user; Microsoft's address is unverified, so import the provider link (`ImportAccount`) or let the user link it from settings. `TrustedProviders("microsoft")` is safe only for a single tenant of your own: on `common`, `organizations` or `consumers` any Entra tenant can return any address, and `auth.New` refuses it |
 | Passkey | Registers one after any of the above | [`plugin/passkey`](../plugins/passkey.md) |
 
 Tell users before the switch: a mail saying "sign in with 'Forgot password' the first time" removes most of the support load. An unverified address cannot receive the reset mail; those users need the social or magic-link path, or a verification mail you trigger from your own code with `email.Plugin.Add` for the address.
