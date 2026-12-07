@@ -510,6 +510,7 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `oauth.denied` | 400 | Sign-in was cancelled at the provider. |
 | `oauth.provider_failed` | 502 | The provider could not be reached. Try again. |
 | `oauth.hosted_domain` | 403 | This account is not part of the organization this app signs in. Use your organization account. |
+| `oauth.not_workspace_account` | 403 | This address belongs to an organization that signs in with its Google Workspace accounts, and this Google account is not one of them. Sign in with your organization account. |
 | `oauth.provider_not_set_up` | 404 | This way of signing in is not set up. |
 | `oauth.account_exists` | 409 | An account with this email already exists. Sign in, then link this provider in settings. |
 | `oauth.linked_elsewhere` | 409 | This provider account is linked to another user. |

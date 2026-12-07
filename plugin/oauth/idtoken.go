@@ -54,6 +54,14 @@ type IDTokenConfig struct {
 	// Workspace domain (ErrIDTokenInvalid), the native counterpart of
 	// GoogleProfileFor; empty accepts every account. Only Google sets hd.
 	HostedDomain string
+	// OwnedDomains holds the addresses at these domains to their Google
+	// Workspace, the native counterpart of GoogleProfileOwned: a token whose
+	// email is at one of them and whose hd claim is not that domain is
+	// refused with ErrNotWorkspaceAccount; a token with any other address is
+	// not checked by it. Read by ParseOwnedDomains; ValidateProvider refuses
+	// a list it refuses. Empty checks nothing. Only Google sets hd, so on
+	// another issuer every address at an owned domain is refused.
+	OwnedDomains []string
 }
 
 // Enabled reports whether the provider accepts ID tokens.
@@ -165,7 +173,8 @@ type idTokenClaims struct {
 	GivenName     string  `json:"given_name"`
 	FamilyName    string  `json:"family_name"`
 	Picture       string  `json:"picture"`
-	// HD is Google's hosted domain, checked against IDTokenConfig.HostedDomain.
+	// HD is Google's hosted domain, checked against IDTokenConfig.HostedDomain
+	// and OwnedDomains.
 	HD string `json:"hd"`
 
 	// raw is every claim of the payload, handed on as Profile.Claims.
@@ -493,7 +502,18 @@ func (v *idTokenVerifier) verifyMode(ctx context.Context, hc *http.Client, token
 	case len(c.Audience) > 1 && !v.ours(c.AuthorizedParty):
 		return idTokenClaims{}, fmt.Errorf("%w: azp %q for audiences %q", ErrIDTokenInvalid, c.AuthorizedParty, []string(c.Audience))
 	case v.cfg.HostedDomain != "" && !strings.EqualFold(c.HD, v.cfg.HostedDomain):
-		return idTokenClaims{}, fmt.Errorf("%w: hd %q, want %q", ErrIDTokenInvalid, c.HD, v.cfg.HostedDomain)
+		return idTokenClaims{}, &workspaceRefusal{rule: WorkspaceRuleHostedDomain, cause: ErrIDTokenInvalid, profile: profileFromClaims(c), claimed: c.HD, required: v.cfg.HostedDomain}
+	}
+	if len(v.cfg.OwnedDomains) > 0 {
+		owned, err := ParseOwnedDomains(v.cfg.OwnedDomains...)
+		if err != nil {
+			// ValidateProvider refuses such a list; a provider that skipped
+			// it refuses every token rather than run without the check.
+			return idTokenClaims{}, fmt.Errorf("%w: %w", ErrIDTokenInvalid, err)
+		}
+		if domain, refused := ownedDomainOf(owned, c.Email, c.HD); refused {
+			return idTokenClaims{}, &workspaceRefusal{rule: WorkspaceRuleOwnedDomain, cause: ErrOwnedDomain, profile: profileFromClaims(c), claimed: c.HD, required: domain}
+		}
 	}
 	if initiated {
 		if c.Nonce != "" {

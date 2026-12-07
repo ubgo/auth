@@ -453,6 +453,7 @@ var edgeRegistry = map[string]any{
 	"oauth.LinkUnverifiedLocalEmail":                 oauth.LinkUnverifiedLocalEmail,
 	"oauth.NoImplicitLinking":                        oauth.NoImplicitLinking,
 	"oauth.OnAddressChange":                          oauth.OnAddressChange,
+	"oauth.OnWorkspaceRefused":                       oauth.OnWorkspaceRefused,
 	"oauth.RefuseAddressChange":                      oauth.RefuseAddressChange,
 	"oauth.NoSignUp":                                 oauth.NoSignUp,
 	"oauth.OnResolved":                               oauth.OnResolved,
