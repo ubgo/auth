@@ -1,0 +1,10 @@
+func TestMCPRemote_WrongIssuerIsRefused(t *testing.T) {
+	a := newTestApp(t)
+	alice := a.person(t, "Alice", aliceEmail)
+	if got := call(t, a.docs, a.signedBy(t, baseURL, alice.user.ID)); got.status != http.StatusOK {
+		t.Fatalf("a token from this issuer = %+v", got)
+	}
+	if got := call(t, a.docs, a.signedBy(t, otherIssuer, alice.user.ID)); got.status != http.StatusUnauthorized || !strings.Contains(got.challenge, `error="invalid_token"`) {
+		t.Fatalf("a token from another issuer = %+v", got)
+	}
+}

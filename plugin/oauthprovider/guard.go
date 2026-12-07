@@ -21,6 +21,8 @@ import (
 // keys, issuer and this resource's audience; an opaque one, when IntrospectURL
 // is set, by RFC 7662 introspection. The required scopes are then checked, and
 // refusals carry the RFC 6750 / RFC 9728 challenge.
+//
+//ds:def id=resourceguard-up4s3xy5 owner=@khanakia stability=stable
 type ResourceGuard struct {
 	// Issuer and Audience are what a JWT access token must name: the
 	// provider and this resource. Both required: a guard missing either

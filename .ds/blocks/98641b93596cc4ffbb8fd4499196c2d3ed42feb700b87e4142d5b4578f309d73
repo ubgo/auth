@@ -1,0 +1,11 @@
+func TestMCPRemote_NoTokenNamesTheMetadata(t *testing.T) {
+	a := newTestApp(t)
+	got := call(t, a.docs, "")
+	if got.status != http.StatusUnauthorized || !strings.Contains(got.challenge, `resource_metadata="`+docs.metadataURL()+`"`) || !strings.Contains(got.body, `"jsonrpc":"2.0"`) {
+		t.Fatalf("no token = %+v", got)
+	}
+	meta := getJSON[oauthprovider.ResourceMetadata](t, a.docs.Client(), a.docs.URL+docs.metadataPath())
+	if meta.Resource != docs.url || !slices.Equal(meta.AuthorizationServers, []string{baseURL}) || !slices.Equal(meta.ScopesSupported, []string{scopeMCPTools}) {
+		t.Fatalf("docs metadata = %+v", meta)
+	}
+}
