@@ -2030,6 +2030,9 @@
           "idToken": {
             "type": "string"
           },
+          "link": {
+            "type": "boolean"
+          },
           "nonce": {
             "type": "string"
           },
@@ -7795,7 +7798,7 @@
     },
     "/auth/email/add": {
       "post": {
-        "description": "Needs a valid session (cookie or bearer token). While the session has tasks pending (GET /session lists them), only the operations those tasks allow run; any other answers 403 auth.session_task_pending.",
+        "description": "Needs a session created or re-authenticated (password.reauthenticate, passkey.reauthenticate-finish) within the fresh window; otherwise 403 auth.fresh_session_required.",
         "operationId": "email.add",
         "requestBody": {
           "content": {
@@ -7837,7 +7840,7 @@
             "bearerToken": []
           }
         ],
-        "summary": "email.add (signed_in)",
+        "summary": "email.add (fresh_sign_in)",
         "tags": [
           "email"
         ]
@@ -14566,7 +14569,7 @@
     },
     "/auth/phone/add": {
       "post": {
-        "description": "Needs a valid session (cookie or bearer token). While the session has tasks pending (GET /session lists them), only the operations those tasks allow run; any other answers 403 auth.session_task_pending.",
+        "description": "Needs a session created or re-authenticated (password.reauthenticate, passkey.reauthenticate-finish) within the fresh window; otherwise 403 auth.fresh_session_required.",
         "operationId": "phone.add",
         "requestBody": {
           "content": {
@@ -14608,7 +14611,7 @@
             "bearerToken": []
           }
         ],
-        "summary": "phone.add (signed_in)",
+        "summary": "phone.add (fresh_sign_in)",
         "tags": [
           "phone"
         ]

@@ -443,3 +443,14 @@ func (p *Plugin) staleGuests(ctx context.Context, cutoff time.Time) ([]string, e
 // liveSessionID is auth_session.id typed as nullable, for the LEFT join in
 // staleGuests, whose unmatched rows scan NULL.
 var liveSessionID = sqlb.Col[*string](auth.TableSession, auth.ColSessionID)
+
+// WaivesFreshness excuses a guest's session from the fresh window
+// (auth.FreshnessWaiver). A guest has no password, address or passkey to
+// prove again, so a guest who stayed past the window could otherwise never
+// add the address, number or passkey that turns them into an account. The
+// guest session is the only way into a guest account, so whoever holds it
+// already holds everything a fresh one would. An API key and an admin acting
+// as the user are refused before this is asked.
+func (p *Plugin) WaivesFreshness(ctx context.Context, s auth.Session) (bool, error) {
+	return p.IsAnonymous(ctx, s.UserID)
+}

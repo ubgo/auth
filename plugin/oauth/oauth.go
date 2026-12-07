@@ -435,6 +435,8 @@ type Plugin struct {
 	serverContext []ServerContextFunc
 	// exposeTokens is ExposeAccessTokens.
 	exposeTokens bool
+	// implicitIDTokenLink is LinkIDTokenWhenSignedIn.
+	implicitIDTokenLink bool
 	// skipStateCookie is SkipStateCookieCheck.
 	skipStateCookie bool
 	// unlinkAll is AllowUnlinkingAll.
@@ -1435,7 +1437,10 @@ type StartRequest struct {
 	// ReturnTo is a path on this site to land on after sign-in.
 	ReturnTo string `json:"returnTo,omitempty"`
 	// Link, when LinkFlag, links the provider to the signed-in user instead
-	// of signing in. A string because it arrives in a URL query.
+	// of signing in. A string because it arrives in a URL query. The caller
+	// must hold a fresh session of their own (auth.CheckFresh), at the start
+	// and again at the callback: a session past the fresh window, an API key
+	// or an admin acting as the user must not add a way in of their own.
 	Link string `json:"link,omitempty"`
 	// Prompt is forwarded to a ParamsProvider as the prompt parameter
 	// (select_account, consent, login, none).
@@ -1631,8 +1636,10 @@ func (p *Plugin) doStart(ctx context.Context, c *auth.Call, prov Provider, in St
 		return StartResult{}, err
 	}
 	if in.Link == LinkFlag {
-		if c.User == nil {
-			return StartResult{}, auth.ErrSignedOut
+		// Checked here so a refused caller never visits the provider, and
+		// again at the callback, which may come from another session.
+		if err := c.Auth.CheckFresh(c); err != nil {
+			return StartResult{}, err
 		}
 		meta.LinkUser = c.User.ID
 	}
@@ -2115,6 +2122,13 @@ func (p *Plugin) resolve(ctx context.Context, c *auth.Call, provider string, pro
 	if meta.LinkUser != "" {
 		if c.User == nil || c.User.ID != meta.LinkUser {
 			return CallbackResult{}, "", ErrStateInvalid
+		}
+		// A new provider account is a way into the user's account: only
+		// the user's own fresh session adds it, never one past the fresh
+		// window, an API key or an admin acting as the user. Once linked,
+		// it would also make that session fresh (reauthenticate).
+		if err := c.Auth.CheckFresh(c); err != nil {
+			return CallbackResult{}, "", err
 		}
 		if p.sameEmailLink {
 			if err := p.checkSameEmail(ctx, c, meta.LinkUser, prof.Email); err != nil {

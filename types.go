@@ -140,8 +140,10 @@ type Session struct {
 
 	// ReauthenticatedAt is when the user last proved who they are on this
 	// session without signing in again (Auth.Reauthenticate), or nil when
-	// they never did; FreshAt is the later of it and CreatedAt, which is what
-	// a FreshSignIn operation checks. It never moves the expiry.
+	// they never did; FreshAt is it when set and CreatedAt otherwise, which
+	// is what a FreshSignIn operation checks. A session made from another
+	// one (SessionOptions.FreshAt, a hand-off) starts with the source's
+	// FreshAt here, earlier than its CreatedAt. It never moves the expiry.
 	ReauthenticatedAt *time.Time
 
 	// Data is JSON the app attached to this session, or nil: the active

@@ -208,6 +208,8 @@ type Plugin struct {
 	codeSignIn bool
 	// multiple allows several numbers per user (Multiple).
 	multiple bool
+	// staleAdd is AddWithoutFreshSignIn: add needs only SignedIn.
+	staleAdd bool
 	// resendOnSignIn makes SendVerification text a fresh code.
 	resendOnSignIn bool
 	templates      func(m auth.Message) string
@@ -273,6 +275,16 @@ func SignInWithCode() Option { return func(p *Plugin) { p.codeSignIn = true } }
 //
 //ds:def id=phone-multiple-5rk2pw8c owner=@khanakia stability=stable
 func Multiple() Option { return func(p *Plugin) { p.multiple = true } }
+
+// AddWithoutFreshSignIn lets a session past the fresh window add a number,
+// as before this default changed: add needed only SignedIn. By default add
+// is a FreshSignIn operation, because a verified number is a way into the
+// account (sign-in by code), and whoever holds a session left open must not
+// add one of their own. An admin acting as the user is refused either way,
+// at add and at verify.
+//
+//ds:def id=phone-addwithoutfreshsignin-4m8wz2qt owner=@khanakia stability=stable
+func AddWithoutFreshSignIn() Option { return func(p *Plugin) { p.staleAdd = true } }
 
 // ResendOnSignIn makes SendVerification text a fresh verify code, so a
 // password sign-in refused because the number is unverified (RequireVerified)
@@ -430,7 +442,11 @@ func New(opts ...Option) *Plugin {
 			return errors.New("phone: number outside the allowed prefixes")
 		}
 	}
-	p.add = auth.Define(auth.OpInfo{ID: EndpointAdd, Kind: auth.Mutation, Require: auth.SignedIn, Path: "/add"}, p.doAdd)
+	addRequire := auth.FreshSignIn
+	if p.staleAdd {
+		addRequire = auth.SignedIn
+	}
+	p.add = auth.Define(auth.OpInfo{ID: EndpointAdd, Kind: auth.Mutation, Require: addRequire, Path: "/add"}, p.doAdd)
 	p.verify = auth.Define(auth.OpInfo{ID: EndpointVerify, Kind: auth.Mutation, Require: auth.SignedIn, Path: "/verify"}, p.doVerify)
 	p.resend = auth.Define(auth.OpInfo{ID: EndpointResend, Kind: auth.Mutation, Require: auth.SignedIn, Path: "/resend"}, p.doResend)
 	p.remove = auth.Define(auth.OpInfo{ID: EndpointRemove, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/remove"}, p.doRemove)
@@ -823,6 +839,11 @@ func (p *Plugin) ConfirmChange(ctx context.Context, number, code string) (Change
 }
 
 func (p *Plugin) doAdd(ctx context.Context, c *auth.Call, in NumberRequest) (auth.Done, error) {
+	// An admin acting as the user never adds a way in, under
+	// AddWithoutFreshSignIn too: FreshSignIn refuses it already.
+	if c.Session.ImpersonatedBy != nil {
+		return auth.Done{}, auth.ErrImpersonationRefused
+	}
 	// Without Multiple any number of the user's refuses the add; with it,
 	// only the same number does, and that is a no-op.
 	want := ""
@@ -845,7 +866,14 @@ func (p *Plugin) doAdd(ctx context.Context, c *auth.Call, in NumberRequest) (aut
 	return auth.Done{OK: true}, nil
 }
 
+// doVerify needs only SignedIn: the code goes to the number, so a session
+// that could not add the number gains nothing by verifying it, and a text
+// that takes a while must not outlast the fresh window. An admin acting as
+// the user is refused: verifying makes the number a way in.
 func (p *Plugin) doVerify(ctx context.Context, c *auth.Call, in CodeRequest) (auth.Done, error) {
+	if c.Session.ImpersonatedBy != nil {
+		return auth.Done{}, auth.ErrImpersonationRefused
+	}
 	idn, err := p.userNumber(ctx, c.User.ID, in.Phone)
 	if isNoNumber(err) {
 		return auth.Done{}, ErrCodeInvalid

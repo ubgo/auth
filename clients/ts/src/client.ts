@@ -832,6 +832,7 @@ export interface OauthIDTokenRequest {
   idToken: string;
   nonce?: string;
   signUp?: boolean;
+  link?: boolean;
   accessToken?: string;
 }
 
@@ -2224,7 +2225,7 @@ export function device(): Plugin<"device", DeviceOps> {
 
 /** The operations of the email plugin. */
 export type EmailOps = {
-  /** `POST /email/add` (email.add), requires signed_in. */
+  /** `POST /email/add` (email.add), requires fresh_sign_in. */
   readonly add: Op<EmailAddressRequest, AuthDone>;
   /** `POST /email/change` (email.change), requires fresh_sign_in. */
   readonly change: Op<EmailAddressRequest, AuthDone>;
@@ -2744,7 +2745,7 @@ export function password(): Plugin<"password", PasswordOps> {
 
 /** The operations of the phone plugin. */
 export type PhoneOps = {
-  /** `POST /phone/add` (phone.add), requires signed_in. */
+  /** `POST /phone/add` (phone.add), requires fresh_sign_in. */
   readonly add: Op<PhoneNumberRequest, AuthDone>;
   /** `POST /phone/change` (phone.change), requires fresh_sign_in. */
   readonly change: Op<PhoneNumberRequest, AuthDone>;

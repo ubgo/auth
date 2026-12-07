@@ -1,0 +1,1 @@
+func AddWithoutFreshSignIn() Option { return func(p *Plugin) { p.staleAdd = true } }

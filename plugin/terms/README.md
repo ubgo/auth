@@ -47,7 +47,7 @@ A version other than the current one is never recorded: at sign-up it is ignored
 
 | Route | Go method | Requirement | Rate limit |
 |---|---|---|---|
-| `POST /auth/terms/accept` `{version}` | `Accept(ctx, version)` | SignedIn | none |
+| `POST /auth/terms/accept` `{version}` | `Accept(ctx, version)` | SignedIn; an admin acting as the user is refused (`auth.impersonation_refused`): consent is the user's own act | none |
 
 The operation id is [`terms.EndpointAccept`](ds:block?id=endpointaccept-7pkjepnw) (`terms.accept`). From Go:
 
@@ -93,6 +93,7 @@ Typed columns: `terms.Version`, `terms.AcceptedAt`; `terms.TermsColumns` + `term
 |---|---|
 | Acceptance sent with sign-up is recorded; a stale version is not | `TestTerms_AcceptAtSignUpAndOnBump` |
 | A page left open across a terms change cannot accept terms the user never saw (`accept` refuses a stale version) | `TestTerms_AcceptAtSignUpAndOnBump` |
+| An admin acting as the user cannot accept for them | `TestFresh_TermsAcceptRefusesImpersonation` |
 | `RequireCurrent` refuses until the current version is accepted, and refuses a signed-out request | `TestTerms_AcceptAtSignUpAndOnBump`, `TestOrgCov_TermsRefusalsAndFailures` |
 | A database failure while recording or checking acceptance is an error, never a pass | `TestOrgCov_TermsRefusalsAndFailures` |
 | Every acceptance is kept, oldest first; accepting twice adds nothing; the migration copies an earlier acceptance; `DeleteUser` removes the rows | `integration/TestR23_TermsHistory`, `plugin/terms/TestHistory_Wiring` |

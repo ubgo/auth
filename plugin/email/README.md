@@ -52,6 +52,7 @@ Links point at pages of your app, not at API routes. Each page reads `?token=` a
 | `ScopedByTenant()` | Addresses unique per tenant (`auth.WithScope`) | global |
 | `RequireVerified()` | Refuse sign-in until the address is verified | off |
 | `Multiple()` | Many addresses per user, one primary | one address per user |
+| [`AddWithoutFreshSignIn()`](ds:block?id=email-addwithoutfreshsignin-7d3kq9vx) | `add` needs only a signed-in session, as before this default changed. **The risk:** a verified address is a way in (a code, a magic link, a reset), so whoever holds a session left open past the fresh window can add an address of their own and sign in as the user from anywhere | `add` is FreshSignIn |
 | `SignInWithCode()` | Adds `send-code` and `sign-in-code`, which sign in a verified owner with a mailed code; needs `Login()` | off |
 | `SignUpWithCode()` | Like `SignInWithCode`, and a code also creates an account for an address nobody has verified | off |
 | `Welcome()` | Mails [`auth.PurposeWelcome`](ds:block?id=purposewelcome-addygcmp) once per user, when their first address is verified | off |
@@ -93,7 +94,7 @@ The routes are under your mount prefix (for example `/auth`). The rate limits ar
 | `GET /email/verify-link?token=…&callbackURL=…` | none: a browser follows the mailed link | Public | none; only with `VerifyByGET` |
 | `POST /email/resend` | `Resend(ctx, address)` | Public | 3 per hour ([`resendLimit`](ds:block?id=resendlimit-e86bngax), [`resendWindow`](ds:block?id=resendwindow-h6y5x7v2)) |
 | `GET /email/list` | `List(ctx)` | SignedIn | none |
-| `POST /email/add` | `Add(ctx, address)` | SignedIn | none |
+| `POST /email/add` | `Add(ctx, address)` | FreshSignIn (SignedIn under `AddWithoutFreshSignIn()`); an admin acting as the user is refused either way | none |
 | `POST /email/make-primary` | `MakePrimary(ctx, address)` | FreshSignIn | none |
 | `POST /email/remove` | `Remove(ctx, address)` | FreshSignIn | none |
 | `POST /email/change` | `Change(ctx, address)` | FreshSignIn | 5 per hour ([`changeLimit`](ds:block?id=changelimit-zhfvkgzx), [`changeWindow`](ds:block?id=changewindow-p3k2ces8)) |
@@ -169,6 +170,7 @@ Read them with the typed columns `email.PrimaryEmail` and `email.EmailVerifiedAt
 | A change mails an undo link to the old verified address, and undo signs every session out | `integration/TestEmail_ChangeAndUndo`, `TestIdentEmail_UndoAfterTheNewAddressWasRemoved` |
 | No undo link goes to an unverified old address | `integration/TestIdentEmail_ChangeWithoutAVerifiedPrimarySendsNoUndo` |
 | The last way into an account cannot be removed | `integration/TestEmail_MultipleAddressesAndLastSignInMethod` |
+| `add` needs a fresh session of the user's own: a stale session and an admin acting as the user are refused, under `AddWithoutFreshSignIn()` the admin still is | `integration/TestFresh_EmailAddNeedsAFreshOwnSession` |
 | `AllowDomains` lets in exactly the listed domains and only the subdomains a `*.` entry asks for, case and a trailing dot aside, at sign-up, add and change; an account from before the list still signs in; the refusal body is the same for an address that has an account elsewhere and one that has none; an empty list or a bare `*.` fails `auth.New` with `ErrBadDomainList`; the check runs where it stands among the options | `TestAllowDomains`, `TestAllowDomains_RefusesAListThatAllowsNobody`, `TestAllowDomains_JoinsTheChecksInOptionOrder`, `integration/TestBatch1_EmailAllowDomains` |
 | The welcome goes once per user, only to a proven address | `integration/TestWelcome_OncePerUser` |
 | `ReuseCodeOnResend()` mails the same code and extends it, keeps the wrong-guess count, and replaces an exhausted code; without it a send rotates | `integration/TestR21_EmailReuseCodeOnResend`, `TestR21_EmailRotatesByDefault`, `TestR21_EmailReuseWithGenerator` |

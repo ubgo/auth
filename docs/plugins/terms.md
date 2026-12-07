@@ -91,7 +91,7 @@ curl -s -c bob.txt -X POST localhost:8081/auth/password/sign-up -H "$O" -H 'Term
 Check from Go, with `Accepted`:
 
 <!-- ds:block id=plugin-accepted-tac4udsa -->
-**Plugin.Accepted** · [`plugin/terms/terms.go:352-358`](../../plugin/terms/terms.go#L352-L358)
+**Plugin.Accepted** · [`plugin/terms/terms.go:358-364`](../../plugin/terms/terms.go#L358-L364)
 
 ```go
 func (p *Plugin) Accepted(ctx context.Context, userID string) (bool, error) {
@@ -123,7 +123,7 @@ func newHandler(a *auth.Auth, tm *terms.Plugin) http.Handler {
 <!-- /ds:block hash=b06c44 -->
 
 <!-- ds:block id=plugin-requirecurrent-vdvad52z -->
-**Plugin.RequireCurrent** · [`plugin/terms/terms.go:365-380`](../../plugin/terms/terms.go#L365-L380)
+**Plugin.RequireCurrent** · [`plugin/terms/terms.go:371-386`](../../plugin/terms/terms.go#L371-L386)
 
 ```go
 func (p *Plugin) RequireCurrent() func(http.Handler) http.Handler {

@@ -26,6 +26,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -78,10 +79,11 @@ const (
 	// verifierAlphabet is RFC 3986's unreserved set, the characters a
 	// verifier may use; the base64url alphabet is a subset.
 	verifierAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
-	// metaSeparator joins the session id and the challenge in a token's
-	// Meta. A newline occurs in neither, so the split is unambiguous; a
-	// token minted with no challenge keeps the plain session id, so tokens
-	// minted before this field existed still verify.
+	// metaSeparator joins the session id, the challenge and the source
+	// session's freshness in a token's Meta. A newline occurs in none, so
+	// the split is unambiguous. Tokens minted before the freshness field
+	// hold the plain session id or the id and the challenge, and still
+	// verify.
 	metaSeparator = "\n"
 )
 
@@ -295,7 +297,7 @@ func (p *Plugin) afterNewSession(ctx context.Context, c *auth.Call, _ any) error
 	if s.ImpersonatedBy != nil {
 		return nil
 	}
-	tok, err := c.Auth.IssueVerification(ctx, PurposeHandoff, s.UserID, p.ttl, s.ID)
+	tok, err := c.Auth.IssueVerification(ctx, PurposeHandoff, s.UserID, p.ttl, tokenMeta(s.ID, "", s.FreshAt()))
 	if err != nil {
 		return err
 	}
@@ -467,14 +469,10 @@ func (p *Plugin) doGenerate(ctx context.Context, c *auth.Call, in GenerateReques
 	if c.Session.ImpersonatedBy != nil {
 		return GenerateResult{}, auth.ErrImpersonationRefused
 	}
-	meta := c.Session.ID
-	if len(in.Challenge) > 0 {
-		if !validChallenge(in.Challenge) {
-			return GenerateResult{}, ErrChallengeInvalid
-		}
-		meta += metaSeparator + in.Challenge
+	if len(in.Challenge) > 0 && !validChallenge(in.Challenge) {
+		return GenerateResult{}, ErrChallengeInvalid
 	}
-	tok, err := c.Auth.IssueVerification(ctx, PurposeHandoff, c.User.ID, p.ttl, meta)
+	tok, err := c.Auth.IssueVerification(ctx, PurposeHandoff, c.User.ID, p.ttl, tokenMeta(c.Session.ID, in.Challenge, c.Session.FreshAt()))
 	if err != nil {
 		return GenerateResult{}, err
 	}
@@ -484,7 +482,10 @@ func (p *Plugin) doGenerate(ctx context.Context, c *auth.Call, in GenerateReques
 // doVerify spends the token and starts a session for its user. The source
 // session must still be live: a token minted before a sign-out must not
 // outlive it. The new session skips the second factor, because the source
-// session already passed it; a pending session cannot reach generate.
+// session already passed it; a pending session cannot reach generate. It is
+// no fresher than the source either: a session past the fresh window must
+// not become a fresh one, which every FreshSignIn operation would accept,
+// by handing itself off.
 //
 // A malformed verifier is refused before the token is touched. A wrong or
 // missing one is found after the consume, but the operation runs in one
@@ -499,19 +500,31 @@ func (p *Plugin) doVerify(ctx context.Context, c *auth.Call, in VerifyRequest) (
 	if err != nil {
 		return VerifyResult{}, err
 	}
-	sessionID, challenge, bound := strings.Cut(v.Meta, metaSeparator)
+	sessionID, challenge, mintedFresh := parseMeta(v.Meta)
+	bound := challenge != ""
 	if bound != (len(in.Verifier) > 0) {
 		return VerifyResult{}, auth.ErrTokenInvalid
 	}
 	if bound && subtle.ConstantTimeCompare([]byte(ChallengeOf(in.Verifier)), []byte(challenge)) != 1 {
 		return VerifyResult{}, auth.ErrTokenInvalid
 	}
-	live, err := p.sourceLive(ctx, v.Identifier, sessionID)
+	source, live, err := p.sourceSession(ctx, v.Identifier, sessionID)
 	if err != nil {
 		return VerifyResult{}, err
 	}
 	if !live {
 		return VerifyResult{}, auth.ErrTokenInvalid
+	}
+	// The new session is no fresher than its source: its FreshAt now, when
+	// the server keeps a session list (it may have re-authenticated since),
+	// else the one recorded at minting. A token from before the field was
+	// recorded counts as stale, which costs a re-authentication at most.
+	freshAt := mintedFresh
+	switch {
+	case source != nil:
+		freshAt = source.FreshAt()
+	case freshAt.IsZero():
+		freshAt = v.CreatedAt.Add(-c.Auth.Config().FreshWindow - time.Second)
 	}
 	u, err := c.Auth.User(ctx, v.Identifier)
 	if errors.Is(err, auth.ErrUserNotFound) {
@@ -522,7 +535,7 @@ func (p *Plugin) doVerify(ctx context.Context, c *auth.Call, in VerifyRequest) (
 	if err != nil {
 		return VerifyResult{}, err
 	}
-	s, tok, err := c.Auth.CreateMultiFactorSession(ctx, u.ID, c.Client)
+	s, tok, err := c.Auth.CreateMultiFactorSessionWithOptions(ctx, u.ID, c.Client, auth.SessionOptions{FreshAt: freshAt})
 	if err != nil {
 		return VerifyResult{}, err
 	}
@@ -530,21 +543,44 @@ func (p *Plugin) doVerify(ctx context.Context, c *auth.Call, in VerifyRequest) (
 	return VerifyResult{User: auth.ViewOf(u), Token: tok}, nil
 }
 
-// sourceLive reports whether the session that minted a token still exists.
-// In stateless mode the server keeps no session list, so the check cannot
-// run and the token's own short life is the bound; that is reported as live.
-func (p *Plugin) sourceLive(ctx context.Context, userID, sessionID string) (bool, error) {
+// sourceSession finds the session that minted a token, and reports whether
+// it still exists. In stateless mode the server keeps no session list, so
+// the check cannot run and the token's own short life is the bound; that is
+// reported as live with no session.
+func (p *Plugin) sourceSession(ctx context.Context, userID, sessionID string) (*auth.Session, bool, error) {
 	list, err := p.core.Sessions(ctx, userID)
 	if errors.Is(err, auth.ErrSessionsUnavailable) {
-		return true, nil
+		return nil, true, nil
 	}
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	for _, s := range list {
 		if s.ID == sessionID {
-			return true, nil
+			return &s, true, nil
 		}
 	}
-	return false, nil
+	return nil, false, nil
+}
+
+// tokenMeta is a token's Meta: the source session's id, the challenge (empty
+// for an unbound token) and the source's FreshAt in unix nanoseconds.
+func tokenMeta(sessionID, challenge string, freshAt time.Time) string {
+	return sessionID + metaSeparator + challenge + metaSeparator + strconv.FormatInt(freshAt.UnixNano(), 10)
+}
+
+// parseMeta splits a token's Meta. A token minted before the freshness field
+// has a zero freshAt; a malformed one too, which verify then treats as stale.
+func parseMeta(meta string) (sessionID, challenge string, freshAt time.Time) {
+	parts := strings.SplitN(meta, metaSeparator, 3)
+	sessionID = parts[0]
+	if len(parts) > 1 {
+		challenge = parts[1]
+	}
+	if len(parts) > 2 {
+		if n, err := strconv.ParseInt(parts[2], 10, 64); err == nil {
+			freshAt = time.Unix(0, n)
+		}
+	}
+	return sessionID, challenge, freshAt
 }

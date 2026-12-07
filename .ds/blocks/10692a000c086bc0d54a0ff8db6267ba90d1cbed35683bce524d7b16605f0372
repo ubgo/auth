@@ -1,0 +1,3 @@
+type FreshnessWaiver interface {
+	WaivesFreshness(ctx context.Context, s Session) (bool, error)
+}
