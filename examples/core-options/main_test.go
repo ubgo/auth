@@ -39,6 +39,8 @@ const (
 	// pathSignUp and pathSignIn are the password plugin's routes under the prefix.
 	pathSignUp = authPrefix + "/password/sign-up"
 	pathSignIn = authPrefix + "/password/sign-in"
+	// pathForgot is the password reset request, a call that signs nobody in.
+	pathForgot = authPrefix + "/password/forgot"
 )
 
 // uuidV7Pattern matches what newUUIDv7 returns: lowercase hex in 8-4-4-4-12
@@ -152,14 +154,17 @@ func TestSQLTypes(t *testing.T) {
 
 // TestFetchMetadata: a sign-in the browser marks cross-site from an untrusted
 // origin is refused, though it carries no cookie; the same request from the
-// app's page passes, and so does one with no header at all (curl, a native
-// app). Without WithFetchMetadata the cross-site request signs in, which is
-// the login CSRF the option closes.
+// app's page passes, and so does one with no Origin and no header at all
+// (curl, a native app). The default sign-in check refuses that cross-site
+// sign-in on its own too (login CSRF); what the option adds is the
+// cross-site call that signs nobody in, such as a reset request fired from a
+// visitor's browser, refused before any work: without WithFetchMetadata it
+// goes through.
 func TestFetchMetadata(t *testing.T) {
 	p, db := newTestApp(t)
 	b := newBrowser(t, newHandler(p.auth))
-	refused := post[errorAnswer](t, b, pathSignIn, demoCredentials(), http.StatusForbidden,
-		map[string]string{"Origin": evilOrigin, headerFetchSite: auth.FetchSiteCrossSite})
+	crossSite := map[string]string{"Origin": evilOrigin, headerFetchSite: auth.FetchSiteCrossSite}
+	refused := post[errorAnswer](t, b, pathSignIn, demoCredentials(), http.StatusForbidden, crossSite)
 	if refused.Error.Code != auth.ErrOriginNotTrusted.Code {
 		t.Fatalf("cross-site sign-in = %+v, want %s", refused.Error, auth.ErrOriginNotTrusted.Code)
 	}
@@ -167,14 +172,20 @@ func TestFetchMetadata(t *testing.T) {
 		t.Fatal("a refused cross-site sign-in set a session cookie")
 	}
 	signIn(t, b, fetchSameOrigin, baseURL, http.StatusOK)
-	signIn(t, newBrowser(t, newHandler(p.auth)), "", evilOrigin, http.StatusOK)
+	signIn(t, newBrowser(t, newHandler(p.auth)), "", "", http.StatusOK)
+	resetRequest := fields{"identifier": demoEmail}
+	post[errorAnswer](t, newBrowser(t, newHandler(p.auth)), pathForgot, resetRequest, http.StatusForbidden, crossSite)
 
 	open, err := auth.New(auth.WithDBAuto(db), auth.WithBaseURL(baseURL), auth.WithPlugins(testPlugins()...))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = open.Close() })
-	signIn(t, newBrowser(t, newHandler(open)), auth.FetchSiteCrossSite, evilOrigin, http.StatusOK)
+	ob := newBrowser(t, newHandler(open))
+	if got := post[errorAnswer](t, ob, pathSignIn, demoCredentials(), http.StatusForbidden, crossSite); got.Error.Code != auth.ErrOriginNotTrusted.Code || ob.hasCookie() {
+		t.Fatalf("cross-site sign-in without the option = %+v (cookie %v), want %s and no cookie", got.Error, ob.hasCookie(), auth.ErrOriginNotTrusted.Code)
+	}
+	post[map[string]any](t, ob, pathForgot, resetRequest, http.StatusOK, crossSite)
 }
 
 // newTestApp builds the app on a fresh SQLite file, migrated, with the demo

@@ -51,7 +51,7 @@ type Token string
 <!-- /ds:block hash=4fb91e -->
 
 <!-- ds:block id=core-request-e9s7echt -->
-**Request** · [`call.go:95-134`](../../call.go#L95-L134)
+**Request** · [`call.go:99-138`](../../call.go#L99-L138)
 
 ```go
 type Request struct {
@@ -98,7 +98,7 @@ type Request struct {
 <!-- /ds:block hash=a9bfae -->
 
 <!-- ds:block id=core-withrequest-zka2yc8d -->
-**Auth.WithRequest** · [`call.go:192-199`](../../call.go#L192-L199)
+**Auth.WithRequest** · [`call.go:196-203`](../../call.go#L196-L203)
 
 ```go
 func (a *Auth) WithRequest(ctx context.Context, r Request) context.Context {
@@ -113,7 +113,7 @@ func (a *Auth) WithRequest(ctx context.Context, r Request) context.Context {
 <!-- /ds:block hash=030c06 -->
 
 <!-- ds:block id=core-currentsession-muwuze9v -->
-**CurrentSession** · [`call.go:483-489`](../../call.go#L483-L489)
+**CurrentSession** · [`call.go:487-493`](../../call.go#L487-L493)
 
 ```go
 func CurrentSession(ctx context.Context) (Session, bool) {
@@ -133,7 +133,7 @@ Check: `select token_hash from auth_session` shows 32-byte hashes and nothing th
 A browser gets a cookie: `__Host-auth_session`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, with the session's expiry. The `__Host-` prefix means the browser refuses the cookie from any other host, port or scheme, and `HttpOnly` keeps it from scripts. The transport's options only add to this: `authhttp.SameSiteStrict()` for `Strict` on every cookie but the flow cookie, `authhttp.PartitionedCookies()` for CHIPS, and `authhttp.CookiePrefix("myapp")` to rename the cookies behind the `__Host-` part; see [security](security.md#step-2--the-cookie). A sign-in without "remember me" gets a cookie with no expiry, which the browser drops when it closes; the server still ends it after [twelve hours](ds:block?id=core-defaulttransientidle-7mhdjdth) unused.
 
 <!-- ds:block id=authhttp-cookie-hnq6pz4u -->
-**config.cookie** · [`authhttp/authhttp.go:1520-1547`](../../authhttp/authhttp.go#L1520-L1547)
+**config.cookie** · [`authhttp/authhttp.go:1528-1555`](../../authhttp/authhttp.go#L1528-L1555)
 
 ```go
 func (cfg config) cookie(name, value string, expiresAt time.Time) *http.Cookie {

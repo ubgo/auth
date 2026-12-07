@@ -6,7 +6,7 @@ Six options of `auth.New` that change how the core behaves rather than which plu
 - `auth.WithDBAuto(db)` names the SQL dialect from the driver, so the app passes the `*sql.DB` alone.
 - `auth.WithIDs(newUUIDv7)` makes every user, identity and session id a UUIDv7 from the app's own generator.
 - `auth.WithSQLTypes(auth.EnginePostgres, auth.SQLTypes{ID: "UUID"})` gives those ids the native `UUID` column type on Postgres.
-- `auth.WithFetchMetadata()` refuses a sign-in that the browser marks `Sec-Fetch-Site: cross-site` from an untrusted origin, which closes login CSRF.
+- `auth.WithFetchMetadata()` refuses any mutation that the browser marks `Sec-Fetch-Site: cross-site` from an untrusted origin, before any work. Login CSRF itself (a cross-site sign-in) is refused by default once it would set a session cookie; the option adds the calls that sign nobody in, such as a reset request.
 - `auth.WithMigrationLock(auth.LockConfig{Wait: 2 * time.Minute})` lets a start wait at most two minutes for another start's migrations, then fail with `auth.ErrLocked`. The lock stays the default kind, Postgres's transaction-level advisory lock, which works behind a connection pooler in transaction mode ([connection poolers](../../docs/concepts/connection-poolers.md)). `releaseJobLock` shows the shape of a lock of the app's own (`auth.LockConfig{Locker: ...}`).
 
 ## Run it
@@ -63,10 +63,10 @@ curl -s -b cookies.txt localhost:8098/me
 {"id":"01a11eb2-af40-7c96-b9d8-c359961a046c"}
 ```
 
-A client that sends no `Sec-Fetch-Site` (curl, a native app, an old browser) is unaffected, even with a foreign `Origin`, because the check only acts on what a browser declares:
+A client that sends neither `Sec-Fetch-Site` nor `Origin` (curl, a native app) is unaffected. (With a foreign `Origin` and no header the sign-in is still refused, by the default sign-in check, because it would hand that site's visitor a session cookie.)
 
 ```sh
-curl -s -X POST localhost:8098/auth/password/sign-in -H 'Origin: https://evil.example' \
+curl -s -X POST localhost:8098/auth/password/sign-in \
   -d '{"identifier":"alice@example.com","password":"correct horse battery staple"}'
 ```
 
@@ -113,7 +113,7 @@ With sign-up off, the app creates accounts itself, in one transaction: `a.Create
 
 From Go, the disabled operation's method (`passwords.SignUp`) returns `auth.ErrUnknownOperation`, the same refusal the route gives.
 
-`main_test.go` runs `newApp` and `newHandler` behind an `httptest` TLS server on a temporary SQLite file and checks each behaviour above, plus the contrast: an `Auth` without `WithFetchMetadata` lets the cross-site sign-in through.
+`main_test.go` runs `newApp` and `newHandler` behind an `httptest` TLS server on a temporary SQLite file and checks each behaviour above, plus the contrast: an `Auth` without `WithFetchMetadata` still refuses the cross-site sign-in (the default sign-in check) but answers a cross-site reset request, which the option refuses.
 
 ## What this used
 
