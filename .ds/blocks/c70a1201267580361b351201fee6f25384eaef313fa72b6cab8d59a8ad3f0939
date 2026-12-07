@@ -1,0 +1,3 @@
+func VerifyFailureLimit(limit int, window time.Duration) Option {
+	return func(p *Plugin) { p.verifyFailLimit, p.verifyFailWindow = limit, window }
+}
