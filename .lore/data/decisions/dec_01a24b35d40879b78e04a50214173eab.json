@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-06T11:55:48.735Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "session-task-keeps-freshness",
+      "commit": "af00e79a0b293589becc0320144d4fdc6de1a94b",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "Phase 2c C3. CompleteSessionTask replaced the session with one created now, so it counted as a fresh sign-in (FreshAt) and restarted the 30-day maximum lifetime, although finishing a task proves nothing about who holds the session. Chosen: the new session gets sessionSeed.freshAt = old.FreshAt() (the SessionOptions.FreshAt mechanism from PR #55, stored in reauthenticated_at, no schema change) and sessionSeed.maxAt = the old hard stop (old.CreatedAt + old.Lifetime(cfg).Max, which also covers sessions from before lifetimes were stored). PromoteSession is unchanged: the second factor was just proven there. Stacked on #55 because before #55 Session.FreshAt was the later of CreatedAt and ReauthenticatedAt, so an earlier freshness could not be carried.",
+  "created_at": "2026-12-06T11:55:48.735000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a24b35d40879b78e04a50214173eab",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "CompleteSessionTask continues the sign-in: same freshness and hard stop",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-06T11:55:48.735000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

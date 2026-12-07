@@ -240,8 +240,10 @@ func (a *Auth) sessionTasksFor(ctx context.Context, in SignInAttempt) (SessionTa
 // (ReplaceSessionOf), as PromoteSession does: the old token stops working, so
 // a token captured before the task was done cannot outlive it. When the
 // last task is done the new session is an ordinary one. The app data moves
-// to the new session, and SessionLifecycle plugins are told of a
-// replacement. c.Session is updated in place, so the rest of the request
+// to the new session, and so do its freshness (Session.FreshAt) and its
+// absolute expiry: the new session continues the same sign-in, so finishing
+// a task never makes it pass FreshSignIn or live longer. SessionLifecycle
+// plugins are told of a replacement. c.Session is updated in place, so the rest of the request
 // sees the new session.
 //
 // A session without the task pending is left as it is and returned: the
@@ -268,13 +270,23 @@ func (a *Auth) CompleteSessionTask(ctx context.Context, c *Call, task SessionTas
 	if len(remaining) == 0 {
 		remaining = nil
 	}
+	// The old session's hard stop, also for a session from before lifetimes
+	// were stored (no MaxExpiresAt: its creation plus the configured
+	// maximum).
+	oldMax := old.CreatedAt.Add(old.Lifetime(a.cfg.Session).Max)
 	var out Session
 	err := a.Tx(ctx, func(ctx context.Context, _ sqlbTx) error {
 		if err := a.endSession(ctx, old); err != nil {
 			return err
 		}
+		// The new session continues the same sign-in, so it is no fresher
+		// and lives no longer than the old one: finishing a task (accepting
+		// terms, choosing a workspace) proves nothing about the user, and a
+		// session left open overnight must not come out of it able to pass
+		// FreshSignIn or with its 30 days started again.
 		s, tok, err := a.createSessionFull(ctx, old.UserID, c.Client, sessionSeed{
 			transient: old.Transient, data: old.Data, promoted: true, continued: true, tasks: remaining,
+			freshAt: old.FreshAt(), maxAt: &oldMax,
 		})
 		if err != nil {
 			return err

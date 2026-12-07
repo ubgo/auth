@@ -320,6 +320,10 @@ type sessionSeed struct {
 	// freshAt is SessionOptions.FreshAt: zero for a session as fresh as its
 	// creation.
 	freshAt time.Time
+	// maxAt, when set, caps the new session's absolute expiry: a session
+	// that continues one the user already signed in with (a completed
+	// session task) ends when that sign-in would have, never later.
+	maxAt *time.Time
 }
 
 func (a *Auth) createSessionFull(ctx context.Context, userID string, client Client, seed sessionSeed) (Session, Token, error) {
@@ -370,6 +374,9 @@ func (a *Auth) createSessionFull(ctx context.Context, userID string, client Clie
 		// refresh slides by the session's own values, not the defaults.
 		lt := a.lifetimeFor(ctx, userID, client, seed.transient)
 		maxAt := now.Add(lt.Max)
+		if seed.maxAt != nil && seed.maxAt.Before(maxAt) {
+			maxAt = *seed.maxAt
+		}
 		s.IdleSeconds, s.RefreshSeconds, s.MaxExpiresAt = int64(lt.Idle/time.Second), int64(lt.RefreshAfter/time.Second), &maxAt
 		s.ExpiresAt = s.expiryAt(a.cfg.Session, now)
 	}

@@ -253,7 +253,7 @@ Check: `TestDeviceSessions_SwitchRevokeAndCap` in `examples/account-settings` li
 Every request with a token looks the session up once, by the hash, with the expiry in the query, so an expired session is not found at all rather than found and compared in Go. The same query joins the user and applies every plugin's session condition — `plugin/admin`'s "not banned", your own — so a ban applies on the very next request. The result is shared by every operation in the request, and `auth.CurrentUser(ctx)` reads it without another query.
 
 <!-- ds:block id=core-resolvesession-qg4k2agf -->
-**Auth.ResolveSession** · [`session.go:455-461`](../../session.go#L455-L461)
+**Auth.ResolveSession** · [`session.go:462-468`](../../session.go#L462-L468)
 
 ```go
 func (a *Auth) ResolveSession(ctx context.Context, t Token) (sess *Session, user *User, refreshed bool, err error) {
@@ -277,7 +277,7 @@ func (a *Auth) CreateSession(ctx context.Context, userID string, client Client) 
 <!-- /ds:block hash=fdc1d2 -->
 
 <!-- ds:block id=core-sessions-ra92ahrn -->
-**Auth.Sessions** · [`session.go:629-637`](../../session.go#L629-L637)
+**Auth.Sessions** · [`session.go:636-644`](../../session.go#L636-L644)
 
 ```go
 func (a *Auth) Sessions(ctx context.Context, userID string) ([]Session, error) {
@@ -323,7 +323,7 @@ Sign-out (`POST /auth/sign-out`, `a.SignOut(ctx)`) deletes the row and clears th
 Every one of those ends, plus a ban, a password change or reset, a rotated token reused after its grace, deleting the user and the expiry sweep, reaches a plugin through `DataHooks.SessionEnded`: one call per session, in the ending transaction before the store is told (a hook cannot refuse an ending: if it errors, the attempt is rolled back, the session ends again without hooks in its own transaction, and a `session.end_hook_failed` security event and a log line report the reason and error), with a `SessionEndReason` from a closed set (`SessionEndSignOut`, `SessionEndRevoked`, `SessionEndRevokedOthers`, `SessionEndRevokedAll`, `SessionEndAdmin`, `SessionEndBanned`, `SessionEndPasswordChanged`, `SessionEndTokenReuse`, `SessionEndUserDeleted`, `SessionEndExpired`, …; `auth.SessionEndReasonValues` lists them all). A plugin that ends sessions itself calls `a.EndSession(ctx, userID, id, reason)` or `a.EndUserSessions(ctx, userID, exceptID, reason)`; `DeleteSession` and `DeleteUserSessions` report `SessionEndUnspecified`. The expiry sweep reports in batches of 500 and only on the SQL and memory stores; Redis and other TTL stores expire sessions without the core seeing it, and stateless mode reports only the request's own session and one user-wide event with no session id. `plugin/webhook` sends all of it as `session.revoked` with the reason.
 
 <!-- ds:block id=core-deleteusersessions-xu9nyyx4 -->
-**Auth.DeleteUserSessions** · [`session.go:725-727`](../../session.go#L725-L727)
+**Auth.DeleteUserSessions** · [`session.go:732-734`](../../session.go#L732-L734)
 
 ```go
 func (a *Auth) DeleteUserSessions(ctx context.Context, userID, exceptID string) error {

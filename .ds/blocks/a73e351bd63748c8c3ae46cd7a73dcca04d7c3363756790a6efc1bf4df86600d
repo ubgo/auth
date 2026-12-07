@@ -1,0 +1,51 @@
+func (a *Auth) CompleteSessionTask(ctx context.Context, c *Call, task SessionTaskID) (Session, error) {
+	switch {
+	case c == nil || c.Session == nil || c.User == nil || c.Session.SecondFactorPending:
+		return Session{}, ErrSignedOut
+	case c.Session.APIKeyID != "":
+		return Session{}, ErrAPIKeyRefused
+	case !slices.Contains(c.Session.Tasks, task):
+		return *c.Session, nil
+	}
+	if _, ok := a.sessionTasks[task].allow[c.Op.ID]; !ok {
+		return Session{}, fmt.Errorf("%w: operation %q does not serve session task %q", ErrBadOperation, c.Op.ID, task)
+	}
+	old := *c.Session
+	remaining := slices.DeleteFunc(slices.Clone(old.Tasks), func(id SessionTaskID) bool { return id == task })
+	if len(remaining) == 0 {
+		remaining = nil
+	}
+	// The old session's hard stop, also for a session from before lifetimes
+	// were stored (no MaxExpiresAt: its creation plus the configured
+	// maximum).
+	oldMax := old.CreatedAt.Add(old.Lifetime(a.cfg.Session).Max)
+	var out Session
+	err := a.Tx(ctx, func(ctx context.Context, _ sqlbTx) error {
+		if err := a.endSession(ctx, old); err != nil {
+			return err
+		}
+		// The new session continues the same sign-in, so it is no fresher
+		// and lives no longer than the old one: finishing a task (accepting
+		// terms, choosing a workspace) proves nothing about the user, and a
+		// session left open overnight must not come out of it able to pass
+		// FreshSignIn or with its 30 days started again.
+		s, tok, err := a.createSessionFull(ctx, old.UserID, c.Client, sessionSeed{
+			transient: old.Transient, data: old.Data, promoted: true, continued: true, tasks: remaining,
+			freshAt: old.FreshAt(), maxAt: &oldMax,
+		})
+		if err != nil {
+			return err
+		}
+		if err := a.sessionReplaced(ctx, old, s); err != nil {
+			return err
+		}
+		c.Effects.ReplaceSessionOf(s, tok)
+		out = s
+		return nil
+	})
+	if err != nil {
+		return Session{}, err
+	}
+	*c.Session = out
+	return out, nil
+}
