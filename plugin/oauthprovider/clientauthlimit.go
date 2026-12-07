@@ -3,7 +3,6 @@ package oauthprovider
 import (
 	"context"
 	"fmt"
-	"net/netip"
 	"time"
 
 	"github.com/ubgo/auth"
@@ -26,18 +25,13 @@ const DefaultClientAuthFailures = 20
 //ds:def id=oauthprovider-defaultclientauthfailurewindow-8tq4nv2w owner=@khanakia stability=stable
 const DefaultClientAuthFailureWindow = time.Minute
 
-// clientAuthFailureIPv6Bits is the block an IPv6 address is counted by for
-// client authentication failures, whatever auth.WithIPv6Prefix says: one
-// subscriber's allocation is one guesser, or rotating through it would
-// give an attacker 2^64 fresh counters.
-const clientAuthFailureIPv6Bits = 64
-
 // clientAuthFailureKey prefixes the failure counter, so it never shares a
 // counter with another plugin's.
 const clientAuthFailureKey = PluginName + "|client-auth-failed|"
 
 // ClientAuthFailureLimit sets how many failed client authentications one
-// address may make in window before the provider refuses every client
+// address (an IPv6 address by the block auth.WithIPv6Prefix names, a /64 by
+// default) may make in window before the provider refuses every client
 // authentication from it until the window ends (default
 // DefaultClientAuthFailures per DefaultClientAuthFailureWindow). Only
 // failures count, so a server that redeems many refresh tokens with the
@@ -57,23 +51,18 @@ func (p *Plugin) validateClientAuthFailures() error {
 	return nil
 }
 
-// clientAuthFailureAddr is the counter key of the request's address: the
-// address canonicalized, an IPv6 one reduced to its /64. ok is false for a
-// call with no address (a Go call), which is not counted.
-func clientAuthFailureAddr(ctx context.Context) (string, bool) {
+// clientAuthFailureAddr is the counter key of the request's address, grouped
+// as the app's auth.ByIP rules group it (auth.Auth.RateAddressKey: an IPv6
+// address by its /64 unless auth.WithIPv6Prefix says otherwise), so one
+// subscriber's allocation is one guesser and rotating through it gives no
+// fresh counters. ok is false for a call with no address (a Go call), which
+// is not counted.
+func (p *Plugin) clientAuthFailureAddr(ctx context.Context) (string, bool) {
 	c, ok := auth.RequestClient(ctx)
 	if !ok || c.IP == "" {
 		return "", false
 	}
-	key := c.IP
-	if addr, err := netip.ParseAddr(c.IP); err == nil {
-		addr = addr.Unmap()
-		key = addr.String()
-		if addr.Is6() {
-			key = netip.PrefixFrom(addr, clientAuthFailureIPv6Bits).Masked().String()
-		}
-	}
-	return clientAuthFailureKey + key, true
+	return clientAuthFailureKey + p.core.RateAddressKey(c.IP), true
 }
 
 // checkClientAuthFailures refuses, before any credential is checked, an

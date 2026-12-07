@@ -35,7 +35,13 @@ func from(a *auth.Auth, ip string) context.Context {
 // no rate limits (the tests register many clients from one address).
 func newBudgetEnv(t *testing.T, e *env, log *sweptLog, opts ...oauthprovider.Option) accessEnv {
 	t.Helper()
-	return newAccessEnv(t, e, append([]oauthprovider.Option{oauthprovider.NoDefaultRateLimits(), oauthprovider.OnClientSwept(log.hook)}, opts...)...)
+	return newBudgetEnvWith(t, e, log, nil, opts...)
+}
+
+// newBudgetEnvWith is newBudgetEnv with core options added to auth.New.
+func newBudgetEnvWith(t *testing.T, e *env, log *sweptLog, authOpts []auth.Option, opts ...oauthprovider.Option) accessEnv {
+	t.Helper()
+	return newAccessEnvWith(t, e, authOpts, append([]oauthprovider.Option{oauthprovider.NoDefaultRateLimits(), oauthprovider.OnClientSwept(log.hook)}, opts...)...)
 }
 
 // registerFrom registers an MCP client from ip, one clock tick after the
@@ -95,6 +101,31 @@ func TestRegistrationBudget_PerSourceEvictsTheSourcesOwnOldest(t *testing.T) {
 		x.mustRegisterFrom(t, "2001:db8:1:2:ffff::3")
 		if x.exists(t, v1.ClientID) {
 			t.Fatal("three registrations from one IPv6 /64 kept the first: the /64 was not one source")
+		}
+	})
+}
+
+// TestRegistrationBudget_PerSourceFollowsIPv6Prefix: a source is grouped as
+// the app's ByIP rules group an address (auth.WithIPv6Prefix through
+// auth.Auth.RateAddressKey). Under a /48, three /64s of one site are one
+// source; under IPv6PrefixBits, three addresses of one /64 are three.
+func TestRegistrationBudget_PerSourceFollowsIPv6Prefix(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		site := newBudgetEnvWith(t, e, &sweptLog{}, []auth.Option{auth.WithIPv6Prefix(48)}, oauthprovider.MaxUnusedRegistrationsPerSource(2))
+		s1 := site.mustRegisterFrom(t, "2001:db8:1:2::1")
+		site.mustRegisterFrom(t, "2001:db8:1:3::1")
+		site.mustRegisterFrom(t, "2001:db8:1:4::1")
+		if site.exists(t, s1.ClientID) {
+			t.Fatal("WithIPv6Prefix(48): three registrations from three /64s of one /48 kept the first: the /48 was not one source")
+		}
+	})
+	eachEngine(t, func(t *testing.T, e *env) {
+		each := newBudgetEnvWith(t, e, &sweptLog{}, []auth.Option{auth.WithIPv6Prefix(auth.IPv6PrefixBits)}, oauthprovider.MaxUnusedRegistrationsPerSource(2))
+		w1 := each.mustRegisterFrom(t, "2001:db8:1:2::1")
+		each.mustRegisterFrom(t, "2001:db8:1:2::2")
+		each.mustRegisterFrom(t, "2001:db8:1:2::3")
+		if !each.exists(t, w1.ClientID) {
+			t.Fatal("WithIPv6Prefix(IPv6PrefixBits): three addresses of one /64 evicted the first: they were counted as one source")
 		}
 	})
 }

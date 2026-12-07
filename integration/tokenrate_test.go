@@ -100,6 +100,39 @@ func TestOAuthProvider_ClientAuthFailureLimit(t *testing.T) {
 	})
 }
 
+// TestOAuthProvider_ClientAuthFailureLimitFollowsIPv6Prefix: failures are
+// counted per address grouped as the app's ByIP rules group it
+// (auth.WithIPv6Prefix through auth.Auth.RateAddressKey). Under a /48 a
+// guesser moving to another /64 of its site meets the same counter; under
+// IPv6PrefixBits another address of the /64 has its own.
+func TestOAuthProvider_ClientAuthFailureLimitFollowsIPv6Prefix(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		o, reg := newM2MEnv(t, e, []auth.Option{auth.WithIPv6Prefix(48)}, oauthprovider.ClientAuthFailureLimit(2, time.Minute))
+		for range 2 {
+			if _, err := o.op.Token(fromIP(o.a, "2001:db8:aa:1::1"), ccRequest(reg, "ubos_guess")); !errors.Is(err, oauthprovider.ErrInvalidClient) {
+				t.Fatalf("within 2: %v", err)
+			}
+		}
+		if _, err := o.op.Token(fromIP(o.a, "2001:db8:aa:2::1"), ccRequest(reg, reg.Secret)); !errors.Is(err, auth.ErrRateLimited) {
+			t.Fatalf("WithIPv6Prefix(48): another /64 of the same /48 past the limit: %v, want rate_limited", err)
+		}
+		if _, err := o.op.Token(fromIP(o.a, "2001:db8:ab:1::1"), ccRequest(reg, reg.Secret)); err != nil {
+			t.Fatalf("WithIPv6Prefix(48): another /48: %v", err)
+		}
+	})
+	eachEngine(t, func(t *testing.T, e *env) {
+		o, reg := newM2MEnv(t, e, []auth.Option{auth.WithIPv6Prefix(auth.IPv6PrefixBits)}, oauthprovider.ClientAuthFailureLimit(2, time.Minute))
+		for range 2 {
+			if _, err := o.op.Token(fromIP(o.a, "2001:db8:aa:1::1"), ccRequest(reg, "ubos_guess")); !errors.Is(err, oauthprovider.ErrInvalidClient) {
+				t.Fatalf("within 2: %v", err)
+			}
+		}
+		if _, err := o.op.Token(fromIP(o.a, "2001:db8:aa:1::2"), ccRequest(reg, reg.Secret)); err != nil {
+			t.Fatalf("WithIPv6Prefix(IPv6PrefixBits): another address of the /64 has its own counter: %v", err)
+		}
+	})
+}
+
 // TestOAuthProvider_ClientAuthFailureLimitOptions: the limit is an option
 // that cannot be switched off with 0, and a rate store that cannot read a
 // count leaves the guard off and the token endpoint at its former 20 a

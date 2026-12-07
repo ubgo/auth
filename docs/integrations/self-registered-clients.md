@@ -73,7 +73,7 @@ const (
 ```
 <!-- /ds:block hash=1975fd -->
 
-- [`MaxUnusedRegistrationsPerSource(n)`](ds:block?id=oauthprovider-maxunusedregistrationspersource-7kd2wm5q): at most `n` from one registering address, an IPv6 address counted by its /64. The address is kept only as a keyed tag (HMAC-SHA256 under a key derived from `auth.WithSecret`), never returned by any answer. Behind a proxy, set `authhttp.TrustedProxies` so the address is the caller's.
+- [`MaxUnusedRegistrationsPerSource(n)`](ds:block?id=oauthprovider-maxunusedregistrationspersource-7kd2wm5q): at most `n` from one registering address, an IPv6 address counted by the block `auth.WithIPv6Prefix` sets, a /64 by default. The address is kept only as a keyed tag (HMAC-SHA256 under a key derived from `auth.WithSecret`), never returned by any answer. Behind a proxy, set `authhttp.TrustedProxies` so the address is the caller's.
 - [`MaxUnusedRegistrations(n)`](ds:block?id=oauthprovider-maxunusedregistrations-3nv8kq2w): at most `n` in all.
 
 At a budget the registration is not refused: the oldest never-used client makes room, the address's own first, so a caller that floods evicts mostly its own clients. A client someone owns, one that got a token, or one in the middle of a sign-in (an unspent code) is never counted or evicted. When nothing can go, the answer is [`ErrRegistrationLimit`](ds:block?id=oauthprovider-errregistrationlimit-6qw2nk8v) (`temporarily_unavailable`, 429). The count, the eviction and the insert are one transaction under a lock row every instance takes, so the budgets hold with any number of instances. Registrations by a signed-in person or with an initial access token make owned clients and are not counted.
@@ -215,7 +215,7 @@ ok  	github.com/ubgo/auth/examples/connector-registrations	0.444s
 |---|---|---|
 | `auth.New` refuses `MaxUnusedRegistrationsPerSource` | No `auth.WithSecret` | Set the app's secret |
 | `auth.New` refuses a budget or a sweep rule | A store of your own (`WithStore`): budgets need the plugin's tables, the sweep a `ClientUseStore` | Use the plugin's tables, or implement `ClientUseStore` for the sweep |
-| Every registration from one office counts against one budget | They share one address (or one IPv6 /64), or the proxy's address is seen | `authhttp.TrustedProxies` behind a proxy; raise the per-address budget for a known network |
+| Every registration from one office counts against one budget | They share one address (or one IPv6 /64, or the block `auth.WithIPv6Prefix` sets), or the proxy's address is seen | `authhttp.TrustedProxies` behind a proxy; raise the per-address budget for a known network |
 | Registrations answer `temporarily_unavailable` (429) | The budget is full of clients in the middle of a sign-in, or owned ones | Raise the budget; run the sweep |
 | A connector people use was deleted | Its last token is older than the idle TTL | Lengthen `SweepIdleClients`; tokens refreshed by the tool keep it in use |
 | Old clients from before the upgrade are never swept | Their origin is `unknown` | Delete them yourself after checking `ListClients`; the sweep never deletes them |

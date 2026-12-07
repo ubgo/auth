@@ -47,6 +47,12 @@ type accessEnv struct {
 // test).
 func newAccessEnv(t *testing.T, e *env, opts ...oauthprovider.Option) accessEnv {
 	t.Helper()
+	return newAccessEnvWith(t, e, nil, opts...)
+}
+
+// newAccessEnvWith is newAccessEnv with core options added to auth.New.
+func newAccessEnvWith(t *testing.T, e *env, authOpts []auth.Option, opts ...oauthprovider.Option) accessEnv {
+	t.Helper()
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
 	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly())
 	base := []oauthprovider.Option{
@@ -57,7 +63,7 @@ func newAccessEnv(t *testing.T, e *env, opts ...oauthprovider.Option) accessEnv 
 	}
 	op := oauthprovider.New(jw, append(base, opts...)...)
 	em, pw, au := e.emailPlugin(), e.passwordPlugin(), audit.New()
-	a := e.newAuth(t, []auth.Option{auth.WithSecret([]byte(strings.Repeat("s", auth.MinSecretSize)))}, em, pw, jw, op, au)
+	a := e.newAuth(t, append([]auth.Option{auth.WithSecret([]byte(strings.Repeat("s", auth.MinSecretSize)))}, authOpts...), em, pw, jw, op, au)
 	alice := signUpVerified(t, e, a, pw, em)
 	a.WaitDeliveries()
 	bob := must[password.SignInResult](t)(pw.SignUp(anon(a), password.SignUpRequest{Identifier: bobAddress, Password: secret, Name: "Bob"}))

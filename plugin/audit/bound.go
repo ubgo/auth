@@ -3,7 +3,6 @@ package audit
 import (
 	"context"
 	"fmt"
-	"net/netip"
 	"time"
 
 	"github.com/ubgo/auth"
@@ -33,7 +32,9 @@ const (
 
 // AnonymousRefusals bounds the rows refused anonymous calls write: at most
 // limit refusals of one operation with one error code from one client
-// address (an IPv6 address by its /64, auth.DefaultIPv6Prefix) are recorded
+// address (grouped as the app's auth.ByIP rules group it,
+// auth.Auth.RateAddressKey: an IPv6 address by its /64, auth.DefaultIPv6Prefix,
+// unless auth.WithIPv6Prefix says otherwise) are recorded
 // per window; the rest are counted on the core's rate store
 // (auth.WithRateStore, auth.WithDBRateStore, or the per-process default)
 // and not written, and the first one dropped in a window is logged at WARN
@@ -109,7 +110,7 @@ func (p *Plugin) anonymousRefusal(c *auth.Call, e Event) bool {
 // second pool connection while one is held. A store failure answers true: a
 // broken counter must not hide refusals.
 func (p *Plugin) underBound(ctx context.Context, e Event, ip string) bool {
-	key := anonRefusalKeyPrefix + string(e.Op) + "|" + e.Code + "|" + addressKey(ip)
+	key := anonRefusalKeyPrefix + string(e.Op) + "|" + e.Code + "|" + p.core.RateAddressKey(ip)
 	n, err := p.core.RateHit(ctx, key, p.anonWindow)
 	switch {
 	case err != nil:
@@ -120,20 +121,4 @@ func (p *Plugin) underBound(ctx context.Context, e Event, ip string) bool {
 			"op", e.Op, "code", e.Code, "limit", p.anonLimit, "window", p.anonWindow)
 	}
 	return n <= p.anonLimit
-}
-
-// addressKey is the address a refusal is counted by: an IPv4 address as it
-// is, an IPv6 one by its auth.DefaultIPv6Prefix block, the allocation one
-// client holds, so walking a /64 gives no fresh budget. A value that does
-// not parse is counted as it came.
-func addressKey(ip string) string {
-	addr, err := netip.ParseAddr(ip)
-	if err != nil {
-		return ip
-	}
-	addr = addr.Unmap()
-	if addr.Is6() {
-		return netip.PrefixFrom(addr, auth.DefaultIPv6Prefix).Masked().String()
-	}
-	return addr.String()
 }

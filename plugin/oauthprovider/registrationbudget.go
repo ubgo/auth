@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/netip"
 	"time"
 
 	"github.com/ubgo/auth"
@@ -36,9 +35,6 @@ const (
 	keyLabelRegistrationSource = "oauthprovider-registration-source"
 	// registrationSourceBytes is how much of the HMAC a tag keeps.
 	registrationSourceBytes = 16
-	// registrationSourceIPv6Bits groups IPv6 addresses by their /64, the
-	// block one line or phone owns.
-	registrationSourceIPv6Bits = 64
 	// maxEvictionsPerRegistration bounds the clients one registration
 	// deletes to get under a budget (more only after a budget was lowered):
 	// past it the registration is refused and the sweep or later
@@ -80,7 +76,9 @@ var (
 func MaxUnusedRegistrations(n int) Option { return func(p *Plugin) { p.budgetTotal = n } }
 
 // MaxUnusedRegistrationsPerSource is MaxUnusedRegistrations for one
-// registering address (an IPv6 address by its /64): at the cap the
+// registering address (grouped as the app's auth.ByIP rules group it,
+// auth.Auth.RateAddressKey: an IPv6 address by its /64 unless
+// auth.WithIPv6Prefix says otherwise): at the cap the
 // address's own oldest never-used client makes room. The address is kept
 // only as a keyed tag (HMAC-SHA256 under a key derived from auth.WithSecret,
 // which it needs: ErrNoSecret otherwise), stored on the client and never
@@ -282,7 +280,7 @@ func (p *Plugin) sourceTags(c *auth.Call) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	addr := sourceAddress(c.Client.IP)
+	addr := p.core.RateAddressKey(c.Client.IP)
 	tags := make([]string, 0, len(keys))
 	for _, k := range keys {
 		m := hmac.New(sha256.New, k)
@@ -290,18 +288,4 @@ func (p *Plugin) sourceTags(c *auth.Call) ([]string, error) {
 		tags = append(tags, hex.EncodeToString(m.Sum(nil)[:registrationSourceBytes]))
 	}
 	return tags, nil
-}
-
-// sourceAddress is ip canonicalized, an IPv6 address reduced to its /64,
-// and one that does not parse kept as it came.
-func sourceAddress(ip string) string {
-	addr, err := netip.ParseAddr(ip)
-	if err != nil {
-		return ip
-	}
-	addr = addr.Unmap()
-	if addr.Is6() {
-		return netip.PrefixFrom(addr, registrationSourceIPv6Bits).Masked().String()
-	}
-	return addr.String()
 }
