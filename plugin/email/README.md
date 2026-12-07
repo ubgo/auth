@@ -53,6 +53,7 @@ Links point at pages of your app, not at API routes. Each page reads `?token=` a
 | `RequireVerified()` | Refuse sign-in until the address is verified | off |
 | `Multiple()` | Many addresses per user, one primary | one address per user |
 | [`AddWithoutFreshSignIn()`](ds:block?id=email-addwithoutfreshsignin-7d3kq9vx) | `add` needs only a signed-in session, as before this default changed. **The risk:** a verified address is a way in (a code, a magic link, a reset), so whoever holds a session left open past the fresh window can add an address of their own and sign in as the user from anywhere | `add` is FreshSignIn |
+| [`MaxAddresses(n)`](ds:block?id=email-maxaddresses-9vk3wq7n) | Under `Multiple()`, the most addresses one account holds; `add` past it is `email.too_many_addresses` (409). `NoAddressLimit` lifts the cap; 0 fails `auth.New` | [`DefaultMaxAddresses`](ds:block?id=email-defaultmaxaddresses-2qx8wn5k) (10) |
 | `SignInWithCode()` | Adds `send-code` and `sign-in-code`, which sign in a verified owner with a mailed code; needs `Login()` | off |
 | `SignUpWithCode()` | Like `SignInWithCode`, and a code also creates an account for an address nobody has verified | off |
 | `Welcome()` | Mails [`auth.PurposeWelcome`](ds:block?id=purposewelcome-addygcmp) once per user, when their first address is verified | off |
@@ -95,6 +96,7 @@ The routes are under your mount prefix (for example `/auth`). The rate limits ar
 | `POST /email/resend` | `Resend(ctx, address)` | Public | 3 per hour ([`resendLimit`](ds:block?id=resendlimit-e86bngax), [`resendWindow`](ds:block?id=resendwindow-h6y5x7v2)) |
 | `GET /email/list` | `List(ctx)` | SignedIn | none |
 | `POST /email/add` | `Add(ctx, address)` | FreshSignIn (SignedIn under `AddWithoutFreshSignIn()`); an admin acting as the user is refused either way | none |
+| `POST /email/add` | `Add(ctx, address)` | SignedIn | 3 per hour per address ([`resendLimit`](ds:block?id=resendlimit-e86bngax), [`resendWindow`](ds:block?id=resendwindow-h6y5x7v2)), [10](ds:block?id=email-adduserlimit-4wn8qk2m) per signed-in user per [hour](ds:block?id=email-adduserwindow-7kq3mx9p) |
 | `POST /email/make-primary` | `MakePrimary(ctx, address)` | FreshSignIn | none |
 | `POST /email/remove` | `Remove(ctx, address)` | FreshSignIn | none |
 | `POST /email/change` | `Change(ctx, address)` | FreshSignIn | 5 per hour ([`changeLimit`](ds:block?id=changelimit-zhfvkgzx), [`changeWindow`](ds:block?id=changewindow-p3k2ces8)) |

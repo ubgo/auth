@@ -483,6 +483,7 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `password.expired` | 403 | Your password has expired. Choose a new one. |
 | `password.not_expired` | 400 | This password has not expired. Sign in and change it from your account. |
 | `email.single_address` | 409 | This account can have one email address. Change it instead. |
+| `email.too_many_addresses` | 409 | This account has as many email addresses as it can hold. Remove one first. |
 | `email.callback_invalid` | 400 | This page cannot be opened after verifying. |
 | `email.address_rejected` | 400 | This email address cannot be used. Use another one. |
 | `phone.has_number` | 409 | This account already has a phone number. Remove it first. |

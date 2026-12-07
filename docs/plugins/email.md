@@ -15,7 +15,7 @@ Use this plugin in almost every app: the address is how most users sign in and t
 `email.New` takes options that say what an address may do. With none, an address is unique among verified rows and can be verified, but it neither signs in nor recovers: `Login()` and `Recover()` are the two you almost always want. `WithMailer` is required; you implement one method over SMTP, an API or a queue. The exception is an app that only stores addresses it verified itself, such as the verified email of an OAuth sign-in: `email.NoMail()` needs no mailer, serves only `list`, `make-primary` and `remove`, never mails, and is refused beside any option that would (`Recover`, codes, `Welcome`, and the rest).
 
 <!-- ds:block id=mailer-2eb6h2qx -->
-**Mailer** · [`plugin/email/email.go:275-277`](../../plugin/email/email.go#L275-L277)
+**Mailer** · [`plugin/email/email.go:295-297`](../../plugin/email/email.go#L295-L297)
 
 ```go
 type Mailer interface {
@@ -25,7 +25,7 @@ type Mailer interface {
 <!-- /ds:block hash=33e86c -->
 
 <!-- ds:block id=mail-gke5vh6e -->
-**Mail** · [`plugin/email/email.go:261-270`](../../plugin/email/email.go#L261-L270)
+**Mail** · [`plugin/email/email.go:281-290`](../../plugin/email/email.go#L281-L290)
 
 ```go
 type Mail struct {
@@ -142,7 +142,7 @@ curl -s -X POST localhost:8081/auth/email/verify -H "$O" -d '{"token":"LqvEUwt9r
 From Go, the same operations:
 
 <!-- ds:block id=plugin-verify-eyd3s3ph -->
-**Plugin.Verify** · [`plugin/email/email.go:1222-1224`](../../plugin/email/email.go#L1222-L1224)
+**Plugin.Verify** · [`plugin/email/email.go:1266-1268`](../../plugin/email/email.go#L1266-L1268)
 
 ```go
 func (p *Plugin) Verify(ctx context.Context, t auth.Token) (VerifyResult, error) {
@@ -152,7 +152,7 @@ func (p *Plugin) Verify(ctx context.Context, t auth.Token) (VerifyResult, error)
 <!-- /ds:block hash=a376da -->
 
 <!-- ds:block id=plugin-resend-p773mqmd -->
-**Plugin.Resend** · [`plugin/email/email.go:1329-1332`](../../plugin/email/email.go#L1329-L1332)
+**Plugin.Resend** · [`plugin/email/email.go:1373-1376`](../../plugin/email/email.go#L1373-L1376)
 
 ```go
 func (p *Plugin) Resend(ctx context.Context, address string) error {
@@ -239,7 +239,7 @@ If you did not ask for this, ignore this email.
 Check: `TestEmailVerifyCode_SignedOut` verifies with no session and gets the wrong-code answer for an unknown address; `TestEmailVerifyCode_GuessesSpendTheCode` refuses the right code after `maxAttempts` wrong ones.
 
 <!-- ds:block id=verifybycode-8n4tr2mq -->
-**VerifyByCode** · [`plugin/email/email.go:401`](../../plugin/email/email.go#L401-L401)
+**VerifyByCode** · [`plugin/email/email.go:423`](../../plugin/email/email.go#L423-L423)
 
 ```go
 func VerifyByCode() Option { return func(p *Plugin) { p.byCode = true } }
@@ -247,7 +247,7 @@ func VerifyByCode() Option { return func(p *Plugin) { p.byCode = true } }
 <!-- /ds:block hash=6f379a -->
 
 <!-- ds:block id=plugin-verifycode-3w9kp6rt -->
-**Plugin.VerifyCode** · [`plugin/email/email.go:1232-1234`](../../plugin/email/email.go#L1232-L1234)
+**Plugin.VerifyCode** · [`plugin/email/email.go:1276-1278`](../../plugin/email/email.go#L1276-L1278)
 
 ```go
 func (p *Plugin) VerifyCode(ctx context.Context, address, code string) (VerifyResult, error) {
@@ -257,7 +257,7 @@ func (p *Plugin) VerifyCode(ctx context.Context, address, code string) (VerifyRe
 <!-- /ds:block hash=fbde26 -->
 
 <!-- ds:block id=plugin-confirmchangecode-6z2mv8kq -->
-**Plugin.ConfirmChangeCode** · [`plugin/email/email.go:1241-1243`](../../plugin/email/email.go#L1241-L1243)
+**Plugin.ConfirmChangeCode** · [`plugin/email/email.go:1285-1287`](../../plugin/email/email.go#L1285-L1287)
 
 ```go
 func (p *Plugin) ConfirmChangeCode(ctx context.Context, address, code string) (VerifyResult, error) {
@@ -268,10 +268,10 @@ func (p *Plugin) ConfirmChangeCode(ctx context.Context, address, code string) (V
 
 ## Step 3 — Several addresses per account
 
-With `email.Multiple()` an account holds many addresses, one of them primary. `add` creates an unverified address and mails it a verify link, and needs a fresh sign-in of the user's own, because a verified address is a way into the account (`email.AddWithoutFreshSignIn()` lets an older session add, as before this default changed; an admin acting as the user is refused either way); `make-primary` needs a verified address and a fresh sign-in; `remove` refuses to take the last way into the account. Without `Multiple()`, `add` of a second address is `email.single_address`, and `change` (Step 4) is the way to move to a new one.
+With `email.Multiple()` an account holds many addresses, one of them primary. `add` creates an unverified address and mails it a verify link, and needs a fresh sign-in of the user's own, because a verified address is a way into the account (`email.AddWithoutFreshSignIn()` lets an older session add, as before this default changed; an admin acting as the user is refused either way); `make-primary` needs a verified address and a fresh sign-in; `remove` refuses to take the last way into the account. `add` mails each address it is given, so it is limited per address (as `resend`) and per signed-in user, and an account holds at most [`DefaultMaxAddresses`](ds:block?id=email-defaultmaxaddresses-2qx8wn5k) addresses (`email.MaxAddresses(n)`, `email.NoAddressLimit`); one more is `email.too_many_addresses`. Without `Multiple()`, `add` of a second address is `email.single_address`, and `change` (Step 4) is the way to move to a new one.
 
 <!-- ds:block id=multiple-epxe5zae -->
-**Multiple** · [`plugin/email/email.go:412`](../../plugin/email/email.go#L412-L412)
+**Multiple** · [`plugin/email/email.go:434`](../../plugin/email/email.go#L434-L434)
 
 ```go
 func Multiple() Option { return func(p *Plugin) { p.multiple = true } }
@@ -313,7 +313,7 @@ curl -s -b alice.txt -X POST localhost:8081/auth/email/remove -H "$O" -d '{"emai
 The Go methods behind these routes:
 
 <!-- ds:block id=plugin-list-xqu67ksd -->
-**Plugin.List** · [`plugin/email/email.go:1337-1340`](../../plugin/email/email.go#L1337-L1340)
+**Plugin.List** · [`plugin/email/email.go:1381-1384`](../../plugin/email/email.go#L1381-L1384)
 
 ```go
 func (p *Plugin) List(ctx context.Context) ([]Address, error) {
@@ -324,7 +324,7 @@ func (p *Plugin) List(ctx context.Context) ([]Address, error) {
 <!-- /ds:block hash=e8efbd -->
 
 <!-- ds:block id=plugin-add-tg8gzc4e -->
-**Plugin.Add** · [`plugin/email/email.go:1346-1349`](../../plugin/email/email.go#L1346-L1349)
+**Plugin.Add** · [`plugin/email/email.go:1390-1393`](../../plugin/email/email.go#L1390-L1393)
 
 ```go
 func (p *Plugin) Add(ctx context.Context, address string) error {
@@ -335,7 +335,7 @@ func (p *Plugin) Add(ctx context.Context, address string) error {
 <!-- /ds:block hash=21aea6 -->
 
 <!-- ds:block id=plugin-makeprimary-7bpn7cqu -->
-**Plugin.MakePrimary** · [`plugin/email/email.go:1355-1358`](../../plugin/email/email.go#L1355-L1358)
+**Plugin.MakePrimary** · [`plugin/email/email.go:1399-1402`](../../plugin/email/email.go#L1399-L1402)
 
 ```go
 func (p *Plugin) MakePrimary(ctx context.Context, address string) error {
@@ -346,7 +346,7 @@ func (p *Plugin) MakePrimary(ctx context.Context, address string) error {
 <!-- /ds:block hash=76703e -->
 
 <!-- ds:block id=plugin-remove-2wyf2vx8 -->
-**Plugin.Remove** · [`plugin/email/email.go:1363-1366`](../../plugin/email/email.go#L1363-L1366)
+**Plugin.Remove** · [`plugin/email/email.go:1407-1410`](../../plugin/email/email.go#L1407-L1410)
 
 ```go
 func (p *Plugin) Remove(ctx context.Context, address string) error {
@@ -359,7 +359,7 @@ func (p *Plugin) Remove(ctx context.Context, address string) error {
 Each row of the list is an `Address`:
 
 <!-- ds:block id=address-rpwjw8k5 -->
-**Address** · [`plugin/email/email.go:1206-1210`](../../plugin/email/email.go#L1206-L1210)
+**Address** · [`plugin/email/email.go:1250-1254`](../../plugin/email/email.go#L1250-L1254)
 
 ```go
 type Address struct {
@@ -437,7 +437,7 @@ curl -s -X POST localhost:8081/auth/email/undo-change -H "$O" -d '{"token":"bGky
 The Go methods:
 
 <!-- ds:block id=plugin-change-scvhtqjv -->
-**Plugin.Change** · [`plugin/email/email.go:1372-1375`](../../plugin/email/email.go#L1372-L1375)
+**Plugin.Change** · [`plugin/email/email.go:1416-1419`](../../plugin/email/email.go#L1416-L1419)
 
 ```go
 func (p *Plugin) Change(ctx context.Context, address string) error {
@@ -448,7 +448,7 @@ func (p *Plugin) Change(ctx context.Context, address string) error {
 <!-- /ds:block hash=1ba586 -->
 
 <!-- ds:block id=plugin-confirmchange-nnwjd6cx -->
-**Plugin.ConfirmChange** · [`plugin/email/email.go:1400-1402`](../../plugin/email/email.go#L1400-L1402)
+**Plugin.ConfirmChange** · [`plugin/email/email.go:1444-1446`](../../plugin/email/email.go#L1444-L1446)
 
 ```go
 func (p *Plugin) ConfirmChange(ctx context.Context, t auth.Token) (VerifyResult, error) {
@@ -458,7 +458,7 @@ func (p *Plugin) ConfirmChange(ctx context.Context, t auth.Token) (VerifyResult,
 <!-- /ds:block hash=b6380a -->
 
 <!-- ds:block id=plugin-undochange-dfs5h6pe -->
-**Plugin.UndoChange** · [`plugin/email/email.go:1408-1411`](../../plugin/email/email.go#L1408-L1411)
+**Plugin.UndoChange** · [`plugin/email/email.go:1452-1455`](../../plugin/email/email.go#L1452-L1455)
 
 ```go
 func (p *Plugin) UndoChange(ctx context.Context, t auth.Token) error {
@@ -477,7 +477,7 @@ Check: the undo link lives [7 days](ds:block?id=defaultundottl-f64c6t59) (`Defau
 `SignInWithCode()` adds two routes: `send-code` mails a six-digit code to a verified owner, and `sign-in-code` spends it and starts a session. `SignUpWithCode()` also lets a code create the account for an address nobody has verified: the code just proved control of the inbox. With it, email alone is a complete sign-in method and no password plugin is needed.
 
 <!-- ds:block id=signupwithcode-9w3kx5mx -->
-**SignUpWithCode** · [`plugin/email/email.go:388`](../../plugin/email/email.go#L388-L388)
+**SignUpWithCode** · [`plugin/email/email.go:410`](../../plugin/email/email.go#L410-L410)
 
 ```go
 func SignUpWithCode() Option { return func(p *Plugin) { p.codes, p.codeUp = true, true } }
@@ -559,7 +559,7 @@ curl -s -c alice.txt -X POST localhost:8081/auth/email/sign-in-code -H "$O" -d '
 The Go methods and the result:
 
 <!-- ds:block id=plugin-sendcode-fym6bpqv -->
-**Plugin.SendCode** · [`plugin/email/email.go:2077-2080`](../../plugin/email/email.go#L2077-L2080)
+**Plugin.SendCode** · [`plugin/email/email.go:2134-2137`](../../plugin/email/email.go#L2134-L2137)
 
 ```go
 func (p *Plugin) SendCode(ctx context.Context, address string) error {
@@ -570,7 +570,7 @@ func (p *Plugin) SendCode(ctx context.Context, address string) error {
 <!-- /ds:block hash=b27884 -->
 
 <!-- ds:block id=plugin-signincode-huj2ynaq -->
-**Plugin.SignInCode** · [`plugin/email/email.go:2092-2094`](../../plugin/email/email.go#L2092-L2094)
+**Plugin.SignInCode** · [`plugin/email/email.go:2149-2151`](../../plugin/email/email.go#L2149-L2151)
 
 ```go
 func (p *Plugin) SignInCode(ctx context.Context, address, code string) (CodeSignInResult, error) {
@@ -580,7 +580,7 @@ func (p *Plugin) SignInCode(ctx context.Context, address, code string) (CodeSign
 <!-- /ds:block hash=4cbf55 -->
 
 <!-- ds:block id=codesigninresult-w7mbekyk -->
-**CodeSignInResult** · [`plugin/email/email.go:2066-2071`](../../plugin/email/email.go#L2066-L2071)
+**CodeSignInResult** · [`plugin/email/email.go:2123-2128`](../../plugin/email/email.go#L2123-L2128)
 
 ```go
 type CodeSignInResult struct {
@@ -862,7 +862,7 @@ Check: `TestEmail_PrimaryOf` builds a person for each step of the rule and compa
 Wording. `Templates` replaces the English subjects and bodies; `TemplatesByLocale` adds translations picked by the request's language, falling back to `Templates` and then to the defaults; [Step 8](#step-8--word-the-mail-your-templates-the-readers-language-a-welcome) runs both. A template is a function of the message:
 
 <!-- ds:block id=templates-63cjtwhk -->
-**Templates** · [`plugin/email/email.go:643-650`](../../plugin/email/email.go#L643-L650)
+**Templates** · [`plugin/email/email.go:682-689`](../../plugin/email/email.go#L682-L689)
 
 ```go
 func Templates(fn func(m auth.Message) (subject, text string)) Option {
@@ -877,7 +877,7 @@ func Templates(fn func(m auth.Message) (subject, text string)) Option {
 <!-- /ds:block hash=5b249d -->
 
 <!-- ds:block id=templatesbylocale-mexdnb77 -->
-**TemplatesByLocale** · [`plugin/email/email.go:635-637`](../../plugin/email/email.go#L635-L637)
+**TemplatesByLocale** · [`plugin/email/email.go:674-676`](../../plugin/email/email.go#L674-L676)
 
 ```go
 func TemplatesByLocale(byLocale map[string]TemplateFunc) Option {
@@ -889,7 +889,7 @@ func TemplatesByLocale(byLocale map[string]TemplateFunc) Option {
 The defaults are short and put every link on a line of its own, so each mail client makes it clickable. A message of another plugin's purpose, an organization invite say, uses that plugin's own wording through `Message.DefaultSubject` and `DefaultText`, and falls back to "A message about your account" with the bare link:
 
 <!-- ds:block id=defaulttemplates-57x3ftqb -->
-**DefaultTemplates** · [`plugin/email/email.go:962-1000`](../../plugin/email/email.go#L962-L1000)
+**DefaultTemplates** · [`plugin/email/email.go:1006-1044`](../../plugin/email/email.go#L1006-L1044)
 
 ```go
 func DefaultTemplates(m auth.Message) (subject, text string) {
@@ -1006,7 +1006,7 @@ export async function signInWithMailedCode(address: string, askForCode: () => Pr
 ```
 <!-- /ds:block hash=5c58ab -->
 
-The codes a frontend handles, explained in [What can go wrong](#what-can-go-wrong): `auth.token_invalid` on a spent or expired link (offer a new one), `auth.code_invalid` on a wrong, spent or expired code, `auth.identifier_invalid` on a typo, `auth.identity_taken` when another account verified the address after the mail went out, `auth.not_verified` on `makePrimary` of an unverified address, `auth.last_sign_in_method` on removing the only way in, `email.single_address`, `email.address_rejected`, `auth.fresh_session_required` and `auth.rate_limited`.
+The codes a frontend handles, explained in [What can go wrong](#what-can-go-wrong): `auth.token_invalid` on a spent or expired link (offer a new one), `auth.code_invalid` on a wrong, spent or expired code, `auth.identifier_invalid` on a typo, `auth.identity_taken` when another account verified the address after the mail went out, `auth.not_verified` on `makePrimary` of an unverified address, `auth.last_sign_in_method` on removing the only way in, `email.single_address`, `email.too_many_addresses`, `email.address_rejected`, `auth.fresh_session_required` and `auth.rate_limited`.
 
 Try it: `examples/ts-client-flows` signs up, reads the verify mail from a development inbox and posts its token, then posts it again and gets `auth.token_invalid` ([Flows › Try it](../client/flows.md#try-it)); `task demo` runs the [React demo](../client/react.md), whose `/verify-email`, `/confirm-email-change` and `/undo-email-change` pages make these calls in the browser.
 
@@ -1030,6 +1030,7 @@ Every method with its route and types: [TypeScript client reference › email](.
 | `auth.identity_not_found` (404, "Not found.") | `make-primary` or `remove` of an address the user does not have. | Use `list` for the user's addresses. |
 | `auth.last_sign_in_method` (409, "Add another way to sign in before you remove this one.") | `remove` of the only verified sign-in identifier, with no other credential. | Add and verify another address first. |
 | `email.single_address` (409, "This account can have one email address. Change it instead.") | `add` without `Multiple()`. | Use `change`, or pass `Multiple()`. |
+| `email.too_many_addresses` (409, "This account has as many email addresses as it can hold. Remove one first.") | `add` under `Multiple()` past `MaxAddresses` (10 by default). | Remove an address first, or raise `email.MaxAddresses`. |
 | `email.address_rejected` (400, "This email address cannot be used. Use another one.") | A `CheckAddresses` check refused a new address on sign-up, `add` or `change`. | Ask for another address. |
 | `auth.fresh_session_required` (403, "Sign in again to continue.") | `add`, `make-primary`, `remove` or `change` on a session older than the fresh window. `add` is fresh-only since the auth release after v0.1.15 (`email.AddWithoutFreshSignIn()` restores the old requirement). | Have the user sign in again, then retry. |
 | `auth.rate_limited` (429, "Too many attempts. Wait a moment and try again.") | More than 3 resends or codes, 5 changes or 10 guesses per address in the window. | Wait; the limits are per address. |

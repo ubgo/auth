@@ -990,6 +990,12 @@
     "plugin": "email"
   },
   {
+    "code": "email.too_many_addresses",
+    "status": 409,
+    "message": "This account has as many email addresses as it can hold. Remove one first.",
+    "plugin": "email"
+  },
+  {
     "code": "emailchallenge.invalid",
     "status": 400,
     "message": "This sign-in request is not valid or has expired.",

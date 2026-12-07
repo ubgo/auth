@@ -167,6 +167,7 @@ export const AUTH_ERROR_CODES = {
   "email.address_rejected": { status: 400, message: "This email address cannot be used. Use another one.", plugin: "email" },
   "email.callback_invalid": { status: 400, message: "This page cannot be opened after verifying.", plugin: "email" },
   "email.single_address": { status: 409, message: "This account can have one email address. Change it instead.", plugin: "email" },
+  "email.too_many_addresses": { status: 409, message: "This account has as many email addresses as it can hold. Remove one first.", plugin: "email" },
   "emailchallenge.invalid": { status: 400, message: "This sign-in request is not valid or has expired.", plugin: "emailchallenge" },
   "emailchallenge.wrong_browser": { status: 403, message: "Open this link in the browser where you started signing in.", plugin: "emailchallenge" },
   "handoff.challenge_invalid": { status: 400, message: "The challenge is not a base64url SHA-256.", plugin: "handoff" },

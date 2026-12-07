@@ -49,7 +49,7 @@ Check: `auth.New` fails with `captcha.ErrNothingProtected` when none of the oper
 
 ## Step 2 — Decide which operations are protected
 
-With no option the plugin guards [this list](ds:block?id=defaultprotected-captcha-9vx4tn2c), narrowed to the operations the registered plugins provide. The list is every way an anonymous request can create an account, prove a password, or make the app send a message. In the example only the password plugin's four are present.
+With no option the plugin guards [this list](ds:block?id=defaultprotected-captcha-9vx4tn2c), narrowed to the operations the registered plugins provide. The list is every way an anonymous request can create an account, prove a password, or make the app send a message, `emailchallenge.start` and `email.resend` included; `captcha.Unprotect(ids...)` takes ids off it for a route served from a page that cannot show the widget. In the example only the password plugin's four are present.
 
 To guard a different set, name the ids:
 
@@ -106,7 +106,7 @@ curl -s -c alice.txt -X POST localhost:8081/auth/password/sign-up -H "$O" -H 'X-
 A page that uses the ready-made pages of `authui` or a GraphQL client sends the same header: the check is the hook below, which every transport runs. It is a `Precheck`: the provider is asked before the operation's transaction opens, so a flood of bot requests holds no database connection while the provider answers (up to `DefaultTimeout` each).
 
 <!-- ds:block id=plugin-operationhooks-captcha-4qt7mw9n -->
-**Plugin.OperationHooks** · [`plugin/captcha/captcha.go:340-366`](../../plugin/captcha/captcha.go#L340-L366)
+**Plugin.OperationHooks** · [`plugin/captcha/captcha.go:360-386`](../../plugin/captcha/captcha.go#L360-L386)
 
 ```go
 func (p *Plugin) OperationHooks() []auth.OperationHook {
@@ -148,7 +148,7 @@ Each verification is bounded by [10 seconds](ds:block?id=defaulttimeout-captcha-
 Anything that can say "human" or "bot" for a request is a `Verifier`:
 
 <!-- ds:block id=verifier-captcha-5hw8rd7b -->
-**Verifier** · [`plugin/captcha/captcha.go:119-121`](../../plugin/captcha/captcha.go#L119-L121)
+**Verifier** · [`plugin/captcha/captcha.go:120-122`](../../plugin/captcha/captcha.go#L120-L122)
 
 ```go
 type Verifier interface {
