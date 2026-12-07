@@ -3,8 +3,10 @@ package integration
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 
@@ -207,6 +209,214 @@ func TestOAuthProvider_RevokeRefusedClientAccess(t *testing.T) {
 		res = must[oauthprovider.RevokeRefusedResult](t)(x.op.RevokeRefused(ctx, oauthprovider.RevokeRefusedRequest{}))
 		if res.Revoked != 1 || !maps.Equal(res.ByResource, map[string]int64{"": 1}) || !maps.Equal(res.ByClient, map[string]int64{wiki.ClientID: 1}) {
 			t.Fatalf("pass over every client = %+v; want Bob's token at wiki, issued for no resource", res)
+		}
+	})
+}
+
+// scriptedDecision is an access rule a test scripts: while a script is set,
+// each decision takes the next answer from it; with none, everyone is let on.
+type scriptedDecision struct {
+	mu   sync.Mutex
+	next []error
+	on   bool
+}
+
+// script sets the answers of the next decisions, in order.
+func (s *scriptedDecision) script(answers ...error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.next, s.on = answers, true
+}
+
+// off lets everyone on again.
+func (s *scriptedDecision) off() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.next, s.on = nil, false
+}
+
+// decide is the next scripted answer, nil when no script is set.
+func (s *scriptedDecision) decide() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.on {
+		return nil
+	}
+	if len(s.next) == 0 {
+		return errors.New("an unscripted decision")
+	}
+	answer := s.next[0]
+	s.next = s.next[1:]
+	return answer
+}
+
+// A rule that could not decide revokes nothing: RevokeRefused rolls the
+// batch back, a definite refusal decided earlier in the same batch included,
+// and returns an error wrapping ErrUndecided with the batches committed
+// before it counted. A rule's plain error (neither ErrNoAccess nor
+// ErrUndecided) is read the same way; only ErrNoAccess revokes. The same
+// holds for ClientAccess. The order of the two decisions follows the token
+// ids, so the script answers by position: the first decision refuses, the
+// second cannot decide.
+//
+//ds:def id=testoauthprovider-revokerefusedundecided-7qn2wk4d owner=@khanakia stability=stable
+func TestOAuthProvider_RevokeRefusedUndecided(t *testing.T) {
+	directoryDown := fmt.Errorf("directory lookup timed out: %w", oauthprovider.ErrUndecided)
+	t.Run("AccessRule", func(t *testing.T) {
+		eachEngine(t, func(t *testing.T, e *env) {
+			s := &scriptedDecision{}
+			x := newAccessEnv(t, e, oauthprovider.AccessRule(func(context.Context, oauthprovider.AccessRequest) error { return s.decide() }))
+			ctx := context.Background()
+			agent := x.register(t)
+			toks := []string{
+				must[oauthprovider.TokenResponse](t)(x.exchange(agent, x.codeFor(t, x.token, agent, acmeDocs), "")).AccessToken,
+				must[oauthprovider.TokenResponse](t)(x.exchange(agent, x.codeFor(t, x.bobToken, agent, acmeDocs), "")).AccessToken,
+			}
+			live := func() int {
+				t.Helper()
+				n := 0
+				for _, tk := range toks {
+					if _, err := x.op.VerifyAccessToken(ctx, tk); err == nil {
+						n++
+					}
+				}
+				return n
+			}
+			pass := func(batch int, answers ...error) (oauthprovider.RevokeRefusedResult, error) {
+				s.script(answers...)
+				defer s.off()
+				return x.op.RevokeRefused(ctx, oauthprovider.RevokeRefusedRequest{BatchSize: batch})
+			}
+
+			// One batch: the refusal decided first is rolled back with it.
+			res, err := pass(0, oauthprovider.ErrNoAccess, directoryDown)
+			if !errors.Is(err, oauthprovider.ErrUndecided) || res.Revoked != 0 || res.Checked != 0 {
+				t.Fatalf("undecided in the only batch = %+v, %v; want ErrUndecided and nothing revoked", res, err)
+			}
+			if n := live(); n != 2 {
+				t.Fatalf("after an undecided batch %d of 2 tokens are live, want both", n)
+			}
+
+			// Batches of one: the first commits its refusal, the second is
+			// undecided; the result counts the committed one.
+			res, err = pass(1, oauthprovider.ErrNoAccess, directoryDown)
+			if !errors.Is(err, oauthprovider.ErrUndecided) || res.Revoked != 1 || res.Checked != 1 {
+				t.Fatalf("undecided in the second batch = %+v, %v; want ErrUndecided and the first batch's one revoke", res, err)
+			}
+			if n := live(); n != 1 {
+				t.Fatalf("after one committed refusal %d tokens are live, want 1", n)
+			}
+
+			// A plain error is not a refusal either.
+			res, err = pass(0, errors.New("directory unreachable"))
+			if !errors.Is(err, oauthprovider.ErrUndecided) || !strings.Contains(err.Error(), "directory unreachable") || res.Revoked != 0 {
+				t.Fatalf("a plain error = %+v, %v; want ErrUndecided naming it and nothing revoked", res, err)
+			}
+			if n := live(); n != 1 {
+				t.Fatalf("after a plain error %d tokens are live, want 1", n)
+			}
+
+			// A definite refusal, wrapped, revokes.
+			res, err = pass(0, fmt.Errorf("banned: %w", oauthprovider.ErrNoAccess))
+			if err != nil || res.Revoked != 1 {
+				t.Fatalf("a definite refusal = %+v, %v; want the last token revoked", res, err)
+			}
+			if n := live(); n != 0 {
+				t.Fatalf("after the refusal %d tokens are live", n)
+			}
+		})
+	})
+	t.Run("ClientAccess", func(t *testing.T) {
+		eachEngine(t, func(t *testing.T, e *env) {
+			s := &scriptedDecision{}
+			x := newAccessEnv(t, e, oauthprovider.ClientAccess(func(context.Context, oauthprovider.Client, oauthprovider.AccessUser) error { return s.decide() }))
+			ctx := context.Background()
+			agent := x.register(t)
+			tok := must[oauthprovider.TokenResponse](t)(x.exchange(agent, x.codeFor(t, x.token, agent, acmeDocs), "")).AccessToken
+			s.script(directoryDown)
+			res, err := x.op.RevokeRefused(ctx, oauthprovider.RevokeRefusedRequest{})
+			s.off()
+			if !errors.Is(err, oauthprovider.ErrUndecided) || res.Revoked != 0 {
+				t.Fatalf("ClientAccess undecided = %+v, %v; want ErrUndecided and nothing revoked", res, err)
+			}
+			if _, err := x.op.VerifyAccessToken(ctx, tok); err != nil {
+				t.Fatalf("the token after an undecided pass: %v", err)
+			}
+			s.script(oauthprovider.ErrNoAccess)
+			res, err = x.op.RevokeRefused(ctx, oauthprovider.RevokeRefusedRequest{})
+			s.off()
+			if err != nil || res.Revoked != 1 {
+				t.Fatalf("ClientAccess refusal = %+v, %v; want the token revoked", res, err)
+			}
+			if _, err := x.op.VerifyAccessToken(ctx, tok); !errors.Is(err, oauthprovider.ErrInvalidToken) {
+				t.Fatalf("the token after the refusal: %v", err)
+			}
+		})
+	})
+}
+
+// RevokeOnRuleError restores the old reading for a rule that refuses with
+// errors of its own: a plain error revokes in RevokeRefused, as before
+// ErrUndecided existed, while ErrUndecided still rolls the batch back and
+// revokes nothing.
+//
+//ds:def id=testoauthprovider-revokeonruleerror-3kw9nq2v owner=@khanakia stability=stable
+func TestOAuthProvider_RevokeOnRuleError(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		s := &scriptedDecision{}
+		x := newAccessEnv(t, e, oauthprovider.AccessRule(func(context.Context, oauthprovider.AccessRequest) error { return s.decide() }), oauthprovider.RevokeOnRuleError())
+		ctx := context.Background()
+		agent := x.register(t)
+		alice := must[oauthprovider.TokenResponse](t)(x.exchange(agent, x.codeFor(t, x.token, agent, acmeDocs), "")).AccessToken
+		bob := must[oauthprovider.TokenResponse](t)(x.exchange(agent, x.codeFor(t, x.bobToken, agent, acmeDocs), "")).AccessToken
+		pass := func(answers ...error) (oauthprovider.RevokeRefusedResult, error) {
+			s.script(answers...)
+			defer s.off()
+			return x.op.RevokeRefused(ctx, oauthprovider.RevokeRefusedRequest{})
+		}
+		live := func() int {
+			t.Helper()
+			n := 0
+			for _, tk := range []string{alice, bob} {
+				if _, err := x.op.VerifyAccessToken(ctx, tk); err == nil {
+					n++
+				}
+			}
+			return n
+		}
+
+		// A plain error then ErrUndecided in one batch: still nothing.
+		res, err := pass(errors.New("banned"), fmt.Errorf("directory down: %w", oauthprovider.ErrUndecided))
+		if !errors.Is(err, oauthprovider.ErrUndecided) || res.Revoked != 0 || live() != 2 {
+			t.Fatalf("RevokeOnRuleError with an undecided answer = %+v, %v, %d live; want ErrUndecided and nothing revoked", res, err, live())
+		}
+		// Plain errors only: each is a refusal and revokes.
+		res, err = pass(errors.New("banned"), errors.New("banned"))
+		if err != nil || res.Revoked != 2 || live() != 0 {
+			t.Fatalf("RevokeOnRuleError with plain errors = %+v, %v, %d live; want both revoked", res, err, live())
+		}
+	})
+}
+
+// A rule that cannot decide refuses at a token check, as any error a rule
+// returns does: ErrUndecided never lets anyone in.
+func TestOAuthProvider_UndecidedRefusesAtACheck(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		s := &scriptedDecision{}
+		x := newAccessEnv(t, e, oauthprovider.AccessRule(func(context.Context, oauthprovider.AccessRequest) error { return s.decide() }))
+		agent := x.register(t)
+		tok := must[oauthprovider.TokenResponse](t)(x.exchange(agent, x.codeFor(t, x.token, agent, acmeDocs), ""))
+		if tok.RefreshToken == "" {
+			t.Fatal("no refresh token to try")
+		}
+		s.script(oauthprovider.ErrUndecided)
+		defer s.off()
+		if _, err := x.op.VerifyAccessToken(context.Background(), tok.AccessToken); !errors.Is(err, oauthprovider.ErrInvalidToken) {
+			t.Fatalf("a token check the rule could not decide: %v, want invalid_token", err)
+		}
+		s.script(oauthprovider.ErrUndecided)
+		if _, err := x.refresh(agent, tok.RefreshToken); !errors.Is(err, oauthprovider.ErrInvalidGrant) {
+			t.Fatalf("a refresh the rule could not decide: %v, want invalid_grant", err)
 		}
 	})
 }

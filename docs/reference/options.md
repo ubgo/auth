@@ -129,6 +129,7 @@ Options go to `oauthprovider.New`; the CIMD options go to `ClientIDMetadataDocum
 | Option | Default | What it decides or hears |
 |---|---|---|
 | `ClientAccess(fn)`, `NoAccessPage(url)` | everyone; a 403 | Who may use each client, asked before every code and every token (refresh included), and where a refused user lands |
+| [`RevokeOnRuleError()`](ds:block?id=oauthprovider-revokeonruleerror-5nw8kq3d) | off: in `RevokeRefused` only `ErrNoAccess` revokes; `ErrUndecided` or any other rule error rolls the batch back | a plain rule error revoked | `RevokeRefused` reads a rule's plain error (neither `ErrNoAccess` nor `ErrUndecided`) as a refusal again, for a rule that refuses with errors of its own; `ErrUndecided` still revokes nothing |
 | `AccessRule(fn)` | off | Who may get a token for which resources and scopes through which client, asked with the whole request before every code and every token (refresh included) and at every token check |
 | `TokenResponseFields(fn)` | none | Extra members in the token response; an error fails the issuance |
 | `Claims(fn)`, `AccessTokenClaims(fn)` | none | The app's claims in ID tokens, userinfo and JWT access tokens |
