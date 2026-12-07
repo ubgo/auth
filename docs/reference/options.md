@@ -126,6 +126,7 @@ Options go to `oauthprovider.New`; the CIMD options go to `ClientIDMetadataDocum
 | `Claims(fn)`, `AccessTokenClaims(fn)` | none | The app's claims in ID tokens, userinfo and JWT access tokens |
 | `AccessTokenEmail()` | off | The user's primary address as `email` and `email_verified: true` in JWT access tokens and introspection, only while it is verified |
 | `RegistrationPolicy(fn)` | none | Check or rewrite each dynamic registration that was let in, before the provider's own rules |
+| `ConnectorRegistrationPolicy(cfg)` (a policy for `RegistrationPolicy`) | none; when built: no redirect allowed until named (an empty configuration is `ErrBadConnectorRegistration`), loopback off, names capped at [40 runes](ds:block?id=oauthprovider-defaultconnectornamerunes-4wq8zn2v), empty names refused, no run-time reserved names (`ReservedNamesFunc`), no skeleton fold (`FoldConfusables`), mixed scripts allowed (`RefuseMixedScripts`), a reserved name under [3](ds:block?id=oauthprovider-mincontainedreserved-5jw2qk7d) letters refusing only an exact match, display URLs dropped, no scope cap | What a self-registering MCP connector may register: callbacks, a public client, its name, the fields kept, its scopes |
 | [`ScopeClaims(map)`](ds:block?id=oauthprovider-scopeclaims-ukr5yn84) | OpenID Connect Core 5.4 | Which scope releases which built-in claim; nil is the default, an empty map releases none by scope |
 | `ValidateRedirectURI(fn)`, `ValidatePostLogoutRedirectURI(fn)` | exact match | Widen or narrow the redirect match at authorize and end-session; an accepted URI must still be absolute with no fragment or credentials |
 | [`OnTokenEvent(fn)`](ds:block?id=oauthprovider-ontokenevent-kzgnhsu3) | none | Every issuance after its commit and every revocation with its reason; never sees a token |
@@ -137,6 +138,7 @@ Options go to `oauthprovider.New`; the CIMD options go to `ClientIDMetadataDocum
 | `ClientReference(fn)` | the owning user | Whether clients belong to an organization instead of a user |
 | `ValidateInitialAccessToken(fn)` | a presented token is refused | Registration with an initial access token |
 | `IdentifierValidator(fn)` | RFC 8707 check | What counts as a resource identifier |
+| `CIMDAllowOrigins(origins...)` | every origin; with the option, at least one https origin (none is `ErrBadConnectorRegistration`) | Which origins client ID metadata documents may come from, checked at every use |
 | `CIMDFetch(f)`, `CIMDTransport(fn)`, `CIMDAllow(fn)`, `CIMDOnClientCreated(fn)`, `CIMDOnClientRefreshed(fn)`, `ClientJWKSFetch(f)` | public-address fetchers, every URL allowed | How client documents and key sets are fetched, and which are allowed |
 | `WithGrant(g)`, `Extend(...)`, `DeviceAuthorizationEndpoint(url)` | none | Extension grants, extensions, the device flow's endpoint |
 | `HashStoredSecrets(fn)`, `FormatRefreshToken(f)`, `GenerateAccessToken(fn)`, `GenerateRefreshToken(fn)`, `GenerateClientID(fn)`, `GenerateClientSecret(fn)` | SHA-256, built-in formats and generators | The stored form of secrets and the shape of tokens and ids |

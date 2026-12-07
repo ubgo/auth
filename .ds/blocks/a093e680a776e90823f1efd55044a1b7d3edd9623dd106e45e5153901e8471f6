@@ -1,0 +1,67 @@
+func TestOAuthProvider_ConnectorRegistration(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		policy, err := oauthprovider.ConnectorRegistrationPolicy(oauthprovider.ConnectorRegistration{
+			RedirectHosts: []string{"client.example"}, AllowLoopback: true, ReservedNames: []string{"Widgets"},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The registrations come from one address; lift the default limit of
+		// five a minute so the last one is not refused for its rate.
+		o := newOPEnv(t, e, oauthprovider.MCP(), oauthprovider.RegistrationPolicy(policy), oauthprovider.RateLimit(oauthprovider.EndpointRegister, 0, time.Minute))
+		srv := httptest.NewServer(o.op.Handler())
+		t.Cleanup(srv.Close)
+		register := func(body string) (int, oauthprovider.Registration) {
+			t.Helper()
+			res := must[*http.Response](t)(http.Post(srv.URL+"/oauth2/register", "application/json", strings.NewReader(body)))
+			defer res.Body.Close()
+			var reg oauthprovider.Registration
+			_ = json.NewDecoder(res.Body).Decode(&reg)
+			return res.StatusCode, reg
+		}
+		status, reg := register(`{"client_name":"  Docs\u202e connector  ","redirect_uris":["` + opRedirect + `"],
+			"token_endpoint_auth_method":"client_secret_basic","grant_types":["authorization_code","client_credentials"],
+			"logo_uri":"https://evil.example/logo.png","client_uri":"https://evil.example/","tos_uri":"https://evil.example/tos","policy_uri":"https://evil.example/p",
+			"contacts":["ops@evil.example"],"post_logout_redirect_uris":["https://client.example/out"],"backchannel_logout_uri":"https://evil.example/bc",
+			"software_statement":"eyJ.x.y","dpop_bound_access_tokens":true,"is_admin":true,"homepage":"https://evil.example/"}`)
+		if status != http.StatusCreated || reg.Secret != "" {
+			t.Fatalf("registration = %d, secret %q", status, reg.Secret)
+		}
+		got := must[oauthprovider.Client](t)(o.op.Client(context.Background(), reg.ClientID))
+		if got.Name != "Docs connector" || !got.Public || !got.RequirePKCE || got.AuthMethod != oauthprovider.AuthMethodNone || len(got.GrantTypes) == 0 || strings.Contains(strings.Join(got.GrantTypes, " "), oauthprovider.GrantClientCredentials) {
+			t.Fatalf("stored client = %+v", got)
+		}
+		if got.LogoURI != "" || got.ClientURI != "" || got.TosURI != "" || got.PolicyURI != "" || len(got.Contacts) != 0 || len(got.PostLogoutRedirectURIs) != 0 ||
+			got.BackchannelLogoutURI != "" || got.SoftwareStatement != "" || got.DPoPBoundAccessTokens || (len(got.Metadata) != 0 && string(got.Metadata) != "null") {
+			t.Fatalf("fields stored that a connector does not need: %+v metadata=%s", got, got.Metadata)
+		}
+
+		before := must[[]oauthprovider.Client](t)(o.op.AllClients(context.Background()))
+		for _, body := range []string{
+			`{"client_name":"Tool","redirect_uris":["https://client.example.evil.example/cb"]}`,
+			`{"client_name":"Tool","redirect_uris":["https://client.example@evil.example/cb"]}`,
+			`{"client_name":"Tool","redirect_uris":["http://client.example/cb"]}`,
+			`{"client_name":"Widgets connector","redirect_uris":["` + opRedirect + `"]}`,
+		} {
+			if status, _ := register(body); status != http.StatusBadRequest {
+				t.Errorf("%s = %d, want 400", body, status)
+			}
+		}
+		if after := must[[]oauthprovider.Client](t)(o.op.AllClients(context.Background())); len(after) != len(before) {
+			t.Fatalf("a refused registration stored a client: %d, then %d", len(before), len(after))
+		}
+
+		// A loopback connector with no application_type is registered as
+		// native, which the provider's own redirect rules need.
+		status, native := register(`{"client_name":"Desktop tool","redirect_uris":["http://127.0.0.1:33418/callback"]}`)
+		if status != http.StatusCreated || native.ApplicationType != oauthprovider.ApplicationTypeNative {
+			t.Fatalf("loopback registration = %d %+v", status, native)
+		}
+
+		in := authzReq(reg.ClientID)
+		in.CodeChallenge, in.CodeChallengeMethod = "", ""
+		if _, err := o.op.Authorize(request(o.a, o.token), in); !errors.Is(err, oauthprovider.ErrInvalidRequest) {
+			t.Fatalf("a connector authorizing without PKCE: %v", err)
+		}
+	})
+}

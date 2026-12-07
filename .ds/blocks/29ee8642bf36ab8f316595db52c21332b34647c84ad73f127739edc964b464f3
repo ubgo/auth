@@ -1,0 +1,20 @@
+func TestConnectorRegistration_RefuseMixedScripts(t *testing.T) {
+	mixed := []string{"\u0410cme", "Acm\u0435", "\u0391cme", "Acm\u0585", "\u0410\u03B1"}
+	plain := connectorPolicy(t, ConnectorRegistration{AllowLoopback: true})
+	for _, n := range mixed {
+		if _, err := nameOf(plain, n); err != nil {
+			t.Errorf("without the option %q: %v, want accepted", n, err)
+		}
+	}
+	strict := connectorPolicy(t, ConnectorRegistration{AllowLoopback: true, RefuseMixedScripts: true})
+	for _, n := range mixed {
+		if _, err := nameOf(strict, n); !errors.Is(err, ErrInvalidClientMetadata) {
+			t.Errorf("%q: %v, want refused", n, err)
+		}
+	}
+	for _, n := range []string{"Acme Docs 2", "\u0410\u0441\u043C\u0435", "\u03B1\u03B2\u03B3", "Acme \u65E5\u672C", "\uFF21\uFF43\uFF4D\uFF45", "Werkzeug f\u00FCr \u00C4rzte", "Tool \u2122"} {
+		if _, err := nameOf(strict, n); err != nil {
+			t.Errorf("%q: %v, want accepted", n, err)
+		}
+	}
+}

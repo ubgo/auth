@@ -1,0 +1,35 @@
+func TestConnectorRegistration_ForcesAPublicClientAndStripsFields(t *testing.T) {
+	full := ClientMetadata{
+		Name: "Tool", RedirectURIs: []string{"https://tool.example/cb"}, AuthMethod: AuthMethodBasic,
+		GrantTypes: []string{GrantClientCredentials, GrantAuthorizationCode}, ResponseTypes: []string{"token"},
+		ClientURI: "https://evil.test/", LogoURI: "https://evil.test/logo.png", TosURI: "https://evil.test/tos", PolicyURI: "https://evil.test/p",
+		Contacts: []string{"ops@evil.test"}, PostLogoutRedirectURIs: []string{"https://evil.test/out"},
+		JWKS: json.RawMessage(`{"keys":[]}`), JWKSURI: "https://evil.test/jwks", BackchannelLogoutURI: "https://evil.test/bc", BackchannelLogoutSessionRequired: true,
+		SoftwareID: "tool", SoftwareVersion: "1.2", SoftwareStatement: "eyJ.x.y", DPoPBoundAccessTokens: true, Scope: "openid mcp:tools",
+		Resources: []string{"https://docs.example/mcp"}, Extra: map[string]any{"homepage": "https://evil.test", "is_admin": true},
+	}
+	for _, method := range []string{AuthMethodBasic, AuthMethodPost, AuthMethodPrivateKeyJWT, AuthMethodNone, "", "tls_client_auth"} {
+		in := full
+		in.AuthMethod = method
+		m, err := runPolicy(connectorPolicy(t, ConnectorRegistration{RedirectHosts: []string{connectorTool}}), in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m.AuthMethod != AuthMethodNone || m.GrantTypes != nil || m.ResponseTypes != nil {
+			t.Errorf("%q: auth %q, grants %v, response types %v; want a public client with the defaults", method, m.AuthMethod, m.GrantTypes, m.ResponseTypes)
+		}
+		stripped := m.ClientURI == "" && m.LogoURI == "" && m.TosURI == "" && m.PolicyURI == "" && m.Contacts == nil && m.PostLogoutRedirectURIs == nil &&
+			m.JWKS == nil && m.JWKSURI == "" && m.BackchannelLogoutURI == "" && !m.BackchannelLogoutSessionRequired && m.SoftwareStatement == "" &&
+			!m.DPoPBoundAccessTokens && m.Extra == nil
+		if !stripped {
+			t.Errorf("%q: fields kept: %+v", method, m)
+		}
+		if m.SoftwareID != "tool" || m.SoftwareVersion != "1.2" || m.Scope != "openid mcp:tools" || !slices.Equal(m.Resources, full.Resources) {
+			t.Errorf("%q: fields a connector needs were changed: %+v", method, m)
+		}
+	}
+	m, err := runPolicy(connectorPolicy(t, ConnectorRegistration{RedirectHosts: []string{connectorTool}, KeepDisplayURIs: true}), full)
+	if err != nil || m.ClientURI != full.ClientURI || m.LogoURI != full.LogoURI || m.TosURI != full.TosURI || m.PolicyURI != full.PolicyURI || m.Contacts != nil || m.Extra != nil {
+		t.Errorf("KeepDisplayURIs: %+v %v", m, err)
+	}
+}

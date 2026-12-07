@@ -1,0 +1,53 @@
+func TestOAuthProvider_ConnectorRegistrationRunTimeNames(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		var op *oauthprovider.Plugin
+		policy, err := oauthprovider.ConnectorRegistrationPolicy(oauthprovider.ConnectorRegistration{
+			AllowLoopback: true, FoldConfusables: true, RefuseMixedScripts: true,
+			ReservedNamesFunc: func(ctx context.Context) ([]string, error) {
+				clients, err := op.AllClients(ctx)
+				var names []string
+				for _, c := range clients {
+					if c.SkipConsent { // the app's own, first-party clients
+						names = append(names, c.Name)
+					}
+				}
+				return names, err
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		o := newOPEnv(t, e, oauthprovider.MCP(), oauthprovider.RegistrationPolicy(policy), oauthprovider.RateLimit(oauthprovider.EndpointRegister, 0, time.Minute))
+		op = o.op
+		srv := httptest.NewServer(o.op.Handler())
+		t.Cleanup(srv.Close)
+		register := func(name string) int {
+			t.Helper()
+			body := must[[]byte](t)(json.Marshal(map[string]any{"client_name": name, "redirect_uris": []string{"http://127.0.0.1:33418/callback"}}))
+			res := must[*http.Response](t)(http.Post(srv.URL+"/oauth2/register", "application/json", strings.NewReader(string(body))))
+			res.Body.Close()
+			return res.StatusCode
+		}
+		if status := register("Widgets Portal helper"); status != http.StatusCreated {
+			t.Fatalf("before the app has the client: %d", status)
+		}
+		o.client(t, oauthprovider.ClientSpec{SkipConsent: true, ClientMetadata: oauthprovider.ClientMetadata{Name: "Widgets Portal"}})
+		before := len(must[[]oauthprovider.Client](t)(o.op.AllClients(context.Background())))
+		for _, name := range []string{"Widgets Portal helper", "WIDGETS-PORTAL (official)", "\uFF37\uFF49\uFF44\uFF47\uFF45\uFF54\uFF53 Portal", "Widg\u0435ts P\u043Ertal", "W1dgets P0rtal"} {
+			if status := register(name); status != http.StatusBadRequest {
+				t.Errorf("%q = %d, want 400", name, status)
+			}
+		}
+		if status := register("Desktop t\u043E\u043El"); status != http.StatusBadRequest {
+			t.Errorf("a name mixing scripts = %d, want 400", status)
+		}
+		if after := len(must[[]oauthprovider.Client](t)(o.op.AllClients(context.Background()))); after != before {
+			t.Fatalf("a refused registration stored a client: %d, then %d", before, after)
+		}
+		for range 2 {
+			if status := register("Desktop tool"); status != http.StatusCreated {
+				t.Fatalf("the same tool registering again = %d", status)
+			}
+		}
+	})
+}

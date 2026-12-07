@@ -1,0 +1,35 @@
+func TestConnectorRegistration_ReservedNamesFunc(t *testing.T) {
+	var mu sync.Mutex
+	names := []string{"Acme Docs"}
+	var fail error
+	fn := connectorPolicy(t, ConnectorRegistration{AllowLoopback: true, ReservedNamesFunc: func(context.Context) ([]string, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return names, fail
+	}})
+	for _, bad := range []string{"Acme Docs", "ACME-DOCS (official)", "My Acme\u200BDocs"} {
+		if _, err := nameOf(fn, bad); !errors.Is(err, ErrInvalidClientMetadata) {
+			t.Errorf("%q: %v, want ErrInvalidClientMetadata", bad, err)
+		}
+	}
+	if _, err := nameOf(fn, "Billing Helper"); err != nil {
+		t.Fatalf("a name not reserved yet: %v", err)
+	}
+	mu.Lock()
+	names = append(names, "Billing", "", " - ") // entries with no letter are skipped
+	mu.Unlock()
+	if _, err := nameOf(fn, "Billing Helper"); !errors.Is(err, ErrInvalidClientMetadata) {
+		t.Fatalf("a name reserved at run time: %v", err)
+	}
+	for _, n := range []string{"Widget Tool", "<->"} {
+		if _, err := nameOf(fn, n); err != nil {
+			t.Fatalf("an entry with no letter refused %q: %v", n, err)
+		}
+	}
+	mu.Lock()
+	fail = errors.New("lookup down")
+	mu.Unlock()
+	if _, err := nameOf(fn, "Widget Tool"); err == nil || errors.Is(err, ErrInvalidClientMetadata) {
+		t.Fatalf("a failed lookup: %v, want the lookup's error", err)
+	}
+}

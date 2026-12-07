@@ -79,9 +79,12 @@ type cimdConfig struct {
 	transport    func(ctx context.Context, rawURL string, conditional http.Header) (CIMDResponse, error)
 	revalidate   time.Duration
 	allow        func(clientID string) bool
-	mcpProfile   bool
-	policy       CIMDFetchPolicy
-	maxEntries   int
+	// allowHosts are CIMDAllowOrigins' hosts (with a port when one was
+	// given); nil admits every origin.
+	allowHosts []string
+	mcpProfile bool
+	policy     CIMDFetchPolicy
+	maxEntries int
 	// timeout and maxBytes are CIMDFetchLimits.
 	timeout     time.Duration
 	maxBytes    int64
@@ -218,6 +221,9 @@ func validClientIDURL(raw string) bool {
 // already being fetched join that fetch. A failed fetch refuses the request
 // (fail closed) and leaves any stored row as it was.
 func (p *Plugin) cimdClient(ctx context.Context, id string, existing *clientRow) (clientRow, error) {
+	if !p.cimd.cimdOriginAllowed(id) {
+		return clientRow{}, ErrClientNotFound
+	}
 	now := p.core.Now()
 	if existing != nil && existing.cimdExpires != nil && now.Before(*existing.cimdExpires) {
 		return *existing, nil

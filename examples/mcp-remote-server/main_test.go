@@ -69,7 +69,13 @@ func newTestApp(t *testing.T) *testApp {
 	}
 	wired := &app{}
 	env := authtest.New(t, authtest.WithBaseURL(baseURL), authtest.WithOptions(auth.WithSecret([]byte(testSecret))),
-		authtest.WithPlugins(func(e *authtest.Env) []auth.Plugin { return wired.plugins(e.Mail, key) }))
+		authtest.WithPlugins(func(e *authtest.Env) []auth.Plugin {
+			plugins, err := wired.plugins(e.Mail, key)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return plugins
+		}))
 	wired.auth = env.Auth
 	if err := wired.migrate(context.Background()); err != nil {
 		t.Fatal(err)
@@ -394,5 +400,26 @@ func TestMCPRemote_RemovedPersonLastsAtMostTheTokenLifetime(t *testing.T) {
 	a.env.Clock.Advance(pastExpiry)
 	if got := call(t, a.docs, docsTok.AccessToken); got.status != http.StatusUnauthorized {
 		t.Fatalf("docs token past its lifetime = %+v", got)
+	}
+}
+
+// TestMCPRemote_ConnectorRules: registration is open to anyone, so the
+// connector rules decide what may register: a callback on another host than
+// the AI tool's, or a look-alike of it, and a name passing for the app's own
+// are refused; a connector asking for a secret becomes a public client.
+func TestMCPRemote_ConnectorRules(t *testing.T) {
+	a := newTestApp(t)
+	register := func(m oauthprovider.ClientMetadata) *authtest.Response {
+		return a.env.Browser(a.h).Post("/oauth2/register", m)
+	}
+	for _, uri := range []string{"https://tool.example.evil.test/callback", "https://evil.test/callback", "http://tool.example/callback"} {
+		register(oauthprovider.ClientMetadata{Name: "Tool", RedirectURIs: []string{uri}}).Expect(http.StatusBadRequest)
+	}
+	register(oauthprovider.ClientMetadata{Name: "ACME connector", RedirectURIs: []string{"https://tool.example/callback"}}).Expect(http.StatusBadRequest)
+	var reg oauthprovider.Registration
+	register(oauthprovider.ClientMetadata{Name: "Tool", RedirectURIs: []string{"https://tool.example/callback"}, AuthMethod: oauthprovider.AuthMethodBasic, LogoURI: "https://evil.test/logo.png"}).
+		Expect(http.StatusCreated).Decode(&reg)
+	if !reg.Public || reg.Secret != "" || !reg.RequirePKCE || reg.LogoURI != "" {
+		t.Fatalf("connector registration = %+v", reg)
 	}
 }

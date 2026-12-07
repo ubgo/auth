@@ -1,0 +1,32 @@
+func ConnectorRegistrationPolicy(cfg ConnectorRegistration) (RegistrationPolicyFunc, error) {
+	c, err := cfg.checked()
+	if err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context, call *auth.Call, m *ClientMetadata) error {
+		loopback, err := c.redirects(m.RedirectURIs)
+		if err != nil {
+			return err
+		}
+		if loopback {
+			m.ApplicationType = ApplicationTypeNative
+		}
+		if m.Name, err = c.name(ctx, m.Name); err != nil {
+			return err
+		}
+		m.AuthMethod, m.GrantTypes, m.ResponseTypes = AuthMethodNone, nil, nil
+		m.Contacts, m.JWKS, m.JWKSURI, m.PostLogoutRedirectURIs = nil, nil, "", nil
+		m.BackchannelLogoutURI, m.BackchannelLogoutSessionRequired = "", false
+		m.SoftwareStatement, m.DPoPBoundAccessTokens, m.Extra = "", false, nil
+		if !c.KeepDisplayURIs {
+			m.ClientURI, m.LogoURI, m.TosURI, m.PolicyURI = "", "", "", ""
+		}
+		if m.Scope, err = c.scope(m.Scope); err != nil {
+			return err
+		}
+		if c.Then != nil {
+			return c.Then(ctx, call, m)
+		}
+		return nil
+	}, nil
+}

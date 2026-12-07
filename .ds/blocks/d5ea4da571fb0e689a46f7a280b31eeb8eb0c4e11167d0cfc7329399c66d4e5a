@@ -1,0 +1,18 @@
+func CIMDAllowOrigins(origins ...string) CIMDOption {
+	return func(c *cimdConfig) {
+		if len(origins) == 0 {
+			c.optErrs.JoinOptionErr(fmt.Errorf("%w: oauthprovider.CIMDAllowOrigins: no origin, so every document would be refused", ErrBadConnectorRegistration))
+			return
+		}
+		hosts := make([]string, 0, len(origins))
+		for _, o := range origins {
+			h, ok := strings.CutPrefix(o, schemeHTTPS+"://")
+			if !ok || !validConnectorHost(h) {
+				c.optErrs.JoinOptionErr(fmt.Errorf("%w: oauthprovider.CIMDAllowOrigins: %q is not https://host[:port], lowercase, with no path", ErrBadConnectorRegistration, o))
+				return
+			}
+			hosts = append(hosts, h)
+		}
+		c.allowHosts = append(c.allowHosts, hosts...)
+	}
+}
