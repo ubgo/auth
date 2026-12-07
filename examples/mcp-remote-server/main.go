@@ -59,6 +59,12 @@ const (
 	mcpPath = "/mcp"
 	// scopeMCPTools is the scope both MCP servers require.
 	scopeMCPTools = "mcp:tools"
+	// appName is the app's own name, which no connector may take.
+	appName = "Acme"
+	// toolHost is the web AI tool's host: a connector's callback there is
+	// accepted, on any other host refused. Desktop tools call back on the
+	// person's own machine (loopback).
+	toolHost = "tool.example"
 	// serverDocs and serverBilling name the two MCP servers on the command
 	// line.
 	serverDocs    = "docs"
@@ -261,37 +267,64 @@ type app struct {
 // itself), and the provider.
 func newApp(db *sql.DB, m email.Mailer, key ed25519.PrivateKey, secret []byte) (*app, error) {
 	a := &app{}
-	var err error
+	plugins, err := a.plugins(m, key)
+	if err != nil {
+		return nil, err
+	}
 	a.auth, err = auth.New(
 		auth.WithDB(db, sqlb.SQLiteDialect{}),
 		auth.WithBaseURL(baseURL),
 		auth.WithSecret(secret),
-		auth.WithPlugins(a.plugins(m, key)...),
+		auth.WithPlugins(plugins...),
 	)
 	return a, err
 }
 
 // plugins is the plugin list; it keeps the provider on the app. The test
 // builds the app from it on its own harness.
-func (a *app) plugins(m email.Mailer, key ed25519.PrivateKey) []auth.Plugin {
+func (a *app) plugins(m email.Mailer, key ed25519.PrivateKey) ([]auth.Plugin, error) {
 	a.access = map[string][]string{}
 	for resource, addresses := range firstAccess {
 		a.access[resource] = slices.Clone(addresses)
 	}
+	registration, err := oauthprovider.ConnectorRegistrationPolicy(connectorRules)
+	if err != nil {
+		return nil, err // a mistyped rule stops the start
+	}
 	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(baseURL), jwt.SignOnly())
-	a.provider = a.newProvider(jw)
-	return []auth.Plugin{email.New(email.Login(), email.Recover(), email.WithMailer(m)), password.New(), jw, a.provider}
+	a.provider = a.newProvider(jw, registration)
+	return []auth.Plugin{email.New(email.Login(), email.Recover(), email.WithMailer(m)), password.New(), jw, a.provider}, nil
+}
+
+// connectorRules is what a connector may register. Registration is open to
+// anyone (MCP), so it is narrowed to what the AI tools need: callbacks on the
+// web tool's host or on the person's own machine, no name that passes for
+// the app's own, and only the scopes the MCP servers serve. Every
+// connector becomes a public client with PKCE, and the fields a consent
+// page would show or the provider would fetch are dropped.
+//
+//ds:def id=mcpremote-connectorrules-8mx3qv5k owner=@khanakia stability=stable
+var connectorRules = oauthprovider.ConnectorRegistration{
+	RedirectHosts: []string{toolHost},
+	AllowLoopback: true,
+	ReservedNames: []string{appName},
+	// Look-alike spellings of the reserved name, and names mixing Latin
+	// with Cyrillic, Greek or Armenian letters, are refused too.
+	FoldConfusables:    true,
+	RefuseMixedScripts: true,
+	Scopes:             append(slices.Clone(oauthprovider.DefaultScopes), scopeMCPTools),
 }
 
 // newProvider configures the login server for MCP clients: they register
-// themselves (MCP opens anonymous registration), every new client is linked
-// to both MCP servers, and the rule decides per person and server. The MCP
+// themselves (MCP opens anonymous registration) under the connector rules
+// (registration), every new client is linked to both MCP servers, and the
+// rule decides per person and server. The MCP
 // servers are not declared with ProtectedResource, which would also serve
 // their metadata from the login server's host: each serves its own, and the
 // login server knows them as registry resources (migrate).
 //
 //ds:def id=mcpremote-newprovider-9wd4kz7m owner=@khanakia stability=stable
-func (a *app) newProvider(jw *jwt.Plugin) *oauthprovider.Plugin {
+func (a *app) newProvider(jw *jwt.Plugin, registration oauthprovider.RegistrationPolicyFunc) *oauthprovider.Plugin {
 	return oauthprovider.New(jw,
 		oauthprovider.Issuer(baseURL),
 		oauthprovider.LoginPage(loginPath),
@@ -300,6 +333,7 @@ func (a *app) newProvider(jw *jwt.Plugin) *oauthprovider.Plugin {
 		oauthprovider.Scopes(append(slices.Clone(oauthprovider.DefaultScopes), scopeMCPTools)...),
 		oauthprovider.RegistrationDefaultResources(docs.url, billing.url),
 		oauthprovider.MCP(),
+		oauthprovider.RegistrationPolicy(registration),
 		oauthprovider.AccessRule(oauthprovider.ResourceAllowList(a.allowList)),
 	)
 }

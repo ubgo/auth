@@ -1,0 +1,35 @@
+func TestConnectorRegistration_RefusesABadConfiguration(t *testing.T) {
+	for name, cfg := range map[string]ConnectorRegistration{
+		"empty":                   {},
+		"only a name rule":        {ReservedNames: []string{"Widgets"}, Scopes: []string{"mcp:tools"}},
+		"http URI":                {RedirectURIs: []string{"http://tool.example/cb"}},
+		"URI with fragment":       {RedirectURIs: []string{"https://tool.example/cb#x"}},
+		"URI with user":           {RedirectURIs: []string{"https://u@tool.example/cb"}},
+		"private-use URI":         {RedirectURIs: []string{"com.widgets.app:/cb"}},
+		"https loopback URI":      {RedirectURIs: []string{"https://127.0.0.1/cb"}},
+		"host with scheme":        {RedirectHosts: []string{"https://tool.example"}},
+		"host with path":          {RedirectHosts: []string{"tool.example/cb"}},
+		"uppercase host":          {RedirectHosts: []string{"Tool.example"}},
+		"host with trailing dot":  {RedirectHosts: []string{"tool.example."}},
+		"host with user":          {RedirectHosts: []string{"u@tool.example"}},
+		"non-ASCII host":          {RedirectHosts: []string{"t\u043E\u043El.example"}},
+		"empty host":              {RedirectHosts: []string{""}},
+		"negative name cap":       {AllowLoopback: true, NameMaxRunes: -1},
+		"name cap past provider":  {AllowLoopback: true, NameMaxRunes: maxNameRunes + 1},
+		"reserved name of spaces": {AllowLoopback: true, ReservedNames: []string{" - "}},
+		"two scopes in one":       {AllowLoopback: true, Scopes: []string{"a b"}},
+	} {
+		if _, err := ConnectorRegistrationPolicy(cfg); !errors.Is(err, ErrBadConnectorRegistration) {
+			t.Errorf("%s: %v, want ErrBadConnectorRegistration", name, err)
+		}
+	}
+	for name, cfg := range map[string]ConnectorRegistration{
+		"loopback only": {AllowLoopback: true},
+		"host only":     {RedirectHosts: []string{connectorTool, "tool.example:8443"}},
+		"URI only":      {RedirectURIs: []string{connectorCallback, "http://127.0.0.1:33418/cb"}},
+	} {
+		if _, err := ConnectorRegistrationPolicy(cfg); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

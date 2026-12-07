@@ -1,0 +1,1 @@
+var ErrBadConnectorRegistration = errors.New("oauthprovider: invalid ConnectorRegistration")

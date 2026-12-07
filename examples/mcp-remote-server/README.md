@@ -103,7 +103,7 @@ Www-Authenticate: Bearer error="invalid_token", scope="mcp:tools", resource_meta
 
 - `mcpServer` is the whole MCP server side: `oauthprovider.ProtectedResourceMetadata` builds its RFC 9728 document, served at `/.well-known/oauth-protected-resource/mcp` on its own host, and `oauthprovider.ResourceGuard{Issuer, Audience, Keys, Scopes, ResourceMetadataURL, JSONRPC}` guards `/mcp`. `main` passes `jwt.NewRemoteKeys(<login>/oauth2/jwks, nil).Lookup` as the keys: fetched on first use and again for a key id it does not know, at most once a minute.
 - The login server does not declare the MCP servers with `ProtectedResource`, which would also serve their metadata from its own host. `migrate` registers them as resources (`SeedResources` with `SeedMerge`), each with an `AccessTTL` of five minutes instead of the provider's hour.
-- `MCP()` opens registration with no session; `RegistrationDefaultResources` links every new client to both servers; `AccessRule(ResourceAllowList(a.allowList))` decides per person and server.
+- `MCP()` opens registration with no session, and `RegistrationPolicy(ConnectorRegistrationPolicy(connectorRules))` narrows it to what a connector needs: callbacks on the web tool's host (`tool.example`) or on the person's machine, a public client with PKCE, no name containing the app's own (`Acme`), only the scopes the MCP servers serve, and none of the display URLs, contacts, keys or unknown members a registration may carry. `RegistrationDefaultResources` links every new client to both servers; `AccessRule(ResourceAllowList(a.allowList))` decides per person and server.
 - `removeAccess` takes a person off one server: the rule refuses their next code, refresh and token check at once, and `RevokeUserForResource` revokes the stored tokens for that server. The MCP server asks the login server nothing, so an access token it already holds works until it expires, five minutes at most.
 - The consent page shows the client's name as one the client chose itself.
 
@@ -117,4 +117,5 @@ Www-Authenticate: Bearer error="invalid_token", scope="mcp:tools", resource_meta
 | `TestMCPRemote_WrongIssuerIsRefused` | A token signed with the same key, for docs, with the scope, from another issuer, is 401; the same from this issuer passes |
 | `TestMCPRemote_ExpiredTokenIsRefused` | A docs token past its lifetime and the leeway is 401 |
 | `TestMCPRemote_MissingScopeIs403` | A docs token without `mcp:tools` is 403 `insufficient_scope` naming the scope |
+| `TestMCPRemote_ConnectorRules` | A callback on a look-alike host, another host or http, and a name containing the app's, are refused; a connector asking for a secret becomes a public client with PKCE and no logo |
 | `TestMCPRemote_RemovedPersonLastsAtMostTheTokenLifetime` | Bob taken off docs: his refresh is refused at once, his billing token keeps working, and his docs token works until it expires and not after |

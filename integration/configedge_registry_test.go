@@ -492,6 +492,7 @@ var edgeRegistry = map[string]any{
 	"oauthprovider.BasePath":                         oauthprovider.BasePath,
 	"oauthprovider.ClientAuthFailureLimit":           oauthprovider.ClientAuthFailureLimit,
 	"oauthprovider.CIMDAllow":                        oauthprovider.CIMDAllow,
+	"oauthprovider.CIMDAllowOrigins":                 oauthprovider.CIMDAllowOrigins,
 	"oauthprovider.CIMDFetch":                        oauthprovider.CIMDFetch,
 	"oauthprovider.CIMDFetchLimits":                  oauthprovider.CIMDFetchLimits,
 	"oauthprovider.CIMDMaxCacheEntries":              oauthprovider.CIMDMaxCacheEntries,

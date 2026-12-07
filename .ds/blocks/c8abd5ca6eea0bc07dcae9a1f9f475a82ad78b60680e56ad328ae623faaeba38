@@ -1,0 +1,69 @@
+type ConnectorRegistration struct {
+	// RedirectURIs are redirect URIs a connector may register, compared as
+	// exact strings: https on a host, or http on a loopback host. A web AI
+	// tool's callback goes here.
+	RedirectURIs []string
+	// RedirectHosts are https hosts on which a connector may register any
+	// redirect URI: "tool.example", or "tool.example:8443" for another port.
+	// Lowercase ASCII (a registered host is compared without case, as DNS
+	// does), no scheme, path, trailing dot or user information. A
+	// registered URI on any other host, on this host with another port, with
+	// http, or with user information is refused.
+	RedirectHosts []string
+	// AllowLoopback accepts http redirect URIs on 127.0.0.1, [::1] and
+	// localhost at any port (RFC 8252 section 7.3), for a connector that
+	// runs on the person's own machine; the client is registered as native.
+	AllowLoopback bool
+	// NameMaxRunes caps the cleaned name; 0 is DefaultConnectorNameRunes,
+	// and more than the provider's own cap (100) is refused.
+	NameMaxRunes int
+	// AllowEmptyName accepts a registration whose name is empty once
+	// cleaned. Off, it is refused: a consent page would name nobody.
+	AllowEmptyName bool
+	// ReservedNames are names a connector may not take: a name whose letters
+	// and digits, lowercased, contain those of a reserved name is refused
+	// ("Acme Docs", "acme-docs" and "ACME DOCS (official)" all contain
+	// "acmedocs"). A reserved name of fewer than three letters and digits
+	// ("AI") refuses only a name that is exactly it, not every name that
+	// contains those letters. List the app's own clients and brand here.
+	ReservedNames []string
+	// ReservedNamesFunc returns more reserved names, asked at every
+	// registration, for names that change while the app runs (its clients'
+	// names, the connectors an admin added): compared exactly as
+	// ReservedNames. It runs inside the registration's transaction (read
+	// the app's tables through auth.Conn(ctx)); an error fails the
+	// registration as a server error, so a failed lookup never lets a name
+	// through. An entry with no letter or digit is skipped.
+	ReservedNamesFunc func(ctx context.Context) ([]string, error)
+	// FoldConfusables compares names and reserved names by their skeleton
+	// instead of their lowercased letters and digits: fullwidth and
+	// mathematical letters and digits become ASCII, the Cyrillic, Greek
+	// and Armenian letters that pass for Latin ones become those, Latin
+	// letters lose their diacritics, and 1, i and l count as one letter, as
+	// do 0 and o. So "Ａｃｍｅ Docs" (fullwidth) and "Асме Docs" (Cyrillic)
+	// are refused for a reserved "Acme"; letter pairs that pass for one
+	// letter ("rn" for "m") are not folded. The same comparison (containment,
+	// and the short-name rule) applies to the skeletons. Off by default: the
+	// comparison stays as described at ReservedNames.
+	FoldConfusables bool
+	// RefuseMixedScripts refuses a name whose letters come from more than
+	// one of the Latin, Cyrillic, Greek and Armenian scripts ("Аcme" with a
+	// Cyrillic А), whatever the reserved names: a name spelled across them
+	// is how a look-alike is built. Letters of other scripts, digits and
+	// symbols do not count, so "Acme 日本" passes. Off by default.
+	RefuseMixedScripts bool
+	// NameAllowed is the app's own check of the cleaned name (a list kept
+	// elsewhere, a rule the options here do not cover); false refuses.
+	NameAllowed func(name string) bool
+	// KeepDisplayURIs keeps client_uri, logo_uri, tos_uri and policy_uri.
+	// Off, they are dropped: a page would show or load URLs the client
+	// chose.
+	KeepDisplayURIs bool
+	// Scopes caps the scopes a connector registers: a registration naming
+	// none gets these, one naming some keeps those among them, and one whose
+	// every scope is outside them is ErrInvalidScope. nil sets no cap.
+	Scopes []string
+	// Then is the app's own policy, run last on the metadata these rules
+	// left. Whatever it leaves is still checked as every registration is.
+	Then RegistrationPolicyFunc
+}

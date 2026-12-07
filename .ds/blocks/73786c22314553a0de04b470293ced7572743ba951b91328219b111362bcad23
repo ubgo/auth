@@ -1,0 +1,47 @@
+func TestConnectorRegistration_FoldConfusables(t *testing.T) {
+	lookAlikes := []string{
+		"\uFF21\uFF43\uFF4D\uFF45 Docs",                 // fullwidth Ａｃｍｅ
+		"\U0001D400\U0001D41C\U0001D426\U0001D41E Docs", // mathematical bold 𝐀𝐜𝐦𝐞
+		"\u0410\u0441\u043C\u0435 Docs",                 // Cyrillic Асме
+		"\u0391cm\u0395 Docs",                           // Greek Α and Ε
+		"Acm\u0435 D\u0585cs",                           // Cyrillic е, Armenian օ
+		"\u00C1cm\u00E9 D\u00F6cs",                      // diacritics
+		"Acme D0cs",                                     // zero for o
+		"\u2102\u2133e Docs",                            // no: ℂ is c, ℳ is m
+	}
+	plain := connectorPolicy(t, ConnectorRegistration{AllowLoopback: true, ReservedNames: []string{"Acme Docs"}})
+	for _, n := range lookAlikes[:len(lookAlikes)-1] {
+		if _, err := nameOf(plain, n); err != nil {
+			t.Errorf("without the fold %q: %v, want accepted (default unchanged)", n, err)
+		}
+	}
+	fold := connectorPolicy(t, ConnectorRegistration{AllowLoopback: true, ReservedNames: []string{"Acme Docs"}, FoldConfusables: true})
+	for _, n := range lookAlikes[:len(lookAlikes)-1] {
+		if _, err := nameOf(fold, n); !errors.Is(err, ErrInvalidClientMetadata) {
+			t.Errorf("folded %q: %v, want refused", n, err)
+		}
+	}
+	if _, err := nameOf(fold, "A\u2102\u2133e Docs"); !errors.Is(err, ErrInvalidClientMetadata) {
+		t.Errorf("letterlike symbols: %v, want refused", err)
+	}
+	// 1, i and l are one letter; so are 0 and o; on either side.
+	ill := connectorPolicy(t, ConnectorRegistration{AllowLoopback: true, ReservedNames: []string{"Wil1o"}, FoldConfusables: true})
+	for _, n := range []string{"Wil1o", "WILLO", "wi110", "W\u0131llo", "W\u0456ll\u043E"} {
+		if _, err := nameOf(ill, n); !errors.Is(err, ErrInvalidClientMetadata) {
+			t.Errorf("%q against Wil1o: %v, want refused", n, err)
+		}
+	}
+	runtime := connectorPolicy(t, ConnectorRegistration{AllowLoopback: true, FoldConfusables: true,
+		ReservedNamesFunc: func(context.Context) ([]string, error) { return []string{"\u0412illing"}, nil }}) // reserved with a Cyrillic В
+	if _, err := nameOf(runtime, "Billing"); !errors.Is(err, ErrInvalidClientMetadata) {
+		t.Errorf("a folded run-time reserved name: %v, want refused", err)
+	}
+	for _, n := range []string{"Acne Docs", "Docs Helper", "\u65E5\u672C Docs", "Werkzeug f\u00FCr \u00C4rzte"} {
+		if _, err := nameOf(fold, n); err != nil {
+			t.Errorf("%q: %v, want accepted", n, err)
+		}
+	}
+	if got := nameKeyFolded("\uFF21\U0001D41C\u043C\u0395 \u2460", true); got != "acme" {
+		t.Errorf("skeleton = %q, want acme", got)
+	}
+}

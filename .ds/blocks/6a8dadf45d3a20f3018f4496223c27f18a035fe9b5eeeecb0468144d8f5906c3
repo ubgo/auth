@@ -1,0 +1,15 @@
+func TestConnectorRegistration_ShortReservedNames(t *testing.T) {
+	for _, fold := range []bool{false, true} {
+		fn := connectorPolicy(t, ConnectorRegistration{AllowLoopback: true, ReservedNames: []string{"AI", "Q2", "Box"}, FoldConfusables: fold})
+		for _, bad := range []string{"AI", "a.i.", " ai ", "Q2", "q-2", "Box", "Dropbox Tool", "BOX"} {
+			if _, err := nameOf(fn, bad); !errors.Is(err, ErrInvalidClientMetadata) {
+				t.Errorf("fold=%v %q: %v, want refused", fold, bad, err)
+			}
+		}
+		for _, ok := range []string{"Mail Tool", "Paint", "AI Helper", "Q2 Report", "Bo"} {
+			if _, err := nameOf(fn, ok); err != nil {
+				t.Errorf("fold=%v %q: %v, want accepted", fold, ok, err)
+			}
+		}
+	}
+}
