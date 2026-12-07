@@ -69,6 +69,7 @@ var areas = []area{
 			{Feature: "Resolve the session once per request (`authhttp.Middleware`)", Package: "authhttp", Guide: "integrations/net-http.md|Step 2", Example: "quickstart", Uses: `authhttp\.Middleware`},
 			{Feature: "Sliding expiry and lifetimes (`WithSession`)", Package: "auth", Guide: "concepts/sessions.md|Set the lifetimes", Example: "session-tuning", Uses: `auth\.WithSession\(`},
 			{Feature: "Fresh sign-in for sensitive operations (`WithFreshWindow`)", Package: "auth", Guide: "concepts/sessions.md|Require a recent sign-in", Example: "account-settings", Uses: `WithFreshWindow`},
+			{Feature: "Adding a sign-in method needs a fresh session of the user's own; a handed-off session is never fresher than its source (`CheckFresh`, `SessionOptions.FreshAt`, `FreshnessWaiver`)", Package: "auth", Guide: "concepts/sessions.md|Require a recent sign-in"},
 			{Feature: "Re-authenticate on the current session: fresh again with no new session (`password.reauthenticate`, `passkey.reauthenticate-finish`, `twofactor.reauthenticate`)", Package: "auth", Guide: "concepts/sessions.md|Prove it is still you", Example: "account-settings", Uses: `/auth/password/reauthenticate`},
 			{Feature: "Sign out, and sign out everywhere", Package: "auth", Guide: "concepts/sessions.md|Step 5", Example: "session-strategies", Uses: `sign-out-all`},
 			{Feature: "List and revoke your sessions", Package: "auth", Guide: "concepts/sessions.md|Step 5", Example: "session-strategies", Uses: `sessions/revoke`},

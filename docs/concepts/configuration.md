@@ -461,7 +461,7 @@ type SessionConfig struct {
 <!-- /ds:block hash=8eed42 -->
 
 <!-- ds:block id=core-defaultsessionconfig-nsrfps74 -->
-**DefaultSessionConfig** · [`session.go:62-66`](../../session.go#L62-L66)
+**DefaultSessionConfig** · [`session.go:70-74`](../../session.go#L70-L74)
 
 ```go
 var DefaultSessionConfig = SessionConfig{
@@ -473,7 +473,7 @@ var DefaultSessionConfig = SessionConfig{
 <!-- /ds:block hash=a08020 -->
 
 <!-- ds:block id=opt-withdeferredsessionrefresh-4qn7xm2k -->
-**WithDeferredSessionRefresh** · [`session.go:1029`](../../session.go#L1029-L1029)
+**WithDeferredSessionRefresh** · [`session.go:1054`](../../session.go#L1054-L1054)
 
 ```go
 func WithDeferredSessionRefresh() Option { return func(s *settings) { s.deferRefresh = true } }

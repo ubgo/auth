@@ -106,8 +106,10 @@ func TestTokensOAuth_IDTokenSignIn(t *testing.T) {
 			t.Fatal("the verified address was not linked to the new user")
 		}
 
-		// A signed-in browser links the provider instead of signing in.
-		linked := must[oauth.CallbackResult](t)(b.idToken("beta", oauth.IDTokenRequest{IDToken: beta.mint()}))
+		// A signed-in browser that asks to link links the provider instead
+		// of signing in (TestFresh_OAuthLinkNeedsAFreshOwnSession: only a
+		// fresh session of the user's own, and only when asked).
+		linked := must[oauth.CallbackResult](t)(b.idToken("beta", oauth.IDTokenRequest{IDToken: beta.mint(), Link: true}))
 		if !linked.Linked || linked.Token != "" || linked.User.ID != first.User.ID {
 			t.Fatalf("link by id token = %+v", linked)
 		}

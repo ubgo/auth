@@ -253,7 +253,7 @@ Check: `TestDeviceSessions_SwitchRevokeAndCap` in `examples/account-settings` li
 Every request with a token looks the session up once, by the hash, with the expiry in the query, so an expired session is not found at all rather than found and compared in Go. The same query joins the user and applies every plugin's session condition — `plugin/admin`'s "not banned", your own — so a ban applies on the very next request. The result is shared by every operation in the request, and `auth.CurrentUser(ctx)` reads it without another query.
 
 <!-- ds:block id=core-resolvesession-qg4k2agf -->
-**Auth.ResolveSession** · [`session.go:430-436`](../../session.go#L430-L436)
+**Auth.ResolveSession** · [`session.go:455-461`](../../session.go#L455-L461)
 
 ```go
 func (a *Auth) ResolveSession(ctx context.Context, t Token) (sess *Session, user *User, refreshed bool, err error) {
@@ -267,7 +267,7 @@ func (a *Auth) ResolveSession(ctx context.Context, t Token) (sess *Session, user
 <!-- /ds:block hash=0125e9 -->
 
 <!-- ds:block id=core-createsession-qp23u2q5 -->
-**Auth.CreateSession** · [`session.go:111-113`](../../session.go#L111-L113)
+**Auth.CreateSession** · [`session.go:119-121`](../../session.go#L119-L121)
 
 ```go
 func (a *Auth) CreateSession(ctx context.Context, userID string, client Client) (Session, Token, error) {
@@ -277,7 +277,7 @@ func (a *Auth) CreateSession(ctx context.Context, userID string, client Client) 
 <!-- /ds:block hash=fdc1d2 -->
 
 <!-- ds:block id=core-sessions-ra92ahrn -->
-**Auth.Sessions** · [`session.go:604-612`](../../session.go#L604-L612)
+**Auth.Sessions** · [`session.go:629-637`](../../session.go#L629-L637)
 
 ```go
 func (a *Auth) Sessions(ctx context.Context, userID string) ([]Session, error) {
@@ -295,7 +295,7 @@ func (a *Auth) Sessions(ctx context.Context, userID string) ([]Session, error) {
 A session that is active slides: when it was last seen longer ago than `RefreshAfter` (a day by default), its expiry moves to now plus the idle timeout, never past the hard lifetime from creation, and the cookie is sent again with the new expiry. Two requests at once are harmless: the first moves it, the rest match nothing.
 
 <!-- ds:block id=core-defaultsessionconfig-nsrfps74 -->
-**DefaultSessionConfig** · [`session.go:62-66`](../../session.go#L62-L66)
+**DefaultSessionConfig** · [`session.go:70-74`](../../session.go#L70-L74)
 
 ```go
 var DefaultSessionConfig = SessionConfig{
@@ -323,7 +323,7 @@ Sign-out (`POST /auth/sign-out`, `a.SignOut(ctx)`) deletes the row and clears th
 Every one of those ends, plus a ban, a password change or reset, a rotated token reused after its grace, deleting the user and the expiry sweep, reaches a plugin through `DataHooks.SessionEnded`: one call per session, in the ending transaction before the store is told (a hook cannot refuse an ending: if it errors, the attempt is rolled back, the session ends again without hooks in its own transaction, and a `session.end_hook_failed` security event and a log line report the reason and error), with a `SessionEndReason` from a closed set (`SessionEndSignOut`, `SessionEndRevoked`, `SessionEndRevokedOthers`, `SessionEndRevokedAll`, `SessionEndAdmin`, `SessionEndBanned`, `SessionEndPasswordChanged`, `SessionEndTokenReuse`, `SessionEndUserDeleted`, `SessionEndExpired`, …; `auth.SessionEndReasonValues` lists them all). A plugin that ends sessions itself calls `a.EndSession(ctx, userID, id, reason)` or `a.EndUserSessions(ctx, userID, exceptID, reason)`; `DeleteSession` and `DeleteUserSessions` report `SessionEndUnspecified`. The expiry sweep reports in batches of 500 and only on the SQL and memory stores; Redis and other TTL stores expire sessions without the core seeing it, and stateless mode reports only the request's own session and one user-wide event with no session id. `plugin/webhook` sends all of it as `session.revoked` with the reason.
 
 <!-- ds:block id=core-deleteusersessions-xu9nyyx4 -->
-**Auth.DeleteUserSessions** · [`session.go:700-702`](../../session.go#L700-L702)
+**Auth.DeleteUserSessions** · [`session.go:725-727`](../../session.go#L725-L727)
 
 ```go
 func (a *Auth) DeleteUserSessions(ctx context.Context, userID, exceptID string) error {
@@ -759,6 +759,8 @@ Check: after `/auth/account/delete`, `/auth/session` answers `401`, and `select 
 Use this to make the destructive operations (delete the account, change the password, add or remove a factor or an address) ask for a sign-in more recent than the default [ten minutes](ds:block?id=defaultfreshwindow-5mt8jqw7), or less recent for a low-risk app. [`auth.WithFreshWindow(d)`](ds:block?id=opt-withfreshwindow-9d7339p8) sets it for every operation whose requirement is `FreshSignIn`; a session older than that gets `auth.fresh_session_required` (403) on those operations and keeps working for everything else. The client [re-authenticates](#prove-it-is-still-you-re-authentication) on the session it holds and retries; signing in again works too, but starts a second session. `examples/account-settings` uses five minutes (the `freshWindow` constant above), because deleting cannot be undone. Setting it to `auth.MaxSessionLifetime` turns freshness off.
 
 Check: `TestDeleteAccount_NeedsFreshSignIn` moves the clock past the window with `auth.WithClock`, gets the 403, signs in again and deletes.
+
+Every way to add a sign-in method needs it, because whoever holds a session left open, an API key or an admin acting as the user must not add a way back in of their own: an address (`email.add`) or a number (`phone.add`), a passkey, a wallet, an API key, and a provider account linked by the redirect flow or the native ID-token route. A plugin whose operation is `Public` or `SignedIn` but one of whose paths adds a way in calls [`a.CheckFresh(c)`](ds:block?id=core-checkfresh-5nq8wk2v) on that path; it answers what a `FreshSignIn` operation would (`auth.signed_out`, `auth.api_key_refused`, `auth.impersonation_refused`, `auth.fresh_session_required`). A session made from another one is never fresher than its source: [`SessionOptions.FreshAt`](ds:block?id=core-sessionoptions-freshat-8wq3nk5d) starts it with the source's `FreshAt` (the hand-off plugin passes it through `CreateMultiFactorSessionWithOptions`), which `Session.FreshAt` reads back from `ReauthenticatedAt`. A plugin may excuse a session from the window with [`auth.FreshnessWaiver`](ds:block?id=core-freshnesswaiver-3kx7mq9w) when its user holds nothing to prove again: the anonymous plugin does it for a guest, who could otherwise never add the address that makes them an account. Check: `TestFresh_EmailAddNeedsAFreshOwnSession`, `TestFresh_HandoffIsNeverFresherThanItsSource`, `TestFresh_OAuthLinkNeedsAFreshOwnSession`, `TestFresh_GuestAddsAnAddressPastTheWindow`.
 
 ### Prove it is still you: re-authentication
 

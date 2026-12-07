@@ -259,11 +259,17 @@ func (a *Auth) emitReauth(c *Call, step string) {
 	}))
 }
 
-// FreshAt is when the session last proved its user: the later of its creation
-// and its last re-authentication. A FreshSignIn operation needs it within
-// the fresh window.
+// FreshAt is when the session last proved its user: its last
+// re-authentication when it has one, else its creation. A FreshSignIn
+// operation needs it within the fresh window.
+//
+// A re-authentication is always later than the creation, so for an ordinary
+// session this is the later of the two. A session started from another one
+// (SessionOptions.FreshAt, a hand-off) carries that session's FreshAt in
+// ReauthenticatedAt, earlier than its own creation: a new session is never
+// fresher than the session it was made from.
 func (s Session) FreshAt() time.Time {
-	if s.ReauthenticatedAt != nil && s.ReauthenticatedAt.After(s.CreatedAt) {
+	if s.ReauthenticatedAt != nil {
 		return *s.ReauthenticatedAt
 	}
 	return s.CreatedAt

@@ -62,7 +62,7 @@ Check: the suspended user's other devices are refused at their next lookup. If t
 A `SecondFactor` plugin is asked, at every session creation, whether the user needs a second step. When it says yes, `CreateSession` makes a pending session: it lasts `PendingSessionTTL`, ten minutes, signs nobody in — `CurrentUser` and the `SignedIn` requirement ignore it — and only operations whose requirement is `PendingSecondFactor` can see it. Sign-in plugins need no code for this; they report `SecondFactorRequired` to the client.
 
 <!-- ds:block id=core-secondfactor-h5jajc6c -->
-**SecondFactor** · [`session.go:163-165`](../../session.go#L163-L165)
+**SecondFactor** · [`session.go:179-181`](../../session.go#L179-L181)
 
 ```go
 type SecondFactor interface {
@@ -96,7 +96,7 @@ Check: after setting a PIN and signing out, a sign-in over HTTP answers `secondF
 The operation that checks the factor has `Require: auth.PendingSecondFactor`; the pipeline hands it the pending session in `c.Session`. When the factor passes, `PromoteSession` replaces the pending session with a full one and issues its token, so a token captured before the second step is worthless after it (for stateless sessions, which have no row to delete, under `auth.WithSessionRevocations`; without a list the pending token stays a pending session until it expires). The comparison is constant-time, like every comparison of a secret.
 
 <!-- ds:block id=core-promotesession-vvab635r -->
-**Auth.PromoteSession** · [`session.go:250-271`](../../session.go#L250-L271)
+**Auth.PromoteSession** · [`session.go:266-287`](../../session.go#L266-L287)
 
 ```go
 func (a *Auth) PromoteSession(ctx context.Context, c *Call) (Session, error) {

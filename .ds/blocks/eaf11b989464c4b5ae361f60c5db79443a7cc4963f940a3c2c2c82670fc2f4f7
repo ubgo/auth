@@ -1,0 +1,6 @@
+func (a *Auth) CheckFresh(c *Call) error {
+	if c == nil {
+		return ErrSignedOut
+	}
+	return a.checkFresh(c)
+}

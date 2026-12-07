@@ -57,7 +57,7 @@ The routes are under your mount prefix (for example `/auth`).
 
 Every sign-in method ends by creating a session, so the link is a data hook on session creation: the request's signed-in user is the guest, the new session's user is the account. It fires for a password sign-up or sign-in, a magic link, an email or SMS code, a social provider and a passkey alike, and for a method added later. The hook does not fire for a session of the same user, for an impersonation, or when the request carries no guest.
 
-Inside the hook, in the sign-in's own transaction: the app's `OnLink` runs with the guest and the account, then the guest is deleted (with `KeepUsers()`, kept). An `OnLink` error fails the sign-in and leaves the guest as it was. A guest who adds and verifies an address or number of their own stops being a guest: the flag clears, and a later sign-in to another account no longer links them away.
+Inside the hook, in the sign-in's own transaction: the app's `OnLink` runs with the guest and the account, then the guest is deleted (with `KeepUsers()`, kept). An `OnLink` error fails the sign-in and leaves the guest as it was. A guest who adds and verifies an address or number of their own stops being a guest (the plugin is an `auth.FreshnessWaiver`: a guest has nothing to re-authenticate with, so a guest session past the fresh window may still add an address, a number or a passkey; an API key and an admin acting as the guest are refused as for anyone): the flag clears, and a later sign-in to another account no longer links them away.
 
 ## Tables and columns
 
@@ -86,6 +86,7 @@ Read it in a composite user through `anonymous.AnonymousColumns` and `anonymous.
 | An `OnLink` error rolls the sign-in back and keeps the guest | `integration/TestAnonymous_LinkErrorFailsTheSignIn` |
 | `KeepUsers` keeps the row and hides the route | `integration/TestAnonymous_KeepUsers` |
 | A guest deletes only their own account | `integration/TestAnonymous_DeleteOwnAccount` |
+| A guest past the fresh window still adds an address; an admin acting as the guest and a real user's stale session do not | `integration/TestFresh_GuestAddsAnAddressPastTheWindow` |
 | A verified identifier ends guest status | `integration/TestAnonymous_VerifiedIdentifierEndsGuestStatus` |
 | The sweep deletes only old guests with no live session, and only under `SweepStale` | `integration/TestAnonymous_SweepStale`, `integration/TestAnonymous_SweepOffByDefault` |
 | A guest another instance's sweep deleted first is skipped, not counted; `WithName` names the guest | `integration/TestAnonymous_SweepSkipsAGuestAnotherSweepDeleted` |

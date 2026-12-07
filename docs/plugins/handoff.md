@@ -54,7 +54,7 @@ curl -s -b cookies.txt -X POST localhost:8081/auth/handoff/generate -H "$O" -d '
 From Go, and the result:
 
 <!-- ds:block id=plugin-generate-2q6vh4nd -->
-**Plugin.Generate** · [`plugin/handoff/handoff.go:388-390`](../../plugin/handoff/handoff.go#L388-L390)
+**Plugin.Generate** · [`plugin/handoff/handoff.go:390-392`](../../plugin/handoff/handoff.go#L390-L392)
 
 ```go
 func (p *Plugin) Generate(ctx context.Context) (GenerateResult, error) {
@@ -64,7 +64,7 @@ func (p *Plugin) Generate(ctx context.Context) (GenerateResult, error) {
 <!-- /ds:block hash=ce7643 -->
 
 <!-- ds:block id=generateresult-7r4tk2wq -->
-**GenerateResult** · [`plugin/handoff/handoff.go:353-356`](../../plugin/handoff/handoff.go#L353-L356)
+**GenerateResult** · [`plugin/handoff/handoff.go:355-358`](../../plugin/handoff/handoff.go#L355-L358)
 
 ```go
 type GenerateResult struct {
@@ -100,7 +100,7 @@ The exchange creates a new session rather than copying the web one: the web sess
 From Go, and the result:
 
 <!-- ds:block id=plugin-verify-8k5tz3fp -->
-**Plugin.Verify** · [`plugin/handoff/handoff.go:408-410`](../../plugin/handoff/handoff.go#L408-L410)
+**Plugin.Verify** · [`plugin/handoff/handoff.go:410-412`](../../plugin/handoff/handoff.go#L410-L412)
 
 ```go
 func (p *Plugin) Verify(ctx context.Context, t auth.Token) (VerifyResult, error) {
@@ -110,7 +110,7 @@ func (p *Plugin) Verify(ctx context.Context, t auth.Token) (VerifyResult, error)
 <!-- /ds:block hash=c9e54d -->
 
 <!-- ds:block id=verifyresult-9n3mw8xs -->
-**VerifyResult** · [`plugin/handoff/handoff.go:379-382`](../../plugin/handoff/handoff.go#L379-L382)
+**VerifyResult** · [`plugin/handoff/handoff.go:381-384`](../../plugin/handoff/handoff.go#L381-L384)
 
 ```go
 type VerifyResult struct {
@@ -218,6 +218,7 @@ Every method with its route and types: [TypeScript client reference › handoff]
 | `auth.signed_out` (401) on `generate` | No session on the request. | Sign in first; `generate` needs a session. |
 | `auth.rate_limited` (429) on `verify` | More than five exchanges of one token, or ten from one address, in a minute. | Wait for `Retry-After`; a client needs one exchange. |
 | `auth.impersonation_refused` (403) | An admin impersonating the user called `generate`. | Expected: impersonation stays on one client. |
+| `auth.fresh_session_required` (403) on the new session | The new session is no fresher than the session that minted the token: a source past the fresh window hands off a session that is past it too, so a `FreshSignIn` operation (change the address, delete the account) asks for a re-authentication. | Expected: re-authenticate on the new session (`POST /auth/password/reauthenticate` or another method) and retry. |
 | `auth.unknown_operation` (404) on `generate` | `ServerOnly()` is set. | Mint from Go. |
 | The new session is pending a second factor | It cannot be: the exchange creates a full session. If you see one, the token came from `hp.Generate` on a pending session, which the pipeline refuses. | Nothing; `generate` needs a full session. |
 

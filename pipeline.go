@@ -337,23 +337,7 @@ func (a *Auth) checkRequirement(c *Call) error {
 		}
 		return nil
 	case FreshSignIn:
-		if c.Session == nil || c.Session.SecondFactorPending {
-			return ErrSignedOut
-		}
-		if c.Session.APIKeyID != "" {
-			return ErrAPIKeyRefused
-		}
-		// An admin acting as a user may look, never change what proves the
-		// user is them: password, addresses, factors, passkeys.
-		if c.Session.ImpersonatedBy != nil {
-			return ErrImpersonationRefused
-		}
-		// Fresh since the sign-in or the last re-authentication
-		// (Reauthenticate), whichever is later.
-		if a.now().Sub(c.Session.FreshAt()) > a.cfg.FreshWindow {
-			return ErrFreshSessionRequired
-		}
-		return nil
+		return a.checkFresh(c)
 	default:
 		// An unknown requirement is refused at auth.New; reaching this means
 		// a value was changed after wiring. Fail closed.

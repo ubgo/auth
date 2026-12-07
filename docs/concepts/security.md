@@ -12,7 +12,7 @@ This page lists what the library defends against and how, so you know what you g
 A browser attaches the session cookie to a cross-site `POST` on its own. The library refuses every mutation that carries a session cookie unless the request's `Origin` (or `Referer`, when `Origin` is missing) is the base URL or a trusted origin, and it refuses a missing `Origin` too: a browser that sends a cookie on a cross-site `POST` sends an `Origin`, so a missing one is not an innocent case worth accommodating. The check runs before any lookup, so a cross-site request learns nothing, not even whether its session is valid. Bearer tokens are not affected: a browser never attaches those on its own.
 
 <!-- ds:block id=core-trustsorigin-pvpqhgyd -->
-**Auth.TrustsOrigin** · [`pipeline.go:413-426`](../../pipeline.go#L413-L426)
+**Auth.TrustsOrigin** · [`pipeline.go:397-410`](../../pipeline.go#L397-L410)
 
 ```go
 func (a *Auth) TrustsOrigin(origin string) bool {
