@@ -2432,7 +2432,8 @@ const httpsPrefix = "https://"
 //ds:def id=refreshmargin-xnszv5aq owner=@khanakia stability=stable
 const RefreshMargin = time.Minute
 
-// Tokens returns the stored provider tokens of userID's account at provider.
+// Tokens returns the stored provider tokens of userID's account at provider;
+// with several accounts there, the first linked one's, the same every time.
 //
 // An access token that expires within RefreshMargin is refreshed first when
 // the account has a refresh token and the provider is a Refresher; the new
@@ -2539,17 +2540,30 @@ func (p *Plugin) provider(ctx context.Context, name string) Provider {
 	return p.fromSource(ctx, name)
 }
 
-// loadTokens reads and opens an account's stored tokens.
+// loadTokens reads and opens the stored tokens of userID's account at
+// provider: the first linked one when the user has several there (oldest,
+// then lowest id), the same account every time.
 func (p *Plugin) loadTokens(ctx context.Context, userID, provider string) (string, TokenSet, error) {
+	return p.loadAccountTokens(ctx, userID, provider, "")
+}
+
+// loadAccountTokens is loadTokens for one account id, or for the first
+// linked account when accountID is "".
+func (p *Plugin) loadAccountTokens(ctx context.Context, userID, provider, accountID string) (string, TokenSet, error) {
 	if p.ring == nil {
 		return "", TokenSet{}, ErrNoTokens
+	}
+	where := []sqlb.Predicate{sqlb.Eq(AccountUserID, userID), sqlb.Eq(AccountProvider, provider)}
+	if accountID != "" {
+		where = append(where, sqlb.Eq(AccountID, accountID))
 	}
 	var id, access, refresh, scope string
 	var idToken, params *string
 	var exp, rexp *time.Time
 	q := p.core.Select().Columns(sqlb.Bind(AccountID, &id), sqlb.Bind(AccountAccess, &access), sqlb.Bind(AccountRefresh, &refresh), sqlb.Bind(AccountExpires, &exp), sqlb.Bind(AccountIDToken, &idToken),
 		sqlb.Bind(AccountScope, &scope), sqlb.Bind(AccountRefreshExpires, &rexp), sqlb.Bind(AccountRefreshParams, &params)).
-		From(TableAccount).Where(sqlb.Eq(AccountUserID, userID), sqlb.Eq(AccountProvider, provider)).Limit(1)
+		From(TableAccount).Where(where...).
+		Order(sqlb.OrderBy(AccountCreated, sqlb.SortAsc), sqlb.OrderBy(AccountID, sqlb.SortAsc)).Limit(1)
 	if err := p.core.One(ctx, q); err != nil {
 		if errors.Is(err, sqlb.ErrNoRows) {
 			return "", TokenSet{}, ErrNoTokens
@@ -2755,7 +2769,7 @@ func (p *Plugin) doUnlink(ctx context.Context, c *auth.Call, in UnlinkRequest) (
 				return auth.Done{}, err
 			}
 		}
-		ts, err := p.tokensToRevoke(ctx, c.User.ID, in.Provider)
+		ts, err := p.tokensToRevoke(ctx, c.User.ID, in.Provider, a.ID)
 		if err != nil {
 			return auth.Done{}, err
 		}
@@ -2768,14 +2782,16 @@ func (p *Plugin) doUnlink(ctx context.Context, c *auth.Call, in UnlinkRequest) (
 	return auth.Done{}, ErrNotLinked
 }
 
-// tokensToRevoke loads the stored tokens an unlink will revoke, when the
-// provider is a Revoker and tokens are stored; a zero TokenSet otherwise.
-// Read before the delete, because the row is gone after it.
-func (p *Plugin) tokensToRevoke(ctx context.Context, userID, provider string) (TokenSet, error) {
+// tokensToRevoke loads the stored tokens of the account an unlink removes,
+// when the provider is a Revoker and tokens are stored; a zero TokenSet
+// otherwise. Read before the delete, because the row is gone after it. By
+// account id: with two accounts of one provider, the kept one's grant must
+// stay and the removed one's must go.
+func (p *Plugin) tokensToRevoke(ctx context.Context, userID, provider, accountID string) (TokenSet, error) {
 	if _, ok := p.provider(ctx, provider).(Revoker); !ok || p.ring == nil {
 		return TokenSet{}, nil
 	}
-	_, ts, err := p.loadTokens(ctx, userID, provider)
+	_, ts, err := p.loadAccountTokens(ctx, userID, provider, accountID)
 	if errors.Is(err, ErrNoTokens) {
 		return TokenSet{}, nil
 	}

@@ -313,7 +313,7 @@ Unlinking the last way into an account answers the core's `auth.last_sign_in_met
 | A failed callback without `ErrorURL` or `errorTo` lands on the core's `auth.WithErrorURL` page, and still answers JSON when none is set | `TestTokensOAuth_FailedCallbackFallsBackToTheCoreErrorURL` |
 | A callback whose `iss` is missing or another issuer's is refused when the provider announces one (RFC 9207) | `TestTokensOAuth_NewUserToAndIssuerCheck` |
 | The client assertion verifies under the registered key, names the token endpoint as audience, carries a fresh `jti`, and a `TokenParams` entry cannot replace it | `TestClientAssertion_ES256AndRS256`, `TestTokenAuth_PrivateKeyJWT` |
-| Unlink revokes the stored tokens at the provider and stands when the provider is down; the refresh token is preferred | `TestTokensOAuth_UnlinkRevokes`, `TestRevoke_RFC7009` |
+| Unlink revokes the stored tokens of the account it removes at the provider (never another account of the same provider) and stands when the provider is down; the refresh token is preferred | `TestTokensOAuth_UnlinkRevokes`, `TestOAuthUnlink_RevokesTheRemovedAccountsTokens`, `TestRevoke_RFC7009` |
 | A Google ID token from another Workspace domain is refused under `HostedDomain` | `TestGoogleIDTokens_HostedDomain` |
 | An imported account signs its user in, never a second user, and an already-linked provider account is refused | `TestTokensOAuth_ImportAccount` |
 | Every database failure on hooks, `Refresh`, `Profile`, `ImportAccount` and a revoking unlink reaches the caller | `TestTokensOAuth_Round3Faults` |

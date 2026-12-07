@@ -183,6 +183,12 @@ Use case. acme offers "Sign in with Microsoft" on the multi-tenant `common` endp
 - **[security]** plugin/oauth: `auth.New` refuses `TrustedProviders` naming a Microsoft preset on a multi-tenant alias (`common`, `organizations`, `consumers`) with the new `oauth.ErrTrustedAnyTenant`, and a provider source that gives such a provider while it is trusted is ignored (logged). A single tenant (a tenant id or domain), or the multi-tenant preset without `TrustedProviders`, is unchanged. **[breaking]** only for an app that had the unsafe pair: drop `"microsoft"` from `TrustedProviders`, or configure a single tenant.
 - Docs: the `Microsoft` doc comment no longer recommends `TrustedProviders`; the oauth README and guide, and the WorkOS migration guide (import the link, or link from settings).
 - Tests: `TestTrustedProviders_RefusesMultiTenantMicrosoft`.
+### Fixed (core github.com/ubgo/auth: plugin/oauth, not yet tagged)
+
+Use case. alice links two Google accounts to acme's app, work and personal, and unlinks the personal one. The unlink asked Google to revoke the tokens of whichever of her two account rows the database returned first, so it could revoke the work account's grant (which the app still used) and leave the personal one live at Google; `Tokens`, the access-token route and logout read an arbitrary row the same way.
+
+- **[security]** plugin/oauth: unlink revokes the tokens of the account it removes, read by account id. `Tokens`, `Refresh`, `Profile`, the access-token route and logout read the first linked account of the provider (oldest, then lowest id), the same one every time.
+- Tests: `TestOAuthUnlink_RevokesTheRemovedAccountsTokens`.
 
 ### Fixed (core, not yet tagged)
 
