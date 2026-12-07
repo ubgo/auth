@@ -181,9 +181,10 @@ func (p *Plugin) CIBAAuthorize(ctx context.Context, in CIBAAuthorizeRequest) (CI
 }
 
 // doCIBAAuthorize starts a CIBA approval. The agent must be one of the
-// calling host's own, and a login hint naming nobody records a request no
-// user can answer instead of skipping the write, so both answers cost the
-// same database round trip.
+// calling host's own, and a login hint naming nobody, or naming a user
+// who is neither the agent's user nor the host's owner, records a request
+// no user can answer instead of skipping the write, so every answer costs
+// the same database round trip.
 func (p *Plugin) doCIBAAuthorize(ctx context.Context, _ *auth.Call, in CIBAAuthorizeRequest) (CIBAAuthorizeResult, error) {
 	if !slices.Contains(p.approvalMethods, MethodCIBA) || strings.TrimSpace(in.LoginHint) == "" || in.AgentID == "" {
 		return CIBAAuthorizeResult{}, ErrInvalidRequest
@@ -213,6 +214,13 @@ func (p *Plugin) doCIBAAuthorize(ctx context.Context, _ *auth.Call, in CIBAAutho
 	if err != nil {
 		return CIBAAuthorizeResult{}, err
 	}
+	// A request reaches only the user the agent acts for or the host's
+	// owner (CIBAToAnyUser lifts this). Anybody else is recorded like an
+	// unknown address: the same write and the same answer, so the
+	// endpoint tells a host nothing about who has an account.
+	if userID != nil && !p.cibaAnyUser && !sameUser(userID, agent.UserID) && !sameUser(userID, vh.host.UserID) {
+		userID = nil
+	}
 	binding := truncate(in.BindingMessage, maxBindingRunes)
 	id, err := p.insertApproval(ctx, approvalRow{
 		Method: MethodCIBA, AgentID: agent.ID, HostID: &vh.host.ID, UserID: userID,
@@ -224,6 +232,9 @@ func (p *Plugin) doCIBAAuthorize(ctx context.Context, _ *auth.Call, in CIBAAutho
 	}
 	return CIBAAuthorizeResult{AuthReqID: id, ExpiresIn: int64(DefaultApprovalTTL / time.Second), Interval: int64(DefaultApprovalInterval / time.Second)}, nil
 }
+
+// sameUser reports whether a and b are the same user id, both set.
+func sameUser(a, b *string) bool { return a != nil && b != nil && *a == *b }
 
 // userByHint resolves a login hint to the user owning it as a verified
 // sign-in identifier; nil when it names nobody.
@@ -246,10 +257,17 @@ func (p *Plugin) userByHint(ctx context.Context, hint string) (*string, error) {
 // PendingApproval is one request waiting for the signed-in user, the
 // CIBA pending list's entry.
 type PendingApproval struct {
-	ApprovalID     string   `json:"approval_id"`
-	Method         string   `json:"method"`
-	AgentID        string   `json:"agent_id"`
-	AgentName      *string  `json:"agent_name"`
+	ApprovalID string  `json:"approval_id"`
+	Method     string  `json:"method"`
+	AgentID    string  `json:"agent_id"`
+	AgentName  *string `json:"agent_name"`
+	// HostID and HostName are the host that asked, and FromOwnHost
+	// reports whether that host belongs to the user viewing the list: an
+	// approval page shows a request from someone else's host (possible
+	// through a device code, or with CIBAToAnyUser) as such.
+	HostID         string   `json:"host_id"`
+	HostName       *string  `json:"host_name"`
+	FromOwnHost    bool     `json:"from_own_host"`
 	BindingMessage *string  `json:"binding_message"`
 	Capabilities   []string `json:"capabilities"`
 	// CapabilityConstraints and CapabilityReasons are the agent's pending
@@ -288,6 +306,16 @@ func (p *Plugin) doPendingApprovals(ctx context.Context, c *auth.Call, _ struct{
 		e := PendingApproval{
 			ApprovalID: row.ID, Method: row.Method, AgentID: row.AgentID, BindingMessage: row.BindingMessage,
 			Capabilities: strings.Fields(row.Capabilities), ExpiresIn: int64(row.ExpiresAt.Sub(now) / time.Second), CreatedAt: row.CreatedAt,
+		}
+		if row.HostID != nil {
+			e.HostID = *row.HostID
+			host, err := p.loadHost(ctx, *row.HostID)
+			switch {
+			case err == nil:
+				e.HostName, e.FromOwnHost = host.Name, sameUser(host.UserID, &c.User.ID)
+			case !errors.Is(err, ErrHostNotFound):
+				return PendingApprovals{}, err
+			}
 		}
 		if agent, err := p.loadAgent(ctx, row.AgentID); err == nil {
 			e.AgentName = &agent.Name

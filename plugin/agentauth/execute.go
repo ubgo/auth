@@ -229,8 +229,10 @@ func (p *Plugin) doRequestCapability(ctx context.Context, _ *auth.Call, in Reque
 		return RequestCapabilityResult{}, err
 	}
 	now := p.core.Now()
-	var owner *string
-	if v.host != nil {
+	// owner is who approves what the budget does not cover: the user the
+	// agent acts for, else the host's owner.
+	owner := v.agent.UserID
+	if owner == nil && v.host != nil {
 		owner = v.host.UserID
 	}
 	covered := func(r CapabilityRequest, status GrantStatus) bool {
@@ -274,7 +276,7 @@ func (p *Plugin) doRequestCapability(ctx context.Context, _ *auth.Call, in Reque
 		})
 	}
 	var budget []string
-	if v.host != nil && v.host.Status == string(HostActive) {
+	if budgetApplies(v.host, v.agent) {
 		budget = v.host.budget()
 	}
 	reason := truncate(in.Reason, maxReasonRunes)
@@ -592,7 +594,8 @@ func (p *Plugin) doExecute(ctx context.Context, _ *auth.Call, in ExecuteRequest)
 // satisfy; else, when the agent holds the capability only under
 // constraints these arguments break, the constraint error; else a grant
 // made now from the host's budget, unless the user revoked or denied the
-// capability before; else grant_revoked or capability_not_granted.
+// capability before or the agent acts for someone other than the host's
+// owner (budgetApplies); else grant_revoked or capability_not_granted.
 func (p *Plugin) grantFor(ctx context.Context, v agentAuth, capability string, args map[string]any) (grantRow, error) {
 	var constrained []Constraints
 	for _, g := range v.grants {
@@ -622,7 +625,7 @@ func (p *Plugin) grantFor(ctx context.Context, v agentAuth, capability string, a
 			refused = refused || g.Status == string(GrantRevoked) || g.Status == string(GrantDenied)
 		}
 	}
-	if v.host != nil && v.host.Status == string(HostActive) && !refused && hasCapability(v.host.budget(), capability) {
+	if budgetApplies(v.host, v.agent) && !refused && hasCapability(v.host.budget(), capability) {
 		if err := p.insertGrant(ctx, v.agent.ID, capability, nil, v.host.UserID, GrantActive, reasonAutoGranted, p.grantExpiry(capability)); err != nil {
 			return grantRow{}, err
 		}
@@ -641,6 +644,17 @@ func (p *Plugin) grantFor(ctx context.Context, v agentAuth, capability string, a
 		return grantRow{}, ErrGrantRevoked
 	}
 	return grantRow{}, ErrCapabilityNotGranted
+}
+
+// budgetApplies reports whether host's budget may grant capabilities to
+// agent without asking anyone: the host is active, and the agent acts for
+// the host's owner or for nobody (an autonomous agent). The budget is
+// what the host's owner chose for their own agents; an agent another user
+// approved (through a device code or a CIBA request the host sent them)
+// acts for that user, who approved only what their approval page showed,
+// so every other capability goes to them for approval.
+func budgetApplies(host *hostRow, agent agentRow) bool {
+	return host != nil && host.Status == string(HostActive) && (agent.UserID == nil || sameUser(agent.UserID, host.UserID))
 }
 
 // reasonAutoGranted marks a grant made from the host's budget at execution.

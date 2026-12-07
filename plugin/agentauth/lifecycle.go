@@ -58,7 +58,9 @@ func (p *Plugin) Reactivate(ctx context.Context, in ReactivateRequest) (AgentSta
 // revocation back with the refusal. No agent can be active on a host nobody
 // owns (a delegated agent's approval links its host to the user, and
 // an autonomous agent takes its budget without one), so the budget is
-// always granted at once, as at registration.
+// granted at once, as at registration, except to an agent that acts for
+// someone other than the host's owner (budgetApplies): it comes back
+// with no grants and asks its user again.
 func (p *Plugin) doReactivate(ctx context.Context, c *auth.Call, in ReactivateRequest) (AgentStatusView, error) {
 	if in.Token == "" {
 		return AgentStatusView{}, ErrAuthenticationRequired
@@ -89,9 +91,11 @@ func (p *Plugin) doReactivate(ctx context.Context, c *auth.Call, in ReactivateRe
 		Where(sqlb.Eq(GrantAgent, agent.ID), sqlb.In(GrantStatusCol, string(GrantActive), string(GrantPending)))); err != nil {
 		return AgentStatusView{}, err
 	}
-	for _, name := range vh.host.budget() {
-		if err := p.insertGrant(ctx, agent.ID, name, nil, agent.UserID, GrantActive, reasonReactivated, p.grantExpiry(name)); err != nil {
-			return AgentStatusView{}, err
+	if budgetApplies(&vh.host, agent) {
+		for _, name := range vh.host.budget() {
+			if err := p.insertGrant(ctx, agent.ID, name, nil, agent.UserID, GrantActive, reasonReactivated, p.grantExpiry(name)); err != nil {
+				return AgentStatusView{}, err
+			}
 		}
 	}
 	var expires *time.Time

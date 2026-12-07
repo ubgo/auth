@@ -409,6 +409,14 @@ type CreateHostRequest struct {
 	PublicKey           PublicKey `json:"public_key"`
 	JWKSURL             string    `json:"jwks_url,omitempty"`
 	DefaultCapabilities []string  `json:"default_capabilities,omitempty"`
+	// HostJWT proves the caller holds the private key of PublicKey: a
+	// host+jwt that key signed (iss the host, aud this server, a fresh
+	// single-use jti). It is needed only to link a host that already
+	// exists without an owner (one registered dynamically, or an
+	// autonomous agent's host nobody claimed): a public key is no secret,
+	// so without the proof anybody who saw it could take that host and
+	// every agent its runtime registers next.
+	HostJWT string `json:"host_jwt,omitempty"`
 }
 
 // CreateHostResult is the created host. EnrollmentToken is set only for a
@@ -426,7 +434,8 @@ type CreateHostResult struct {
 }
 
 // CreateHost creates a host owned by the signed-in user, or reactivates
-// the user's host with the same key.
+// the user's host with the same key. A host with that key that nobody
+// owns yet is linked only with in.HostJWT signed by its key.
 func (p *Plugin) CreateHost(ctx context.Context, in CreateHostRequest) (CreateHostResult, error) {
 	return p.createHost.Call(ctx, in)
 }
@@ -474,6 +483,18 @@ func (p *Plugin) doCreateHost(ctx context.Context, c *auth.Call, in CreateHostRe
 		}
 		if existing.UserID != nil && *existing.UserID != userID {
 			return CreateHostResult{}, ErrHostAlreadyLinked
+		}
+		// A host nobody owns is linked only with proof of its key; every
+		// failure answers like a host another user owns, so the call does
+		// not tell whether the key is known.
+		if existing.UserID == nil {
+			if in.HostJWT == "" {
+				return CreateHostResult{}, ErrHostAlreadyLinked
+			}
+			vh, err := p.verifyHostJWT(ctx, Bearer{Token: in.HostJWT}, true)
+			if err != nil || vh.host.ID != existing.ID {
+				return CreateHostResult{}, ErrHostAlreadyLinked
+			}
 		}
 		now := p.core.Now()
 		if _, err := p.core.Exec(ctx, sqlb.NewUpdate(p.core.Dialect()).Table(TableHost).Set(
