@@ -30,6 +30,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ubgo/auth"
@@ -218,6 +219,14 @@ type Plugin struct {
 	// SQL store Init sets; customStore records that WithStore set it.
 	store       Store
 	customStore bool
+
+	// lastUsedEvery is ClientLastUsedWriteInterval; sweepNeverUsed and
+	// sweepIdle are the clean-up rules (0 off), onSwept OnClientSwept.
+	// noLastUseOnce logs once that a custom store keeps no last use.
+	lastUsedEvery             time.Duration
+	sweepNeverUsed, sweepIdle time.Duration
+	onSwept                   ClientSweptFunc
+	noLastUseOnce             sync.Once
 
 	// optErrs collects what the options found while they ran, such as a
 	// nil func or interface (auth.ErrNilOption); see OptionErr.
@@ -617,6 +626,7 @@ func New(signer Signer, opts ...Option) *Plugin {
 		clockSkew: DefaultClockSkew, dpopSkew: DefaultDPoPClockSkew, maxRequestBytes: DefaultMaxRequestBytes,
 		jwksTTL: DefaultClientJWKSCacheTTL, jwksTimeout: DefaultClientJWKSFetchTimeout, jwksMaxBytes: DefaultClientJWKSMaxBytes,
 		authFailLimit: DefaultClientAuthFailures, authFailWindow: DefaultClientAuthFailureWindow,
+		lastUsedEvery: DefaultClientLastUsedWriteInterval,
 	}
 	for _, o := range opts {
 		o(p)
@@ -760,6 +770,9 @@ func (p *Plugin) Validate(c *auth.Config) error {
 	if err := p.validateEncryption(); err != nil {
 		return err
 	}
+	if err := p.validateClientUse(); err != nil {
+		return err
+	}
 	if p.cimd != nil && p.cimd.revalidate <= 0 {
 		return fmt.Errorf("%w: oauthprovider.CIMDRevalidate(%v)", ErrBadTTL, p.cimd.revalidate)
 	}
@@ -881,6 +894,9 @@ func (p *Plugin) Init(a *auth.Auth) error {
 	if err := p.initTrusted(a); err != nil {
 		return err
 	}
+	if err := p.initClientUse(); err != nil {
+		return err
+	}
 	p.warnOptIns(a)
 	return p.checkSignerIssuer(a)
 }
@@ -923,12 +939,19 @@ func (p *Plugin) checkSignerIssuer(a *auth.Auth) error {
 }
 
 // Sweep deletes codes and tokens that can no longer be used: expired codes,
-// and token rows whose access and refresh tokens have both expired.
+// and token rows whose access and refresh tokens have both expired. With
+// SweepNeverUsedClients or SweepIdleClients it then runs SweepClients and
+// counts the clients it deleted.
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
 	n, err := p.store.Sweep(ctx, cutoff)
 	if err != nil {
 		return n, err
 	}
 	k, err := p.core.Exec(ctx, sqlb.NewDelete(p.core.Dialect()).From(TableAssertion).Where(sqlb.Less(AssertionExpires, cutoff)))
-	return n + k, err
+	n += k
+	if err != nil || !p.clientSweepOn() {
+		return n, err
+	}
+	res, err := p.SweepClients(ctx, ClientSweepOptions{})
+	return n + int64(len(res.Deleted)), err
 }

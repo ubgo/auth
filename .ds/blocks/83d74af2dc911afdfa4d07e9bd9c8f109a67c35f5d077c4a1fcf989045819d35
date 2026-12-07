@@ -1,0 +1,29 @@
+func (p *Plugin) ListClients(ctx context.Context, q ClientQuery) (ClientPage, error) {
+	if _, ok := p.store.(ClientUseStore); !ok {
+		return ClientPage{}, fmt.Errorf("%w: ListClients filters by origin and use", ErrClientUseStore)
+	}
+	for _, o := range q.Origins {
+		if !slices.Contains(ClientOriginValues, o) {
+			return ClientPage{}, fmt.Errorf("%w: %q", ErrBadClientOrigin, o)
+		}
+	}
+	limit := p.core.Config().PageSize(q.Limit, DefaultClientPageSize, MaxClientPageSize)
+	page := max(q.Page, 1)
+	out := ClientPage{Clients: []Client{}, Page: page, Limit: limit}
+	f := ClientFilter{Origins: q.Origins, NeverUsed: q.NeverUsed}
+	n, err := p.store.CountClients(ctx, f)
+	if err != nil {
+		return ClientPage{}, err
+	}
+	out.Total = n
+	f.Limit, f.Offset = limit, (page-1)*limit
+	recs, err := p.store.Clients(ctx, f)
+	if err != nil {
+		return ClientPage{}, err
+	}
+	for _, rec := range recs {
+		r := clientRowOf(rec)
+		out.Clients = append(out.Clients, r.client())
+	}
+	return out, nil
+}

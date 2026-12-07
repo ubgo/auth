@@ -10,13 +10,14 @@ import (
 	"os"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authcli"
 )
 
 // The operator's command line for clients: `auth oauth-client
-// create|list|show|update|rotate-secret|delete|revoke-user`, added to authcli through
+// create|list|show|update|rotate-secret|delete|sweep|revoke-user`, added to authcli through
 // authcli.CommandProvider, so an app that registers this plugin and wires
 // authcli has it with no code. It manages every stored client, whoever owns
 // it, so it belongs to the operator's shell, never to a route.
@@ -33,6 +34,9 @@ const (
 	// SubClientRotateSecret gives a confidential client a new secret
 	// (RotateClientSecret); the old one stops at once.
 	SubClientRotateSecret = "rotate-secret"
+	// SubClientSweep runs SweepClients: the clean-up of self-registered
+	// clients that were never used or went idle.
+	SubClientSweep = "sweep"
 )
 
 // Flags of the oauth-client subcommands.
@@ -50,6 +54,10 @@ const (
 	flagJSON          = "json"
 	flagDryRun        = "dry-run"
 	flagAppType       = "application-type"
+	flagOrigin        = "origin"
+	flagNeverUsed     = "never-used"
+	flagPage          = "page"
+	flagLimit         = "limit"
 )
 
 // secretFileMode is the mode of a --secret-file: the owner alone reads it.
@@ -63,7 +71,10 @@ const clientUsage = `auth oauth-client create --name N --redirect-uri URL [--red
                           register a client; the secret is printed once, or written to PATH (mode 0600)
                           instead; a name another client has is refused, so a name always picks one client;
                           an http://localhost redirect URI needs --application-type native
-auth oauth-client list [--json]             every stored client, oldest first
+auth oauth-client list [--origin O ...] [--never-used] [--page N] [--limit N] [--json]
+                          every stored client, oldest first, with its origin (operator, registration,
+                          cimd, discovered, unknown) and last use; any of these flags lists one page
+                          (ListClients)
 auth oauth-client show <id|name> [--json]   one client
 auth oauth-client update <id|name> [--name N] [--redirect-uri URL ...] [--post-logout-uri URL ...]
                           [--scope S] [--skip-consent=BOOL] [--end-session=BOOL] [--disabled=BOOL]
@@ -74,6 +85,9 @@ auth oauth-client rotate-secret <id|name> [--secret-file PATH] [--json]
                           a new secret for a confidential client, printed once or written to PATH
                           (mode 0600) instead; the old secret stops at once
 auth oauth-client delete <id|name> [--dry-run]   delete a client with its codes, tokens and consents
+auth oauth-client sweep [--dry-run] [--json]
+                          delete the self-registered clients SweepNeverUsedClients and
+                          SweepIdleClients select (SweepClients), or list them with --dry-run
 ` + revokeUserUsage
 
 // ErrAmbiguousClient is a name that more than one client has: the operator
@@ -114,18 +128,13 @@ func (p *Plugin) runClientCommand(ctx context.Context, _ *auth.Auth, args []stri
 	sub, rest := args[0], args[1:]
 	fs := authcli.NewFlagSet(CmdOAuthClient+" "+sub, clientUsage, std.Stderr)
 	asJSON := fs.Bool(flagJSON, false, "print JSON")
-	var err error
 	switch sub {
 	case SubClientCreate:
 		return p.cliCreate(ctx, fs, rest, asJSON, std)
 	case SubClientList:
-		if code, stop := authcli.ParseFlags(fs, rest); stop {
-			return code
-		}
-		var all []Client
-		if all, err = p.AllClients(ctx); err == nil {
-			err = printClients(std.Stdout, all, *asJSON)
-		}
+		return p.cliList(ctx, fs, rest, asJSON, std)
+	case SubClientSweep:
+		return p.cliSweep(ctx, fs, rest, asJSON, std)
 	case SubClientShow, SubClientUpdate, SubClientDelete:
 		return p.cliOne(ctx, sub, fs, rest, asJSON, std)
 	case SubClientRotateSecret:
@@ -136,7 +145,6 @@ func (p *Plugin) runClientCommand(ctx context.Context, _ *auth.Auth, args []stri
 		fmt.Fprint(std.Stderr, clientUsage)
 		return authcli.ExitUsage
 	}
-	return cliResult(std.Stderr, sub, err)
 }
 
 // cliResult turns an error into the exit code and its line on stderr. A
@@ -400,17 +408,109 @@ func printJSON(w io.Writer, v any) error {
 	return enc.Encode(v)
 }
 
+// listedClient is a client as `list --json` prints it: the client with its
+// origin and last use, which the client's own JSON leaves out.
+type listedClient struct {
+	Client
+	Origin     ClientOrigin `json:"origin"`
+	LastUsedAt *time.Time   `json:"last_used_at,omitempty"`
+}
+
+// listed is all as listedClients.
+func listed(all []Client) []listedClient {
+	out := make([]listedClient, 0, len(all))
+	for _, c := range all {
+		out = append(out, listedClient{Client: c, Origin: c.Origin, LastUsedAt: c.LastUsedAt})
+	}
+	return out
+}
+
 // printClients prints a table (or a JSON array) of clients.
 func printClients(w io.Writer, all []Client, asJSON bool) error {
 	if asJSON {
-		return printJSON(w, all)
+		return printJSON(w, listed(all))
 	}
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "CLIENT ID\tNAME\tREDIRECT URIS\tSTATUS")
+	fmt.Fprintln(tw, "CLIENT ID\tNAME\tORIGIN\tLAST USED\tREDIRECT URIS\tSTATUS")
 	for _, c := range all {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", c.ClientID, c.Name, strings.Join(c.RedirectURIs, " "), clientStatus(c))
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", c.ClientID, c.Name, c.Origin, lastUsedText(c.LastUsedAt), strings.Join(c.RedirectURIs, " "), clientStatus(c))
 	}
 	return tw.Flush()
+}
+
+// lastUsedText is a last use as a table shows it: "never" for none.
+func lastUsedText(t *time.Time) string {
+	if t == nil {
+		return lastUsedNever
+	}
+	return t.UTC().Format(cliTimeLayout)
+}
+
+// cliList is `list`: every client, or one ListClients page when a paging or
+// filtering flag is given.
+func (p *Plugin) cliList(ctx context.Context, fs *flag.FlagSet, args []string, asJSON *bool, std authcli.IO) int {
+	var origins listFlag
+	fs.Var(&origins, flagOrigin, "keep the clients of this origin (repeat for more)")
+	neverUsed := fs.Bool(flagNeverUsed, false, "keep the clients that never got a token")
+	page := fs.Int(flagPage, 0, "the page, from 1")
+	limit := fs.Int(flagLimit, 0, "clients per page")
+	if code, stop := authcli.ParseFlags(fs, args); stop {
+		return code
+	}
+	paged := false
+	fs.Visit(func(f *flag.Flag) { paged = paged || f.Name != flagJSON })
+	if !paged {
+		all, err := p.AllClients(ctx)
+		if err == nil {
+			err = printClients(std.Stdout, all, *asJSON)
+		}
+		return cliResult(std.Stderr, SubClientList, err)
+	}
+	q := ClientQuery{NeverUsed: *neverUsed, Page: *page, Limit: *limit}
+	for _, o := range origins.vals {
+		q.Origins = append(q.Origins, ClientOrigin(o))
+	}
+	pg, err := p.ListClients(ctx, q)
+	if err != nil {
+		return cliResult(std.Stderr, SubClientList, err)
+	}
+	if *asJSON {
+		err = printJSON(std.Stdout, struct {
+			Clients []listedClient `json:"clients"`
+			Total   int64          `json:"total"`
+			Page    int            `json:"page"`
+			Limit   int            `json:"limit"`
+		}{listed(pg.Clients), pg.Total, pg.Page, pg.Limit})
+	} else if err = printClients(std.Stdout, pg.Clients, false); err == nil {
+		fmt.Fprintf(std.Stdout, "page %d, %d of %d clients\n", pg.Page, len(pg.Clients), pg.Total)
+	}
+	return cliResult(std.Stderr, SubClientList, err)
+}
+
+// cliSweep is `sweep`: SweepClients, printing what it deleted (or, with
+// --dry-run, would delete).
+func (p *Plugin) cliSweep(ctx context.Context, fs *flag.FlagSet, args []string, asJSON *bool, std authcli.IO) int {
+	dry := fs.Bool(flagDryRun, false, "list what the sweep would delete and change nothing")
+	if code, stop := authcli.ParseFlags(fs, args); stop {
+		return code
+	}
+	res, err := p.SweepClients(ctx, ClientSweepOptions{DryRun: *dry})
+	if *asJSON && err == nil {
+		return cliResult(std.Stderr, SubClientSweep, printJSON(std.Stdout, res))
+	}
+	verb := "deleted"
+	if *dry {
+		verb = "would delete"
+	}
+	for _, c := range res.Deleted {
+		fmt.Fprintf(std.Stdout, "%s %s (%s, %s, %s, last used %s)\n", verb, c.ClientID, c.Name, c.Origin, c.Rule, lastUsedText(c.LastUsedAt))
+	}
+	fmt.Fprintf(std.Stdout, "%s %d clients; %d kept in use", verb, len(res.Deleted), res.KeptInUse)
+	if res.IdleHeld {
+		fmt.Fprint(std.Stdout, "; the idle rule was held back (no self-registered client was used within its TTL)")
+	}
+	fmt.Fprintln(std.Stdout)
+	return cliResult(std.Stderr, SubClientSweep, err)
 }
 
 // printClient prints one client's fields, one per line.
@@ -428,17 +528,22 @@ func printClient(w io.Writer, c Client) error {
 		{"skip_consent", fmt.Sprint(c.SkipConsent)},
 		{"end_session", fmt.Sprint(c.EndSession)},
 		{"status", clientStatus(c)},
-		{"created_at", c.CreatedAt.UTC().Format("2006-01-02 15:04:05Z")},
+		{"origin", string(c.Origin)},
+		{"last_used_at", lastUsedText(c.LastUsedAt)},
+		{"created_at", c.CreatedAt.UTC().Format(cliTimeLayout)},
 	} {
 		fmt.Fprintf(tw, "%s\t%s\n", row[0], row[1])
 	}
 	return tw.Flush()
 }
 
-// The words printClient and printClients show for a client's state.
+// The words printClient and printClients show for a client's state, a
+// client never used, and the layout of their times.
 const (
 	statusActive   = "active"
 	statusDisabled = "disabled"
+	lastUsedNever  = "never"
+	cliTimeLayout  = "2006-01-02 15:04:05Z"
 )
 
 // clientStatus is the client's state word.

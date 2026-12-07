@@ -551,6 +551,9 @@ func (p *Plugin) issue(ctx context.Context, is issuance) (TokenResponse, error) 
 	}); err != nil {
 		return TokenResponse{}, err
 	}
+	if err := p.recordClientUse(ctx, is.client, now); err != nil {
+		return TokenResponse{}, err
+	}
 	p.emitToken(ctx, issuedEvent(is, id, now.Add(p.accessTTLFor(is)), refreshExp))
 	if is.userID != "" && slices.Contains(is.scopes, ScopeOpenID) {
 		idt, err := p.idToken(ctx, is, res.AccessToken)

@@ -26,6 +26,7 @@ func clientRowOf(c ClientRecord) clientRow {
 	r.c.SkipConsent, r.c.RequirePKCE, r.c.IntrospectAny = c.SkipConsent, c.RequirePKCE, c.IntrospectAny
 	r.c.CreatedAt, r.c.UpdatedAt, r.c.EndSession = c.CreatedAt, c.UpdatedAt, c.EndSession
 	r.c.BackchannelLogoutSessionRequired, r.c.DPoPBoundAccessTokens = c.BackchannelLogoutSessionRequired, c.DPoPBound
+	r.c.Origin, r.c.LastUsedAt = c.Origin.orUnknown(), c.LastUsedAt
 	return r
 }
 

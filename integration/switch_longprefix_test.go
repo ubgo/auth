@@ -35,8 +35,8 @@ func longestIndexName(t *testing.T, a *auth.Auth) string {
 // TestSwitch_AnIndexNameAtTheEngineLimit: every auth index name grows with
 // the application's table prefix, so a long prefix brings the longest one to
 // 63 bytes, the most Postgres keeps (MySQL keeps 64). Under such a prefix an
-// install of the last numbered release is adopted with no change and no
-// finding, a second start is silent, and a fresh install is created once,
+// install of the last numbered release is adopted with no change but those
+// declared since (laterChanges) and no finding, a second start is silent, and a fresh install is created once,
 // on every engine.
 func TestSwitch_AnIndexNameAtTheEngineLimit(t *testing.T) {
 	for _, eng := range engines(t) {
@@ -54,9 +54,11 @@ func TestSwitch_AnIndexNameAtTheEngineLimit(t *testing.T) {
 			}
 
 			ms := legacyInstall(t, ctx, db, a)
-			if st, err := a.MigrationStatus(ctx); err != nil || len(st) != 0 {
-				t.Fatalf("status before the switch: %v, %v", st, err)
+			st, err := a.MigrationStatus(ctx)
+			if err != nil {
+				t.Fatalf("status before the switch: %v", err)
 			}
+			checkSwitchStatus(t, a, st)
 			res, err := autoRun(t, ctx, db, a)
 			if err != nil {
 				t.Fatalf("switch: %v", err)
@@ -64,11 +66,7 @@ func TestSwitch_AnIndexNameAtTheEngineLimit(t *testing.T) {
 			if len(res.Adopted) != len(ms) {
 				t.Errorf("adopted %d rows, the old ledger has %d", len(res.Adopted), len(ms))
 			}
-			for _, c := range res.Applied {
-				if c.Script != nil {
-					t.Errorf("the switch changed the schema: %s: %s", c.Owner, c.Object)
-				}
-			}
+			checkSwitchChanges(t, a, res.Applied)
 			if len(res.Findings) != 0 {
 				t.Errorf("the switch reported %d findings:\n%v", len(res.Findings), res.Findings)
 			}
