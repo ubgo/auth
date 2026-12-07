@@ -6,6 +6,12 @@
     "plugin": "admin"
   },
   {
+    "code": "admin.bad_connector",
+    "status": 400,
+    "message": "The connector must be AND or OR.",
+    "plugin": "admin"
+  },
+  {
     "code": "admin.bad_filter",
     "status": 400,
     "message": "A filter is true, false or absent.",
@@ -1557,6 +1563,12 @@
     "code": "organization.already_member",
     "status": 409,
     "message": "This user is already a member.",
+    "plugin": "organization"
+  },
+  {
+    "code": "organization.bad_connector",
+    "status": 400,
+    "message": "The connector must be AND or OR.",
     "plugin": "organization"
   },
   {

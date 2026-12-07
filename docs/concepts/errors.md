@@ -611,6 +611,7 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `organization.roles_limit` | 409 | This organization has reached its number of roles. |
 | `organization.role_in_use` | 409 | Members still hold this role. |
 | `organization.bad_permission` | 400 | This permission cannot be granted. |
+| `organization.bad_connector` | 400 | The connector must be AND or OR. |
 | `organization.already_invited` | 409 | This address already has a pending invitation. |
 | `organization.no_active_team` | 400 | No team is active. |
 | `organization.predefined_role` | 400 | This role is part of the configuration and cannot be changed here. |
@@ -635,6 +636,7 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `admin.no_audit_plugin` | 409 | No audit plugin is registered. |
 | `admin.no_two_factor_plugin` | 409 | No two-factor plugin is registered. |
 | `admin.bad_role` | 400 | This role does not exist. |
+| `admin.bad_connector` | 400 | The connector must be AND or OR. |
 | `admin.bad_filter_field` | 400 | This filter field does not exist. |
 | `admin.bad_filter_operator` | 400 | This filter operator does not apply to this field. |
 | `admin.bad_filter_value` | 400 | This filter value does not fit the field. |

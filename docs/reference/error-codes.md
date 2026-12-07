@@ -5,6 +5,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | Code | Status | Message | Plugin |
 |---|---|---|---|
 | `admin.admin_target` | 409 | Remove this user's admin rights first. | admin |
+| `admin.bad_connector` | 400 | The connector must be AND or OR. | admin |
 | `admin.bad_filter` | 400 | A filter is true, false or absent. | admin |
 | `admin.bad_filter_field` | 400 | This filter field does not exist. | admin |
 | `admin.bad_filter_operator` | 400 | This filter operator does not apply to this field. | admin |
@@ -264,6 +265,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `oauthproxy.invalid_state` | 400 | The sign-in could not be completed. Start again. | oauthproxy |
 | `organization.already_invited` | 409 | This address already has a pending invitation. | organization |
 | `organization.already_member` | 409 | This user is already a member. | organization |
+| `organization.bad_connector` | 400 | The connector must be AND or OR. | organization |
 | `organization.bad_domain` | 400 | Enter a domain such as example.com. | organization |
 | `organization.bad_enrollment` | 400 | This enrollment mode does not exist. | organization |
 | `organization.bad_metadata` | 400 | Metadata must be a JSON object of at most 16 KiB. | organization |

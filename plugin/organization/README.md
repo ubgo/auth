@@ -216,6 +216,7 @@ A slug is 2 to 48 lowercase letters, digits and dashes, not starting with a dash
 | `ErrTeamsLimit`, `ErrTeamMembersLimit`, `ErrLastTeam` | `organization.teams_limit`, `organization.team_members_limit`, `organization.last_team` | 409 | Team limits |
 | `ErrRoleNotFound` | `organization.role_not_found` | 404 | Unknown dynamic role |
 | `ErrRoleTaken`, `ErrRolesLimit`, `ErrRoleInUse` | `organization.role_taken`, `organization.roles_limit`, `organization.role_in_use` | 409 | Dynamic role name in use, `MaxRoles`, or held by members |
+| `ErrBadConnector` | `organization.bad_connector` | 400 | has-permission with a `connector` other than `AND` or `OR` |
 | `ErrBadPermission` | `organization.bad_permission` | 400 | A permission outside the statements, or one the caller does not hold |
 | `ErrPredefinedRole` | `organization.predefined_role` | 400 | `delete-role` or `update-role` naming a configured role (owner, admin, member, `WithRoles`) |
 | `ErrNoActiveTeam` | `organization.no_active_team` | 400 | `list-team-members` with no `teamId` and no active team |

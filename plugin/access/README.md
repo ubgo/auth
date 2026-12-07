@@ -63,7 +63,7 @@ Package `accessadmin` is the adapter that decides the admin plugin's permissions
 | `DefaultAccessControl` | The access control of `admin.DefaultStatements` |
 | `DefaultRoles()` | `admin.DefaultRoles()` as access roles: `admin` (everything but impersonate-admins) and `user` (nothing) |
 | `New(ac, roles)`, `MustNew` | An `admin.Authorizer` and `admin.RoleCatalog`; `roles` are added to `DefaultRoles()` or replace one by name. Refuses a nil access control (`ErrNoAccessControl`), a role naming an undeclared statement and a role name that is empty, padded or has a comma |
-| `(*Authorizer).Authorize` | Allowed when one of the request's roles passes the whole request under its connector; never fails |
+| `(*Authorizer).Authorize` | Allowed when one of the request's roles passes the whole request under its connector (an unknown connector passes nothing, `Connector.Known`); never fails |
 | `(*Authorizer).DefinesRole` | The role names `set-role` accepts |
 
 `TestDefaultRolesMatchTheBuiltIn` checks on 5000 random requests that the adapter's default roles answer exactly as the admin plugin's built-in ones.

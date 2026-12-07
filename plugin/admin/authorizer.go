@@ -44,6 +44,10 @@ const (
 	Or Connector = "OR"
 )
 
+// Known reports whether c is And, Or or empty (And). Grants denies any
+// other connector, and has-permission refuses it with ErrBadConnector.
+func (c Connector) Known() bool { return c == "" || c == And || c == Or }
+
 // AccessRequest is one permission decision. It is a struct rather than bare
 // strings so it can carry more context later without breaking an Authorizer:
 // a field added here is a zero value to an implementation that ignores it.
@@ -161,6 +165,11 @@ func (d defaultAuthorizer) DefinesRole(name string) bool { _, ok := d.roles[name
 func Grants(granted, want Permissions, connector Connector) bool {
 	if connector == "" {
 		connector = And
+	}
+	// An unknown connector would fall through both early answers, and the
+	// last resource visited would decide.
+	if !connector.Known() {
+		return false
 	}
 	resources := make([]string, 0, len(want))
 	for res := range want {

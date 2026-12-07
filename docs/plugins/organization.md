@@ -180,7 +180,7 @@ curl -s -b bob.txt localhost:8081/auth/organization/list
 Accepting as someone who is already a member changes nothing: an invitation never promotes or demotes. Invitations expire after [a week](ds:block?id=defaultinvitettl-q2vrh7rg) (`organization.WithInviteTTL` changes it); `auth sweep` deletes expired unaccepted ones through the plugin's `Sweep`, together with the active-organization selections of expired sessions, and accepted ones stay as a record of who invited whom.
 
 <!-- ds:block id=plugin-sweep-3qf5nypp -->
-**Plugin.Sweep** · [`plugin/organization/organization.go:3041-3050`](../../plugin/organization/organization.go#L3041-L3050)
+**Plugin.Sweep** · [`plugin/organization/organization.go:3043-3052`](../../plugin/organization/organization.go#L3043-L3052)
 
 ```go
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
@@ -288,7 +288,7 @@ From Go: `org.SetRole(ctx, organization.SetRoleRequest{…})`, `org.RemoveMember
 `RequireRole` is middleware for the app's routes. It takes a function that finds the organization in the request (a path value, a header, a subdomain) and the least role allowed, and it must sit inside `authhttp.Middleware`. A stranger gets 404, a lower role 403. A custom role (`WithRoles`, dynamic roles) has no rank: `RequireRole(…, "billing")` admits only members holding `billing`; to admit whoever may do something, use `RequirePermission` (`TestOrganization_RequireRoleCustomRole`):
 
 <!-- ds:block id=plugin-requirerole-nk7tdwhr -->
-**Plugin.RequireRole** · [`plugin/organization/organization.go:3061-3076`](../../plugin/organization/organization.go#L3061-L3076)
+**Plugin.RequireRole** · [`plugin/organization/organization.go:3063-3078`](../../plugin/organization/organization.go#L3063-L3078)
 
 ```go
 func (p *Plugin) RequireRole(orgID func(r *http.Request) string, role Role) func(http.Handler) http.Handler {
@@ -362,7 +362,7 @@ Everything of yours that belongs to a workspace references `auth_org.id`, the wa
 To bring one organization's membership into a composite user query, join with `UserJoin` and bind with `UserBindings`. The join is LEFT, so a non-member still comes back, with an empty role and a nil `JoinedAt`:
 
 <!-- ds:block id=userjoin-m9umxmfp -->
-**UserJoin** · [`plugin/organization/organization.go:3010-3019`](../../plugin/organization/organization.go#L3010-L3019)
+**UserJoin** · [`plugin/organization/organization.go:3012-3021`](../../plugin/organization/organization.go#L3012-L3021)
 
 ```go
 func UserJoin(orgID string) sqlb.Join {
@@ -379,7 +379,7 @@ func UserJoin(orgID string) sqlb.Join {
 <!-- /ds:block hash=5f6400 -->
 
 <!-- ds:block id=usermembership-2dd9ujgq -->
-**UserMembership** · [`plugin/organization/organization.go:2976-2990`](../../plugin/organization/organization.go#L2976-L2990)
+**UserMembership** · [`plugin/organization/organization.go:2978-2992`](../../plugin/organization/organization.go#L2978-L2992)
 
 ```go
 type UserMembership struct {
@@ -401,7 +401,7 @@ type UserMembership struct {
 <!-- /ds:block hash=7185a9 -->
 
 <!-- ds:block id=userbindings-dcvjmyv7 -->
-**UserBindings** · [`plugin/organization/organization.go:3029-3034`](../../plugin/organization/organization.go#L3029-L3034)
+**UserBindings** · [`plugin/organization/organization.go:3031-3036`](../../plugin/organization/organization.go#L3031-L3036)
 
 ```go
 func UserBindings(dst *UserMembership) []sqlb.Binding {
@@ -543,7 +543,7 @@ An organization holds at most 100 pending invitations by default (`organization.
 
 ## Step 11 — Permissions and your own roles
 
-`POST /auth/organization/has-permission` with `{orgId, permissions: {"member": ["delete"]}, connector}` answers `{"success": true|false}` for the caller; `connector` is `AND` (default) or `OR` across resources. On the server, `org.Can(ctx, orgID, userID, access.Request{…}, access.And)` answers the same, and `RequirePermission` guards a route the way `RequireRole` does:
+`POST /auth/organization/has-permission` with `{orgId, permissions: {"member": ["delete"]}, connector}` answers `{"success": true|false}` for the caller; `connector` is `AND` (default) or `OR` across resources; anything else is `400 organization.bad_connector` (and `access.Role.Authorize` denies an unknown connector, so `Can` answers false). On the server, `org.Can(ctx, orgID, userID, access.Request{…}, access.And)` answers the same, and `RequirePermission` guards a route the way `RequireRole` does:
 
 <!-- ds:block id=exampleplugin-requirepermission-ph8srha8 -->
 **ExamplePlugin_RequirePermission** · [`plugin/organization/example_test.go:29-38`](../../plugin/organization/example_test.go#L29-L38)
