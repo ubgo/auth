@@ -35,6 +35,7 @@ Read in this order to go from nothing to a production setup. Each step is one gu
 | Add email and password sign-in to a Go app | [Your first app](start/first-app.md) | [quickstart](../examples/quickstart/) |
 | Sign in without a password | [Magic links](plugins/magiclink.md), [mailed codes](plugins/email.md#step-5--sign-in-with-a-mailed-code), [email challenge](plugins/emailchallenge.md) | [magic-link](../examples/magic-link/), [email-codes](../examples/email-codes/), [email-challenge](../examples/email-challenge/) |
 | Offer "Continue with Google / GitHub" | [OAuth](plugins/oauth.md) | [oauth](../examples/oauth/), [oauth-providers](../examples/oauth-providers/) |
+| Sign staff in with Google Workspace and let everyone else in by address, or hold Google to one Workspace domain | [OAuth › Staff on Workspace, everyone else by address](plugins/oauth.md#staff-on-workspace-everyone-else-by-address-owned-domains) | — |
 | Use passkeys, or passkeys only | [Passkeys](plugins/passkey.md) | [passkeys](../examples/passkeys/), [passkey-first](../examples/passkey-first/) |
 | Add two-factor authentication | [Two-factor](plugins/twofactor.md) | [two-factor](../examples/two-factor/), [two-factor-options](../examples/two-factor-options/) |
 | Offer security keys as a second factor, or make a second factor mandatory | [Two-factor › Several factors](plugins/twofactor.md#several-factors-and-security-keys) | [two-factor-security-key](../examples/two-factor-security-key/) |
@@ -67,7 +68,7 @@ Read in this order to go from nothing to a production setup. Each step is one gu
 | Sign people in to my Go app through a login server, keep them signed in for days, and drop removed users within a minute | [OIDC client](integrations/oidc-client.md) | [oidc-app](../examples/oidc-app/) |
 | Be an OAuth / OpenID Connect provider or guard an MCP server | [OAuth provider](plugins/oauthprovider.md) | [oauth-provider](../examples/oauth-provider/) |
 | Let AI tools add my MCP servers as connectors: they register themselves, people sign in and approve, and each MCP server, in its own process, accepts only tokens issued for itself | [Protect MCP servers](integrations/mcp-servers.md) | [mcp-remote-server](../examples/mcp-remote-server/), [mcp-access-rules](../examples/mcp-access-rules/) |
-| Keep open client registration from being abused: a registration policy, budgets of never-used clients, last use, and a sweep of the ones nobody uses | [Self-registered clients](integrations/self-registered-clients.md) | [connector-registrations](../examples/connector-registrations/) |
+| Keep open client registration from being abused: a registration policy, budgets of never-used clients and a daily total of new ones, last use, and a sweep of the ones nobody uses | [Self-registered clients](integrations/self-registered-clients.md) | [connector-registrations](../examples/connector-registrations/) |
 | Let SAML services (wikis, ticketing, vendor tools) sign in with your app | [SAML identity provider](plugins/samlidp.md) | [saml-idp](../examples/saml-idp/) |
 | Let agents act for my users | [Agent auth](plugins/agentauth.md) | [agent-auth](../examples/agent-auth/) |
 | Gate an internal tool with no user database | [Login gate](integrations/login-gate.md) | [login-gate](../examples/login-gate/) |
