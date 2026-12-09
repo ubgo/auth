@@ -257,12 +257,19 @@ func postgresMigrationSQL() (string, error) {
 
 // ensureAccount creates a verified email account with a password, the way an
 // invite-only app or an admin tool does once sign-up is switched off. It
-// runs in one transaction, and an address that already has an account is
-// left alone, so the program can start twice on the same database.
+// runs in one transaction under the cross-process lock seedLock names, so
+// two copies of the program starting at once on the same database take
+// turns: the second finds the account the first made and leaves it alone,
+// instead of failing on the address's unique index.
 //
 //ds:def id=ensureaccount-9xt4bm2q
 func (p *app) ensureAccount(ctx context.Context, addr, secret string) error {
-	err := p.auth.Tx(ctx, func(ctx context.Context, _ *sql.Tx) error {
+	return p.auth.LockedTx(ctx, auth.LockConfig{Name: seedLock}, func(ctx context.Context, _ *sql.Tx) error {
+		if _, err := p.auth.FindIdentity(ctx, email.KindEmail, addr, true); err == nil {
+			return nil
+		} else if !errors.Is(err, auth.ErrIdentityNotFound) {
+			return err
+		}
 		u, err := p.auth.CreateUser(ctx, auth.NewUser{})
 		if err != nil {
 			return err
@@ -272,11 +279,12 @@ func (p *app) ensureAccount(ctx context.Context, addr, secret string) error {
 		}
 		return p.passwords.SetPassword(ctx, u.ID, password.Secret(secret))
 	})
-	if errors.Is(err, auth.ErrIdentityTaken) {
-		return nil
-	}
-	return err
 }
+
+// seedLock names the lock ensureAccount takes: on Postgres an advisory key,
+// on MySQL a GET_LOCK name in the connection's database, on SQLite the
+// database's write lock.
+const seedLock = "core_options_seed"
 
 // newHandler mounts the library's routes and the app's /me page.
 func newHandler(a *auth.Auth) http.Handler {

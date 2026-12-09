@@ -250,7 +250,7 @@ Check: a second `auth migrate` prints `nothing to apply`. Add a column to `Schem
 Every statement a plugin runs goes through the core handle: `Exec` for writes, `One` for a read that expects one row, `Each` for a read over every row. All three take a sqlb builder, render it, and run it on the connection for `ctx` — the open transaction when there is one, so a write inside a mutation joins the mutation's transaction and a failure rolls everything back together.
 
 <!-- ds:block id=core-statement-bkwcgy25 -->
-**Statement** · [`tx.go:156-158`](../../tx.go#L156-L158)
+**Statement** · [`tx.go:169-171`](../../tx.go#L169-L171)
 
 ```go
 type Statement interface {
@@ -260,7 +260,7 @@ type Statement interface {
 <!-- /ds:block hash=9108ec -->
 
 <!-- ds:block id=core-exec-yaek8r9j -->
-**Auth.Exec** · [`tx.go:183-197`](../../tx.go#L183-L197)
+**Auth.Exec** · [`tx.go:196-210`](../../tx.go#L196-L210)
 
 ```go
 func (a *Auth) Exec(ctx context.Context, s Statement) (int64, error) {
@@ -282,7 +282,7 @@ func (a *Auth) Exec(ctx context.Context, s Statement) (int64, error) {
 <!-- /ds:block hash=737168 -->
 
 <!-- ds:block id=core-one-gc295a2p -->
-**Auth.One** · [`tx.go:204-214`](../../tx.go#L204-L214)
+**Auth.One** · [`tx.go:217-227`](../../tx.go#L217-L227)
 
 ```go
 func (a *Auth) One(ctx context.Context, s Statement) error {
@@ -300,7 +300,7 @@ func (a *Auth) One(ctx context.Context, s Statement) error {
 <!-- /ds:block hash=c426a7 -->
 
 <!-- ds:block id=core-each-h7cmxjbg -->
-**Auth.Each** · [`tx.go:229-238`](../../tx.go#L229-L238)
+**Auth.Each** · [`tx.go:242-251`](../../tx.go#L242-L251)
 
 ```go
 func (a *Auth) Each(ctx context.Context, s Statement, fn func() error) error {
@@ -319,7 +319,7 @@ func (a *Auth) Each(ctx context.Context, s Statement, fn func() error) error {
 An app that writes rows of its own in the same transaction as a sign-up wraps the call in `Auth.Tx`; every library call made with the `ctx` it hands out joins that transaction, and effects and messages wait for its commit:
 
 <!-- ds:block id=core-tx-7y49gnwg -->
-**Auth.Tx** · [`tx.go:41-72`](../../tx.go#L41-L72)
+**Auth.Tx** · [`tx.go:41-55`](../../tx.go#L41-L55)
 
 ```go
 func (a *Auth) Tx(ctx context.Context, fn func(ctx context.Context, tx *sql.Tx) error) error {
@@ -329,33 +329,16 @@ func (a *Auth) Tx(ctx context.Context, fn func(ctx context.Context, tx *sql.Tx) 
 	if a.db == nil {
 		return ErrNoDatabase
 	}
-	// The transaction begins with the context that will carry it, so a
-	// PoolGuard wrapping the pool learns which connection holds it.
-	st := &txState{}
-	txCtx := context.WithValue(ctx, txKey{}, st)
-	tx, err := a.db.BeginTx(txCtx, nil)
-	if err != nil {
-		return fmt.Errorf("auth: begin transaction: %w", err)
-	}
-	st.tx = tx
-	defer st.runAfterEnd(ctx)
-	if err := fn(txCtx, tx); err != nil {
-		_ = tx.Rollback() // the fn error is the one worth reporting
-		return err
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("auth: commit: %w", err)
-	}
-	st.mu.Lock()
-	work := st.afterCommit
-	st.mu.Unlock()
-	for _, w := range work {
-		w(ctx)
-	}
-	return nil
+	return a.runTx(ctx, func(txCtx context.Context) (*sql.Tx, error) {
+		tx, err := a.db.BeginTx(txCtx, nil)
+		if err != nil {
+			return nil, fmt.Errorf("auth: begin transaction: %w", err)
+		}
+		return tx, nil
+	}, fn)
 }
 ```
-<!-- /ds:block hash=5e2d1e -->
+<!-- /ds:block hash=6d0a32 -->
 
 The add operation counts, inserts, and maps the unique constraint's refusal to its own error with `auth.IsUniqueViolation`, which knows each engine's duplicate-key error:
 

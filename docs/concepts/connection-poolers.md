@@ -22,6 +22,8 @@ The default on Postgres is the transaction-level advisory lock, [`pg_advisory_xa
 
 **`SweepIfDue`** opens one transaction on a connection of its own that takes the lock and reads the last run; `Sweep` then runs on the pool's other connections, its statements committing as they always did; the run is recorded in the lock's transaction, and its commit ends the lock. A failed sweep rolls the transaction back and records nothing, so the next call tries again, as before.
 
+**`LockedTx`** (an app's own start-up work, and the organization plugin's `EnsureOwners` under `EnsureOwnersLock`) takes the same transaction-level lock as the first statement of the transaction it runs the work in, waiting the same way, so it is safe behind the pooler too ([Your own start-up work: LockedTx](migrations-and-maintenance.md#your-own-start-up-work-lockedtx)).
+
 ## Each engine
 
 | Engine | Lock | Behind a transaction pooler |

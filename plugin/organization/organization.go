@@ -719,6 +719,9 @@ type Plugin struct {
 	strongerRoles       bool
 	usersNeedMembership bool
 	firstOwners         bool
+	// firstOwnersLock is EnsureOwnersLock's lock, nil without the option:
+	// EnsureOwners then runs in a plain transaction.
+	firstOwnersLock *auth.LockConfig
 	// confirmDeleteName makes delete require the organization's name typed
 	// exactly (ConfirmDeleteWithName). See orgcrud.go.
 	confirmDeleteName bool
@@ -1203,6 +1206,9 @@ func (p *Plugin) Validate(c *auth.Config) error {
 	}
 	if p.dynamic != nil && p.dynamic.MaxRoles < 0 {
 		return errors.New("organization: DynamicRolesConfig.MaxRoles cannot be negative")
+	}
+	if p.firstOwnersLock != nil && !p.firstOwners {
+		return errors.New("organization: EnsureOwnersLock serializes EnsureOwners, which FirstOwners turns on; give FirstOwners too")
 	}
 	if p.domains != nil {
 		if err := p.validateDomains(); err != nil {

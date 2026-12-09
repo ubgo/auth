@@ -381,14 +381,19 @@ func coreOptions(db *sql.DB) []auth.Option {
 ```
 <!-- /ds:block hash=a02430 -->
 
-With sign-up off, the app creates accounts in one transaction of its own:
+With sign-up off, the app creates accounts in one transaction of its own, under a lock of its own ([`a.LockedTx`](migrations-and-maintenance.md#your-own-start-up-work-lockedtx)), so two copies starting at once on a new database take turns and the second finds the account the first made:
 
 <!-- ds:block id=ensureaccount-9xt4bm2q -->
-**app.ensureAccount** · [`examples/core-options/main.go:264-279`](../../examples/core-options/main.go#L264-L279)
+**app.ensureAccount** · [`examples/core-options/main.go:266-282`](../../examples/core-options/main.go#L266-L282)
 
 ```go
 func (p *app) ensureAccount(ctx context.Context, addr, secret string) error {
-	err := p.auth.Tx(ctx, func(ctx context.Context, _ *sql.Tx) error {
+	return p.auth.LockedTx(ctx, auth.LockConfig{Name: seedLock}, func(ctx context.Context, _ *sql.Tx) error {
+		if _, err := p.auth.FindIdentity(ctx, email.KindEmail, addr, true); err == nil {
+			return nil
+		} else if !errors.Is(err, auth.ErrIdentityNotFound) {
+			return err
+		}
 		u, err := p.auth.CreateUser(ctx, auth.NewUser{})
 		if err != nil {
 			return err
@@ -398,13 +403,9 @@ func (p *app) ensureAccount(ctx context.Context, addr, secret string) error {
 		}
 		return p.passwords.SetPassword(ctx, u.ID, password.Secret(secret))
 	})
-	if errors.Is(err, auth.ErrIdentityTaken) {
-		return nil
-	}
-	return err
 }
 ```
-<!-- /ds:block hash=6fe300 -->
+<!-- /ds:block hash=6737c3 -->
 
 Try it:
 
