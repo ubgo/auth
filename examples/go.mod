@@ -38,7 +38,7 @@ require (
 	github.com/ubgo/auth/plugin/referral v0.1.0
 	github.com/ubgo/auth/plugin/scim v0.1.0
 	github.com/ubgo/sqlb v0.1.10
-	github.com/ubgo/sqlb/contrib/migrate v0.1.17
+	github.com/ubgo/sqlb/contrib/migrate v0.1.21
 	go.opentelemetry.io/otel v1.38.0
 	go.opentelemetry.io/otel/sdk v1.38.0
 	go.opentelemetry.io/otel/trace v1.38.0

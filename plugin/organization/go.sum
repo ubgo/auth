@@ -4,5 +4,5 @@ github.com/ubgo/auth/plugin/access v0.1.5 h1:o7aUbUZZ3LO4e0Tn4G0JVVoR33sETXffZms
 github.com/ubgo/auth/plugin/access v0.1.5/go.mod h1:swsM87QDm0r/BLYn/l7ef3nCkQLyV5kwW5XTgtC1gUs=
 github.com/ubgo/sqlb v0.1.10 h1:lZI05qRqcjjQHp7xTtbzMIjDGh4qYDJfaSxQi6+mRbI=
 github.com/ubgo/sqlb v0.1.10/go.mod h1:OD0l9pgY+j8GjpFMHcN364SKaFnNXIuZk3FAzJHG71U=
-github.com/ubgo/sqlb/contrib/migrate v0.1.17 h1:aX7i04OnOPIuRugKw3NTusT8b3ifJu+7Ra6rbZFj7oQ=
-github.com/ubgo/sqlb/contrib/migrate v0.1.17/go.mod h1:C0tG+oif6f8yomt789cs0Aw6u01RZFl2FRpMPcTnXP8=
+github.com/ubgo/sqlb/contrib/migrate v0.1.21 h1:c37amUiMlrGFLMcVJplKx0MOLxIlYHvuQ940VL8aPZc=
+github.com/ubgo/sqlb/contrib/migrate v0.1.21/go.mod h1:C0tG+oif6f8yomt789cs0Aw6u01RZFl2FRpMPcTnXP8=

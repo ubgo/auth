@@ -42,8 +42,8 @@ github.com/ubgo/auth/contrib/gqlgen v0.1.0 h1:d5R2wbNufouC5Qfuoz3DCHgObwCx1zgOCt
 github.com/ubgo/auth/contrib/gqlgen v0.1.0/go.mod h1:D5oS5/kcIrsw6e0g46TlG4E2oWww6uI/CFYYvKnwoIU=
 github.com/ubgo/auth/plugin/password v0.1.0 h1:Q6TXcXCqUwLxq5qa+zGK8CbVGbeDxsXYTHzBVibvcsU=
 github.com/ubgo/auth/plugin/password v0.1.0/go.mod h1:3zUtHXilJuNG5ftew+XiVQ+v+U6etDgXR4brbONcIMg=
-github.com/ubgo/sqlb v0.1.1 h1:/D1jcjUIjv5HaZuHRVwfyo5OYIbGkmvLe3vISIX2ta8=
-github.com/ubgo/sqlb v0.1.1/go.mod h1:OD0l9pgY+j8GjpFMHcN364SKaFnNXIuZk3FAzJHG71U=
+github.com/ubgo/sqlb v0.1.10 h1:lZI05qRqcjjQHp7xTtbzMIjDGh4qYDJfaSxQi6+mRbI=
+github.com/ubgo/sqlb v0.1.10/go.mod h1:OD0l9pgY+j8GjpFMHcN364SKaFnNXIuZk3FAzJHG71U=
 github.com/urfave/cli/v3 v3.10.1 h1:7Kx9H50hrHbRbyxgO1KP6/BcbiGRz0uYh5YyQ30JEEY=
 github.com/urfave/cli/v3 v3.10.1/go.mod h1:ysVLtOEmg2tOy6PknnYVhDoouyC/6N42TMeoMzskhso=
 github.com/vektah/gqlparser/v2 v2.5.36 h1:CN9mKVHgMkc+XftdOWIhb4HEL8wKSYkFAqhf8booa7s=
