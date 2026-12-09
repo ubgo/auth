@@ -1,5 +1,5 @@
-github.com/ubgo/auth v0.1.17 h1:uYD4AAYycJQlnd0EIqiXTo1pINZDy7vioVaH7T8GLPU=
-github.com/ubgo/auth v0.1.17/go.mod h1:y4ESdYsj933EZidgrO4Aa13atkmPbYfWvHfFMObHCbE=
+github.com/ubgo/auth v0.1.23 h1:OQ2LkFPO3VB6NJRVVQdgdBfpLb8wUccC+ZK9N2vCSRU=
+github.com/ubgo/auth v0.1.23/go.mod h1:iPEhghnbVnKwTwwjHElGLedWRPU0I7MDeA/U5MEJAow=
 github.com/ubgo/auth/plugin/access v0.1.5 h1:o7aUbUZZ3LO4e0Tn4G0JVVoR33sETXffZmsIrOFkQBs=
 github.com/ubgo/auth/plugin/access v0.1.5/go.mod h1:swsM87QDm0r/BLYn/l7ef3nCkQLyV5kwW5XTgtC1gUs=
 github.com/ubgo/sqlb v0.1.10 h1:lZI05qRqcjjQHp7xTtbzMIjDGh4qYDJfaSxQi6+mRbI=
