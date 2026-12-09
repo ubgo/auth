@@ -12,7 +12,7 @@ Your app often needs to write its own rows in the same transaction as a sign-up:
 A verify mail must go out only after the data it refers to is committed, and an operation's cookie must reach the client only if its session exists. If the app began and committed its own `*sql.Tx` and handed it to the library, the library could not know when to send, and an app that forgot one extra call would silently never send a verify link. So the library opens the transaction, and the careless path is the correct one: every library call made with the `ctx` the callback receives joins it, the app writes its own rows with the `tx` it receives, and messages go out after the commit.
 
 <!-- ds:block id=core-tx-7y49gnwg -->
-**Auth.Tx** · [`tx.go:41-72`](../../tx.go#L41-L72)
+**Auth.Tx** · [`tx.go:41-55`](../../tx.go#L41-L55)
 
 ```go
 func (a *Auth) Tx(ctx context.Context, fn func(ctx context.Context, tx *sql.Tx) error) error {
@@ -22,33 +22,16 @@ func (a *Auth) Tx(ctx context.Context, fn func(ctx context.Context, tx *sql.Tx) 
 	if a.db == nil {
 		return ErrNoDatabase
 	}
-	// The transaction begins with the context that will carry it, so a
-	// PoolGuard wrapping the pool learns which connection holds it.
-	st := &txState{}
-	txCtx := context.WithValue(ctx, txKey{}, st)
-	tx, err := a.db.BeginTx(txCtx, nil)
-	if err != nil {
-		return fmt.Errorf("auth: begin transaction: %w", err)
-	}
-	st.tx = tx
-	defer st.runAfterEnd(ctx)
-	if err := fn(txCtx, tx); err != nil {
-		_ = tx.Rollback() // the fn error is the one worth reporting
-		return err
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("auth: commit: %w", err)
-	}
-	st.mu.Lock()
-	work := st.afterCommit
-	st.mu.Unlock()
-	for _, w := range work {
-		w(ctx)
-	}
-	return nil
+	return a.runTx(ctx, func(txCtx context.Context) (*sql.Tx, error) {
+		tx, err := a.db.BeginTx(txCtx, nil)
+		if err != nil {
+			return nil, fmt.Errorf("auth: begin transaction: %w", err)
+		}
+		return tx, nil
+	}, fn)
 }
 ```
-<!-- /ds:block hash=5e2d1e -->
+<!-- /ds:block hash=6d0a32 -->
 
 Check: the function signature is `func(ctx context.Context, tx *sql.Tx) error`; `tx` is a plain `database/sql` transaction on the same connection, for your own statements.
 
@@ -104,7 +87,7 @@ ws_caqrskty6q4wjjioioogfzjp|Acme|usr_ke4yfxv4xvpuqzzjdy5zcfmo
 An operation records effects (issue a session, clear it, redirect) rather than writing headers. The transport applies them after the call, but only once the data they describe is committed: a call inside your `a.Tx` hands its effects to the request when your transaction commits, and never when it rolls back. Without this, a rolled-back sign-up would still set a cookie naming a session that does not exist, replacing the browser's valid one. Messages behave the same way through `a.AfterCommit`.
 
 <!-- ds:block id=core-aftercommit-s8ap3vuj -->
-**Auth.AfterCommit** · [`tx.go:118-127`](../../tx.go#L118-L127)
+**Auth.AfterCommit** · [`tx.go:131-140`](../../tx.go#L131-L140)
 
 ```go
 func (a *Auth) AfterCommit(ctx context.Context, fn func(context.Context)) {
@@ -165,7 +148,7 @@ Check: the 409 for the duplicate workspace carries no `Set-Cookie`, and the sign
 Some writes must land even when the call fails: counting a wrong guess, where the failure is the thing to count. `a.AfterTx` runs a function when the transaction ends either way, with a context that has no transaction, so the function writes on the database handle. The core's one-time codes count attempts this way (and keep a concurrent guess at the same code from being compared until the count has landed), and `examples/plugin-hooks` counts sign-in attempts with it.
 
 <!-- ds:block id=core-aftertx-4qx8tmhm -->
-**Auth.AfterTx** · [`tx.go:136-145`](../../tx.go#L136-L145)
+**Auth.AfterTx** · [`tx.go:149-158`](../../tx.go#L149-L158)
 
 ```go
 func (a *Auth) AfterTx(ctx context.Context, fn func(context.Context)) {

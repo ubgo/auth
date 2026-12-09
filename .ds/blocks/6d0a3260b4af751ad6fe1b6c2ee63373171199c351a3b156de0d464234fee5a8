@@ -1,0 +1,15 @@
+func (a *Auth) Tx(ctx context.Context, fn func(ctx context.Context, tx *sql.Tx) error) error {
+	if st := txFrom(ctx); st != nil {
+		return fn(ctx, st.tx)
+	}
+	if a.db == nil {
+		return ErrNoDatabase
+	}
+	return a.runTx(ctx, func(txCtx context.Context) (*sql.Tx, error) {
+		tx, err := a.db.BeginTx(txCtx, nil)
+		if err != nil {
+			return nil, fmt.Errorf("auth: begin transaction: %w", err)
+		}
+		return tx, nil
+	}, fn)
+}

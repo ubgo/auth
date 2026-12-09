@@ -381,7 +381,7 @@ Check: after a day with sign-ins and a few expired sessions, `myapp auth sweep` 
 An app without cron (a single binary, several copies of it behind a load balancer) wants the sweep to run once a day whichever copy looks first, and to know when it last ran. [`auth.WithSweepSchedule()`](ds:block?id=opt-withsweepschedule-7n4kx2qm) keeps the last run in the one-row table `auth_sweep_run`, and `a.SweepIfDue(ctx, every, retention)` runs `Sweep` when the last run was `every` ago or longer, or never, and records it:
 
 <!-- ds:block id=membersonly-sweeponce-9q3tk6wm -->
-**sweepOnce** · [`examples/members-only/main.go:220-222`](../../examples/members-only/main.go#L220-L222)
+**sweepOnce** · [`examples/members-only/main.go:223-225`](../../examples/members-only/main.go#L223-L225)
 
 ```go
 func sweepOnce(ctx context.Context, a *auth.Auth) (auth.SweepOutcome, error) {
@@ -432,7 +432,7 @@ func migrationLock() auth.Option {
 Several copies where one that finds another sweeping skips its turn instead of waiting (from `examples/members-only`):
 
 <!-- ds:block id=membersonly-sweeplock-4w9kq2xd -->
-**sweepLock** · [`examples/members-only/main.go:188-190`](../../examples/members-only/main.go#L188-L190)
+**sweepLock** · [`examples/members-only/main.go:191-193`](../../examples/members-only/main.go#L191-L193)
 
 ```go
 func sweepLock() auth.Option {
@@ -461,6 +461,44 @@ var _ auth.Locker = releaseJobLock{}
 <!-- /ds:block hash=5fc475 -->
 
 `New` refuses `LockTimeoutSkip` on the migration lock (a start that skipped its migrations would run on a schema it was not written for), an unknown kind or timeout, and `WithSweepLock` without `WithSweepSchedule`. The built-in locks are exported for a custom lock to wrap: [`auth.PostgresXactLock`](ds:block?id=core-postgresxactlock-4k8nds3w), [`auth.PostgresAdvisoryLock`](ds:block?id=core-postgresadvisorylock-7w5ejq2r) and [`auth.MySQLNamedLock`](ds:block?id=core-mysqlnamedlock-3p9gzc6v), each with its `Wait`. What each choice means behind a pooler, with long migrations, timeouts, two starts at once and a process killed mid-migration, is on [connection poolers](connection-poolers.md).
+
+#### Your own start-up work: LockedTx
+
+`Migrate` and the sweep are not the only work every copy of an app runs at start: an app seeds its first account, a plugin brings the first owners in ([organization › Step 21](../plugins/organization.md#step-21--bring-the-first-owners-in-at-start)). Two copies doing that at once on a new database both find nothing and both insert, and the second fails on a unique index. [`a.LockedTx(ctx, auth.LockConfig{Name: "..."}, fn)`](ds:block?id=core-lockedtx-6p3wk8zn) runs `fn` in one transaction, like `a.Tx`, while a cross-process lock under that name is held, so the copies take turns and each sees what the one before it committed:
+
+| Engine | The default lock (`LockTransaction`) |
+|---|---|
+| Postgres | `pg_try_advisory_xact_lock` under `auth.AdvisoryKey(Name)` as the transaction's first statement, ended by the server with the transaction, so it works behind a connection pooler in transaction mode; a copy that finds it held waits between single tries with nothing open |
+| MySQL | `GET_LOCK` on a connection pinned for the run, qualified by the connection's database (two databases on one server never wait on each other), taken before the transaction begins and released after it ends |
+| SQLite | the database's write lock, taken by a `DELETE` that matches no row of the migration ledger as the transaction's first statement; a try still locked after the connection's `busy_timeout` is rolled back and tried again |
+
+`Name` is required; `Wait`, `Kind` (`LockSession`, `LockNone`) and `Locker` mean what they mean above, and a lock not got in time is an error wrapping `auth.ErrLocked` with `fn` not run. Called with a context that carries a transaction, `LockedTx` joins it and takes the lock inside it on Postgres and SQLite (held until that transaction ends); MySQL's lock belongs to a connection, so there it is refused with `auth.ErrBadOperation`: call it outside the transaction. The settings are checked at each call: an empty `Name`, an unknown kind and `LockTimeoutSkip` are `auth.ErrBadOperation`. The seed of [`examples/core-options`](../../examples/core-options) uses it:
+
+<!-- ds:block id=ensureaccount-9xt4bm2q -->
+**app.ensureAccount** · [`examples/core-options/main.go:266-282`](../../examples/core-options/main.go#L266-L282)
+
+```go
+func (p *app) ensureAccount(ctx context.Context, addr, secret string) error {
+	return p.auth.LockedTx(ctx, auth.LockConfig{Name: seedLock}, func(ctx context.Context, _ *sql.Tx) error {
+		if _, err := p.auth.FindIdentity(ctx, email.KindEmail, addr, true); err == nil {
+			return nil
+		} else if !errors.Is(err, auth.ErrIdentityNotFound) {
+			return err
+		}
+		u, err := p.auth.CreateUser(ctx, auth.NewUser{})
+		if err != nil {
+			return err
+		}
+		if _, err := p.auth.CreateIdentity(ctx, auth.NewIdentity{UserID: u.ID, Kind: email.KindEmail, Raw: addr, Verified: true, Primary: true}); err != nil {
+			return err
+		}
+		return p.passwords.SetPassword(ctx, u.ID, password.Secret(secret))
+	})
+}
+```
+<!-- /ds:block hash=6737c3 -->
+
+Check: `TestLockedTx_SerializesRuns` runs eight read-pause-write increments at once through four instances on each engine and finds all eight (without the lock: lost updates on Postgres and MySQL, `database is locked` on SQLite); `TestLockedTx_BehindATransactionPooler` does the same through PgBouncer in transaction mode and finds no advisory lock left; `TestLockedTx_Settings` pins the refusals, `LockNoWait` on a held lock, and the caller's transaction on each engine; `TestEnsureAccount_CopiesAtOnce` in the example seeds from four starts at once.
 
 Check: `TestSweepIfDue` lets four callers look at once and finds exactly one run, then a look within the interval that does nothing and one an interval later that sweeps, on the three engines; `TestSweep_RunsOnceADay` in [examples/members-only](../../examples/members-only) is the same day in an app.
 

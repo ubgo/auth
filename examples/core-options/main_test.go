@@ -207,6 +207,34 @@ func newTestApp(t *testing.T) (*app, *sql.DB) {
 	return p, db
 }
 
+// TestEnsureAccount_CopiesAtOnce: four starts seed the demo account at the
+// same moment on a new database; each succeeds and one account exists.
+func TestEnsureAccount_CopiesAtOnce(t *testing.T) {
+	db := authtest.OpenGuardedDB(t, "sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)))
+	p, err := newApp(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = p.auth.Close() })
+	ctx := context.Background()
+	if _, err := p.auth.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	errs := make(chan error, 4)
+	for range cap(errs) {
+		go func() { errs <- p.ensureAccount(ctx, demoEmail, demoPassword) }()
+	}
+	for range cap(errs) {
+		if err := <-errs; err != nil {
+			t.Fatal(err)
+		}
+	}
+	var n int
+	if err := db.QueryRow("SELECT COUNT(*) FROM auth_user").Scan(&n); err != nil || n != 1 {
+		t.Fatalf("users = %d (%v), want 1", n, err)
+	}
+}
+
 // testPlugins is the plugin list of newApp, for the contrasting configurations.
 func testPlugins() []auth.Plugin {
 	return []auth.Plugin{email.New(email.Login(), email.Recover(), email.WithMailer(logMailer{})), password.New()}

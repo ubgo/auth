@@ -115,6 +115,36 @@ func UsersNeedMembership() Option { return func(p *Plugin) { p.usersNeedMembersh
 //ds:def id=organization-firstowners-3q9tk5nw owner=@khanakia stability=stable
 func FirstOwners() Option { return func(p *Plugin) { p.firstOwners = true } }
 
+// FirstOwnersLockName is the lock EnsureOwnersLock takes when its
+// LockConfig names none.
+const FirstOwnersLockName = "ubgo_auth_org_first_owners"
+
+// EnsureOwnersLock makes EnsureOwners serialize itself across processes: its
+// transaction holds the lock c describes (auth.Auth.LockedTx), so several
+// processes starting at once on a new database bring the first owners in one
+// after another, and each after the first finds them there, instead of the
+// second failing on the address's unique index. The zero LockConfig is the
+// default lock under FirstOwnersLockName: on Postgres the transaction-level
+// advisory lock (safe behind a transaction pooler), on MySQL GET_LOCK per
+// database, on SQLite the database's write lock from the transaction's
+// first statement; c.Name, c.Wait, c.Kind and c.Locker choose otherwise, as
+// for auth.WithMigrationLock. Off by default: EnsureOwners then runs in a
+// plain transaction and the app serializes it (its own start lock). With
+// the option, an EnsureOwners called inside the app's own transaction takes
+// the lock inside it on Postgres and SQLite, and is refused on MySQL, whose
+// lock belongs to a connection (call it outside the transaction). It needs
+// FirstOwners.
+//
+//ds:def id=organization-ensureownerslock-8v2nq5wk owner=@khanakia stability=stable
+func EnsureOwnersLock(c auth.LockConfig) Option {
+	return func(p *Plugin) {
+		if c.Name == "" && c.Locker == nil {
+			c.Name = FirstOwnersLockName
+		}
+		p.firstOwnersLock = &c
+	}
+}
+
 // Refusals of PreciseRefusals, and of EnsureOwners without FirstOwners.
 var (
 	// ErrOwnersOnly refuses a caller without the creator role who changes or
@@ -641,9 +671,11 @@ type EnsureOwnersResult struct {
 // (organization_first_owner_added) with the address and the organization.
 // Everything runs in one transaction, or joins the one in ctx. Two processes
 // starting at the same moment on a new database can both try to make the
-// same user, and the second then fails on the address's unique index with
-// nothing written: run it under the app's start lock, or let that process
-// start again.
+// same user, and without EnsureOwnersLock the second then fails on the
+// address's unique index with nothing written: give EnsureOwnersLock, run it
+// under the app's start lock, or let that process start again. Under
+// EnsureOwnersLock the transaction holds a cross-process lock, so the second
+// waits for the first and finds its owners there.
 //
 // The addresses are stored as verified on the operator's word; see
 // email.EnsureUser for what that means. A malformed address is refused
@@ -674,7 +706,14 @@ func (p *Plugin) EnsureOwners(ctx context.Context, in EnsureOwnersRequest) (Ensu
 	if len(addrs) == 0 {
 		return out, nil
 	}
-	err := p.core.Tx(ctx, func(ctx context.Context, _ *sql.Tx) error {
+	run := p.core.Tx
+	if p.firstOwnersLock != nil {
+		lock := *p.firstOwnersLock
+		run = func(ctx context.Context, fn func(context.Context, *sql.Tx) error) error {
+			return p.core.LockedTx(ctx, lock, fn)
+		}
+	}
+	err := run(ctx, func(ctx context.Context, _ *sql.Tx) error {
 		out = EnsureOwnersResult{}
 		// users are the addresses that are users once this loop is done, in
 		// the setting's order; fresh the ones made now.

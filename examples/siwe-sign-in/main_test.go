@@ -388,6 +388,9 @@ func TestSIWE_EveryDatabaseFailureReachesTheCaller(t *testing.T) {
 		opts  []siwe.Option
 		extra []auth.Option
 		setup func(t *testing.T, s *swarm) func(ctx context.Context) error
+		// swallowOK are the database calls whose failure is not the
+		// caller's: an outbox send's own writes, after the commit.
+		swallowOK []int
 	}
 	run := func(t *testing.T, sc scenario) {
 		authtest.SweepFaults(t,
@@ -395,7 +398,7 @@ func TestSIWE_EveryDatabaseFailureReachesTheCaller(t *testing.T) {
 				s := newSwarm(t, sc.extra, sc.opts...)
 				return s, s.Faults
 			},
-			func(s *swarm) func(context.Context) error { return sc.setup(t, s) })
+			func(s *swarm) func(context.Context) error { return sc.setup(t, s) }, sc.swallowOK...)
 	}
 	for name, sc := range map[string]scenario{
 		"nonce": {setup: func(t *testing.T, s *swarm) func(context.Context) error {
@@ -413,12 +416,28 @@ func TestSIWE_EveryDatabaseFailureReachesTheCaller(t *testing.T) {
 			opts: []siwe.Option{siwe.RequireEmail(), siwe.WithNameResolver(siwe.NameResolverFunc(func(context.Context, string, int64) (siwe.WalletName, error) {
 				return siwe.WalletName{Name: "ada.eth", Avatar: "https://img.example/ada.png"}, nil
 			}))},
+			// The notice to the holder is sent after the commit, in the
+			// background, and that send writes the outbox row's state
+			// itself; a failure there is logged and the row retried, never
+			// the caller's error. Left to the scheduler, those writes
+			// sometimes landed inside the sweep's counting window and were
+			// reported as swallowed, so the setup waits for its own
+			// deliveries before the sweep arms, the operation waits for its
+			// send before it returns, and that send's writes, always the last
+			// calls counted, are named in swallowOK.
 			setup: func(t *testing.T, s *swarm) func(context.Context) error {
 				s.CreateUser("Holder", holder)
 				req := s.signed(t, s.key, mainnet)
 				req.Email = holder.Value
-				return func(ctx context.Context) error { _, err := s.p.Verify(s.Anonymous(ctx), req); return err }
-			}},
+				s.Auth.WaitDeliveries()
+				return func(ctx context.Context) error {
+					_, err := s.p.Verify(s.Anonymous(ctx), req)
+					s.Auth.WaitDeliveries()
+					return err
+				}
+			},
+			swallowOK: []int{18, 19},
+		},
 		"a returning wallet": {setup: func(t *testing.T, s *swarm) func(context.Context) error {
 			s.signIn(t, s.key, mainnet)
 			req := s.signed(t, s.key, mainnet)

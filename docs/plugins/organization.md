@@ -180,7 +180,7 @@ curl -s -b bob.txt localhost:8081/auth/organization/list
 Accepting as someone who is already a member changes nothing: an invitation never promotes or demotes. Invitations expire after [a week](ds:block?id=defaultinvitettl-q2vrh7rg) (`organization.WithInviteTTL` changes it); `auth sweep` deletes expired unaccepted ones through the plugin's `Sweep`, together with the active-organization selections of expired sessions, and accepted ones stay as a record of who invited whom.
 
 <!-- ds:block id=plugin-sweep-3qf5nypp -->
-**Plugin.Sweep** · [`plugin/organization/organization.go:3043-3052`](../../plugin/organization/organization.go#L3043-L3052)
+**Plugin.Sweep** · [`plugin/organization/organization.go:3049-3058`](../../plugin/organization/organization.go#L3049-L3058)
 
 ```go
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
@@ -288,7 +288,7 @@ From Go: `org.SetRole(ctx, organization.SetRoleRequest{…})`, `org.RemoveMember
 `RequireRole` is middleware for the app's routes. It takes a function that finds the organization in the request (a path value, a header, a subdomain) and the least role allowed, and it must sit inside `authhttp.Middleware`. A stranger gets 404, a lower role 403. A custom role (`WithRoles`, dynamic roles) has no rank: `RequireRole(…, "billing")` admits only members holding `billing`; to admit whoever may do something, use `RequirePermission` (`TestOrganization_RequireRoleCustomRole`):
 
 <!-- ds:block id=plugin-requirerole-nk7tdwhr -->
-**Plugin.RequireRole** · [`plugin/organization/organization.go:3063-3078`](../../plugin/organization/organization.go#L3063-L3078)
+**Plugin.RequireRole** · [`plugin/organization/organization.go:3069-3084`](../../plugin/organization/organization.go#L3069-L3084)
 
 ```go
 func (p *Plugin) RequireRole(orgID func(r *http.Request) string, role Role) func(http.Handler) http.Handler {
@@ -362,7 +362,7 @@ Everything of yours that belongs to a workspace references `auth_org.id`, the wa
 To bring one organization's membership into a composite user query, join with `UserJoin` and bind with `UserBindings`. The join is LEFT, so a non-member still comes back, with an empty role and a nil `JoinedAt`:
 
 <!-- ds:block id=userjoin-m9umxmfp -->
-**UserJoin** · [`plugin/organization/organization.go:3012-3021`](../../plugin/organization/organization.go#L3012-L3021)
+**UserJoin** · [`plugin/organization/organization.go:3018-3027`](../../plugin/organization/organization.go#L3018-L3027)
 
 ```go
 func UserJoin(orgID string) sqlb.Join {
@@ -379,7 +379,7 @@ func UserJoin(orgID string) sqlb.Join {
 <!-- /ds:block hash=5f6400 -->
 
 <!-- ds:block id=usermembership-2dd9ujgq -->
-**UserMembership** · [`plugin/organization/organization.go:2978-2992`](../../plugin/organization/organization.go#L2978-L2992)
+**UserMembership** · [`plugin/organization/organization.go:2984-2998`](../../plugin/organization/organization.go#L2984-L2998)
 
 ```go
 type UserMembership struct {
@@ -401,7 +401,7 @@ type UserMembership struct {
 <!-- /ds:block hash=7185a9 -->
 
 <!-- ds:block id=userbindings-dcvjmyv7 -->
-**UserBindings** · [`plugin/organization/organization.go:3031-3036`](../../plugin/organization/organization.go#L3031-L3036)
+**UserBindings** · [`plugin/organization/organization.go:3037-3042`](../../plugin/organization/organization.go#L3037-L3042)
 
 ```go
 func UserBindings(dst *UserMembership) []sqlb.Binding {
@@ -861,7 +861,7 @@ Check: `auth.New` refuses the option beside `WithoutInvitations` (`organization:
 Use this in an app installed for one company, where nobody signs up: an owner types bob@example.com on the Members page and Bob is a member at once, and a user if he was not one. No mail is sent and nothing waits to be accepted. [`organization.AddByAddress()`](ds:block?id=organization-addbyaddress-5n8kq3wt) registers the route `POST /auth/organization/add-member`; it is off by default, and without it the route does not exist. The same example wires the four options of the next three steps:
 
 <!-- ds:block id=membersonly-neworganizations-5t8kq3wn -->
-**newOrganizations** · [`examples/members-only/main.go:136-146`](../../examples/members-only/main.go#L136-L146)
+**newOrganizations** · [`examples/members-only/main.go:138-149`](../../examples/members-only/main.go#L138-L149)
 
 ```go
 func newOrganizations() *organization.Plugin {
@@ -873,10 +873,11 @@ func newOrganizations() *organization.Plugin {
 		organization.PreciseRefusals(),
 		organization.UsersNeedMembership(),
 		organization.FirstOwners(),
+		organization.EnsureOwnersLock(auth.LockConfig{}),
 	)
 }
 ```
-<!-- /ds:block hash=e42653 -->
+<!-- /ds:block hash=a83dda -->
 
 ```sh
 curl -s -b alice.txt -X POST localhost:8081/auth/organization/add-member -H "$O" \
@@ -979,7 +980,7 @@ Check: `TestOrgPeople_RemovalEndsAccess`, `TestOrgPeople_RemovalIsOneTransaction
 Use this when the first people of an app are configuration: the operator sets `OWNER_EMAILS=alice@example.com` and, with sign-up closed, alice must exist before anyone can sign in. [`organization.FirstOwners()`](ds:block?id=organization-firstowners-3q9tk5nw) turns on [`EnsureOwners`](ds:block?id=organization-ensureowners-4w6kt9nm), a Go-only call for the app's start, and creates the table it needs:
 
 <!-- ds:block id=membersonly-bringownersin-7k4wm2xq -->
-**bringOwnersIn** · [`examples/members-only/main.go:207-213`](../../examples/members-only/main.go#L207-L213)
+**bringOwnersIn** · [`examples/members-only/main.go:210-216`](../../examples/members-only/main.go#L210-L216)
 
 ```go
 func bringOwnersIn(ctx context.Context, a *auth.Auth, addresses []string) (organization.EnsureOwnersResult, error) {
@@ -1005,9 +1006,11 @@ The third row is what the table `auth_org_first_owner` is for: one row per addre
 
 [`organization.SlugOf(name)`](ds:block?id=organization-slugof-7m3xq8vk) is the slug a name gives by the plugin's own rule: `"Acme  Data!"` is `acme-data`. It returns `""` when the name holds no letter or digit, or only one, so your code decides what stands in; it does not check that the slug is free (`check-slug` does).
 
-> Two processes that start at the same moment on an empty database can both try to make the same user; the second then fails on the address's unique index with nothing written. Run `EnsureOwners` under your start-up lock (the one around `Migrate`), or let that process start again. The addresses are stored as verified on the operator's word, like Step 18's.
+Two copies of the app that start at the same moment on an empty database can both find nobody and both try to make the same user; without a lock the second fails on the address's unique index with nothing written. [`organization.EnsureOwnersLock(auth.LockConfig{})`](ds:block?id=organization-ensureownerslock-8v2nq5wk) makes `EnsureOwners` serialize itself: its transaction holds a cross-process lock ([`a.LockedTx`](../concepts/migrations-and-maintenance.md#your-own-start-up-work-lockedtx)) under `organization.FirstOwnersLockName`, so the copies take turns and each after the first finds the owners there. The default lock is Postgres's transaction-level advisory lock (it works behind a connection pooler in transaction mode), MySQL's `GET_LOCK` in the connection's database, and SQLite's write lock; the `LockConfig` fields choose another name, a wait (`auth.ErrLocked` when it runs out), another kind or a lock of your own. Called inside your own transaction, `EnsureOwners` takes the lock in it on Postgres and SQLite, and is refused with `auth.ErrBadOperation` on MySQL, whose lock belongs to a connection. The option is off by default; without it, run `EnsureOwners` under your own start-up lock or let that copy start again. `New` refuses it without `FirstOwners`.
 
-Check: `TestOrgPeople_EnsureOwners` walks four starts (the first, a repeat, one after a removal, one after the record was lost) on the three engines; without the option `EnsureOwners` answers `organization.ErrFirstOwnersOff` and no migration creates the table (`TestOrgPeople_OffByDefault`). [`examples/members-only`](../../examples/members-only) is the runnable program for Steps 18 to 21.
+> The addresses are stored as verified on the operator's word, like Step 18's.
+
+Check: `TestOrgPeople_EnsureOwnersTogether` starts four instances at once, five times, under `EnsureOwnersLock` on the three engines: every start succeeds, each address is made exactly once and one organization is created (without the lock the second start fails); `TestStart_CopiesAtOnce` in the example does the same over the example's wiring. `TestOrgPeople_EnsureOwners` walks four starts (the first, a repeat, one after a removal, one after the record was lost) on the three engines; without the option `EnsureOwners` answers `organization.ErrFirstOwnersOff` and no migration creates the table (`TestOrgPeople_OffByDefault`). [`examples/members-only`](../../examples/members-only) is the runnable program for Steps 18 to 21.
 
 ## Step 22 — Reserved words, your router's rule, and old slugs after a rename
 
@@ -1086,6 +1089,7 @@ Check: `TestOrg_ReservedSlugs`, `TestOrg_ReservedSlugsEnsureOwners`, `TestOrg_Sl
 | `organization.ConfirmDeleteWithName()` | `delete` refuses with `400 organization.confirm_name` unless `confirmName` is the organization's name exactly (no trimming, case-sensitive), checked after membership and permission; covers the route, `Delete`, `DeleteReport` and `DeleteConfirmed`, not `DeleteFor` (Step 8) | off: `confirmName` is not read |
 | `organization.UsersNeedMembership()` | A person removed from, or leaving, their last organization stops being a user, in the same transaction; deleting an organization does the same for its only-members, except the person deleting it (Step 20). It deletes accounts | off: a removed member stays a user |
 | `organization.FirstOwners()` | Turns on `EnsureOwners`, which brings the operator's first owners in at every start, and creates `auth_org_first_owner` (Step 21) | off: no table |
+| `organization.EnsureOwnersLock(auth.LockConfig{})` | `EnsureOwners` holds a cross-process lock for its transaction, so copies starting at once take turns instead of the second failing; zero `LockConfig` is the default lock under `ubgo_auth_org_first_owners`. Needs `FirstOwners` (Step 21) | off: a plain transaction |
 | `organization.ReservedSlugs(slugs...)` | Words no organization may take as its slug: create, a rename and `check-slug` refuse them with `409 organization.slug_reserved` (Step 22) | none reserved |
 | `organization.SlugRule(func(slug string) bool)` | Your own rule on top of the slug pattern, such as no trailing or double dash; a slug it refuses is `400 organization.bad_slug` (Step 22) | the pattern alone |
 | `organization.KeepFormerSlugs()` | A renamed organization keeps its old slugs, nobody else may take them, `FormerSlugOwner` and `FormerSlugs` read them; creates `auth_org_former_slug` (Step 22) | off: a rename frees the old slug at once |

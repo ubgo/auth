@@ -45,13 +45,26 @@ func (a *Auth) Tx(ctx context.Context, fn func(ctx context.Context, tx *sql.Tx) 
 	if a.db == nil {
 		return ErrNoDatabase
 	}
-	// The transaction begins with the context that will carry it, so a
-	// PoolGuard wrapping the pool learns which connection holds it.
+	return a.runTx(ctx, func(txCtx context.Context) (*sql.Tx, error) {
+		tx, err := a.db.BeginTx(txCtx, nil)
+		if err != nil {
+			return nil, fmt.Errorf("auth: begin transaction: %w", err)
+		}
+		return tx, nil
+	}, fn)
+}
+
+// runTx is Tx's body on the transaction begin opens: fn runs with the
+// transaction in its context, a nil return commits, and the work registered
+// with AfterCommit and AfterTx runs once it ends. begin receives the context
+// that will carry the transaction, so a PoolGuard wrapping the pool learns
+// which connection holds it.
+func (a *Auth) runTx(ctx context.Context, begin func(txCtx context.Context) (*sql.Tx, error), fn func(ctx context.Context, tx *sql.Tx) error) error {
 	st := &txState{}
 	txCtx := context.WithValue(ctx, txKey{}, st)
-	tx, err := a.db.BeginTx(txCtx, nil)
+	tx, err := begin(txCtx)
 	if err != nil {
-		return fmt.Errorf("auth: begin transaction: %w", err)
+		return err
 	}
 	st.tx = tx
 	defer st.runAfterEnd(ctx)

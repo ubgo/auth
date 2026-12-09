@@ -1,0 +1,123 @@
+func (p *Plugin) EnsureOwners(ctx context.Context, in EnsureOwnersRequest) (EnsureOwnersResult, error) {
+	var out EnsureOwnersResult
+	if p.core == nil {
+		return out, auth.ErrOperationNotWired
+	}
+	if !p.firstOwners {
+		return out, ErrFirstOwnersOff
+	}
+	var addrs []string
+	for _, raw := range in.Emails {
+		if strings.TrimSpace(raw) == "" {
+			continue
+		}
+		a, err := p.core.Normalize(email.KindEmail, raw)
+		if err != nil {
+			return out, fmt.Errorf("organization: EnsureOwners: %q is not an email address: %w", raw, err)
+		}
+		if !slices.Contains(addrs, a) {
+			addrs = append(addrs, a)
+		}
+	}
+	if len(addrs) == 0 {
+		return out, nil
+	}
+	run := p.core.Tx
+	if p.firstOwnersLock != nil {
+		lock := *p.firstOwnersLock
+		run = func(ctx context.Context, fn func(context.Context, *sql.Tx) error) error {
+			return p.core.LockedTx(ctx, lock, fn)
+		}
+	}
+	err := run(ctx, func(ctx context.Context, _ *sql.Tx) error {
+		out = EnsureOwnersResult{}
+		// users are the addresses that are users once this loop is done, in
+		// the setting's order; fresh the ones made now.
+		var users, fresh []string
+		ids := map[string]string{}
+		for _, a := range addrs {
+			recorded, err := p.firstOwnerRecorded(ctx, a)
+			if err != nil {
+				return err
+			}
+			isUser := true
+			if _, err := p.core.FindIdentity(ctx, email.KindEmail, a, true); errors.Is(err, auth.ErrIdentityNotFound) {
+				isUser = false
+			} else if err != nil {
+				return err
+			}
+			if recorded && !isUser {
+				out.NotPutBack = append(out.NotPutBack, a)
+				continue
+			}
+			userID, created, err := email.EnsureUser(ctx, p.core, a)
+			if err != nil {
+				return fmt.Errorf("organization: EnsureOwners: the user of %s: %w", a, err)
+			}
+			if !recorded {
+				ins := sqlb.NewInsert(p.core.Dialect()).Into(TableFirstOwner).Row(sqlb.Set(FirstOwnerAddress, a),
+					sqlb.Set(FirstOwnerUserID, userID), sqlb.Set(FirstOwnerAt, p.core.Now()))
+				if _, err := p.core.Exec(ctx, ins); err != nil {
+					return fmt.Errorf("organization: EnsureOwners: record %s: %w", a, err)
+				}
+			}
+			if created {
+				out.Created = append(out.Created, a)
+				fresh = append(fresh, a)
+			} else {
+				out.Existing = append(out.Existing, a)
+			}
+			users = append(users, a)
+			ids[a] = userID
+		}
+		first, err := p.oldestOrg(ctx)
+		if err != nil {
+			return err
+		}
+		join := fresh
+		if first == "" {
+			if len(users) == 0 {
+				return nil
+			}
+			// No organization: create it with every first owner who is a
+			// user, the first of them as its creator.
+			u, err := p.core.User(ctx, ids[users[0]])
+			if err != nil {
+				return err
+			}
+			slug := in.OrgSlug
+			if slug == "" {
+				slug = SlugOf(in.OrgName)
+			}
+			org, err := p.createOrg(ctx, u, CreateRequest{Name: in.OrgName, Slug: slug}, false)
+			if err != nil {
+				return fmt.Errorf("organization: EnsureOwners: the first organization: %w", err)
+			}
+			out.OrgID, first = org.ID, org.ID
+			out.Joined = append(out.Joined, users[0])
+			join = users[1:]
+		}
+		for _, a := range join {
+			if err := p.addMemberTx(ctx, first, ids[a], p.creatorRole, nil); err != nil {
+				return fmt.Errorf("organization: EnsureOwners: add %s to the first organization: %w", a, err)
+			}
+			out.Joined = append(out.Joined, a)
+		}
+		if p.recorder == nil {
+			return nil
+		}
+		// One audit event per person made now: no request made them, so no
+		// operation hook saw it.
+		for _, a := range fresh {
+			if err := p.recorder.Record(ctx, audit.Event{Op: EndpointEnsureOwner, Plugin: PluginName, OK: true,
+				SubjectID: ids[a], Identifier: a, OrgID: first}); err != nil {
+				return fmt.Errorf("organization: EnsureOwners: record %s in the audit log: %w", a, err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return EnsureOwnersResult{}, err
+	}
+	return out, nil
+}

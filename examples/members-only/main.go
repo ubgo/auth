@@ -130,7 +130,9 @@ func main() {
 // MemberActions give the Members page each member's address and what the
 // caller may do to them; PreciseRefusals makes a refusal say which rule
 // refused. UsersNeedMembership deletes the user of a person left in no
-// organization. FirstOwners turns EnsureOwners on.
+// organization. FirstOwners turns EnsureOwners on, and EnsureOwnersLock
+// makes copies of the app starting at once bring the owners in one after
+// another, so none fails on an owner another copy is making.
 //
 //ds:def id=membersonly-neworganizations-5t8kq3wn owner=@khanakia stability=stable
 func newOrganizations() *organization.Plugin {
@@ -142,6 +144,7 @@ func newOrganizations() *organization.Plugin {
 		organization.PreciseRefusals(),
 		organization.UsersNeedMembership(),
 		organization.FirstOwners(),
+		organization.EnsureOwnersLock(auth.LockConfig{}),
 	)
 }
 
