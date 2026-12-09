@@ -12,7 +12,7 @@ require (
 	github.com/ubgo/auth v0.1.0
 	github.com/ubgo/auth/contrib/gqlgen v0.1.0
 	github.com/ubgo/auth/plugin/password v0.1.0
-	github.com/ubgo/sqlb v0.1.1
+	github.com/ubgo/sqlb v0.1.10
 	github.com/vektah/gqlparser/v2 v2.5.36
 	modernc.org/sqlite v1.59.0
 )

@@ -11,5 +11,5 @@ require (
 	github.com/ubgo/auth v0.1.17
 	github.com/ubgo/auth/plugin/access v0.1.5
 	github.com/ubgo/sqlb v0.1.10
-	github.com/ubgo/sqlb/contrib/migrate v0.1.17
+	github.com/ubgo/sqlb/contrib/migrate v0.1.21
 )
