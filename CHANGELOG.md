@@ -12,6 +12,18 @@ Use case. Someone reads the [MCP servers guide](docs/integrations/mcp-servers.md
 - examples/mcp-remote-server: behind the same `ResourceGuard`, each MCP server answers minimal MCP over Streamable HTTP with JSON answers: `initialize`, notifications (202), `ping`, `tools/list` and `tools/call` for two harmless tools, `whoami` (who is calling, from the verified token) and `echo`. No new dependency.
 - Docs: [Protect MCP servers › What the MCP server answers](docs/integrations/mcp-servers.md#what-the-mcp-server-answers) and [› Run an MCP server behind another login server](docs/integrations/mcp-servers.md#run-an-mcp-server-behind-another-login-server) (the settings, what the login server must do, adding the connector in an AI tool), and the example's README (the settings table, the MCP calls in the walkthrough). Tests: `TestMCPRemote_AnswersMCP`, `TestMCPRemote_MCPNeedsAToken` (every MCP call, `initialize` first, without a token is 401 with the challenge, none answered), `TestMCPRemote_ServesBehindAnotherIssuer` (another issuer and a public URL with its own path: metadata, challenge, that issuer's token served, the example's own issuer's refused) and `TestMCPRemote_ConfigFromTheEnvironment`; `TestMCPRemote_ConnectorEndToEnd` now ends with a `whoami` call.
 
+## v0.1.22 (core) and every changed module, 2026-12-09
+
+The core (`github.com/ubgo/auth`, with every plugin without a `go.mod` of its own) is tagged v0.1.22, `plugin/oauthprovider` v0.1.17 (still requiring core v0.1.18) and `plugin/organization` v0.1.15 (still requiring core v0.1.17). Dependency updates only: no code changes, no migration, nothing breaking. Every other module is unchanged and keeps its version.
+
+### Changed (deps): sqlb contrib/migrate v0.1.21
+
+Use case. acme runs one `migrate.Auto` over its own module and the library's contributions (`a.Contributions()`), and needs what `github.com/ubgo/sqlb/contrib/migrate` added after v0.1.17: `Contribution.After` (v0.1.20), so acme's data step that writes the organization plugin's table runs after that plugin's owner on a fresh database, and `Config.NoHistory` (v0.1.21), so an app whose databases never ran a numbered release does not pass the library's old ledger. Until now the core and two plugins required v0.1.17, so the newest migrate came only when acme asked for it by hand, and the library's own tests never ran on it.
+
+- core, plugin/oauthprovider, plugin/organization: require `github.com/ubgo/sqlb/contrib/migrate` v0.1.21 (was v0.1.17), with `github.com/ubgo/sqlb` v0.1.10 as before. migrate v0.1.18 to v0.1.21 add only opt-in settings (`LegacyLedger.Complete`, `Contribution.After`, `Config.NoHistory`) and the library sets none of them: its migrations, its ledger and what `Migrate` makes are unchanged, and the library does not use `LegacyLedger.Complete`.
+- integration and examples require migrate v0.1.21; `contrib/gqlgen/example` requires `github.com/ubgo/sqlb` v0.1.10 (was v0.1.1). None of them is tagged.
+- Docs: [Ship a plugin › Step 1](docs/extending/10-ship-a-plugin.md#step-1--one-module-per-plugin) shows `plugin/password`'s current `go.mod`. Tests: every touched module's suite, and the full gate (test.yml: SQLite, Postgres and MySQL, plain and prefixed) on the release commit.
+
 ## v0.1.21 (core), 2026-12-07
 
 The core (`github.com/ubgo/auth`, with every plugin without a `go.mod` of its own) is tagged v0.1.21. No module of its own changed; each keeps working with it. No migration, nothing breaking.
