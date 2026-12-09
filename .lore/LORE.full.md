@@ -3,7 +3,7 @@
 
 # Project knowledge (full)
 
-_Pinned rows as of 2026-11-27 10:42 UTC; a row's current text: `lore show --id <id>`._
+_Pinned rows as of 2026-12-07 04:31 UTC; a row's current text: `lore show --id <id>`._
 
 ## Must rules
 
@@ -49,5 +49,17 @@ Every limit and behaviour is an option with a documented default (today's value)
 
 <rule id="rul_01a21c99aa987d4aaa2227a9f45cf013" severity="must" trust="0.25" review="agent-written, not approved">
 Full and release gates run on GitHub Actions (test.yml via workflow_dispatch) on the exact commit; locally only per-package tests. Changes land through a PR, squash-merged, one commit per change on main; release tags go on the squashed commit after a green test.yml on it. test.yml stays manual: no push or pull_request trigger without the owner's yes (owner 2026-11-27).
+</rule>
+
+<rule id="rul_01a24de6fb2a7c7bbab5831328850543" severity="must" trust="0.25" review="agent-written, not approved">
+Every new plugin, option, route (operation) or hook passes docs/extending/12-security-checklist.md: session freshness, impersonation, rate limits on every path, CSRF and origin, SSRF, open redirect, no second pool connection inside the library's transaction, secure defaults with a documented way back, timing and enumeration, secrets in logs. The pull request's Security review answers each item with the adversarial test that proves it and how that test was break-verified (break the code, see the named test fail, restore), or says in one line why the item does not apply. Owner request 2026-12-06 (security process work).
+</rule>
+
+<rule id="rul_01a24deacd677c70a45856ac388682fc" severity="must" trust="0.25" review="agent-written, not approved">
+A security-relevant change (who a caller is, what a session/token/key may do, a limit, an origin or redirect, a fetch of a caller-chosen address, a secret, code inside the library's transaction) ships adversarial tests with the real attack: stale session, impersonation session, concurrency on a real pool, wrong audience, plus another tenant and replay where they apply. Each is break-verified (break the code, see the named test fail, restore by undoing that edit) and listed in the PR. A minor release of the core or any module is tagged only after a full security audit (CONTRIBUTING.md, Releases: checklist over everything since the last minor, escape hatches, security tests re-verified, fuzz 10m, govulncheck, CHANGELOG security/breaking entries, open advisories; a maintainer plus a reviewer who wrote none of it; results in a 'Security audit for vX.Y.0' issue, vulnerabilities in a private advisory). Patch releases need no audit. Owner request 2026-12-06 (security process work).
+</rule>
+
+<rule id="rul_01a24ec567127555ac1da5a0af81fcbe" severity="must" trust="0.25" review="agent-written, not approved">
+A test under examples/ gets its database pool from authtest.New, authtest.OpenGuardedDB (in place of sql.Open) or authtest.GuardDB (for a connector the test built), never sql.Open or sql.OpenDB; sql.Open is allowed only as a probe for its driver (.Driver(), .Close()). TestExamples_TestPoolsAreGuarded enforces it. Why: an unguarded test pool hid two examples (invite-only CanCreate, sso-domains BySlug) that read the app's own *sql.DB inside the library's transaction, the pool deadlock of docs/concepts/transactions.md Step 6 (found 2026-12-07, PR examples-pool-guard).
 </rule>
 
