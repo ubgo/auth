@@ -1,0 +1,17 @@
+func (p *app) ensureAccount(ctx context.Context, addr, secret string) error {
+	return p.auth.LockedTx(ctx, auth.LockConfig{Name: seedLock}, func(ctx context.Context, _ *sql.Tx) error {
+		if _, err := p.auth.FindIdentity(ctx, email.KindEmail, addr, true); err == nil {
+			return nil
+		} else if !errors.Is(err, auth.ErrIdentityNotFound) {
+			return err
+		}
+		u, err := p.auth.CreateUser(ctx, auth.NewUser{})
+		if err != nil {
+			return err
+		}
+		if _, err := p.auth.CreateIdentity(ctx, auth.NewIdentity{UserID: u.ID, Kind: email.KindEmail, Raw: addr, Verified: true, Primary: true}); err != nil {
+			return err
+		}
+		return p.passwords.SetPassword(ctx, u.ID, password.Secret(secret))
+	})
+}

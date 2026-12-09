@@ -31,7 +31,7 @@ Every page below is plain Markdown in the repository. Code blocks in the guides 
 - [Configuration](https://github.com/ubgo/auth/blob/main/docs/concepts/configuration.md): every auth.With option and environment variable
 - [Databases](https://github.com/ubgo/auth/blob/main/docs/concepts/databases.md): drivers, dialects, the tables and how to join them
 - [Migrations and maintenance](https://github.com/ubgo/auth/blob/main/docs/concepts/migrations-and-maintenance.md): tables declared once and migrated by sqlb's auto mode, one ledger for the whole application, the switch from the numbered releases, the CLI, sweeping, maintenance jobs (auth maintain), bulk import
-- [Connection poolers](https://github.com/ubgo/auth/blob/main/docs/concepts/connection-poolers.md): Migrate and SweepIfDue behind PgBouncer in transaction mode, the lock options (WithMigrationLock, WithSweepLock)
+- [Connection poolers](https://github.com/ubgo/auth/blob/main/docs/concepts/connection-poolers.md): Migrate and SweepIfDue behind PgBouncer in transaction mode, the lock options (WithMigrationLock, WithSweepLock), and LockedTx for an app's own start-up work
 - [Multi-tenancy](https://github.com/ubgo/auth/blob/main/docs/concepts/multi-tenancy.md)
 - [Scoped sessions](https://github.com/ubgo/auth/blob/main/docs/concepts/scoped-sessions.md), [Fresh sign-in for new methods](https://github.com/ubgo/auth/blob/main/docs/concepts/fresh-sign-in-for-new-methods.md), [SSRF guard](https://github.com/ubgo/auth/blob/main/docs/concepts/ssrf-guard.md), [Pool guard](https://github.com/ubgo/auth/blob/main/docs/concepts/pool-guard.md)
 

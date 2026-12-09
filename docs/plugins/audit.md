@@ -388,7 +388,7 @@ Check: `TestAuditRedaction` in the example reads the stored rows with SQL, not t
 Use this when the log must also show what people did in your own code: a GraphQL mutation, a handler that renames a widget. The pipeline records the library's operations; your handler is not one, so nothing sees it. [`Record`](ds:block?id=plugin-record-q9t3zk6m) stores an event you filled yourself; `RecordRequest` fills, from the request in `ctx`, what the pipeline fills for an operation:
 
 <!-- ds:block id=membersonly-rename-4n8wq2tk -->
-**rename** · [`examples/members-only/main.go:270-277`](../../examples/members-only/main.go#L270-L277)
+**rename** · [`examples/members-only/main.go:273-280`](../../examples/members-only/main.go#L273-L280)
 
 ```go
 func rename(ctx context.Context, events *audit.Plugin, orgID, name string) error {
@@ -416,7 +416,7 @@ You give `Op` and `Plugin` (your own names: they are the event's kind, and its `
 An admin signed in as a user (the [admin plugin](admin.md)'s impersonation) acts as that user in your code too, and what they do should stand out in a review. `audit.ImpersonatedSeverity(audit.SeverityWarn)` ranks every event that has an `impersonatorId`, the library's operations and your `RecordRequest` rows alike, at least `warn`:
 
 <!-- ds:block id=membersonly-newaudit-2w7nx9qk -->
-**newAudit** · [`examples/members-only/main.go:153-155`](../../examples/members-only/main.go#L153-L155)
+**newAudit** · [`examples/members-only/main.go:156-158`](../../examples/members-only/main.go#L156-L158)
 
 ```go
 func newAudit() *audit.Plugin {
@@ -434,7 +434,7 @@ Check: `TestAudit_RecordRequest` and `TestAudit_ImpersonatedSeverity` on the thr
 Use this for a page about a group: the sign-ins of an organization's members, for its owners. `Query.UserID` and `Query.Identifier` name one person; `Query.UserIDs` and `Query.Identifiers` name several, in one query, in the log's order, so a page is a page however many people it is about:
 
 <!-- ds:block id=membersonly-signins-6x2mk9wq -->
-**signIns** · [`examples/members-only/main.go:313-333`](../../examples/members-only/main.go#L313-L333)
+**signIns** · [`examples/members-only/main.go:316-336`](../../examples/members-only/main.go#L316-L336)
 
 ```go
 func signIns(ctx context.Context, orgs *organization.Plugin, events *audit.Plugin, orgID string) (audit.Page, error) {

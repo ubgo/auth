@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -108,6 +109,34 @@ func TestStart_BringsTheOwnersInOnce(t *testing.T) {
 	third, err := bringOwnersIn(ctx, a.env.Auth, []string{aliceEmail})
 	if err != nil || !slices.Equal(third.NotPutBack, []string{aliceEmail}) || a.userOf(aliceEmail) != "" {
 		t.Fatalf("third start: %+v %v, alice a user: %v", third, err, a.userOf(aliceEmail) != "")
+	}
+}
+
+// TestStart_CopiesAtOnce: four starts bring the same new owner in at the
+// same moment; each succeeds, and exactly one of them makes her.
+func TestStart_CopiesAtOnce(t *testing.T) {
+	a := newApp(t)
+	ctx := context.Background()
+	results := make([]organization.EnsureOwnersResult, 4)
+	errs := make([]error, len(results))
+	var wg sync.WaitGroup
+	for i := range results {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			results[i], errs[i] = bringOwnersIn(ctx, a.env.Auth, []string{aliceEmail, carolEmail})
+		}()
+	}
+	wg.Wait()
+	made := 0
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("start %d: %v", i, err)
+		}
+		made += len(results[i].Created)
+	}
+	if made != 1 || a.userOf(carolEmail) == "" {
+		t.Fatalf("carol made %d times, want once", made)
 	}
 }
 
