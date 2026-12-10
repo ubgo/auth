@@ -1,10 +1,6 @@
 package ldap
 
-import (
-	"strings"
-
-	"github.com/ubgo/auth"
-)
+import "github.com/ubgo/auth"
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema.
@@ -21,19 +17,9 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 	}
 	return auth.PluginSchema{
 		Generation: Generation,
-		Tables: []auth.TableSchema{{
-			Table: TableAccount,
-			ID:    ColID,
-			Columns: []auth.SchemaColumn{
-				{Name: ColUserID, Type: auth.ColumnID},
-				{Name: ColSubject, Type: auth.ColumnKey},
-				{Name: ColDN, Type: auth.ColumnLong},
-				{Name: ColCreatedAt, Type: auth.ColumnTimestamp},
-				{Name: ColLastUsed, Type: auth.ColumnTimestamp},
-			},
-			Indexes: []auth.SchemaIndex{{Name: strings.TrimPrefix(indexUserSuffix, "_"), Columns: []string{ColUserID}}},
-			Uniques: []auth.SchemaUnique{{Columns: []string{ColSubject}}},
-		}},
+		Tables: []auth.TableSchema{
+			accountTable(),
+		},
 		History: history,
 	}, nil
 }

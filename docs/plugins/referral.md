@@ -69,7 +69,7 @@ func (x *app) reward(ctx context.Context, e referral.Event) {
 Every new user gets a code of eight letters and digits, read from `GET /auth/referral/dashboard`. A sign-up brings someone's code in the [`Referral-Code`](ds:block?id=referralheader-dmcrtk6w) header, in any case, or, for an OAuth sign-up whose callback carries no header, through `POST /auth/referral/remember {"code"}` first, which keeps it in the cookie `__Host-auth_referral` for an hour. Only a self sign-up is referred: a request with no session or key and no signed-in user. A user someone else creates (an organization's add-member, an admin's create-user, SCIM provisioning) is never credited to the code that request carries, so an organization owner cannot mint rewarded referrals by adding addresses; `referral.AttributeWhen(fn)` replaces the rule, for an app that rewards referrals for accounts it creates on someone's behalf (before v0.1.17 every creation that carried a code was credited; return true only for the creations you trust). The rule reads the credential the request presents, not whether it is still accepted: a browser that still sends a session cookie the server no longer accepts (the session was ended elsewhere) does not count as a self sign-up, so that sign-up is not referred. A remembered cookie whose code names nobody (its owner was deleted since) is ignored, so it never blocks a browser's sign-ups. A typed header code that names nobody refuses the sign-up with `400 referral.invalid_code`:
 
 <!-- ds:block id=plugin-datahooks-h9da73gq -->
-**Plugin.DataHooks** · [`plugin/referral/referral.go:463-492`](../../plugin/referral/referral.go#L463-L492)
+**Plugin.DataHooks** · [`plugin/referral/referral.go:434-463`](../../plugin/referral/referral.go#L434-L463)
 
 ```go
 func (p *Plugin) DataHooks() auth.DataHooks {
@@ -186,7 +186,7 @@ func (x *app) purchase(w http.ResponseWriter, r *http.Request) {
 Recording a step twice changes nothing and runs no callback; the step that completes the referral runs `AfterCompleted` once, after the commit:
 
 <!-- ds:block id=plugin-markstep-sk2dyp6p -->
-**Plugin.MarkStep** · [`plugin/referral/referral.go:651-678`](../../plugin/referral/referral.go#L651-L678)
+**Plugin.MarkStep** · [`plugin/referral/referral.go:622-649`](../../plugin/referral/referral.go#L622-L649)
 
 ```go
 func (p *Plugin) MarkStep(ctx context.Context, referredUserID, step string, metadata map[string]string) (StepResult, error) {

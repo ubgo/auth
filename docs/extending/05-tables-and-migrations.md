@@ -129,6 +129,8 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 ```
 <!-- /ds:block hash=699f54 -->
 
+A plugin with several tables keeps the list in `Schema` short and gives each table its own function in its own file, as the built-in plugins do (`plugin/twofactor/table_device.go`): a comment saying what one row is, one column per line, and a comment on each unique constraint and index naming the query it serves.
+
 `Generation` numbers the plugin's declarations: raise it with every change to `Schema` (a column, an index, a data step). Auto mode keeps an older release from undoing a newer one's change by comparing generations, so a change shipped under the old number is a bug; `migratetest.Generations` from `sqlb/contrib/migrate` makes it a test failure, as the integration suite here does for every built-in owner (`TestDDL_GenerationsAreRaisedWithEveryChange`, which records each owner's generation and state per engine in `testdata/generations.txt`). `Statements` are data steps, such as `migrate.Once("fill_x", migrate.Write(q))`, run once after the plugin's tables. A change to a table that shipped is a change to the declaration and a raised generation, never a new migration.
 
 `History` is only for a plugin that shipped numbered migrations before it declared its table: every one of them, frozen exactly as the release ran it, so a database that release migrated is adopted without anything running again (see [Migrations and maintenance](../concepts/migrations-and-maintenance.md)). A new plugin leaves it empty. A data step that lived inside such a migration is `migrate.Once(...).IsMigration("0002_name")`: a database that ran the migration records the step, others run it.

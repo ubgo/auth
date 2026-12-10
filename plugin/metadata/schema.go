@@ -17,17 +17,9 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 	}
 	return auth.PluginSchema{
 		Generation: Generation,
-		Tables: []auth.TableSchema{{
-			Table:      TableMetadata,
-			PrimaryKey: []string{ColUserID},
-			Columns: []auth.SchemaColumn{
-				{Name: ColUserID, Type: auth.ColumnID},
-				{Name: ColPublic, Type: auth.ColumnDoc},
-				{Name: ColPrivate, Type: auth.ColumnDoc},
-				{Name: ColUnsafe, Type: auth.ColumnDoc},
-				{Name: ColUpdatedAt, Type: auth.ColumnTimestamp},
-			},
-		}},
+		Tables: []auth.TableSchema{
+			metadataTable(),
+		},
 		History: history,
 	}, nil
 }

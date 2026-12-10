@@ -1,10 +1,6 @@
 package apikey
 
-import (
-	"strings"
-
-	"github.com/ubgo/auth"
-)
+import "github.com/ubgo/auth"
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema.
@@ -22,41 +18,9 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 	}
 	return auth.PluginSchema{
 		Generation: Generation,
-		Tables: []auth.TableSchema{{
-			Table: TableKey,
-			ID:    ColID,
-			Columns: []auth.SchemaColumn{
-				{Name: ColUserID, Type: auth.ColumnID},
-				{Name: ColName, Type: auth.ColumnShortText},
-				{Name: ColHint, Type: auth.ColumnKey},
-				{Name: ColKeyHash, Type: auth.ColumnHash},
-				{Name: ColScopes, Type: auth.ColumnLong},
-				{Name: ColCreatedAt, Type: auth.ColumnTimestamp},
-				{Name: ColLastUsedAt, Type: auth.ColumnTimestamp, Nullable: true},
-				{Name: ColExpiresAt, Type: auth.ColumnTimestamp, Nullable: true},
-				{Name: ColDisabledAt, Type: auth.ColumnTimestamp, Nullable: true},
-				{Name: ColMetadata, Type: auth.ColumnLong, Nullable: true},
-				{Name: ColRateMax, Type: auth.ColumnInt, Default: "0"},
-				{Name: ColRateWindow, Type: auth.ColumnInt, Default: "0"},
-				{Name: ColRateCount, Type: auth.ColumnInt, Default: "0"},
-				{Name: ColRateWindowStart, Type: auth.ColumnTimestamp, Nullable: true},
-				{Name: ColRemaining, Type: auth.ColumnInt, Nullable: true},
-				{Name: ColRefillAmount, Type: auth.ColumnInt, Default: "0"},
-				{Name: ColRefillInterval, Type: auth.ColumnInt, Default: "0"},
-				{Name: ColLastRefillAt, Type: auth.ColumnTimestamp, Nullable: true},
-				{Name: ColConfigID, Type: auth.ColumnKey, Default: "'" + DefaultConfig + "'"},
-				{Name: ColPrefix, Type: auth.ColumnKey, Nullable: true},
-				{Name: ColUpdatedAt, Type: auth.ColumnTimestamp, Nullable: true},
-				{Name: ColOrganizationID, Type: auth.ColumnID, Nullable: true},
-				{Name: ColPermissions, Type: auth.ColumnLong, Nullable: true},
-			},
-			Indexes: []auth.SchemaIndex{
-				{Name: strings.TrimPrefix(keyUserIndexSuffix, "_"), Columns: []string{ColUserID}},
-				{Name: strings.TrimPrefix(keyConfigIndexSuffix, "_"), Columns: []string{ColConfigID}},
-				{Name: strings.TrimPrefix(keyOrgIndexSuffix, "_"), Columns: []string{ColOrganizationID}},
-			},
-			Uniques: []auth.SchemaUnique{{Columns: []string{ColKeyHash}}},
-		}},
+		Tables: []auth.TableSchema{
+			keyTable(),
+		},
 		History: history,
 	}, nil
 }

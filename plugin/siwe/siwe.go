@@ -412,20 +412,9 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 	}
 	return auth.PluginSchema{
 		Generation: Generation,
-		Tables: []auth.TableSchema{{
-			Table: TableWallet,
-			ID:    ColID,
-			Columns: []auth.SchemaColumn{
-				{Name: ColUserID, Type: auth.ColumnID},
-				{Name: ColAddress, Type: auth.ColumnKey},
-				{Name: ColChainID, Type: auth.ColumnInt},
-				{Name: ColPrimary, Type: auth.ColumnBool},
-				{Name: ColCreatedAt, Type: auth.ColumnTimestamp},
-				{Name: ColLastUsed, Type: auth.ColumnTimestamp, Nullable: true},
-			},
-			Indexes: []auth.SchemaIndex{{Name: strings.TrimPrefix(indexUserSuffix, "_"), Columns: []string{ColUserID}}},
-			Uniques: []auth.SchemaUnique{{Name: p.core.TableName(TableWallet) + uniqueAddrSuffix, Columns: []string{ColAddress, ColChainID}}},
-		}},
+		Tables: []auth.TableSchema{
+			p.walletTable(),
+		},
 		History: history,
 	}, nil
 }
