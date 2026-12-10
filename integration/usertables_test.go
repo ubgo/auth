@@ -210,7 +210,7 @@ func TestCreateSession_RefusesAnUnknownUser(t *testing.T) {
 // the core's and every plugin's (their contributions' tables and their
 // columns on another owner's table): what Migrate makes and CheckSchema
 // compares. The frozen history (a.Migrations) writes the names tables had
-// before ent naming, so it is not the schema.
+// before the naming convention, so it is not the schema.
 func declaredSchema(t *testing.T, a *auth.Auth) map[string][]string {
 	t.Helper()
 	cs, err := a.Contributions()

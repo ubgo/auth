@@ -19,7 +19,7 @@ import (
 	"github.com/ubgo/sqlb"
 )
 
-// The upgrade to ent's names from a database auto mode made. Every release
+// The upgrade to the convention's names from a database auto mode made. Every release
 // from v0.1.17 to v0.1.24 created and migrated auth's tables in auto mode
 // under their singular names (auth_user, auth_session, <table>_user_idx),
 // with the owners' state rows in the central ledger. testdata/upgrade/v0.1.24
@@ -117,7 +117,7 @@ func TestUpgrade_AutoModeSingularNamesAreRenamedInPlace(t *testing.T) {
 					t.Fatalf("a fixture table holds no row: %v", rows)
 				}
 				a := switchApp(t, db, d, prefix)
-				renames := entRenames(t, ctx, db, a)
+				renames := conventionRenames(t, ctx, db, a)
 
 				res, err := autoRun(t, ctx, db, a)
 				if err != nil {

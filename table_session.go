@@ -37,9 +37,9 @@ func (a *Auth) sessionTable(t SQLTypes) tableDef {
 		},
 		indexes: []indexDef{
 			// A user's sessions (list, revoke all).
-			a.entIndex(TableSession, typeSession, ColSessionUserID).formerly(a.FormerTableName(TableSession) + indexSuffixUser),
+			a.conventionIndex(TableSession, typeSession, ColSessionUserID).formerly(a.FormerTableName(TableSession) + indexSuffixUser),
 			// The previous token during its grace period after a rotation.
-			a.entIndex(TableSession, typeSession, ColSessionPreviousTokenHash).formerly(a.FormerTableName(TableSession) + indexSuffixPreviousToken),
+			a.conventionIndex(TableSession, typeSession, ColSessionPreviousTokenHash).formerly(a.FormerTableName(TableSession) + indexSuffixPreviousToken),
 		},
 	}
 }

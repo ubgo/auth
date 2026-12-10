@@ -22,7 +22,7 @@ func (a *Auth) codeTable(t SQLTypes) tableDef {
 		},
 		indexes: []indexDef{
 			// The live code of one subject and purpose (check, replace).
-			a.entIndex(TableCode, typeCode, colCodeSubject, colCodePurpose).formerly(a.FormerTableName(TableCode) + indexSuffixSubject),
+			a.conventionIndex(TableCode, typeCode, colCodeSubject, colCodePurpose).formerly(a.FormerTableName(TableCode) + indexSuffixSubject),
 		},
 	}
 }

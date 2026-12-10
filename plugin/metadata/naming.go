@@ -2,7 +2,7 @@ package metadata
 
 import "github.com/ubgo/sqlb"
 
-// Former table labels: the singular label each table had before ent naming
+// Former table labels: the singular label each table had before the naming convention
 // (auth.TableSchema.Was). The frozen history writes the names under them,
 // and Migrate renames each table from that name in place.
 const ()

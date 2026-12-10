@@ -58,7 +58,7 @@ func TestSwitch_AnIndexNameAtTheEngineLimit(t *testing.T) {
 			if err != nil {
 				t.Fatalf("status before the switch: %v", err)
 			}
-			renames := entRenames(t, ctx, db, a)
+			renames := conventionRenames(t, ctx, db, a)
 			checkSwitchStatus(t, a, st, renames)
 			res, err := autoRun(t, ctx, db, a)
 			if err != nil {

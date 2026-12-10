@@ -72,9 +72,9 @@ type TableSchema struct {
 	// they were made, a database those releases made is adopted as it is.
 	// A new table uses SchemaColumn.Unique or a unique SchemaIndex instead.
 	Uniques []SchemaUnique
-	// Type is the table's ent type name (AuthAccount for auth_accounts).
-	// With it the table's indexes and constraints are named the way
-	// entgo.io/ent names them: an index, and a unique constraint over
+	// Type is the table's type name (AuthAccount for auth_accounts).
+	// With it the table's indexes and constraints are named by the
+	// naming convention: an index, and a unique constraint over
 	// several columns, <type in lower case>_<columns>; a unique column
 	// <table>_<column>_key on Postgres and SQLite and the column's own name
 	// on MySQL (see naming.go in the core). An index's Name and a unique
@@ -279,8 +279,8 @@ func (a *Auth) schemaTable(engine string, t SQLTypes, s TableSchema) (tableDef, 
 		}
 		return d, nil
 	}
-	// ent's names, each object renamed from the name it had before.
-	d.entNamed = true
+	// the convention's names, each object renamed from the name it had before.
+	d.conventionNamed = true
 	for _, u := range s.Uniques {
 		if len(u.Columns) == 1 {
 			// A unique field: each engine names it as before, now after the
@@ -288,10 +288,10 @@ func (a *Auth) schemaTable(engine string, t SQLTypes, s TableSchema) (tableDef, 
 			d.uniques = append(d.uniques, uniqueDef{cols: u.Columns, was: u.Name})
 			continue
 		}
-		d.uniques = append(d.uniques, uniqueDef{name: a.entIndexName(s.Table, s.Type, u.Columns...), cols: u.Columns, was: u.Name})
+		d.uniques = append(d.uniques, uniqueDef{name: a.conventionIndexName(s.Table, s.Type, u.Columns...), cols: u.Columns, was: u.Name})
 	}
 	for _, i := range s.Indexes {
-		d.indexes = append(d.indexes, a.entIndex(s.Table, s.Type, i.Columns...).formerly(former+"_"+i.Name))
+		d.indexes = append(d.indexes, a.conventionIndex(s.Table, s.Type, i.Columns...).formerly(former+"_"+i.Name))
 		d.indexes[len(d.indexes)-1].unique = i.Unique
 	}
 	for _, c := range s.Columns {

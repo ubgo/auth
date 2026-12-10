@@ -386,7 +386,7 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 		},
 		// The registration lock's row, so the first budgeted registrations
 		// never race to make it (takeLock still makes it if it is gone); as
-		// the releases before ent naming wrote it into the lock table's
+		// the releases before the naming convention wrote it into the lock table's
 		// former name too (Formerly), so a database that ran it records it
 		// as done.
 		Statements: []migrate.Statement{migrate.Once(statementLockRows, p.lockRowSeed(TableLock)).

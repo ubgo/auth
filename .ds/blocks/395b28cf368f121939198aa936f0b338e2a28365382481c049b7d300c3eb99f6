@@ -15,9 +15,9 @@ type TableSchema struct {
 	// they were made, a database those releases made is adopted as it is.
 	// A new table uses SchemaColumn.Unique or a unique SchemaIndex instead.
 	Uniques []SchemaUnique
-	// Type is the table's ent type name (AuthAccount for auth_accounts).
-	// With it the table's indexes and constraints are named the way
-	// entgo.io/ent names them: an index, and a unique constraint over
+	// Type is the table's type name (AuthAccount for auth_accounts).
+	// With it the table's indexes and constraints are named by the
+	// naming convention: an index, and a unique constraint over
 	// several columns, <type in lower case>_<columns>; a unique column
 	// <table>_<column>_key on Postgres and SQLite and the column's own name
 	// on MySQL (see naming.go in the core). An index's Name and a unique

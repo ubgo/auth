@@ -108,15 +108,15 @@ Check: on SQLite, two concurrent sign-ups succeed instead of one failing with `d
 
 Plugins add tables with the same prefix (`auth_passwords`, `auth_two_factors`, `auth_api_keys`, …); each plugin's README documents them.
 
-### Names as ent gives them
+### The naming convention
 
-Every table, index and unique constraint the library and its plugins declare is named the way [ent](https://entgo.io) names them, so an app that later describes these tables with ent keeps the database it has. Each table is the table of an ent type named after its words, `auth_session` being `AuthSession`:
+Every table, index and unique constraint the library and its plugins declare follows one naming convention: plural snake_case tables, indexes named `<type>_<columns>`, so an app whose own tables follow the same convention finds auth's named the same way. Each table has a type name made of its words, `auth_session` being `AuthSession`:
 
-- **Tables** are snake_case of the plural of the type, by the inflection rules ent uses: `auth_users`, `auth_sessions`, `auth_identities`, `auth_password_histories`. `metadata` and `data` have no plural, so `auth_user_metadata` and `auth_session_data` keep their names.
-- **Indexes**, and unique constraints over several columns, are the type in lower case and the columns: `authsession_user_id`, `authaccount_provider_subject`. An identifier kind's uniqueness index keeps its kind and mode, which ent would ask for as a storage key since every kind indexes `value`: `authidentity_email_verified_value`.
-- **A unique column** is named as ent names a unique field: `<table>_<column>_key` on Postgres and SQLite (`auth_sessions_token_hash_key`), the column's own name on MySQL.
+- **Tables** are snake_case of the plural of the type, by the usual English inflection rules: `auth_users`, `auth_sessions`, `auth_identities`, `auth_password_histories`. `metadata` and `data` have no plural, so `auth_user_metadata` and `auth_session_data` keep their names.
+- **Indexes**, and unique constraints over several columns, are the type in lower case and the columns: `authsession_user_id`, `authaccount_provider_subject`. An identifier kind's uniqueness index keeps its kind and mode, since every kind indexes `value` and the type and column alone would give one name to all of them: `authidentity_email_verified_value`.
+- **A unique column** is named `<table>_<column>_key` on Postgres and SQLite (`auth_sessions_token_hash_key`), the column's own name on MySQL.
 - **Under `WithTablePrefix`** every index name starts with the prefix too (`billing_authsession_user_id`), since Postgres keeps index names per schema and two prefixed instances must not share one. **A table `RenameTable` names** bases its index names on that name without underscores (`acme_sessions` gives `acmesessions_user_id`), so renaming a table still renames its indexes.
-- The library creates no foreign keys (ADR-0002), so ent's foreign key names do not arise.
+- The library creates no foreign keys (ADR-0002), so no foreign key needs a name.
 
 A database a release before v0.1.25 made has the singular names; the next start renames every table, index and constraint in place, rows and all ([Migrations and maintenance, Step 9](migrations-and-maintenance.md#step-9--upgrade-the-library)).
 

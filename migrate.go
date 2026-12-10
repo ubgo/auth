@@ -487,7 +487,7 @@ var coreIndexes = []coreIndex{
 	{TableVerification, indexSuffixLookup, ColVerificationIdentifier + ", " + ColVerificationPurpose},
 }
 
-// formerCoreIndexName is the name a core index had before ent naming, the
+// formerCoreIndexName is the name a core index had before the naming convention, the
 // one the frozen history writes and Migrate renames from.
 func (a *Auth) formerCoreIndexName(i coreIndex) string { return a.FormerTableName(i.table) + i.suffix }
 
@@ -495,12 +495,12 @@ func (a *Auth) formerCoreIndexName(i coreIndex) string { return a.FormerTableNam
 // length check.
 func (a *Auth) coreIndexNames() []string {
 	return []string{
-		a.entIndexName(TableIdentity, typeIdentity, ColIdentityUserID),
-		a.entIndexName(TableIdentity, typeIdentity, ColIdentityKind, ColIdentityValue),
-		a.entIndexName(TableSession, typeSession, ColSessionUserID),
-		a.entIndexName(TableSession, typeSession, ColSessionPreviousTokenHash),
-		a.entIndexName(TableVerification, typeVerification, ColVerificationIdentifier, ColVerificationPurpose),
-		a.entIndexName(TableCode, typeCode, colCodeSubject, colCodePurpose),
+		a.conventionIndexName(TableIdentity, typeIdentity, ColIdentityUserID),
+		a.conventionIndexName(TableIdentity, typeIdentity, ColIdentityKind, ColIdentityValue),
+		a.conventionIndexName(TableSession, typeSession, ColSessionUserID),
+		a.conventionIndexName(TableSession, typeSession, ColSessionPreviousTokenHash),
+		a.conventionIndexName(TableVerification, typeVerification, ColVerificationIdentifier, ColVerificationPurpose),
+		a.conventionIndexName(TableCode, typeCode, colCodeSubject, colCodePurpose),
 	}
 }
 
@@ -550,23 +550,23 @@ func (a *Auth) formerIdentityIndexName(k IdentifierKind) string {
 	return a.FormerTableName(TableIdentity) + identitySep + string(k.Name) + identitySep + uniqueMode(k) + identityIndexSuffix
 }
 
-// identityIndexName is the name of kind k's uniqueness index in ent's form:
+// identityIndexName is the name of kind k's uniqueness index under the naming convention:
 // the identity type's index base, the kind, the mode and "value"
-// (authidentity_email_verified_value). ent would need a storage key here,
-// since every kind indexes value; the kind and mode are that key. It is as
+// (authidentity_email_verified_value). The kind and mode keep the names
+// apart, since every kind indexes value. It is as
 // long as formerIdentityIndexName, so maxKindNameLength holds for both.
 func (a *Auth) identityIndexName(k IdentifierKind) string {
 	return a.indexBase(TableIdentity, typeIdentity) + identitySep + string(k.Name) + identitySep + uniqueMode(k) + identitySep + ColIdentityValue
 }
 
 // formerColumnKeyIndexName is the name a unique column extension's index had
-// before ent naming, on every engine.
+// before the naming convention, on every engine.
 func (a *Auth) formerColumnKeyIndexName(c ColumnExtension) string {
 	return a.TableNameAs(TableUser, formerUserLabel) + "_" + c.Name + "_key"
 }
 
-// columnKeyIndexName is a unique column extension's index named as ent names
-// a unique field: <users table>_<column>_key on Postgres and SQLite, the
+// columnKeyIndexName is a unique column extension's index named by the naming
+// convention for a unique column: <users table>_<column>_key on Postgres and SQLite, the
 // column's own name on MySQL.
 func (a *Auth) columnKeyIndexName(engine string, c ColumnExtension) string {
 	if engine == EngineMySQL {
