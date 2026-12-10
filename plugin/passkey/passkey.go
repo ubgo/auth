@@ -80,7 +80,7 @@ const (
 // the list and by credential id (unique) at sign-in.
 const (
 	//ds:def id=tablenamepasskey-euzk3h7u owner=@khanakia stability=stable
-	TableNamePasskey  = "auth_passkey"
+	TableNamePasskey  = "auth_passkeys"
 	TableAliasPasskey = "pk"
 	ColID             = "id"
 	ColUserID         = "user_id"
@@ -540,7 +540,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}
-	table := p.core.TableName(TablePasskey)
+	table := p.formerName(TablePasskey)
 	indexUser := table + indexUserSuffix
 	create := "CREATE TABLE IF NOT EXISTS " + table + " (" +
 		ColID + " " + t.ID + " NOT NULL PRIMARY KEY, " +

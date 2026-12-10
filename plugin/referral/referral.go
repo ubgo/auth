@@ -92,11 +92,11 @@ const (
 
 // The tables. No foreign keys (ADR-0002).
 const (
-	TableNameCode      = "auth_referral_code"
+	TableNameCode      = "auth_referral_codes"
 	TableAliasCode     = "rfc"
-	TableNameReferral  = "auth_referral"
+	TableNameReferral  = "auth_referrals"
 	TableAliasReferral = "rfr"
-	TableNameStep      = "auth_referral_step"
+	TableNameStep      = "auth_referral_steps"
 	TableAliasStep     = "rfs"
 
 	ColCodeUserID    = "user_id"
@@ -360,7 +360,7 @@ func (p *Plugin) UserTables() []auth.UserTable {
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema.
-const Generation = 1
+const Generation = 2
 
 // Schema declares the three tables as migrationName left them.
 // referred_user_id is unique: a user is referred once.
@@ -388,11 +388,11 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 		return nil, err
 	}
 	st := []string{
-		"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableCode) + " (" +
+		"CREATE TABLE IF NOT EXISTS " + p.formerName(TableCode) + " (" +
 			ColCodeUserID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
 			ColCode + " " + t.Key + " NOT NULL UNIQUE, " +
 			ColCodeCreatedAt + " " + t.Timestamp + " NOT NULL)" + t.TableSuffix,
-		"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableReferral) + " (" +
+		"CREATE TABLE IF NOT EXISTS " + p.formerName(TableReferral) + " (" +
 			ColID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
 			ColReferrer + " " + t.ID + " NOT NULL, " +
 			ColReferred + " " + t.ID + " NOT NULL UNIQUE, " +
@@ -400,7 +400,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 			ColStatus + " " + t.Key + " NOT NULL, " +
 			ColCompletedAt + " " + t.Timestamp + " NULL, " +
 			ColCreatedAt + " " + t.Timestamp + " NOT NULL)" + t.TableSuffix,
-		"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableStep) + " (" +
+		"CREATE TABLE IF NOT EXISTS " + p.formerName(TableStep) + " (" +
 			ColStepReferral + " " + t.ID + " NOT NULL, " +
 			ColStep + " " + t.Key + " NOT NULL, " +
 			ColStepMeta + " " + t.Long + " NOT NULL, " +

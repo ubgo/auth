@@ -9,6 +9,8 @@ import "github.com/ubgo/auth"
 func grantTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table:      TableGrant,
+		Type:       "AuthScimGrant",
+		Was:        formerTableNameGrant,
 		PrimaryKey: []string{ColGroupID, ColSCIMUserID, ColRole},
 		Columns: []auth.SchemaColumn{
 			{Name: ColConnectionID, Type: auth.ColumnKey},

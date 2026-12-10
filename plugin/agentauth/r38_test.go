@@ -46,7 +46,7 @@ func TestMigrations_AddTheApprovalKind(t *testing.T) {
 	for _, engine := range []string{auth.EngineSQLite, auth.EnginePostgres, auth.EngineMySQL} {
 		ms, err := p.legacyMigrations(engine, auth.TypesFor(engine))
 		if err != nil || len(ms) != 3 || ms[1].Name != migrationKind || len(ms[1].Statements) != 1 ||
-			ms[1].Statements[0] != "ALTER TABLE "+TableNameApproval+" ADD COLUMN "+ColKind+" "+auth.TypesFor(engine).Key+" NULL" {
+			ms[1].Statements[0] != "ALTER TABLE "+formerTableNameApproval+" ADD COLUMN "+ColKind+" "+auth.TypesFor(engine).Key+" NULL" {
 			t.Fatalf("%s: %+v %v", engine, ms, err)
 		}
 	}

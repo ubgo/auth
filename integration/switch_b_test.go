@@ -79,10 +79,16 @@ func TestSwitchB_AnInstallOfTheLastNumberedReleaseIsAdoptedUnchanged(t *testing.
 					noWebhook := func(m auth.Migration) bool { return eng.name == auth.EngineMySQL && m.Owner == webhook.PluginName }
 					ms := legacyInstall(t, ctx, db, a, noWebhook)
 					created := eng.name == auth.EngineMySQL
-					// Nothing pending before the first start (the status gate),
-					// except on MySQL the webhook tables that release could not make.
-					if st, err := a.MigrationStatus(ctx); err != nil || (!created && len(st) != 0) {
-						t.Fatalf("status before the switch: %v, %v", st, err)
+					// Nothing pending before the first start (the status gate)
+					// but the renames to ent's names, and on MySQL the webhook
+					// tables that release could not make.
+					renames := entRenames(t, ctx, db, a)
+					st, err := a.MigrationStatus(ctx)
+					if err != nil {
+						t.Fatalf("status before the switch: %v", err)
+					}
+					if !created {
+						statusIsRenames(t, st, renames)
 					}
 
 					res, err := autoRun(t, ctx, db, a)
@@ -97,6 +103,7 @@ func TestSwitchB_AnInstallOfTheLastNumberedReleaseIsAdoptedUnchanged(t *testing.
 						switch {
 						case created && c.Owner == webhookOwner && strings.HasPrefix(c.Object, "table") && c.Script != nil:
 							made++
+						case isRename(c, renames):
 						case c.Script != nil || !strings.HasPrefix(c.Object, "state"):
 							t.Errorf("the switch changed the schema: %s: %s", c.Owner, c.Object)
 						}

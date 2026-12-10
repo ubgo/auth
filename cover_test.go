@@ -515,8 +515,8 @@ func TestMigrations_IntAndUniqueColumns(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`ALTER TABLE "auth_user" ADD COLUMN "cols_score" BIGINT NOT NULL DEFAULT 0`,
-		`CREATE UNIQUE INDEX "auth_user_cols_score_key" ON "auth_user" ("cols_score")`,
+		`ALTER TABLE "auth_users" ADD COLUMN "cols_score" BIGINT NOT NULL DEFAULT 0`,
+		`CREATE UNIQUE INDEX "auth_users_cols_score_key" ON "auth_users" ("cols_score")`,
 	} {
 		if !strings.Contains(sql, want) {
 			t.Fatalf("migration SQL lacks %q:\n%s", want, sql)

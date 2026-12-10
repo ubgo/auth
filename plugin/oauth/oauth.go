@@ -110,7 +110,7 @@ func stepPath(provider, step string) string { return "/" + provider + "/" + step
 // The plugin's table.
 const (
 	//ds:def id=tablenameaccount-wkmv8x3c owner=@khanakia stability=stable
-	TableNameAccount  = "auth_account"
+	TableNameAccount  = "auth_accounts"
 	TableAliasAccount = "acc"
 	//ds:def id=colaccountid-7gm3bq4c owner=@khanakia stability=stable
 	ColAccountID = "id"
@@ -1442,7 +1442,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}
-	table := p.core.TableName(TableAccount)
+	table := p.formerName(TableAccount)
 	userIndex := table + accountUserIndexSuffix
 	create := "CREATE TABLE IF NOT EXISTS " + table + " (" +
 		ColAccountID + " " + t.ID + " NOT NULL PRIMARY KEY, " +

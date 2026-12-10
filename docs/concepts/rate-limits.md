@@ -150,7 +150,7 @@ func NewMemoryRateStore(now func() time.Time) RateStore {
 | Store | Option | When |
 | --- | --- | --- |
 | Memory (default) | none | one instance |
-| The auth database, table `auth_rate_limit` | `auth.WithDBRateStore()` | several instances and no shared cache; `Migrate` creates the table, `Sweep` clears finished windows |
+| The auth database, table `auth_rate_limits` | `auth.WithDBRateStore()` | several instances and no shared cache; `Migrate` creates the table, `Sweep` clears finished windows |
 | Redis | `auth.WithRateStore(redis.New(client))` from `contrib/redis` | several instances with Redis already there |
 | Your own | `auth.WithRateStore(s)` | a store that implements `Hit` |
 | Your own algorithm | `auth.WithRateStore(s)` | a store that also implements [`RateDecider`](ds:block?id=core-ratedecider-8hx2mv4q): a token bucket, GCRA, or an external limiter's verdict |

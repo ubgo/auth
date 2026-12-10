@@ -5,7 +5,7 @@ You will have a plugin that registers a new kind of identifier, a chat handle, l
 ## Before you start
 
 - A plugin with a `Name()` method, wired into `auth.New` ([plugin anatomy](01-plugin-anatomy.md)). This guide quotes [examples/plugin-delivery](../../examples/plugin-delivery), whose `chat` subpackage is the finished plugin.
-- How identifiers work in this library: every email address, phone number, username, and now every chat handle, is a row of one shared table, `auth_identity`, with a `kind` column. The plugin that registers a kind decides its rules; the core enforces them. A kind is unique or not, can sign in or not, can receive recovery messages or not, and is verifiable or not. Only a verified identity ever proves who a person is.
+- How identifiers work in this library: every email address, phone number, username, and now every chat handle, is a row of one shared table, `auth_identities`, with a `kind` column. The plugin that registers a kind decides its rules; the core enforces them. A kind is unique or not, can sign in or not, can receive recovery messages or not, and is verifiable or not. Only a verified identity ever proves who a person is.
 - Two interfaces, both optional and both small: `auth.IdentifierProvider` (one method, `Identifiers() []auth.IdentifierKind`) registers the kind; `auth.Deliverer` (one method, `Deliver(ctx, to auth.Identity, m auth.Message) error`) sends to it.
 
 ## Step 1 — Write the normalizer and the validator

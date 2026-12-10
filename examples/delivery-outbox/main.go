@@ -2,7 +2,7 @@
 // the library sends: a durable outbox so a failed or interrupted send is
 // retried instead of lost, the app's own background runner instead of one
 // goroutine per message, and a verification store of the app's own instead
-// of the auth_verification table.
+// of the auth_verifications table.
 //
 //	AUTH_SECRET=$(openssl rand -hex 32) go run ./delivery-outbox
 //
@@ -125,7 +125,7 @@ func main() {
 }
 
 // newAuth wires email and password sign-up with the three delivery seams:
-// WithDeliveryOutbox writes every mail to auth_delivery_outbox in the
+// WithDeliveryOutbox writes every mail to auth_delivery_outboxes in the
 // transaction that produced it (sealed with a key derived from the secret),
 // WithBackground hands each post-commit send to run, and
 // WithVerificationStore keeps the verify-email tokens in store. extra is for

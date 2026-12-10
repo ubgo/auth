@@ -295,7 +295,7 @@ The library cannot do these for you:
 - Share rate-limit counters across instances (`WithDBRateStore` or Redis), or an attacker gets every instance's budget.
 - Terminate proxies so that the client's address reaches the app, or address-based limits count the proxy.
 - Authorize. The library says who the user is and whether the session is fresh; what they may do in your app is yours, including role checks (`plugin/organization` helps) and scope checks for API keys (`authhttp.RequireScope`).
-- Check the origin on your own sign-in routes, as in step 1, and never write an auth table yourself: the invariants live in Go, and a direct `UPDATE auth_identity` can create two verified owners of one address.
+- Check the origin on your own sign-in routes, as in step 1, and never write an auth table yourself: the invariants live in Go, and a direct `UPDATE auth_identities` can create two verified owners of one address.
 - Log the internal errors the transport hands you; the client sees `auth.internal` and nothing else.
 
 ## Rotating a sealing key
@@ -363,7 +363,7 @@ func (k *fakeKMS) Seal(_ context.Context, plain []byte, aad string) (string, err
 ```
 <!-- /ds:block hash=017ba6 -->
 
-Try it: `go run ./kms-sealer`, sign up, `POST /auth/twofactor/enroll`, then `sqlite3 kms-sealer.db 'select secret_sealed from auth_two_factor'` shows `kms:v1:…` and never the secret the enrolment answered. Confirming with the authenticator's code still works, because the plugin opens the secret through the same service. The [example's README](../../examples/kms-sealer/README.md) has the transcript.
+Try it: `go run ./kms-sealer`, sign up, `POST /auth/twofactor/enroll`, then `sqlite3 kms-sealer.db 'select secret_sealed from auth_two_factors'` shows `kms:v1:…` and never the secret the enrolment answered. Confirming with the authenticator's code still works, because the plugin opens the secret through the same service. The [example's README](../../examples/kms-sealer/README.md) has the transcript.
 
 Check: in the example, `TestSecretIsSealedByTheKeyService` proves the row holds neither the secret nor its bytes and sign-in still completes; `TestRotationKeepsOldSecretsOpening` that a rotated service seals `v2` and still opens `v1`; `TestSecretIsBoundToItsRow` that a sealed secret copied into another user's row does not open; `TestOutageFailsTheWrite` that enrolment fails and stores nothing while the service is down.
 

@@ -210,7 +210,7 @@ type meResponse struct {
 }
 
 // meHandler reports whether the user has two-factor on, from the flat column
-// the plugin adds to auth_user.
+// the plugin adds to auth_users.
 func meHandler(a *auth.Auth) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		u := authhttp.MustUser(r)

@@ -86,17 +86,17 @@ exit 2
 ```
 
 ```text
-pending  ubgo/auth                  table "auth_code"
-pending  ubgo/auth                  table "auth_delivery_outbox"
-pending  ubgo/auth                  table "auth_identity"
-pending  ubgo/auth                  table "auth_rate_limit"
-pending  ubgo/auth                  table "auth_session"
-pending  ubgo/auth                  table "auth_sweep_run"
-pending  ubgo/auth                  table "auth_user"
-pending  ubgo/auth                  table "auth_verification"
-pending  ubgo/auth/plugin/email     table "auth_user" column "primary_email"
-pending  ubgo/auth/plugin/email     table "auth_user" column "email_verified_at"
-pending  ubgo/auth/plugin/password  table "auth_password"
+pending  ubgo/auth                  table "auth_codes"
+pending  ubgo/auth                  table "auth_delivery_outboxes"
+pending  ubgo/auth                  table "auth_identities"
+pending  ubgo/auth                  table "auth_rate_limits"
+pending  ubgo/auth                  table "auth_sessions"
+pending  ubgo/auth                  table "auth_sweep_runs"
+pending  ubgo/auth                  table "auth_users"
+pending  ubgo/auth                  table "auth_verifications"
+pending  ubgo/auth/plugin/email     table "auth_users" column "primary_email"
+pending  ubgo/auth/plugin/email     table "auth_users" column "email_verified_at"
+pending  ubgo/auth/plugin/password  table "auth_passwords"
 11 pending, 0 changed, 11 total
 ```
 
@@ -106,17 +106,17 @@ pending  ubgo/auth/plugin/password  table "auth_password"
 ```
 
 ```text
-applied ubgo/auth: table "auth_code"
-applied ubgo/auth: table "auth_delivery_outbox"
-applied ubgo/auth: table "auth_identity"
-applied ubgo/auth: table "auth_rate_limit"
-applied ubgo/auth: table "auth_session"
-applied ubgo/auth: table "auth_sweep_run"
-applied ubgo/auth: table "auth_user"
-applied ubgo/auth: table "auth_verification"
-applied ubgo/auth/plugin/email: table "auth_user" column "primary_email"
-applied ubgo/auth/plugin/email: table "auth_user" column "email_verified_at"
-applied ubgo/auth/plugin/password: table "auth_password"
+applied ubgo/auth: table "auth_codes"
+applied ubgo/auth: table "auth_delivery_outboxes"
+applied ubgo/auth: table "auth_identities"
+applied ubgo/auth: table "auth_rate_limits"
+applied ubgo/auth: table "auth_sessions"
+applied ubgo/auth: table "auth_sweep_runs"
+applied ubgo/auth: table "auth_users"
+applied ubgo/auth: table "auth_verifications"
+applied ubgo/auth/plugin/email: table "auth_users" column "primary_email"
+applied ubgo/auth/plugin/email: table "auth_users" column "email_verified_at"
+applied ubgo/auth/plugin/password: table "auth_passwords"
 nothing to apply
 ```
 
@@ -174,8 +174,8 @@ exit 1
 
 ```text
 -- core 0001_core_tables
-CREATE TABLE IF NOT EXISTS auth_user (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '', created_at TIMESTAMP NOT NULL, updated_at TIMESTAMP NOT NULL);
-CREATE TABLE IF NOT EXISTS auth_identity (id TEXT NOT NULL PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, value TEXT NOT NULL, value_raw TEXT NOT NULL DEFAULT '', verified_at TIMESTAMP NULL, is_primary BOOLEAN NOT NULL DEFAULT FALSE, scope_id TEXT NULL, created_at TIMESTAMP NOT NULL);
+CREATE TABLE IF NOT EXISTS auth_users (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '', created_at TIMESTAMP NOT NULL, updated_at TIMESTAMP NOT NULL);
+CREATE TABLE IF NOT EXISTS auth_identities (id TEXT NOT NULL PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, value TEXT NOT NULL, value_raw TEXT NOT NULL DEFAULT '', verified_at TIMESTAMP NULL, is_primary BOOLEAN NOT NULL DEFAULT FALSE, scope_id TEXT NULL, created_at TIMESTAMP NOT NULL);
 ```
 
 ## Step 5 — Schedule the sweep
@@ -187,9 +187,9 @@ CREATE TABLE IF NOT EXISTS auth_identity (id TEXT NOT NULL PRIMARY KEY, user_id 
 ```
 
 ```text
-core.auth_code	0
-core.auth_session	0
-core.auth_verification	0
+core.auth_codes	0
+core.auth_sessions	0
+core.auth_verifications	0
 ```
 
 ### Run the plugins' jobs: auth maintain

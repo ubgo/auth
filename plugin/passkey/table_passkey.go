@@ -12,6 +12,8 @@ import (
 func passkeyTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TablePasskey,
+		Type:  "AuthPasskey",
+		Was:   formerTableNamePasskey,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColUserID, Type: auth.ColumnID},

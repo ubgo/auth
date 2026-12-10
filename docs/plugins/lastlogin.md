@@ -2,7 +2,7 @@
 
 You will know how each user last signed in — a password, a provider, a magic link, a code, a passkey — and when. A sign-in page can put that method in front ("Continue with Google, as last time"), and a product can see which methods its users actually use.
 
-Use this plugin when you offer more than one way in. It is two columns on `auth_user`, written by a data hook on session creation, which every sign-in method ends with; a method you add later is recorded without knowing this plugin exists.
+Use this plugin when you offer more than one way in. It is two columns on `auth_users`, written by a data hook on session creation, which every sign-in method ends with; a method you add later is recorded without knowing this plugin exists.
 
 ## Before you start
 
@@ -35,7 +35,7 @@ func newAuth(db *sql.DB, m email.Mailer) (*auth.Auth, *lastlogin.Plugin, error) 
 ```
 <!-- /ds:block hash=2298c3 -->
 
-`a.Migrate` adds [`last_login_method`](ds:block?id=colmethod-7q2nv8kx) and `last_login_at` to `auth_user` with everything else. There is no route: the hint belongs to your own pages.
+`a.Migrate` adds [`last_login_method`](ds:block?id=colmethod-7q2nv8kx) and `last_login_at` to `auth_users` with everything else. There is no route: the hint belongs to your own pages.
 
 Check: `go run ./last-login` prints `listening on http://localhost:8081`.
 

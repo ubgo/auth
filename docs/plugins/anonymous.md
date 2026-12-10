@@ -67,7 +67,7 @@ The cart table is an ordinary app table holding a user id, with no foreign key (
 ```
 <!-- /ds:block hash=15522e -->
 
-The plugin adds one column to `auth_user`, [`is_anonymous`](ds:block?id=colisanonymous-7h2kq9mw), through its own migration; `a.Migrate` creates it with everything else.
+The plugin adds one column to `auth_users`, [`is_anonymous`](ds:block?id=colisanonymous-7h2kq9mw), through its own migration; `a.Migrate` creates it with everything else.
 
 Check: `go run ./guest-sessions` prints `listening on http://localhost:8081`, and `GET /cart` answers `401` to a visitor with no session.
 

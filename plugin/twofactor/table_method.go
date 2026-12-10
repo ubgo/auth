@@ -9,6 +9,8 @@ import "github.com/ubgo/auth"
 func methodTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table:      TableMethod,
+		Type:       "AuthTwoFactorMethod",
+		Was:        formerTableNameMethod,
 		PrimaryKey: []string{ColUserID, ColMethod},
 		Columns: []auth.SchemaColumn{
 			{Name: ColUserID, Type: auth.ColumnID},

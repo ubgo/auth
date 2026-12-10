@@ -10,6 +10,8 @@ import "github.com/ubgo/auth"
 func resourceTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table:      TableResource,
+		Type:       "AuthOauthResource",
+		Was:        formerTableNameResource,
 		PrimaryKey: []string{ColID},
 		Columns: []auth.SchemaColumn{
 			{Name: ColID, Type: auth.ColumnKey},

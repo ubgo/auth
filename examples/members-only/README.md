@@ -141,7 +141,7 @@ first owners: made [], already users [alice@example.com], not put back []
 | Piece | In `main.go` | What the library does |
 |---|---|---|
 | The options | `newOrganizations` | `WithoutInvitations`, `AddByAddress`, `MemberEmails`, `MemberActions`, `PreciseRefusals`, `UsersNeedMembership`, `FirstOwners` |
-| First owners | `bringOwnersIn` | `EnsureOwners` at every start; the record in `auth_org_first_owner` keeps a removed owner from coming back |
+| First owners | `bringOwnersIn` | `EnsureOwners` at every start; the record in `auth_org_first_owners` keeps a removed owner from coming back |
 | The app's own action in the audit log | `rename` | `audit.RecordRequest` fills the actor, session, impersonator, client address and user agent from the request; `audit.ImpersonatedSeverity` ranks what an admin does as someone else |
 | Sign-ins of an organization | `signIns` | `audit.Query.UserIDs`, `Identifiers` and `AboutNobody`: the events about any of several people, and the tries of strangers |
 | History in sentences | `history` | The member's address is on the audit row (`MemberEmails`); the actors' addresses come from `email.PrimaryOf` in one query |

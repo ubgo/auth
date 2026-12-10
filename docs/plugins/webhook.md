@@ -6,7 +6,7 @@ You will have another service told, by a signed HTTP POST, whenever something ha
 
 - The example is [`examples/webhooks`](../../examples/webhooks/): the program registers an endpoint pointing at its own `/receiver` route, which verifies each request and prints the event. `export AUTH_SECRET=$(openssl rand -base64 32)`, then `go run ./webhooks` in `examples/`; `go test ./webhooks` runs a real sign-up against a real local receiver, a failing receiver through its retries to the dead-letter state, a rolled-back transaction, secret rotation and the SSRF guard.
 - The plugin is its own module, because sending webhooks is not authentication: `go get github.com/ubgo/auth/plugin/webhook`.
-- A database (`auth.WithDB`): endpoints and deliveries are stored in `webhook_endpoint` and `webhook_delivery`, created by `auth migrate`.
+- A database (`auth.WithDB`): endpoints and deliveries are stored in `webhook_endpoints` and `webhook_deliveries`, created by `auth migrate`.
 - A way to seal endpoint secrets at rest: `auth.WithSecret` (a key is derived from it), `auth.WithSealer` (a KMS), or the plugin's own `webhook.WithSealer`. `auth.New` refuses the plugin with none of them.
 - [Migrations and maintenance](../concepts/migrations-and-maintenance.md): the first send of every event happens on its own, after the commit; retries happen only when your scheduler runs `auth maintain` (or calls `auth.Maintain`).
 

@@ -8,6 +8,8 @@ import "github.com/ubgo/auth"
 func (p *Plugin) memberTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table:      TableMember,
+		Type:       "AuthOrgMember",
+		Was:        formerTableNameMember,
 		PrimaryKey: []string{ColMemberOrgID, ColMemberUserID},
 		// The WithFields columns of this table follow its own.
 		Columns: append([]auth.SchemaColumn{

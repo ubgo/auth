@@ -1,6 +1,6 @@
 # Delivery outbox: mail that survives a failing mailer
 
-Every verification link, reset link and code the library sends leaves through three seams, and this example replaces all three. `auth.WithDeliveryOutbox` writes each message to a table in the same transaction that produced it, so a mailer outage or a crash between the commit and the send delays the mail instead of losing it. `auth.WithBackground` hands each send to the app's own worker pool instead of one goroutine per message. `auth.WithVerificationStore` keeps the single-use tokens in a store of the app's own instead of the `auth_verification` table. The mailer here fails its first send on purpose, so you can watch the outbox deliver it on the retry.
+Every verification link, reset link and code the library sends leaves through three seams, and this example replaces all three. `auth.WithDeliveryOutbox` writes each message to a table in the same transaction that produced it, so a mailer outage or a crash between the commit and the send delays the mail instead of losing it. `auth.WithBackground` hands each send to the app's own worker pool instead of one goroutine per message. `auth.WithVerificationStore` keeps the single-use tokens in a store of the app's own instead of the `auth_verifications` table. The mailer here fails its first send on purpose, so you can watch the outbox deliver it on the retry.
 
 ## Run it
 
@@ -9,7 +9,7 @@ cd examples
 AUTH_SECRET=$(openssl rand -hex 32) go run ./delivery-outbox
 ```
 
-It creates `delivery-outbox.db` (SQLite) in the current directory, creates the tables (`auth_delivery_outbox` among them), and listens on `http://localhost:8081` (`PORT` changes it; the output below was captured on 8094). `AUTH_SECRET` is required: the outbox seals every message with a key derived from it. Mail is printed to the log instead of sent. Run the tests with `go test ./delivery-outbox`.
+It creates `delivery-outbox.db` (SQLite) in the current directory, creates the tables (`auth_delivery_outboxes` among them), and listens on `http://localhost:8081` (`PORT` changes it; the output below was captured on 8094). `AUTH_SECRET` is required: the outbox seals every message with a key derived from it. Mail is printed to the log instead of sent. Run the tests with `go test ./delivery-outbox`.
 
 ## Walkthrough
 
@@ -33,7 +33,7 @@ The mailer is down, so the send fails. Without the outbox that mail would be gon
 The message is waiting in the outbox, sealed, because the link in it is a credential. One send is counted, and the row is not due again for a minute (`auth.DeliveryRetryBase`):
 
 ```sh
-sqlite3 delivery-outbox.db "select id, substr(payload,1,60), attempts, next_attempt_at from auth_delivery_outbox"
+sqlite3 delivery-outbox.db "select id, substr(payload,1,60), attempts, next_attempt_at from auth_delivery_outboxes"
 ```
 
 ```text

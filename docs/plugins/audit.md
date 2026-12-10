@@ -14,7 +14,7 @@ You will have a log of security events — every sign-in and failed sign-in, eve
 
 ## Step 1 — Wire the plugin
 
-Add `audit.New()` to the plugin list. `a.Migrate` creates `audit_event`.
+Add `audit.New()` to the plugin list. `a.Migrate` creates `audit_events`.
 
 <!-- ds:block id=newauth-tj6fup6p -->
 **newAuth** · [`examples/admin-ops/main.go:125-133`](../../examples/admin-ops/main.go#L125-L133)
@@ -32,7 +32,7 @@ func newAuth(db *sql.DB, m email.Mailer) (*auth.Auth, *admin.Plugin, error) {
 ```
 <!-- /ds:block hash=19862c -->
 
-Check: `task poc`-style migration output lists `audit_event` with indexes on `(actor_id, at)` and `(subject_id, at)`.
+Check: `task poc`-style migration output lists `audit_events` with indexes on `(actor_id, at)` and `(subject_id, at)`.
 
 ## Step 2 — Watch events arrive
 
@@ -510,7 +510,7 @@ Every method with its route and types: [TypeScript client reference › audit](.
 - Many more rows than expected — `audit.Queries()` is on, or a client polls a mutation; `audit.Skip` the operation, or `audit.FailuresOnly` it when only its refusals matter.
 - `audit: refused anonymous calls from one address are over the bound` at WARN, and fewer refusal rows than requests — one address sent more refusals of one operation and code than [`AnonymousRefusals`](ds:block?id=anonymousrefusals-audit-5v9nq2wt) records per window; the rest were counted, not written. Raise the bound, or set `audit.UnboundedAnonymousRefusals()` if you need every row.
 - `audit.AnonymousRefusals: limit 0 and window … must be positive` from `auth.New` — a zero bound would remove the protection; use `audit.UnboundedAnonymousRefusals()` to turn it off.
-- An event about a user who no longer exists — by design: the table has no foreign key to `auth_user`, because an investigation needs the events of a deleted account and a ban's row must outlive the account it ended.
+- An event about a user who no longer exists — by design: the table has no foreign key to `auth_users`, because an investigation needs the events of a deleted account and a ban's row must outlive the account it ended.
 
 ## Next
 

@@ -39,15 +39,15 @@ func (a *Auth) Migrate(ctx context.Context) ([]string, error) {
 <!-- /ds:block hash=5fc710 -->
 
 ```text
-2026/12/06 09:48:00 migrated ubgo/auth: table "auth_code"
-2026/12/06 09:48:00 migrated ubgo/auth: table "auth_identity"
-2026/12/06 09:48:00 migrated ubgo/auth: table "auth_session"
-2026/12/06 09:48:00 migrated ubgo/auth: table "auth_user"
-2026/12/06 09:48:00 migrated ubgo/auth/plugin/email: table "auth_user" column "primary_email"
-2026/12/06 09:48:00 migrated ubgo/auth/plugin/password: table "auth_password"
+2026/12/06 09:48:00 migrated ubgo/auth: table "auth_codes"
+2026/12/06 09:48:00 migrated ubgo/auth: table "auth_identities"
+2026/12/06 09:48:00 migrated ubgo/auth: table "auth_sessions"
+2026/12/06 09:48:00 migrated ubgo/auth: table "auth_users"
+2026/12/06 09:48:00 migrated ubgo/auth/plugin/email: table "auth_users" column "primary_email"
+2026/12/06 09:48:00 migrated ubgo/auth/plugin/password: table "auth_passwords"
 ```
 
-Each owner is a name in the ledger: the core is `ubgo/auth`, each plugin with tables or columns `ubgo/auth/plugin/<name>`, and under `auth.WithTablePrefix("billing_")` both end in `@billing_`, so two prefixed instances in one database never share ledger rows. A plugin's columns on `auth_user` are its extension of the core's table (`Contribution.Extend`), recorded under the plugin. The ledger is the table `sqlb_migrations` (under the table prefix), [`auth.WithMigrationLedger`](ds:block?id=opt-withmigrationledger-5kw8qz3n) names another.
+Each owner is a name in the ledger: the core is `ubgo/auth`, each plugin with tables or columns `ubgo/auth/plugin/<name>`, and under `auth.WithTablePrefix("billing_")` both end in `@billing_`, so two prefixed instances in one database never share ledger rows. A plugin's columns on `auth_users` are its extension of the core's table (`Contribution.Extend`), recorded under the plugin. The ledger is the table `sqlb_migrations` (under the table prefix), [`auth.WithMigrationLedger`](ds:block?id=opt-withmigrationledger-5kw8qz3n) names another.
 
 Two instances starting at once do not race: a cross-process lock serializes them. On Postgres and SQLite it is under the name every earlier release took, `ubgo_auth_migrate`, so a release still on numbered migrations and this one exclude each other during a rolling deploy. On Postgres it is the transaction-level advisory lock [`pg_advisory_xact_lock`](ds:block?id=core-postgresxactlock-4k8nds3w), taken as the first statement of every transaction `Migrate` opens and ended by the server with that transaction, so it works behind a connection pooler in transaction mode as well as directly ([connection poolers](connection-poolers.md)); an instance that finds it held waits between single tries with nothing open. On MySQL it is a named lock held for the whole run, waited for a minute when the context has no deadline; MySQL's lock names belong to the server, so the default is the ledger's lock in the connection's own database (contrib/migrate's per-database `GET_LOCK`), and two databases on one server never wait on each other. The old server-wide name `ubgo_auth_migrate` is taken beside it only on a database that has the old ledger, `auth_migrations`, which is where a numbered release could still start. A name given with `WithMigrationLock` is taken as it is, server-wide. On SQLite it is a lock row in the table `ubgo_auth_migrate_lock`, which a start waits on until its context ends or the row is fifteen minutes old (a process killed while holding it). [Choose the locks](#choose-the-locks) for another kind, a wait, or a lock of your own. On Postgres and SQLite each change and its ledger row commit together, in a transaction of their own; MySQL commits every DDL statement by itself, so a failure part-way leaves earlier changes applied and recorded and the error names the change that failed.
 
@@ -101,9 +101,9 @@ Every release up to v0.1.15 migrated with numbered migrations recorded in its ow
 - A data step inside a numbered migration (the organization plugin's two `UPDATE`s, the terms plugin's backfill) is a `migrate.Once(...).IsMigration(name)` step now: a database that ran the migration records the step without running it, an older or a fresh one runs it.
 - A third-party plugin still on `auth.Migrator` keeps its migrations: they run in auto mode as its owner's hand-written migrations, and its old rows are adopted as they are.
 
-The old table is never written again and may be dropped once every instance runs a release on auto mode. Switching from the last numbered release changes nothing in the schema on any engine. A database still on an older numbered release gets the indexes the later releases added (`auth_session_previous_token_idx`, the API key and audit indexes, the agent auth enrollment index) as ordinary index additions, on every engine.
+The old table is never written again and may be dropped once every instance runs a release on auto mode. Switching from the last numbered release changes nothing in the schema on any engine but the names: every table, index and constraint is renamed in place to the name ent gives it ([Step 9](#step-9--upgrade-the-library)). A database still on an older numbered release gets the indexes the later releases added (`authsession_previous_token_hash`, the API key and audit indexes, the agent auth enrollment index) as ordinary index additions, on every engine.
 
-Check: before its first start, `myapp auth migrate --dry-run` with the new binary lists nothing on a database the last numbered release migrated: the rows the start will adopt count as applied, the organization and terms plugins' data steps (`statement "invite_status_accepted"`, `statement "backfill_acceptance_history"`) among them, so `RequireSchema` and `myapp auth migrate check` pass as a status gate before the first start. `TestSwitch_AnInstallOfTheLastNumberedReleaseIsAdoptedUnchanged` (and its `SwitchA`, `SwitchB` variants for every built-in plugin and option) builds that database on each engine, plain and prefixed, and requires nothing pending before the first start (`MigrationStatus`, `RequireSchema`, `migrate.Check`), every row adopted, no change, no finding and a silent second start; `TestDDL_DefaultIsByteIdentical` pins the frozen history byte for byte to the SQL the numbered releases printed.
+Check: before its first start, `myapp auth migrate --dry-run` with the new binary lists nothing but the renames to ent's names (Step 9) on a database the last numbered release migrated: the rows the start will adopt count as applied, the organization and terms plugins' data steps (`statement "invite_status_accepted"`, `statement "backfill_acceptance_history"`) among them, so `RequireSchema` and `myapp auth migrate check` pass as a status gate before the first start. `TestSwitch_AnInstallOfTheLastNumberedReleaseIsAdoptedUnchanged` (and its `SwitchA`, `SwitchB` variants for every built-in plugin and option) builds that database on each engine, plain and prefixed, and requires nothing pending before the first start (`MigrationStatus`, `RequireSchema`, `migrate.Check`), every row adopted, no change, no finding and a silent second start; `TestDDL_DefaultIsByteIdentical` pins the frozen history byte for byte to the SQL the numbered releases printed.
 
 ## Step 4 — Status, and a database a newer release migrated
 
@@ -183,12 +183,12 @@ if len(os.Args) > 1 && os.Args[1] == "auth" {
 | `myapp auth info [--json]` | version, engine, plugins, routes, migrations, lifetimes, for a support request | no |
 
 ```text
-pending  ubgo/auth                  table "auth_code"
-pending  ubgo/auth                  table "auth_identity"
-pending  ubgo/auth                  table "auth_session"
-pending  ubgo/auth                  table "auth_user"
-pending  ubgo/auth/plugin/email     table "auth_user" column "primary_email"
-pending  ubgo/auth/plugin/password  table "auth_password"
+pending  ubgo/auth                  table "auth_codes"
+pending  ubgo/auth                  table "auth_identities"
+pending  ubgo/auth                  table "auth_sessions"
+pending  ubgo/auth                  table "auth_users"
+pending  ubgo/auth/plugin/email     table "auth_users" column "primary_email"
+pending  ubgo/auth/plugin/password  table "auth_passwords"
 6 pending, 0 changed, 6 total
 ```
 
@@ -307,15 +307,15 @@ go run ./core-options sql | grep -E 'CREATE TABLE "auth_(user|password)"'
 ```
 
 ```sql
-CREATE TABLE "auth_password" ("user_id" UUID NOT NULL, "hash" TEXT NOT NULL, "updated_at" TIMESTAMPTZ NOT NULL, PRIMARY KEY ("user_id"));
-CREATE TABLE "auth_user" ("id" UUID NOT NULL, "name" TEXT NOT NULL DEFAULT '', "image" TEXT NOT NULL DEFAULT '', "created_at" TIMESTAMPTZ NOT NULL, "updated_at" TIMESTAMPTZ NOT NULL, "sessions_valid_after" TIMESTAMPTZ, PRIMARY KEY ("id"));
+CREATE TABLE "auth_passwords" ("user_id" UUID NOT NULL, "hash" TEXT NOT NULL, "updated_at" TIMESTAMPTZ NOT NULL, PRIMARY KEY ("user_id"));
+CREATE TABLE "auth_users" ("id" UUID NOT NULL, "name" TEXT NOT NULL DEFAULT '', "image" TEXT NOT NULL DEFAULT '', "created_at" TIMESTAMPTZ NOT NULL, "updated_at" TIMESTAMPTZ NOT NULL, "sessions_valid_after" TIMESTAMPTZ, PRIMARY KEY ("id"));
 ```
 
 Check: the script creates every table of `migrate status`'s list on an empty database; `TestSQLTypes` in `examples/core-options` reads the same script, and `TestDDL_DefaultIsByteIdentical` pins it per engine in `integration/testdata/ddl/auto`.
 
 ## Step 7 — Find what a removed plugin left
 
-Removing a plugin from the list removes its routes and its declarations, but not its tables, its columns on `auth_user` or its ledger rows: the library never drops user data because configuration changed. `myapp auth migrate orphans` lists them, by kind (`owner`, `table`, `column`) and name, and you decide what to drop. Owners are read from the central ledger and, while it is there, from the old `auth_migrations`.
+Removing a plugin from the list removes its routes and its declarations, but not its tables, its columns on `auth_users` or its ledger rows: the library never drops user data because configuration changed. `myapp auth migrate orphans` lists them, by kind (`owner`, `table`, `column`) and name, and you decide what to drop. Owners are read from the central ledger and, while it is there, from the old `auth_migrations`.
 
 <!-- ds:block id=core-orphan-5rmbmqxz -->
 **Orphan** · [`orphans.go:34-37`](../../orphans.go#L34-L37)
@@ -328,7 +328,7 @@ type Orphan struct {
 ```
 <!-- /ds:block hash=563d8f -->
 
-Under `auth.WithTablePrefix` the library's tables carry the prefix, so a removed plugin's table is reported when it carries the prefix too (`billing_auth_account`); a table that plugin had been given with `auth.RenameTable` cannot be told from the app's own and is not reported.
+Under `auth.WithTablePrefix` the library's tables carry the prefix, so a removed plugin's table is reported when it carries the prefix too (`billing_auth_accounts`); a table that plugin had been given with `auth.RenameTable` cannot be told from the app's own and is not reported.
 
 <!-- ds:block id=core-orphans-fmffsrbr lines=1-8 -->
 **Auth.Orphans** · [`orphans.go:51-58`](../../orphans.go#L51-L58)
@@ -351,7 +351,7 @@ Check: remove a plugin, run `orphans`, and its table and ledger owner appear; ad
 
 Expired sessions, spent or expired tokens older than the retention, expired codes and finished rate-limit windows are useless rows. `a.Sweep(ctx, retention)` deletes them and reports how many per table (a verification store outside the database, `auth.WithVerificationStore`, reports 0: its records expire by themselves); each plugin with rows of its own (phone codes, organization invitations) adds its own count. The default retention is [seven days](ds:block?id=defaultsweepretention-shqfpbr3), because a support person may want to see that a reset link was used and when. The library runs no background workers, so schedule the sweep — cron, a Kubernetes CronJob, your job runner — daily is plenty; it is idempotent and safe from several instances at once.
 
-The result keys name each table by its label (`core.auth_session`) whatever its real name under `auth.WithTablePrefix` or `auth.RenameTable`, so an app that reads them sees the same keys in every deployment.
+The result keys name each table by its label (`core.auth_sessions`) whatever its real name under `auth.WithTablePrefix` or `auth.RenameTable`, so an app that reads them sees the same keys in every deployment.
 
 <!-- ds:block id=core-sweep-mvcuuk6r lines=1-8 -->
 **Auth.Sweep** · [`sweep.go:48-55`](../../sweep.go#L48-L55)
@@ -369,16 +369,16 @@ func (a *Auth) Sweep(ctx context.Context, retention time.Duration) (SweepResult,
 <!-- /ds:block hash=1dac14 -->
 
 ```text
-core.auth_code	0
-core.auth_session	0
-core.auth_verification	0
+core.auth_codes	0
+core.auth_sessions	0
+core.auth_verifications	0
 ```
 
-Check: after a day with sign-ins and a few expired sessions, `myapp auth sweep` prints a non-zero `core.auth_session`.
+Check: after a day with sign-ins and a few expired sessions, `myapp auth sweep` prints a non-zero `core.auth_sessions`.
 
 ### Once a day, whichever process looks
 
-An app without cron (a single binary, several copies of it behind a load balancer) wants the sweep to run once a day whichever copy looks first, and to know when it last ran. [`auth.WithSweepSchedule()`](ds:block?id=opt-withsweepschedule-7n4kx2qm) keeps the last run in the one-row table `auth_sweep_run`, and `a.SweepIfDue(ctx, every, retention)` runs `Sweep` when the last run was `every` ago or longer, or never, and records it:
+An app without cron (a single binary, several copies of it behind a load balancer) wants the sweep to run once a day whichever copy looks first, and to know when it last ran. [`auth.WithSweepSchedule()`](ds:block?id=opt-withsweepschedule-7n4kx2qm) keeps the last run in the one-row table `auth_sweep_runs`, and `a.SweepIfDue(ctx, every, retention)` runs `Sweep` when the last run was `every` ago or longer, or never, and records it:
 
 <!-- ds:block id=membersonly-sweeponce-9q3tk6wm -->
 **sweepOnce** · [`examples/members-only/main.go:223-225`](../../examples/members-only/main.go#L223-L225)
@@ -528,6 +528,15 @@ A new version of the library may declare more: a table, a column, an index, a da
 
 Check: `myapp auth migrate --dry-run` with the new binary lists the new changes and no `CHANGED` ones.
 
+### v0.1.25: tables and indexes take ent's names
+
+v0.1.25 names every table, index and unique constraint the way ent does ([Databases, Names as ent gives them](databases.md#names-as-ent-gives-them)): `auth_user` is `auth_users`, `auth_session_user_idx` is `authsession_user_id`, and so on for every plugin. The first start of v0.1.25 on a database an earlier release made, numbered or auto mode, renames each in place before anything else, with `ALTER TABLE ... RENAME`, `ALTER INDEX ... RENAME` and the like, so no table is dropped or copied and every row stays; on Postgres 18 the NOT NULL constraints named after the old table are renamed with it. The dry run before it lists each rename (`table "auth_users"`, `table "auth_sessions" index "authsession_user_id"`, …) and nothing else for a database the release before left.
+
+- **The renames are breaking for older releases.** Each is recorded as breaking, so a release before v0.1.25 refuses to start on a renamed database: deploy v0.1.25 everywhere at once, not as a rolling deploy beside v0.1.24, and roll back by restoring the database, not by starting the older binary.
+- **SQL you wrote by hand** against a table by its literal name (`SELECT ... FROM auth_user`) needs the new name, or better `a.TableName(auth.TableUser)`, which gives the real name whatever the configuration. The `Sweep` result's keys are `<owner>.<label>` and follow (`core.auth_sessions`).
+- **To keep a table's old name,** `auth.RenameTable(auth.TableUser, "auth_user")` makes it the table's real name; nothing is renamed then but its indexes, which take ent's names based on it.
+- **A plugin of your own** keeps its table names and index names; `auth.TableSchema.Type` and `Was` move it to ent's names the same way, in place ([Tables and migrations](../extending/05-tables-and-migrations.md)).
+
 ## Step 10 — Import users from another system
 
 `a.ImportUsers(ctx, users)` moves accounts in through the same core API every sign-up uses, so the uniqueness rules, the plugins' data hooks and the column extensions all apply and no core table is written by hand. Each user is its own transaction: a row that fails (an id or address already taken, a malformed value, a hook's refusal) leaves nothing behind and is reported in its result while the rest land; the call returns `auth.ErrImportFailed` when any did. Ids and creation times can be kept (`ImportUser.ID`, `CreatedAt`), so the app's own rows keep their foreign keys; identities the other system had verified are imported verified, the rest as claims the user still proves here. No message goes out: the context is `auth.Quiet`, which makes `Deliver` drop everything, because a verify link sent during a migration of ten thousand accounts is ten thousand confused users. Passwords and other credentials follow through their plugin's own import, with the user ids the results carry.
@@ -589,7 +598,7 @@ type ImportUser struct {
 ```
 <!-- /ds:block hash=870b06 -->
 
-Check: after an import, `select count(*) from auth_identity where verified_at is not null` matches the verified addresses you passed, and the mailbox stayed empty.
+Check: after an import, `select count(*) from auth_identities where verified_at is not null` matches the verified addresses you passed, and the mailbox stayed empty.
 
 ## What can go wrong
 
@@ -600,7 +609,7 @@ Check: after an import, `select count(*) from auth_identity where verified_at is
 - an error wrapping `auth.ErrLocked` from `Migrate` — another instance is migrating and the wait ran out; wait and retry. MySQL waits a minute, SQLite until the context ends or the lock row is fifteen minutes old.
 - `auth migrations are pending; run "auth migrate" first` — the example's strict start; run the migrate step.
 - `auth: no database configured; pass auth.WithDB` — `Migrate` or `Sweep` without `WithDB`.
-- `auth: schema is behind the code: 1 pending migration(s): ubgo/auth/table "auth_user" column "sessions_valid_after"; 1 missing column(s): auth_user.sessions_valid_after` — `RequireSchema` or `migrate check` found the database lacks something the code writes: a hand-edited schema, or a database created by another tool from an older script. `Migrate` makes it.
+- `auth: schema is behind the code: 1 pending migration(s): ubgo/auth/table "auth_users" column "sessions_valid_after"; 1 missing column(s): auth_users.sessions_valid_after` — `RequireSchema` or `migrate check` found the database lacks something the code writes: a hand-edited schema, or a database created by another tool from an older script. `Migrate` makes it.
 - `auth: engine not supported: "…"` — the dialect is not Postgres, MySQL or SQLite.
 - A table that `orphans` reports although its plugin is registered — the plugin owns the table but does not list it in `Tables()`; that is the plugin's bug.
 

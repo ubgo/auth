@@ -9,7 +9,7 @@ The package is in the core module `github.com/ubgo/auth`; it uses `plugin/email`
 ## What it does
 
 - A signed-in user creates a public invite (`token` and `url` answered once, `maxUses`, `expiresIn`) or a private one (mailed to one address, single use).
-- Every use is a row in `auth_invite_use`; the invite counts its uses and turns `used` when they run out.
+- Every use is a row in `auth_invite_uses`; the invite counts its uses and turns `used` when they run out.
 - A sign-up spends the invite it brings in the `Invite-Token` header or the `__Host-auth_invite` cookie that `activate` sets, in the sign-up's transaction; with `Required()` a client's sign-up without one is refused.
 - A role is stored and handed to `OnAccepted`, never applied by the plugin, and refused unless `CanCreate` is set.
 

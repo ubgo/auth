@@ -26,7 +26,7 @@ a, err := auth.New(
 )
 ```
 
-A guest is an ordinary `auth_user` row with no identifier and the plugin's `is_anonymous` column set, so every app table that references a user works for a guest unchanged. The plugin is a sign-in method by itself; an app with guests and nothing else passes `auth.New`.
+A guest is an ordinary `auth_users` row with no identifier and the plugin's `is_anonymous` column set, so every app table that references a user works for a guest unchanged. The plugin is a sign-in method by itself; an app with guests and nothing else passes `auth.New`.
 
 `auth.New` never fails for this plugin's sake: it has no required option.
 
@@ -61,7 +61,7 @@ Inside the hook, in the sign-in's own transaction: the app's `OnLink` runs with 
 
 ## Tables and columns
 
-The plugin owns no table. It adds one column to `auth_user`:
+The plugin owns no table. It adds one column to `auth_users`:
 
 | Column | Type | Meaning |
 |---|---|---|

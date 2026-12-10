@@ -176,6 +176,7 @@ func (a *Auth) resolveTableNames(prefix string, renames []tableRename) error {
 	}
 	a.tableNames = names
 	a.tablePrefix = prefix
+	a.renamedTables = renamed
 	for label, real := range names {
 		if label != real {
 			a.tablesRenamed = true
@@ -223,7 +224,7 @@ func (a *Auth) checkDerivedIdentifiers() error {
 	}
 	for _, c := range a.columns {
 		if c.Unique {
-			if err := check(a.columnKeyIndexName(c), "index name"); err != nil {
+			if err := check(a.columnKeyIndexName(EnginePostgres, c), "index name"); err != nil {
 				return err
 			}
 		}

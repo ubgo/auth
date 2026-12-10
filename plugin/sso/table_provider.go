@@ -10,6 +10,8 @@ import "github.com/ubgo/auth"
 func providerTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableProvider,
+		Type:  "AuthSsoProvider",
+		Was:   formerTableNameProvider,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColProviderID, Type: auth.ColumnKey},

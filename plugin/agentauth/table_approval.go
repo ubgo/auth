@@ -13,6 +13,8 @@ import (
 func approvalTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableApproval,
+		Type:  "AuthAgentApproval",
+		Was:   formerTableNameApproval,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColMethod, Type: auth.ColumnKey},

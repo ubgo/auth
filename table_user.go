@@ -8,8 +8,9 @@ package auth
 // plugin's (pluginExtension), not the core's.
 func (a *Auth) userTable(engine string, t SQLTypes) (tableDef, error) {
 	user := tableDef{
-		t:  a.realTable(TableUser),
-		pk: []string{ColUserID},
+		t:   a.realTable(TableUser),
+		was: a.FormerTableName(TableUser),
+		pk:  []string{ColUserID},
 		cols: []columnDef{
 			column(t, ColUserID, ColumnID, notNull),
 			column(t, ColUserName, ColumnShortText, defaultEmpty),

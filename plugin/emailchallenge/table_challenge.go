@@ -10,6 +10,8 @@ import "github.com/ubgo/auth"
 func challengeTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableChallenge,
+		Type:  "AuthEmailChallenge",
+		Was:   formerTableNameChallenge,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColIdentifier, Type: auth.ColumnLong},

@@ -88,17 +88,17 @@ curl -s -X POST localhost:8093/auth/password/sign-in -H 'Origin: http://localhos
 The trace shows each statement as it ends, then the operation span around them. The refused sign-in's span has status `Error` with the error code as its description; the observer records the same code as the outcome, because both are built from the same call. The duration of both sign-ins is the same on purpose: a wrong password costs one hash, like a right one.
 
 ```text
-{"time":"2026-10-09T08:39:30.289932+05:30","level":"INFO","msg":"span","name":"auth.db select auth_identity","status":"Unset","description":"","duration":"273.084µs"}
-{"time":"2026-10-09T08:39:30.290071+05:30","level":"INFO","msg":"span","name":"auth.db select auth_identity","status":"Unset","description":"","duration":"82.875µs"}
-{"time":"2026-10-09T08:39:30.290117+05:30","level":"INFO","msg":"span","name":"auth.db select auth_password","status":"Unset","description":"","duration":"28.583µs"}
+{"time":"2026-10-09T08:39:30.289932+05:30","level":"INFO","msg":"span","name":"auth.db select auth_identities","status":"Unset","description":"","duration":"273.084µs"}
+{"time":"2026-10-09T08:39:30.290071+05:30","level":"INFO","msg":"span","name":"auth.db select auth_identities","status":"Unset","description":"","duration":"82.875µs"}
+{"time":"2026-10-09T08:39:30.290117+05:30","level":"INFO","msg":"span","name":"auth.db select auth_passwords","status":"Unset","description":"","duration":"28.583µs"}
 {"time":"2026-10-09T08:39:30.367428+05:30","level":"INFO","msg":"span","name":"auth.operation password.sign-in","status":"Error","description":"password.invalid_credentials","duration":"77.857625ms"}
 {"time":"2026-10-09T08:39:30.367462+05:30","level":"INFO","msg":"auth call","op":"password.sign-in","plugin":"password","transport":"http","outcome":"password.invalid_credentials","duration":"77.896ms"}
-{"time":"2026-10-09T08:39:30.379099+05:30","level":"INFO","msg":"span","name":"auth.db select auth_identity","status":"Unset","description":"","duration":"185.542µs"}
-{"time":"2026-10-09T08:39:30.379209+05:30","level":"INFO","msg":"span","name":"auth.db select auth_identity","status":"Unset","description":"","duration":"69.709µs"}
-{"time":"2026-10-09T08:39:30.379251+05:30","level":"INFO","msg":"span","name":"auth.db select auth_password","status":"Unset","description":"","duration":"26.667µs"}
-{"time":"2026-10-09T08:39:30.455616+05:30","level":"INFO","msg":"span","name":"auth.db select auth_user","status":"Unset","description":"","duration":"115.458µs"}
-{"time":"2026-10-09T08:39:30.455696+05:30","level":"INFO","msg":"span","name":"auth.db select auth_user","status":"Unset","description":"","duration":"32.208µs"}
-{"time":"2026-10-09T08:39:30.455771+05:30","level":"INFO","msg":"span","name":"auth.db insert auth_session","status":"Unset","description":"","duration":"51.458µs"}
+{"time":"2026-10-09T08:39:30.379099+05:30","level":"INFO","msg":"span","name":"auth.db select auth_identities","status":"Unset","description":"","duration":"185.542µs"}
+{"time":"2026-10-09T08:39:30.379209+05:30","level":"INFO","msg":"span","name":"auth.db select auth_identities","status":"Unset","description":"","duration":"69.709µs"}
+{"time":"2026-10-09T08:39:30.379251+05:30","level":"INFO","msg":"span","name":"auth.db select auth_passwords","status":"Unset","description":"","duration":"26.667µs"}
+{"time":"2026-10-09T08:39:30.455616+05:30","level":"INFO","msg":"span","name":"auth.db select auth_users","status":"Unset","description":"","duration":"115.458µs"}
+{"time":"2026-10-09T08:39:30.455696+05:30","level":"INFO","msg":"span","name":"auth.db select auth_users","status":"Unset","description":"","duration":"32.208µs"}
+{"time":"2026-10-09T08:39:30.455771+05:30","level":"INFO","msg":"span","name":"auth.db insert auth_sessions","status":"Unset","description":"","duration":"51.458µs"}
 {"time":"2026-10-09T08:39:30.455913+05:30","level":"INFO","msg":"span","name":"auth.operation password.sign-in","status":"Unset","description":"","duration":"77.083375ms"}
 {"time":"2026-10-09T08:39:30.455925+05:30","level":"INFO","msg":"auth call","op":"password.sign-in","plugin":"password","transport":"http","outcome":"ok","duration":"77.091ms"}
 ```
@@ -107,7 +107,7 @@ No span, observer event or log line carries the SQL, its arguments or the passwo
 
 ## What the test proves
 
-`TestObservability` runs the same four requests against the handler `main` serves, on a fresh SQLite file, with the logger writing JSON into a buffer and spans going to `tracetest.SpanRecorder`. It checks that the observer saw two `ok` sign-ups, a sign-in refused with `password.invalid_credentials` and an `ok` sign-in, in that order; that there are two `auth.operation password.sign-in` spans, the first with status `Error` and the code as its description; that `auth.db insert auth_session` is a child of the successful sign-in's span; that the logger recorded `auth: delivery failed` at level `ERROR` with the mailer's error; and that the password appears nowhere in the log. Removing any one of the three options makes it fail.
+`TestObservability` runs the same four requests against the handler `main` serves, on a fresh SQLite file, with the logger writing JSON into a buffer and spans going to `tracetest.SpanRecorder`. It checks that the observer saw two `ok` sign-ups, a sign-in refused with `password.invalid_credentials` and an `ok` sign-in, in that order; that there are two `auth.operation password.sign-in` spans, the first with status `Error` and the code as its description; that `auth.db insert auth_sessions` is a child of the successful sign-in's span; that the logger recorded `auth: delivery failed` at level `ERROR` with the mailer's error; and that the password appears nowhere in the log. Removing any one of the three options makes it fail.
 
 ## Related
 

@@ -326,7 +326,7 @@ type userScan struct {
 	bannedAt *time.Time
 }
 
-// usersQuery is the one query: auth_user joined to the app's plan and project
+// usersQuery is the one query: auth_users joined to the app's plan and project
 // tables, newest first. Every column is typed, so comparing created_at with a
 // string, or scanning the plan into an int, does not compile.
 func usersQuery(a *auth.Auth, dst *userScan, page, limit int) (sqlb.Query, error) {

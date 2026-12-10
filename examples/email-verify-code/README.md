@@ -13,7 +13,7 @@ It creates `email-verify-code.db` (SQLite) in the current directory, creates the
 
 ## Walkthrough
 
-Alice signs up. The verify mail has a code and no link, and `/me` shows no address until it is verified, because only a verified primary address is copied onto `auth_user`:
+Alice signs up. The verify mail has a code and no link, and `/me` shows no address until it is verified, because only a verified primary address is copied onto `auth_users`:
 
 ```sh
 O='Origin: http://localhost:8081'

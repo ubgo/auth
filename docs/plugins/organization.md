@@ -8,7 +8,7 @@ You will have workspaces in your app: a user creates an organization, invites co
 - The example is [`examples/organizations`](../../examples/organizations): Alice creates Acme and invites Bob, Bob accepts once his address is verified, and two app pages are guarded by role. `go run ./organizations` in `examples/` serves it on `localhost:8081`; `go test ./organizations` runs it. The transcripts below come from that program.
 - Steps 9 and 12 to 14 and inviting by phone are built from a second example, [`examples/org-teams`](../../examples/org-teams): teams, the active organization and team, a role Acme creates for itself, typed hooks, and invitations by email and by text message. `go run ./org-teams` serves it on `localhost:8081`; `go test ./org-teams` runs the whole flow, two users and a phone number included.
 - The plugin is its own module (`go get github.com/ubgo/auth/plugin/organization`), because organizations are not authentication: an app with no groups never carries the code, and the plugin can be redesigned (nested levels, app-defined permissions) without touching the core.
-- What the plugin owns: `auth_org`, `auth_org_member`, `auth_org_invite` and `auth_org_active` (each session's active organization and team), plus `auth_org_team` and `auth_org_team_member` with `organization.Teams`, and `auth_org_role` with `organization.DynamicRoles`. No foreign keys: deleting an organization, a member or a user removes the rows in Go, in one transaction.
+- What the plugin owns: `auth_orgs`, `auth_org_members`, `auth_org_invites` and `auth_org_actives` (each session's active organization and team), plus `auth_org_teams` and `auth_org_team_members` with `organization.Teams`, and `auth_org_roles` with `organization.DynamicRoles`. No foreign keys: deleting an organization, a member or a user removes the rows in Go, in one transaction.
 - Roles are `owner`, `admin` and `member` out of the box, with default permissions; a role is a set of permission statements from the [access](access.md) module, so an app adds its own roles and resources the same way. A member may hold several roles.
 
 ## Step 1 — Wire the plugin
@@ -180,7 +180,7 @@ curl -s -b bob.txt localhost:8081/auth/organization/list
 Accepting as someone who is already a member changes nothing: an invitation never promotes or demotes. Invitations expire after [a week](ds:block?id=defaultinvitettl-q2vrh7rg) (`organization.WithInviteTTL` changes it); `auth sweep` deletes expired unaccepted ones through the plugin's `Sweep`, together with the active-organization selections of expired sessions, and accepted ones stay as a record of who invited whom.
 
 <!-- ds:block id=plugin-sweep-3qf5nypp -->
-**Plugin.Sweep** · [`plugin/organization/organization.go:2959-2968`](../../plugin/organization/organization.go#L2959-L2968)
+**Plugin.Sweep** · [`plugin/organization/organization.go:2971-2980`](../../plugin/organization/organization.go#L2971-L2980)
 
 ```go
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
@@ -288,7 +288,7 @@ From Go: `org.SetRole(ctx, organization.SetRoleRequest{…})`, `org.RemoveMember
 `RequireRole` is middleware for the app's routes. It takes a function that finds the organization in the request (a path value, a header, a subdomain) and the least role allowed, and it must sit inside `authhttp.Middleware`. A stranger gets 404, a lower role 403. A custom role (`WithRoles`, dynamic roles) has no rank: `RequireRole(…, "billing")` admits only members holding `billing`; to admit whoever may do something, use `RequirePermission` (`TestOrganization_RequireRoleCustomRole`):
 
 <!-- ds:block id=plugin-requirerole-nk7tdwhr -->
-**Plugin.RequireRole** · [`plugin/organization/organization.go:2979-2994`](../../plugin/organization/organization.go#L2979-L2994)
+**Plugin.RequireRole** · [`plugin/organization/organization.go:2991-3006`](../../plugin/organization/organization.go#L2991-L3006)
 
 ```go
 func (p *Plugin) RequireRole(orgID func(r *http.Request) string, role Role) func(http.Handler) http.Handler {
@@ -357,12 +357,12 @@ curl -s -b carol.txt localhost:8081/orgs/org_uthxqr3x3c4pgpfee2v6hs6m/dashboard
 
 ## Step 7 — Your own workspace data
 
-Everything of yours that belongs to a workspace references `auth_org.id`, the way a user's rows reference `auth_user.id`; reading and joining the plugin's tables is open to the app, writing them is not (the invariants live in the operations). The typed columns are exported (`organization.OrgID`, `organization.MemberRole`, …), so a query against them is checked at compile time.
+Everything of yours that belongs to a workspace references `auth_orgs.id`, the way a user's rows reference `auth_users.id`; reading and joining the plugin's tables is open to the app, writing them is not (the invariants live in the operations). The typed columns are exported (`organization.OrgID`, `organization.MemberRole`, …), so a query against them is checked at compile time.
 
 To bring one organization's membership into a composite user query, join with `UserJoin` and bind with `UserBindings`. The join is LEFT, so a non-member still comes back, with an empty role and a nil `JoinedAt`:
 
 <!-- ds:block id=userjoin-m9umxmfp -->
-**UserJoin** · [`plugin/organization/organization.go:2928-2937`](../../plugin/organization/organization.go#L2928-L2937)
+**UserJoin** · [`plugin/organization/organization.go:2940-2949`](../../plugin/organization/organization.go#L2940-L2949)
 
 ```go
 func UserJoin(orgID string) sqlb.Join {
@@ -379,7 +379,7 @@ func UserJoin(orgID string) sqlb.Join {
 <!-- /ds:block hash=5f6400 -->
 
 <!-- ds:block id=usermembership-2dd9ujgq -->
-**UserMembership** · [`plugin/organization/organization.go:2894-2908`](../../plugin/organization/organization.go#L2894-L2908)
+**UserMembership** · [`plugin/organization/organization.go:2906-2920`](../../plugin/organization/organization.go#L2906-L2920)
 
 ```go
 type UserMembership struct {
@@ -401,7 +401,7 @@ type UserMembership struct {
 <!-- /ds:block hash=7185a9 -->
 
 <!-- ds:block id=userbindings-dcvjmyv7 -->
-**UserBindings** · [`plugin/organization/organization.go:2947-2952`](../../plugin/organization/organization.go#L2947-L2952)
+**UserBindings** · [`plugin/organization/organization.go:2959-2964`](../../plugin/organization/organization.go#L2959-L2964)
 
 ```go
 func UserBindings(dst *UserMembership) []sqlb.Binding {
@@ -415,7 +415,7 @@ func UserBindings(dst *UserMembership) []sqlb.Binding {
 
 The org id is bound as a parameter inside the `ON` clause, never interpolated, so a value from the URL is safe to pass. See [databases](../concepts/databases.md) for the composite user itself.
 
-Writing your own rows is where the transaction matters. An app table keyed by `org_id` (projects, billing, settings) should never disagree with `auth_org`: no organization without its first row, no rows left after the organization is deleted. [`examples/org-workspace`](../../examples/org-workspace) keeps a `project` table that way, in two places.
+Writing your own rows is where the transaction matters. An app table keyed by `org_id` (projects, billing, settings) should never disagree with `auth_orgs`: no organization without its first row, no rows left after the organization is deleted. [`examples/org-workspace`](../../examples/org-workspace) keeps a `project` table that way, in two places.
 
 Every organization, created over HTTP or from Go, gets its first project from an `AfterCreateOrg` hook, and `BeforeDeleteOrg` removes the projects. Hooks run inside the operation's transaction, and `a.Conn(ctx)` returns that transaction, so an error in either hook rolls the organization back too. The hooks need the `*auth.Auth`, which does not exist yet when the plugin's options are built, so they are passed with `organization.WithHooksFrom(hooks)`: the plugin calls `hooks(a)` once, when `auth.New` initializes it.
 
@@ -489,7 +489,7 @@ Each session may have an active organization (`activeOrganizationId`). Creating 
 
 Every operation that takes an `orgId` uses the active organization when it is left out, so a frontend that has selected a workspace can call `members`, `invite`, `list-invitations` and the rest without repeating it; with neither, the answer is `400 organization.no_active`. In your own handlers, `org.ActiveOrgID(ctx)` returns it.
 
-The selection lives in `auth_org_active`, keyed by session id, not as a column of `auth_session`, so it works with every [session store](../concepts/sessions.md) (SQL, Redis, memory, stateless). Signing out drops it, a pending second-factor session hands it to the full session, removing a member drops theirs, and `auth sweep` removes the selections of expired sessions. An API-key request has no session and gets `409 auth.session_data_unavailable` from `set-active`.
+The selection lives in `auth_org_actives`, keyed by session id, not as a column of `auth_sessions`, so it works with every [session store](../concepts/sessions.md) (SQL, Redis, memory, stateless). Signing out drops it, a pending second-factor session hands it to the full session, removing a member drops theirs, and `auth sweep` removes the selections of expired sessions. An API-key request has no session and gets `409 auth.session_data_unavailable` from `set-active`.
 
 An app route that scopes its own queries to the selection reads it from Go. The example's `/workspace` page answers the active organization and team:
 
@@ -647,7 +647,7 @@ In the example Bob is invited with `"teamId"` set to Design, so accepting puts h
 
 ## Step 13 — Roles created at run time
 
-`organization.DynamicRoles(organization.DynamicRolesConfig{MaxRoles: n})` lets each organization define roles of its own, stored in `auth_org_role` (dynamic access control):
+`organization.DynamicRoles(organization.DynamicRolesConfig{MaxRoles: n})` lets each organization define roles of its own, stored in `auth_org_roles` (dynamic access control):
 
 | Route | Needs |
 |---|---|
@@ -1002,7 +1002,7 @@ func bringOwnersIn(ctx context.Context, a *auth.Auth, addresses []string) (organ
 | The address was brought in before and its user is gone since | Not made again: a person removed for good stays removed while the setting still names them | `NotPutBack` |
 | The address was taken out of the setting | Nothing: the setting adds people, it removes nobody | |
 
-The third row is what the table `auth_org_first_owner` is for: one row per address brought in, which outlives the person's user. An app that brought its owners in with its own code before can copy its record into it (`address`, `first_user_id`, `brought_in_at`); a user who existed before the record did is recorded on the next run without being made or joined. Each person made is written to the [audit log](audit.md), when one is registered, as `organization.ensure-owner` (type `organization_first_owner_added`) with the address and the organization. A malformed address is refused before anything is written, and everything runs in one transaction.
+The third row is what the table `auth_org_first_owners` is for: one row per address brought in, which outlives the person's user. An app that brought its owners in with its own code before can copy its record into it (`address`, `first_user_id`, `brought_in_at`); a user who existed before the record did is recorded on the next run without being made or joined. Each person made is written to the [audit log](audit.md), when one is registered, as `organization.ensure-owner` (type `organization_first_owner_added`) with the address and the organization. A malformed address is refused before anything is written, and everything runs in one transaction.
 
 [`organization.SlugOf(name)`](ds:block?id=organization-slugof-7m3xq8vk) is the slug a name gives by the plugin's own rule: `"Acme  Data!"` is `acme-data`. It returns `""` when the name holds no letter or digit, or only one, so your code decides what stands in; it does not check that the slug is free (`check-slug` does).
 
@@ -1032,7 +1032,7 @@ func newOrganizations() *organization.Plugin {
 
 - [`organization.ReservedSlugs(slugs...)`](ds:block?id=organization-reservedslugs-8q3wn5kx) names words no organization may take: the first segments your own pages use (`auth`, `admin`, `settings`). Create (the request, `CreateFor` and the organization `EnsureOwners` makes), a rename and `check-slug` refuse them after the usual folding (trimmed, lower-cased); the refusal is `409 organization.slug_reserved` (`ErrSlugReserved`) and `check-slug` answers `available: false`. Several calls add up, and an entry the slug pattern never accepts (`-`, `_internal`) is allowed and changes nothing, so you can pass the one list your router uses. An organization that already holds a word you reserve later keeps it until it is renamed.
 - [`organization.SlugRule(fn)`](ds:block?id=organization-slugrule-5k9wq2nx) adds your rule to the plugin's pattern: a slug must match both. The plugin's pattern accepts `acme-` and `a--b`; a router that serves only letters and digits joined by single dashes passes ``regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`).MatchString``. A slug the rule refuses is `400 organization.bad_slug` on create, on a rename and when a Before hook sets it, and `check-slug` answers `available: false`. Looking an organization up by slug is not held to the rule, so one created before it is still found.
-- [`organization.KeepFormerSlugs()`](ds:block?id=organization-keepformerslugs-3n7xk4qw) keeps a renamed organization's old slugs for it, in the table `auth_org_former_slug` (migration `0009_organization_former_slugs`, created only under the option). Nobody else may take a former slug: create, a rename and `check-slug` treat it as in use (`409 organization.slug_taken`), so a link the organization shared can never open a stranger's pages. The organization itself may take a former slug back with another rename, which removes it from the record. Deleting the organization releases its former slugs with its other rows; a product that must keep names after a delete keeps the organization for a while instead (a grace period before the delete).
+- [`organization.KeepFormerSlugs()`](ds:block?id=organization-keepformerslugs-3n7xk4qw) keeps a renamed organization's old slugs for it, in the table `auth_org_former_slugs` (migration `0009_organization_former_slugs`, created only under the option). Nobody else may take a former slug: create, a rename and `check-slug` treat it as in use (`409 organization.slug_taken`), so a link the organization shared can never open a stranger's pages. The organization itself may take a former slug back with another rename, which removes it from the record. Deleting the organization releases its former slugs with its other rows; a product that must keep names after a delete keeps the organization for a while instead (a grace period before the delete).
 
 Two Go-only calls read the record, and answer `organization.ErrFormerSlugsOff` without the option: [`FormerSlugOwner(ctx, slug)`](ds:block?id=organization-formerslugowner-6w2kq9xn) is the organization an old slug belongs to (`ok` false when it is nobody's former slug), and [`FormerSlugs(ctx, orgID)`](ds:block?id=organization-formerslugs-9x4nw7kq) lists an organization's, the most recent first, for its settings page. The example sends an old link on to the current address before it serves the page:
 
@@ -1088,11 +1088,11 @@ Check: `TestOrg_ReservedSlugs`, `TestOrg_ReservedSlugsEnsureOwners`, `TestOrg_Sl
 | `organization.AllowGrantingStrongerRoles()` | A member who may manage members gives any non-creator role, also one holding permissions their own role lacks (the behaviour before the ceiling) | off: only roles within the caller's own permissions |
 | `organization.ConfirmDeleteWithName()` | `delete` refuses with `400 organization.confirm_name` unless `confirmName` is the organization's name exactly (no trimming, case-sensitive), checked after membership and permission; covers the route, `Delete`, `DeleteReport` and `DeleteConfirmed`, not `DeleteFor` (Step 8) | off: `confirmName` is not read |
 | `organization.UsersNeedMembership()` | A person removed from, or leaving, their last organization stops being a user, in the same transaction; deleting an organization does the same for its only-members, except the person deleting it (Step 20). It deletes accounts | off: a removed member stays a user |
-| `organization.FirstOwners()` | Turns on `EnsureOwners`, which brings the operator's first owners in at every start, and creates `auth_org_first_owner` (Step 21) | off: no table |
+| `organization.FirstOwners()` | Turns on `EnsureOwners`, which brings the operator's first owners in at every start, and creates `auth_org_first_owners` (Step 21) | off: no table |
 | `organization.EnsureOwnersLock(auth.LockConfig{})` | `EnsureOwners` holds a cross-process lock for its transaction, so copies starting at once take turns instead of the second failing; zero `LockConfig` is the default lock under `ubgo_auth_org_first_owners`. Needs `FirstOwners` (Step 21) | off: a plain transaction |
 | `organization.ReservedSlugs(slugs...)` | Words no organization may take as its slug: create, a rename and `check-slug` refuse them with `409 organization.slug_reserved` (Step 22) | none reserved |
 | `organization.SlugRule(func(slug string) bool)` | Your own rule on top of the slug pattern, such as no trailing or double dash; a slug it refuses is `400 organization.bad_slug` (Step 22) | the pattern alone |
-| `organization.KeepFormerSlugs()` | A renamed organization keeps its old slugs, nobody else may take them, `FormerSlugOwner` and `FormerSlugs` read them; creates `auth_org_former_slug` (Step 22) | off: a rename frees the old slug at once |
+| `organization.KeepFormerSlugs()` | A renamed organization keeps its old slugs, nobody else may take them, `FormerSlugOwner` and `FormerSlugs` read them; creates `auth_org_former_slugs` (Step 22) | off: a rename frees the old slug at once |
 | `organization.CreatorRole(r)` | The role the creator gets, and the one the owner protections guard | `owner` |
 | `organization.WithAccessControl(ac)`, `organization.WithRoles(map)` | Your permission vocabulary and roles (Step 11) | `DefaultStatements`, `DefaultRoles()` |
 | `organization.Teams(organization.TeamsConfig{…})` | Teams (Step 12): `MaxTeams`, `MaxMembersPerTeam`, `AllowRemovingAllTeams`, `NoDefaultTeam`, `DefaultTeamName` | off |

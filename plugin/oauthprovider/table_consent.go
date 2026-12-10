@@ -8,6 +8,8 @@ import "github.com/ubgo/auth"
 func (p *Plugin) consentTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableConsent,
+		Type:  "AuthOauthConsent",
+		Was:   formerTableNameConsent,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColUserID, Type: auth.ColumnID},
@@ -23,7 +25,7 @@ func (p *Plugin) consentTable() auth.TableSchema {
 		Uniques: []auth.SchemaUnique{
 			// One consent per user and client (named after the table's real
 			// name, as the numbered release named it).
-			{Name: p.core.TableName(TableConsent) + idxConsentPair, Columns: []string{ColUserID, ColClientID}},
+			{Name: p.formerName(TableConsent) + idxConsentPair, Columns: []string{ColUserID, ColClientID}},
 		},
 	}
 }

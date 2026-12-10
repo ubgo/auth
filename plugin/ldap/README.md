@@ -14,7 +14,7 @@ A separate module: it depends on `github.com/go-ldap/ldap/v3`, so an app without
 
 - `POST /auth/ldap/sign-in {username, password}` checks the pair with a `Directory` and signs the user in; the plugin stores no password.
 - The default `Directory`, `NewClient(Config)`, uses go-ldap: service-account bind, search with an escaped filter, bind as the user. TLS is required (`ldaps://`, or `ldap://` with `StartTLS`); `AllowInsecure` exists for a local test server only.
-- The first sign-in links the entry to the user holding its verified email (under `LinkByDirectoryEmail`), or creates a user. Links live in `auth_ldap_account`, keyed by `Subject`, so a renamed entry reaches the same user.
+- The first sign-in links the entry to the user holding its verified email (under `LinkByDirectoryEmail`), or creates a user. Links live in `auth_ldap_accounts`, keyed by `Subject`, so a renamed entry reaches the same user.
 - A link to an existing user tells that user's verified identities through the core's [sign-in method notice](../../docs/concepts/sessions.md#tell-the-user-when-a-way-to-sign-in-is-added-on-by-default) ("a directory account (address)"), after the sign-in commits (off with `auth.WithoutSignInMethodNotices`); a user the directory creates tells nobody. Pinned by `integration/TestMethodNotice_LDAPLink` and `TestMethodNotice_LDAPLinkFaults`.
 - An unknown user and a wrong password are the same error after the same work (a decoy bind); an empty password never reaches the directory.
 - Limits: 20 sign-ins per address per minute, 5 per username per 15 minutes, below a typical directory lockout threshold.

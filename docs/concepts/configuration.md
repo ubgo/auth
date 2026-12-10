@@ -35,13 +35,13 @@ func newAuth(db *sql.DB, m email.Mailer) (*auth.Auth, error) {
 | `auth.WithDB(db, dialect)` | The `*sql.DB` every statement runs on and the sqlb dialect that renders them (`sqlb.PostgresDialect{}`, `sqlb.MySQLDialect{}`, `sqlb.SQLiteDialect{}`). The app may use the same handle; `a.Tx` lets both write in one transaction. | none; without it every database call is `auth: no database configured; pass auth.WithDB` | always, except to only print the schema |
 | `auth.WithDialect(dialect)` | Only the dialect, for building statements and migrations without a database. | Postgres | a tool that prints `MigrationSQL()` for an engine |
 | `auth.WithDBAuto(db)` | `WithDB` with the dialect found by `auth.DetectDialect(ctx, db)`, inferred from the pool you pass: by the driver's package first (pgx, lib/pq, go-sql-driver/mysql, modernc.org/sqlite, mattn/go-sqlite3, ncruces/go-sqlite3), at no cost, and for a driver it does not know by type (a tracing wrapper such as otelsql) by up to three probe queries inside `auth.New`, bounded by [five seconds](ds:block?id=core-detecttimeout-2wq8nd5k): `sqlite_version()` answers only on SQLite, `version()` names PostgreSQL only on Postgres, `@@version` answers only on MySQL and MariaDB. Anything else fails `auth.New` with `auth.ErrUnknownDialect`, never a guess. | none | you would rather not name the dialect; keep `WithDB` when `auth.New` must run no query |
-| `auth.WithTablePrefix(prefix)` | The real name of every table, the core's and every plugin's, is `prefix` + its label (`billing_auth_user`), except a table `RenameTable` names. Every statement, every table and index auto mode creates, the ledgers, the schema check and `auth migrate orphans` use the real names; the Go constants (`auth.TableNameUser`) stay the labels, and `a.TableName(auth.TableUser)` gives the real name for SQL you write by hand. The prefix must be a plain identifier start; it is written verbatim. | none: the labels are the names | two apps, or two instances of one app, share one database or schema |
+| `auth.WithTablePrefix(prefix)` | The real name of every table, the core's and every plugin's, is `prefix` + its label (`billing_auth_users`), except a table `RenameTable` names. Every statement, every table and index auto mode creates, the ledgers, the schema check and `auth migrate orphans` use the real names; the Go constants (`auth.TableNameUser`) stay the labels, and `a.TableName(auth.TableUser)` gives the real name for SQL you write by hand. The prefix must be a plain identifier start; it is written verbatim. | none: the labels are the names | two apps, or two instances of one app, share one database or schema |
 | `auth.RenameTable(table, name)` | One table's real name, used as given (no prefix). `table` is a declared table value — `auth.TableUser`, `auth.TableSession`, `apikey.TableKey`, any plugin's exported `Table…` — never a hand-built `sqlb.Table`: `auth.New` refuses a table that the core or a registered plugin does not declare (`auth.ErrUnknownTable`), two tables mapped to one name or a name another table already has (`auth.ErrTableNameConflict`), a name that is not a plain identifier or that makes a derived index name longer than 63 bytes (`auth.ErrBadTableName`), and, under renaming, a column named exactly like a table label. Decide before the first deploy: renaming a table that exists is an `ALTER TABLE … RENAME` you run yourself, because the ledger records what was created, not what it was called. | the label, or the prefixed label | a schema whose naming rules forbid `auth_`, or a table name your other tools expect |
 | `auth.WithPlugins(p...)` | The plugins, in order. Calls accumulate, so a shared base list and a per-app list compose. | none; at least one sign-in method is required | always |
 | `auth.WithBaseURL(url)` | The app's public URL. Its origin is trusted for cookie-authenticated mutations, and plugins build the links they mail from it. | empty: no origin is trusted and links are relative | always, in production |
 
 <!-- ds:block id=opt-withdb-6nvjnp2w -->
-**WithDB** · [`auth.go:509-516`](../../auth.go#L509-L516)
+**WithDB** · [`auth.go:513-520`](../../auth.go#L513-L520)
 
 ```go
 func WithDB(db *sql.DB, d sqlb.Dialect) Option {
@@ -56,7 +56,7 @@ func WithDB(db *sql.DB, d sqlb.Dialect) Option {
 <!-- /ds:block hash=e383a8 -->
 
 <!-- ds:block id=opt-withplugins-37cf99g2 -->
-**WithPlugins** · [`auth.go:534-541`](../../auth.go#L534-L541)
+**WithPlugins** · [`auth.go:538-545`](../../auth.go#L538-L545)
 
 ```go
 func WithPlugins(ps ...Plugin) Option {
@@ -71,7 +71,7 @@ func WithPlugins(ps ...Plugin) Option {
 <!-- /ds:block hash=652572 -->
 
 <!-- ds:block id=opt-withbaseurl-zkfj99z8 -->
-**WithBaseURL** · [`auth.go:546`](../../auth.go#L546-L546)
+**WithBaseURL** · [`auth.go:550`](../../auth.go#L550-L550)
 
 ```go
 func WithBaseURL(u string) Option { return func(s *settings) { s.cfg.BaseURL = u } }
@@ -79,7 +79,7 @@ func WithBaseURL(u string) Option { return func(s *settings) { s.cfg.BaseURL = u
 <!-- /ds:block hash=592126 -->
 
 <!-- ds:block id=opt-withdialect-xuerha78 -->
-**WithDialect** · [`auth.go:521-528`](../../auth.go#L521-L528)
+**WithDialect** · [`auth.go:525-532`](../../auth.go#L525-L532)
 
 ```go
 func WithDialect(d sqlb.Dialect) Option {
@@ -117,7 +117,7 @@ Check: `auth.New` returns no error, and `a.Config().BaseURL` is what you passed.
 | [`auth.WithFetchMetadata()`](security.md#refuse-cross-site-sign-ins-withfetchmetadata) | A mutation whose request says `Sec-Fetch-Site: cross-site` and whose `Origin` is not trusted is refused with `auth.origin_not_trusted` even without a cookie, before any work, so a form on another site cannot fire a sign-up or a code request from a visitor's browser either (the sign-in itself is already refused by default once it would set a session cookie: login CSRF). Browsers send the header and no script can change it; a client that sends none is unaffected. The transport fills `Client.FetchSite`. | the header is not read | your front end is a browser and every cross-site caller you allow is a trusted origin |
 | `auth.WithoutCSRFCheck()` | Turns the origin checks off: a cookie-authenticated mutation from any origin is accepted, a cookie-less sign-in from any origin sets its session cookie, and `WithFetchMetadata`'s cross-site refusal goes with them. It opens cross-site request forgery: any page the user visits can post to the auth routes with their cookie (sign them out, revoke sessions, unlink a provider, create an API key), and sign them in to an account of the page's choosing (login CSRF). `auth.New` logs [a warning](ds:block?id=core-warncsrfcheckoff-8vq3nk2w) at every start while it is on. `authui`'s own form origin check stays. | the check is on | never in production unless the app runs its own CSRF defence in front (a proxy that checks `Origin`, a synchronizer token); prefer `WithTrustedOrigins`, `WithTrustedOriginFunc` or bearer mode |
 | `auth.WithoutOriginCheck()` | Turns return-URL validation off: `TrustsReturnURL` accepts any non-empty target of at most [`auth.MaxReturnURLLength`](ds:block?id=core-maxreturnurllength-4hx8wd2p) bytes with no control character, whitespace, invisible format character, backslash or slash look-alike (a Location-header guard, not a destination rule), so every `returnTo`, `errorTo`, `callbackURL` and `redirectTo` is taken as given. It opens an open redirect and, worse, token-bearing links to any host: a password-reset `redirectTo` or a magic-link callback on the attacker's site gets the victim's live token, which is account takeover on one click. `auth.New` logs [a warning](ds:block?id=core-warnorigincheckoff-3kd8wq5n) at every start while it is on. The CSRF origin check is untouched. | the check is on | never in production; every legitimate target is reachable with `WithTrustedOrigins` (including `myapp://` and `https://*.example.com`), `WithTrustedOriginFunc` or `WithLoopbackReturn` |
-| `auth.WithUserColumns(cols...)` | Columns of your own on `auth_user`, declared like a plugin's (`auth.ColumnExtension`; `Table` may be left empty), migrated under the owner [`app`](ds:block?id=core-appname-3kq8vz2m), loaded with `LoadUser`, and written only through `auth.SetUserColumn(ctx, a, auth.AppName, …)`. The same checks as a plugin's apply, and a column a plugin also adds fails `auth.New`. | none | a plan, a locale or a flag belongs on the user row and no plugin owns it |
+| `auth.WithUserColumns(cols...)` | Columns of your own on `auth_users`, declared like a plugin's (`auth.ColumnExtension`; `Table` may be left empty), migrated under the owner [`app`](ds:block?id=core-appname-3kq8vz2m), loaded with `LoadUser`, and written only through `auth.SetUserColumn(ctx, a, auth.AppName, …)`. The same checks as a plugin's apply, and a column a plugin also adds fails `auth.New`. | none | a plan, a locale or a flag belongs on the user row and no plugin owns it |
 | `auth.WithSignUpFields(cols...)` | Lets a sign-up body's `fields` object (`auth.Fields`) set the listed `WithUserColumns` columns of the new account: password sign-up, phone and email code sign-in. Each value must have its column's type (a JSON string for text, an integer for int, `true`/`false`, an RFC 3339 string for a timestamp, `null` for a nullable column), else `auth.field_invalid` before anything is written. A core or plugin column, or one the app did not declare, fails `auth.New`, so a role or a ban can never be set by a stranger. | none | a sign-up form collects a plan, a referral source or a locale |
 | [`auth.WithProfileFields(cols...)`](sessions.md#let-users-edit-their-own-fields-withprofilefields) | Lets `POST /auth/profile` (`a.UpdateProfile`) set the listed app columns of the signed-in user's own row through `fields`: same checks as the sign-up fields (a `WithUserColumns` column, the right type, else `auth.field_invalid` and nothing written). | name and image only | a bio, a time zone, a display preference the user edits themselves |
 | `auth.WithOperationHooks(h...)` | Operation hooks of the app's own, checked and run like a plugin's: a `Before` on `auth.EndpointDeleteAccount` refuses self-service deletion while `a.DeleteUser` from an admin tool still works. A `Match` naming an unknown operation fails `auth.New`. | none | a policy on who may run an operation, or an audit line after one |
@@ -249,7 +249,7 @@ func (a *Auth) BaseURL(ctx context.Context) string {
 <!-- /ds:block hash=b8092b -->
 
 <!-- ds:block id=opt-withtrustedorigins-78h3s8tt -->
-**WithTrustedOrigins** · [`auth.go:552-554`](../../auth.go#L552-L554)
+**WithTrustedOrigins** · [`auth.go:556-558`](../../auth.go#L556-L558)
 
 ```go
 func WithTrustedOrigins(origins ...string) Option {
@@ -259,7 +259,7 @@ func WithTrustedOrigins(origins ...string) Option {
 <!-- /ds:block hash=396633 -->
 
 <!-- ds:block id=opt-withfreshwindow-9d7339p8 -->
-**WithFreshWindow** · [`auth.go:561`](../../auth.go#L561-L561)
+**WithFreshWindow** · [`auth.go:565`](../../auth.go#L565-L565)
 
 ```go
 func WithFreshWindow(d time.Duration) Option { return func(s *settings) { s.cfg.FreshWindow = d } }
@@ -431,9 +431,9 @@ Check: `TestDisabledOperations` in `examples/core-options`: the route answers 40
 | [`auth.WithSession(cfg)`](sessions.md#set-the-lifetimes-withsession) | The idle timeout, the hard lifetime, how often an active session's expiry is written, and the idle timeout of a "remember me unticked" session. | 7 days idle, 30 days at most, refreshed at most daily, [12 hours](ds:block?id=core-defaulttransientidle-7mhdjdth) transient | your product's rules differ |
 | [`auth.WithTokenRotation(r)`](sessions.md#catch-a-copied-token-withtokenrotation) | A new session token on every sliding refresh; the replaced token keeps working for `Grace` (one minute by default, ten at most), and after that its use revokes the session for every holder and emits `session.token_reuse`. Needs a session store with the `SessionTokenRotator` upgrade (the SQL, memory and Redis stores have it); refused with stateless sessions. | off: a token lives as long as its session | a stolen cookie or bearer token must be noticed, not only expire |
 | `auth.WithSessionPolicy(p)` | A lifetime per session, chosen at creation from who is signing in (browser or app); `auth.ByCredential(web, app)` is the common one. | every session gets `WithSession` | apps need longer sessions than browsers |
-| `auth.WithSessionStore(s)` | Where sessions live. `auth.MirrorSessionStore(auth.SQLSessionStore(), copy)` keeps them in the database and a fast copy read first; the database stays authoritative and a copy that cannot end a session fails the sign-out. | the `auth_session` table | several instances without a shared database, a key-value store you already run, or Redis in front of the database |
-| [`auth.WithSecondaryStorage(kv)`](sessions.md#keep-sessions-in-any-key-value-store-withsecondarystorage) | Sessions and rate-limit counters in one key-value store: implement `auth.SecondaryStorage` (`Get`, `Set` with a TTL, `Delete`, an atomic `Increment` with first-set expiry) over Redis, Memcached or a cloud KV, or use contrib/redis `NewStorage` or `auth.NewMemoryStorage`. It is `WithSessionStore(auth.NewStorageSessionStore(kv))` plus `WithRateStore(auth.NewStorageRateStore(kv))`; each session expires with itself, and "sign out everywhere" advances a per-user generation with `Increment`, so a session is ended even when two instances raced on the user's session list. Users, identities and verification tokens stay in SQL, where a single-use token is spent in the operation's transaction. | the `auth_session` table and the rate store | you already run a key-value store and want sessions out of the database |
-| [`auth.WithVerificationStore(s)`](#keep-verification-tokens-elsewhere-withverificationstore) | Where single-use verification tokens live (email and reset links, magic links, OAuth state, passkey ceremonies). `auth.NewStorageVerificationStore(kv)` puts them in any key-value store with an atomic `GetAndDelete` (`auth.GetAndDeleter`), contrib/redis `NewVerificationStore` over Redis `GETDEL`, `auth.NewMemoryVerificationStore` in the process. Keys carry the SHA-256 of the token and of the identifier, never either. A store outside the database joins no transaction: a token spent by an operation that then fails stays spent (the user asks for a new link), and `a.Sweep` has nothing to delete because records expire by themselves. `ConsumeAll` and user deletion write a per-identifier cutoff instant that expires after [seven days](ds:block?id=core-minverificationcutoffttl-5kq8wn3d) or the longest token lifetime the store issued, whichever is longer, so it outlives every token it ends. A store that refuses a duplicate token (`auth.ExclusiveVerificationStore`: the SQL table, and the key-value store over storage with an atomic `SetIfAbsent`, as memory and contrib/redis have) is what plugin/oauth's ID-token replay guard needs; `auth.New` refuses another while an ID-token provider is configured, unless the app swaps or turns off that guard. Check a custom store with `verificationtest.Run`. | the `auth_verification` table | tokens should live where sessions already do, or the database should hold no short-lived rows |
+| `auth.WithSessionStore(s)` | Where sessions live. `auth.MirrorSessionStore(auth.SQLSessionStore(), copy)` keeps them in the database and a fast copy read first; the database stays authoritative and a copy that cannot end a session fails the sign-out. | the `auth_sessions` table | several instances without a shared database, a key-value store you already run, or Redis in front of the database |
+| [`auth.WithSecondaryStorage(kv)`](sessions.md#keep-sessions-in-any-key-value-store-withsecondarystorage) | Sessions and rate-limit counters in one key-value store: implement `auth.SecondaryStorage` (`Get`, `Set` with a TTL, `Delete`, an atomic `Increment` with first-set expiry) over Redis, Memcached or a cloud KV, or use contrib/redis `NewStorage` or `auth.NewMemoryStorage`. It is `WithSessionStore(auth.NewStorageSessionStore(kv))` plus `WithRateStore(auth.NewStorageRateStore(kv))`; each session expires with itself, and "sign out everywhere" advances a per-user generation with `Increment`, so a session is ended even when two instances raced on the user's session list. Users, identities and verification tokens stay in SQL, where a single-use token is spent in the operation's transaction. | the `auth_sessions` table and the rate store | you already run a key-value store and want sessions out of the database |
+| [`auth.WithVerificationStore(s)`](#keep-verification-tokens-elsewhere-withverificationstore) | Where single-use verification tokens live (email and reset links, magic links, OAuth state, passkey ceremonies). `auth.NewStorageVerificationStore(kv)` puts them in any key-value store with an atomic `GetAndDelete` (`auth.GetAndDeleter`), contrib/redis `NewVerificationStore` over Redis `GETDEL`, `auth.NewMemoryVerificationStore` in the process. Keys carry the SHA-256 of the token and of the identifier, never either. A store outside the database joins no transaction: a token spent by an operation that then fails stays spent (the user asks for a new link), and `a.Sweep` has nothing to delete because records expire by themselves. `ConsumeAll` and user deletion write a per-identifier cutoff instant that expires after [seven days](ds:block?id=core-minverificationcutoffttl-5kq8wn3d) or the longest token lifetime the store issued, whichever is longer, so it outlives every token it ends. A store that refuses a duplicate token (`auth.ExclusiveVerificationStore`: the SQL table, and the key-value store over storage with an atomic `SetIfAbsent`, as memory and contrib/redis have) is what plugin/oauth's ID-token replay guard needs; `auth.New` refuses another while an ID-token provider is configured, unless the app swaps or turns off that guard. Check a custom store with `verificationtest.Run`. | the `auth_verifications` table | tokens should live where sessions already do, or the database should hold no short-lived rows |
 | `auth.WithStatelessSessions(key)` | No store: the token carries the session, sealed with a 32-byte key. Excludes `WithSessionStore`. Without `WithSessionRevocations` a sign-out only clears the cookie, and `auth.New` logs `auth.WarnStatelessWithoutRevocations` at every start. | off | you cannot or do not want to store sessions |
 | `auth.WithSessionCache(c, ttl)` | A cache in front of the session lookup; `ttl` 0 means [a minute](ds:block?id=defaultsessioncachettl-8knzqpgz), more than [fifteen](ds:block?id=maxsessioncachettl-2sh2x4n6) is clamped. Client-held copies: `auth.NewSnapshotCache` (encrypted), `auth.NewCompactSessionCache` (signed, readable), `jwt.NewSessionCache` (signed JWT, readable). | no cache | the session lookup is the hot path |
 | `auth.WithStatelessRefreshWithoutRead(interval)` | Stateless requests and refreshes use the user copy the token carries for `interval` after its last full read (0 means [five minutes](ds:block?id=defaultstatelessreadinterval-3kq8vz2m), more than [fifteen](ds:block?id=maxstatelessreadinterval-7wm2pq4x) is clamped): no query per request, and a ban or "sign out everywhere" waits up to `interval`. `FreshSignIn` operations always read. Needs `WithStatelessSessions`. | every request loads the user | stateless sessions and no database read on the hot path |
@@ -515,7 +515,7 @@ type MultiSessionConfig struct {
 <!-- /ds:block hash=5122b6 -->
 
 <!-- ds:block id=opt-withsession-3xdevfcb -->
-**WithSession** · [`auth.go:569`](../../auth.go#L569-L569)
+**WithSession** · [`auth.go:573`](../../auth.go#L573-L573)
 
 ```go
 func WithSession(c SessionConfig) Option { return func(s *settings) { s.cfg.Session = c } }
@@ -571,7 +571,7 @@ func WithStatelessVersion(n int) Option { return func(s *settings) { s.stateless
 <!-- /ds:block hash=f01bff -->
 
 <!-- ds:block id=opt-withpendingsessionttl-6ngzx4pw -->
-**WithPendingSessionTTL** · [`auth.go:577-579`](../../auth.go#L577-L579)
+**WithPendingSessionTTL** · [`auth.go:581-583`](../../auth.go#L581-L583)
 
 ```go
 func WithPendingSessionTTL(d time.Duration) Option {
@@ -622,7 +622,7 @@ Check: `auth.Sessions(ctx, userID)` shows each session's `ExpiresAt` and the lif
 
 ### Keep verification tokens elsewhere: WithVerificationStore
 
-Use this when single-use tokens (verification and reset links, magic links, OAuth state, passkey ceremonies) belong in a key-value store rather than `auth_verification`, typically because sessions already live there. [`auth.WithVerificationStore(s)`](ds:block?id=opt-withverificationstore-4hz8nq3v) takes an [`auth.VerificationStore`](ds:block?id=core-verificationstore-7mq2wk9d); [`auth.NewStorageVerificationStore(kv)`](ds:block?id=core-newstorageverificationstore-9dk4wq7n) puts them in any key-value store with an atomic get-and-delete, and [`auth.NewMemoryVerificationStore()`](ds:block?id=core-newmemoryverificationstore-3nw7kq2d) serves one process. The `auth_verification` table is still created. A store outside the database joins no transaction: a token spent by an operation that then fails stays spent (the user asks for a new link), and one issued by an operation that fails stays until it expires, although nobody received it, because delivery runs only after a commit.
+Use this when single-use tokens (verification and reset links, magic links, OAuth state, passkey ceremonies) belong in a key-value store rather than `auth_verifications`, typically because sessions already live there. [`auth.WithVerificationStore(s)`](ds:block?id=opt-withverificationstore-4hz8nq3v) takes an [`auth.VerificationStore`](ds:block?id=core-verificationstore-7mq2wk9d); [`auth.NewStorageVerificationStore(kv)`](ds:block?id=core-newstorageverificationstore-9dk4wq7n) puts them in any key-value store with an atomic get-and-delete, and [`auth.NewMemoryVerificationStore()`](ds:block?id=core-newmemoryverificationstore-3nw7kq2d) serves one process. The `auth_verifications` table is still created. A store outside the database joins no transaction: a token spent by an operation that then fails stays spent (the user asks for a new link), and one issued by an operation that fails stays until it expires, although nobody received it, because delivery runs only after a commit.
 
 A store of your own has one hard rule: a token is spent once, even under concurrent requests. `examples/delivery-outbox` writes a map-backed store whose `Consume` reads and deletes under one lock:
 
@@ -661,7 +661,7 @@ Check: `TestMapVerificationStore_Contract` runs `verificationtest.Run`; removing
 | Option | What it sets | Default | Set it when |
 | --- | --- | --- | --- |
 | `auth.WithRateStore(s)` | Where rate-limit counters live: `redis.New(client)` from `contrib/redis`, or your own `RateStore`. | in this process's memory, with a warning on the first counted call | more than one instance |
-| `auth.WithDBRateStore()` | Counters in the auth database, table `auth_rate_limit`, which `Migrate` creates. Excludes `WithRateStore`. | off | more than one instance and no shared cache |
+| `auth.WithDBRateStore()` | Counters in the auth database, table `auth_rate_limits`, which `Migrate` creates. Excludes `WithRateStore`. | off | more than one instance and no shared cache |
 | `auth.WithRateLimit(limit, window)` | One blanket `ByIP` limit on every operation, counted per operation and per address, on top of the plugins' rules. A limit below one or a window of zero is refused. | off | a floor under routes nobody thought to limit, when nothing in front of the app limits them |
 | `auth.WithRateRules(rules...)` | Your own rules. A rule for an operation a plugin limits replaces that plugin's rules for it; a rule for an operation with none adds the first. Validated like a plugin's: the operation must exist, `Limit` is one or more. A limit cannot be removed; `WithDisabledOperations` switches an operation off. | the plugins' rules | a shipped budget is too tight or too loose for your users |
 | `auth.RateRule{Key: auth.ByFunc, KeyFunc: fn}` | A rule that counts by any key `fn` derives from the call (user, tenant, API key, device); the value is hashed like every other key and an error from `fn` fails the call. `auth.New` refuses a `ByFunc` rule without a `KeyFunc`. See [Rate limits](rate-limits.md). | `ByIP` and `ByIdentifier` only | a budget per user, per tenant or per API key |
@@ -677,7 +677,7 @@ type RateExemptFunc func(ctx context.Context, c *Call) bool
 <!-- /ds:block hash=42ec38 -->
 
 <!-- ds:block id=opt-withratestore-8wytkptr -->
-**WithRateStore** · [`auth.go:632-639`](../../auth.go#L632-L639)
+**WithRateStore** · [`auth.go:636-643`](../../auth.go#L636-L643)
 
 ```go
 func WithRateStore(r RateStore) Option {
@@ -899,7 +899,7 @@ type MessageCatalog interface {
 <!-- /ds:block hash=118215 -->
 
 <!-- ds:block id=opt-withcodelength-9rp4wvmt -->
-**WithCodeLength** · [`auth.go:589`](../../auth.go#L589-L589)
+**WithCodeLength** · [`auth.go:593`](../../auth.go#L593-L593)
 
 ```go
 func WithCodeLength(digits int) Option { return func(s *settings) { s.cfg.CodeLength = digits } }
@@ -907,7 +907,7 @@ func WithCodeLength(digits int) Option { return func(s *settings) { s.cfg.CodeLe
 <!-- /ds:block hash=1eea46 -->
 
 <!-- ds:block id=opt-withclock-7jfkrht9 -->
-**WithClock** · [`auth.go:594-601`](../../auth.go#L594-L601)
+**WithClock** · [`auth.go:598-605`](../../auth.go#L598-L605)
 
 ```go
 func WithClock(now func() time.Time) Option {
@@ -922,7 +922,7 @@ func WithClock(now func() time.Time) Option {
 <!-- /ds:block hash=bb63a1 -->
 
 <!-- ds:block id=opt-withids-cwqcmudc -->
-**WithIDs** · [`auth.go:607-614`](../../auth.go#L607-L614)
+**WithIDs** · [`auth.go:611-618`](../../auth.go#L611-L618)
 
 ```go
 func WithIDs(gen func(prefix string) (string, error)) Option {
@@ -969,7 +969,7 @@ To store such ids in a native column type, pair the generator with [`auth.WithSQ
 {"user":{"id":"01a11eb2-af40-7c96-b9d8-c359961a046c","name":"","image":""},"verificationRequired":false,"secondFactorRequired":false}
 ```
 
-Check: `TestIDs` in `examples/core-options` matches the ids in `auth_user`, `auth_identity` and `auth_session` against the UUIDv7 pattern, and checks that a failing generator fails `CreateUser` with its own error.
+Check: `TestIDs` in `examples/core-options` matches the ids in `auth_users`, `auth_identities` and `auth_sessions` against the UUIDv7 pattern, and checks that a failing generator fails `CreateUser` with its own error.
 
 ### Where the library logs: WithLogger
 
