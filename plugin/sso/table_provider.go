@@ -2,7 +2,7 @@ package sso
 
 import "github.com/ubgo/auth"
 
-// providerTable is auth_sso_provider: one row is one SSO identity provider
+// providerTable is auth_sso_providers: one row is one SSO identity provider
 // an organization or a user registered, under its provider id: its issuer
 // and email domain, its OIDC or SAML configuration, whether the domain is
 // verified (and the pending verification token), and the WithProviderFields

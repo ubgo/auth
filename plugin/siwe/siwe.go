@@ -5,7 +5,7 @@
 // wallet and chain; the client builds the ERC-4361 message with it, the
 // wallet signs it, and POST /siwe/verify checks the message (domain, URI,
 // chain, time window, nonce) and the signature, then signs in the wallet's
-// user or creates one. Wallets live in the plugin's own table, auth_siwe_wallet,
+// user or creates one. Wallets live in the plugin's own table, auth_siwe_wallets,
 // several per user: a signed-in user adds another with POST /siwe/link.
 //
 // Signature checking is a Verifier: the default recovers an EIP-191
@@ -357,7 +357,7 @@ func (p *Plugin) Name() string { return PluginName }
 // cannot be unlinked while it is their only way in.
 func (p *Plugin) SignsIn() bool { return true }
 
-// Tables declares auth_siwe_wallet, so auth.New refuses another owner.
+// Tables declares auth_siwe_wallets, so auth.New refuses another owner.
 func (p *Plugin) Tables() []sqlb.Table { return []sqlb.Table{TableWallet} }
 
 // UserTables declares that wallet rows belong to the user in user_id, so
@@ -402,7 +402,7 @@ func (p *Plugin) Init(a *auth.Auth) error {
 // Raise it with every change to Schema.
 const Generation = 2
 
-// Schema declares auth_siwe_wallet as migrationWallet left it: (address,
+// Schema declares auth_siwe_wallets as migrationWallet left it: (address,
 // chain_id) is unique, so one wallet on one chain belongs to one user, and
 // user_id is indexed for the list.
 func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, error) {

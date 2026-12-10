@@ -15,7 +15,7 @@ import (
 // app's own user columns, the secret-derived stateless key and translated
 // errors, each on a real database.
 
-// appPlan is the app-owned column these tests add to auth_user.
+// appPlan is the app-owned column these tests add to auth_users.
 var appPlan = sqlb.Col[string](auth.TableUser, "plan")
 
 // r3Secret is a valid WithSecret value, exactly the minimum.
@@ -41,7 +41,7 @@ func TestWithUserColumns_WrittenByTheAppAndLoaded(t *testing.T) {
 		if err := auth.SetUserColumn(ctx, a, coreStubName, u.ID, appPlan, "x"); !errors.Is(err, auth.ErrNotColumnOwner) {
 			t.Fatalf("a plugin writing the app's column: %v", err)
 		}
-		// The column is the core's declaration of auth_user, so nothing is
+		// The column is the core's declaration of auth_users, so nothing is
 		// pending and applying again is a no-op.
 		if states := must[[]auth.MigrationState](t)(a.MigrationStatus(ctx)); len(states) != 0 {
 			t.Fatalf("pending after Migrate: %+v", states)

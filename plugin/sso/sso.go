@@ -3,7 +3,7 @@
 // organization or email domain.
 //
 // plugin/oauth signs people in with providers fixed at build time (Google,
-// GitHub, one Okta). This plugin keeps providers as rows in auth_sso_provider,
+// GitHub, one Okta). This plugin keeps providers as rows in auth_sso_providers,
 // so a customer's admin can connect their own Okta, Entra ID or ADFS without
 // a deploy, and routes a sign-in to the right one by provider id, email
 // domain, domain or organization. OpenID Connect runs on plugin/oauth's
@@ -12,7 +12,7 @@
 // that decides who signs in (audience, recipient, time window, InResponseTo,
 // replay) checked here, in code this package's tests break one by one.
 //
-// A provider account is linked to a user in auth_sso_account, keyed by the
+// A provider account is linked to a user in auth_sso_accounts, keyed by the
 // provider and the IdP's subject (the OIDC sub or the SAML NameID). An
 // existing user with the same email is linked automatically only when the
 // provider's domain is verified and the address is in it; otherwise the
@@ -185,8 +185,8 @@ var (
 	ErrBadAlgorithmSet = errors.New("sso: an allowed SAML algorithm is not one this plugin knows")
 )
 
-// Table labels and columns. auth_sso_provider holds the registered
-// providers; auth_sso_account links an IdP subject to a user. Neither has a
+// Table labels and columns. auth_sso_providers holds the registered
+// providers; auth_sso_accounts links an IdP subject to a user. Neither has a
 // foreign key (ADR-0002): DeleteUser removes a user's sso accounts through
 // UserTables, and a provider outlives the admin who registered it.
 const (

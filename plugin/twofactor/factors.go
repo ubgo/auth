@@ -13,9 +13,9 @@ import (
 )
 
 // Several second factors per user. The user's first factor stays in
-// auth_two_factor (the primary row), which also holds the lockout that every
+// auth_two_factors (the primary row), which also holds the lockout that every
 // factor of the user shares; each further code factor (the method the
-// primary is not) is a row of auth_two_factor_method; security keys live in
+// primary is not) is a row of auth_two_factor_methods; security keys live in
 // the WebAuthn plugin that stores them, reached through SecurityKeyStore. A
 // user enrolled before factors could be combined has the primary row only,
 // which is their one factor exactly as before.
@@ -61,7 +61,7 @@ const (
 	TableAliasMethod = "tfm"
 )
 
-// Typed columns of auth_two_factor_method. The column names are the
+// Typed columns of auth_two_factor_methods. The column names are the
 // primary row's (ColUserID, ColMethod, ColSecret, ColIssuer, ColLastStep,
 // ColConfirmedAt, ColCreatedAt): a further factor carries the same facts,
 // without the lockout, which stays on the primary row.

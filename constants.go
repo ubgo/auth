@@ -36,7 +36,7 @@ const (
 // ReservedAliases is the canonical list of aliases the core occupies.
 var ReservedAliases = []string{TableAliasUser, TableAliasIdentity, TableAliasSession, TableAliasVerification, TableAliasCode}
 
-// Column names on auth_user. The core owns exactly these; a plugin adds its
+// Column names on auth_users. The core owns exactly these; a plugin adds its
 // own through ColumnExtender.
 const (
 	ColUserID        = "id"
@@ -51,13 +51,13 @@ const (
 	ColUserSessionsValidAfter = "sessions_valid_after"
 )
 
-// CoreUserColumns is every column the core owns on auth_user, so New can refuse
+// CoreUserColumns is every column the core owns on auth_users, so New can refuse
 // a plugin that declares one of them as its own.
 //
 //ds:def id=core-coreusercolumns-x6whdeje owner=@khanakia stability=stable
 var CoreUserColumns = []string{ColUserID, ColUserName, ColUserImage, ColUserCreatedAt, ColUserUpdatedAt, ColUserSessionsValidAfter}
 
-// Column names on auth_identity.
+// Column names on auth_identities.
 const (
 	ColIdentityID         = "id"
 	ColIdentityUserID     = "user_id"
@@ -70,7 +70,7 @@ const (
 	ColIdentityCreatedAt  = "created_at"
 )
 
-// Column names on auth_session.
+// Column names on auth_sessions.
 const (
 	ColSessionID         = "id"
 	ColSessionUserID     = "user_id"
@@ -119,7 +119,7 @@ const (
 	ColSessionPreviousValidUntil = "previous_valid_until"
 )
 
-// Column names on auth_verification.
+// Column names on auth_verifications.
 const (
 	ColVerificationID         = "id"
 	ColVerificationIdentifier = "identifier"
@@ -140,7 +140,7 @@ const (
 	IDPrefixVerification = "ver"
 )
 
-// IdentifierKindName is the discriminator stored in auth_identity.kind, such as
+// IdentifierKindName is the discriminator stored in auth_identities.kind, such as
 // "email" or "phone".
 //
 // The core defines no kinds of its own: identifier plugins register them. It is

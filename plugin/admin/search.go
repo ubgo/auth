@@ -17,7 +17,7 @@ type SearchField string
 
 // Search fields.
 const (
-	// SearchEmail matches the user's email addresses (auth_identity rows of
+	// SearchEmail matches the user's email addresses (auth_identities rows of
 	// kind email), verified or not. It ignores case: addresses are stored
 	// folded, and the value is folded the same way before it is compared.
 	// The default when Field is empty.

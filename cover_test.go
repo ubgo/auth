@@ -500,7 +500,7 @@ func TestMigrations_APluginMigrationMustBeItsOwnAndWellFormed(t *testing.T) {
 	}
 }
 
-// columns adds the columns it holds to auth_user.
+// columns adds the columns it holds to auth_users.
 type columns []ColumnExtension
 
 func (columns) Name() string                 { return "cols" }

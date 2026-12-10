@@ -2,7 +2,7 @@ package organization
 
 import "github.com/ubgo/auth"
 
-// orgTable is auth_org: one row is one organization, its slug, name, logo
+// orgTable is auth_orgs: one row is one organization, its slug, name, logo
 // and metadata, and when it was made.
 func (p *Plugin) orgTable() auth.TableSchema {
 	return auth.TableSchema{

@@ -2,7 +2,7 @@ package oauthprovider
 
 import "github.com/ubgo/auth"
 
-// clientResourceTable is auth_oauth_client_resource: one row says one client
+// clientResourceTable is auth_oauth_client_resources: one row says one client
 // may ask for one resource, with when it was allowed and its metadata.
 func clientResourceTable() auth.TableSchema {
 	return auth.TableSchema{

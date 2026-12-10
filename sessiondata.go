@@ -16,7 +16,7 @@ import (
 // the app chose, typed in Go, stored by every session store beside the
 // session. A device name, the active workspace, a feature flag resolved at
 // sign-in: anything that is about this session rather than about the user.
-// What is about the user goes on auth_user (WithUserColumns).
+// What is about the user goes on auth_users (WithUserColumns).
 //
 // The data travels with the session wherever the session goes: the row (or
 // the Redis hash, or the memory map), the stateless token, the client's

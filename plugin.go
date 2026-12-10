@@ -61,7 +61,7 @@ type SignInMethod interface {
 
 // SessionChecker adds conditions every session must meet, such as "the user is
 // not banned". The predicates join the one session lookup query, so they may
-// use only auth_user and auth_session columns.
+// use only auth_users and auth_sessions columns.
 //
 //ds:def id=core-sessionchecker-kuv234ty owner=@khanakia stability=stable
 type SessionChecker interface {
@@ -116,16 +116,16 @@ var qualifiedAlias = regexp.MustCompile(`"([^"]+)"\.`)
 
 // checkSessionPredicates renders every plugin's session conditions into the
 // session lookup, once, at New. A condition that fails to build, or that
-// names a table other than auth_session and auth_user, would break every
+// names a table other than auth_sessions and auth_users, would break every
 // request's session lookup — found here, it names the plugin instead.
 //
 // The check reads the aliases the rendered SQL qualifies columns with. A raw
 // SQL fragment that names a table without qualifying it is invisible to it;
 // such a fragment is the plugin author's own risk.
 //
-// Only auth_user is in the lookup when the session store is not a
+// Only auth_users is in the lookup when the session store is not a
 // SessionUserFinder, or when sessions are stateless: the user is then loaded
-// alone, so a condition on auth_session has nothing to run against and is
+// alone, so a condition on auth_sessions has nothing to run against and is
 // refused here rather than failing every request.
 func (a *Auth) checkSessionPredicates() error {
 	allowed := map[string]bool{TableAliasUser: true}
@@ -189,7 +189,7 @@ type OperationHooker interface {
 // allowedAliases words the aliases a session check may use, for the refusal.
 func allowedAliases(allowed map[string]bool) string {
 	if allowed[TableAliasSession] {
-		return "auth_session (" + TableAliasSession + ") and auth_user (" + TableAliasUser + ")"
+		return "auth_sessions (" + TableAliasSession + ") and auth_users (" + TableAliasUser + ")"
 	}
-	return "auth_user (" + TableAliasUser + "): the session store does not join it"
+	return "auth_users (" + TableAliasUser + "): the session store does not join it"
 }

@@ -6,7 +6,7 @@ import (
 	"github.com/ubgo/auth"
 )
 
-// formerSlugTable is auth_org_former_slug, declared under KeepFormerSlugs:
+// formerSlugTable is auth_org_former_slugs, declared under KeepFormerSlugs:
 // one row is one slug an organization was renamed away from, the
 // organization and when the slug was retired.
 func formerSlugTable() auth.TableSchema {

@@ -223,7 +223,7 @@ func (a *Auth) autoArgs() (migrate.Config, []migrate.Contribution, error) {
 //ds:def id=core-migrationstate-49ja73xz owner=@khanakia stability=stable
 type MigrationState struct {
 	Owner string
-	// Name is the object a pending change makes ("table \"auth_user\" column
+	// Name is the object a pending change makes ("table \"auth_users\" column
 	// \"x\""), or the name of a recorded migration.
 	Name string
 	// Applied is false for a pending change and true for a recorded
@@ -463,7 +463,7 @@ const (
 	indexSuffixLookup  = "_lookup_idx"
 	indexSuffixSubject = "_subject_idx"
 	// indexSuffixPreviousToken names the index of the rotated-token lookup
-	// (WithTokenRotation), declared on auth_session; not in coreIndexes,
+	// (WithTokenRotation), declared on auth_sessions; not in coreIndexes,
 	// because the numbered releases created it in a migration of its own.
 	indexSuffixPreviousToken = "_previous_token_idx"
 )

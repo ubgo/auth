@@ -2,7 +2,7 @@ package webhook
 
 import "github.com/ubgo/auth"
 
-// endpointTable is webhook_endpoint: one row is one subscriber endpoint, its
+// endpointTable is webhook_endpoints: one row is one subscriber endpoint, its
 // URL and signing secret (and the previous secret during a rotation), the
 // events it subscribes to, its description, and whether it is enabled or
 // was disabled (and by what). The free-text columns are Doc on MySQL

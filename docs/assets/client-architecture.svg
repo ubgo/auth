@@ -70,7 +70,7 @@
   <text x="360" y="591.5" font-size="10" fill="#166534">⑨ runtime.ts resolves { data, error }</text>
   <text x="106" y="726.5" font-size="10" fill="#1e40af">⑤ JSON body, cookie or Bearer header</text>
   <text x="360" y="726.5" font-size="10" fill="#166534">⑧ 200 + Set-Cookie (or Set-Auth-Token)</text>
-  <text x="106" y="861.5" font-size="10" fill="#1e40af">⑥ read the hash, INSERT auth_session</text>
+  <text x="106" y="861.5" font-size="10" fill="#1e40af">⑥ read the hash, INSERT auth_sessions</text>
   <text x="360" y="861.5" font-size="10" fill="#166534">⑦ row stored</text>
   <rect x="38" y="75" width="183" height="54" rx="6" fill="#dbeafe" stroke="#3b82f6"/>
   <text x="129.5" y="97" font-size="12" fill="#1e40af" text-anchor="middle">User</text>
@@ -140,10 +140,10 @@
   <text x="545.5" y="790" font-size="12" fill="#6b21a8" text-anchor="middle">password plugin</text>
   <text x="545.5" y="808" font-size="10" fill="#6b21a8" text-anchor="middle">verify hash, create session</text>
   <rect x="38" y="903" width="183" height="54" rx="6" fill="#d1fae5" stroke="#22c55e"/>
-  <text x="129.5" y="925" font-size="12" fill="#166534" text-anchor="middle">auth_identity</text>
+  <text x="129.5" y="925" font-size="12" fill="#166534" text-anchor="middle">auth_identities</text>
   <text x="129.5" y="943" font-size="10" fill="#166534" text-anchor="middle">password hash</text>
   <rect x="246" y="903" width="183" height="54" rx="6" fill="#d1fae5" stroke="#22c55e"/>
-  <text x="337.5" y="925" font-size="12" fill="#166534" text-anchor="middle">auth_session</text>
+  <text x="337.5" y="925" font-size="12" fill="#166534" text-anchor="middle">auth_sessions</text>
   <text x="337.5" y="943" font-size="10" fill="#166534" text-anchor="middle">the new session row</text>
   <rect x="454" y="903" width="183" height="54" rx="6" fill="#d1fae5" stroke="#22c55e"/>
   <text x="545.5" y="925" font-size="12" fill="#166534" text-anchor="middle">SQL database</text>

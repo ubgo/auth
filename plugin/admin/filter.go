@@ -21,7 +21,7 @@ type FilterField string
 
 // Filter fields, named as the user's JSON fields.
 const (
-	// FilterEmail compares the user's email addresses (auth_identity rows of
+	// FilterEmail compares the user's email addresses (auth_identities rows of
 	// kind email), verified or not. The value is folded as addresses are
 	// stored, so the comparison ignores case. The default when FilterField is
 	// empty.

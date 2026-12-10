@@ -124,7 +124,7 @@ type CodeOptions struct {
 	// the row id under the key derived from WithSecret under KeyLabelCodes,
 	// reduced to CodeLength digits. A Generate code cannot be recomputed, so
 	// it is also stored sealed (AES-256-GCM, bound to its row id) in
-	// auth_code.code_sealed under the keys derived from every WithSecret
+	// auth_codes.code_sealed under the keys derived from every WithSecret
 	// secret, current first. Either way, anyone holding the database AND the
 	// secret can read every open code. A row whose code does not recompute
 	// or open (issued without Reuse, or before every listed secret) gets a

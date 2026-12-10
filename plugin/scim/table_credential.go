@@ -2,7 +2,7 @@ package scim
 
 import "github.com/ubgo/auth"
 
-// credentialTable is auth_scim_credential: one row is one bearer credential
+// credentialTable is auth_scim_credentials: one row is one bearer credential
 // of a managed connection, stored as its keyed digest, with its status,
 // scopes and expiry, who made and revoked it and when, and its last use.
 func credentialTable() auth.TableSchema {

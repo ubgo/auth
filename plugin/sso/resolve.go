@@ -13,7 +13,7 @@ import (
 	"github.com/ubgo/sqlb"
 )
 
-// Account is one IdP account linked to a user: a row of auth_sso_account.
+// Account is one IdP account linked to a user: a row of auth_sso_accounts.
 type Account struct {
 	ID         string
 	UserID     string

@@ -2,7 +2,7 @@ package referral
 
 import "github.com/ubgo/auth"
 
-// referralTable is auth_referral: one row is one referral, who referred whom
+// referralTable is auth_referrals: one row is one referral, who referred whom
 // with which code, its status, and when it was made and completed.
 func referralTable() auth.TableSchema {
 	return auth.TableSchema{

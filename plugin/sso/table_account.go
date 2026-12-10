@@ -6,7 +6,7 @@ import (
 	"github.com/ubgo/auth"
 )
 
-// accountTable is auth_sso_account: one row is one identity at an SSO
+// accountTable is auth_sso_accounts: one row is one identity at an SSO
 // provider (its issuer and subject) linked to a user, with the email it
 // arrived with.
 func accountTable() auth.TableSchema {

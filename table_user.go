@@ -1,6 +1,6 @@
 package auth
 
-// userTable is auth_user: one row is one user account, whatever methods it
+// userTable is auth_users: one row is one user account, whatever methods it
 // signs in with, with its display name and image, the time it was made and
 // last changed, and the time before which every session it holds is void.
 // The app's own user columns (WithUserColumns) follow the core's, each

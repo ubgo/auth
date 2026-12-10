@@ -6,7 +6,7 @@ import (
 	"github.com/ubgo/auth"
 )
 
-// accountTable is auth_account: one row is one provider account (a provider
+// accountTable is auth_accounts: one row is one provider account (a provider
 // and its subject) linked to a user, with the email the provider gave and,
 // under StoreTokens, the sealed tokens, their expiry and scope.
 func accountTable() auth.TableSchema {

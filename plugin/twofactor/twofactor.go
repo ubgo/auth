@@ -1,7 +1,7 @@
 // Package twofactor adds TOTP second factors (authenticator apps) with
 // single-use recovery codes.
 //
-// It uses only core mechanisms any plugin has: a column on auth_user
+// It uses only core mechanisms any plugin has: a column on auth_users
 // (two_factor_enabled, so "is it on" costs no join), tables of its own, the
 // SecondFactor interface that makes sign-in sessions pending, and a
 // PendingSecondFactor operation that promotes the session. No sign-in plugin
@@ -119,8 +119,8 @@ var MethodValues = []Method{MethodTOTP, MethodDelivered, MethodSecurityKey}
 //ds:def id=purposecode-f9j2wt6x owner=@khanakia stability=stable
 const PurposeCode auth.Purpose = "twofactor.code"
 
-// Tables and columns. auth_two_factor holds one factor per user, created
-// unconfirmed by enroll and confirmed by confirm; auth_two_factor_recovery
+// Tables and columns. auth_two_factors holds one factor per user, created
+// unconfirmed by enroll and confirmed by confirm; auth_two_factor_recoveries
 // holds the hashes of the user's single-use recovery codes.
 const (
 	//ds:def id=tablenamefactor-qk9j7b3v owner=@khanakia stability=stable
@@ -160,7 +160,7 @@ const (
 	// order, though not the original one.
 	ColRecoverySeq = "seq"
 
-	// ColEnabled is the column this plugin adds to auth_user.
+	// ColEnabled is the column this plugin adds to auth_users.
 	//ds:def id=colenabled-n2n83a62 owner=@khanakia stability=stable
 	ColEnabled = "two_factor_enabled"
 )
@@ -190,7 +190,7 @@ var (
 	// RecoverySeq is the code's place in its set; see ColRecoverySeq.
 	RecoverySeq = sqlb.Col[int](TableRecovery, ColRecoverySeq)
 
-	// Enabled is two_factor_enabled on auth_user, for a composite user.
+	// Enabled is two_factor_enabled on auth_users, for a composite user.
 	Enabled = sqlb.Col[bool](auth.TableUser, ColEnabled)
 )
 
@@ -201,7 +201,7 @@ type TwoFactorColumns struct {
 	TwoFactorEnabled bool
 }
 
-// Bindings binds c's fields to their auth_user columns, for auth's
+// Bindings binds c's fields to their auth_users columns, for auth's
 // LoadUserColumns or a hand-written select of the user.
 //
 //ds:def id=bindings-hdjx6phm owner=@khanakia stability=stable
@@ -849,7 +849,7 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 	return rules
 }
 
-// Columns adds two_factor_enabled to auth_user, default false, which is what
+// Columns adds two_factor_enabled to auth_users, default false, which is what
 // SecondFactorRequired reads.
 func (p *Plugin) Columns() []auth.ColumnExtension {
 	return []auth.ColumnExtension{{Table: auth.TableNameUser, Name: ColEnabled, Type: auth.ColumnBool, Default: enabledDefault}}
@@ -903,7 +903,7 @@ const enabledDefault = "FALSE"
 
 // SecondFactorRequired reports whether userID has a confirmed factor and the
 // request is not from a device the user trusted (TrustDevices). It reads the
-// plugin's own column on auth_user, so the usual check costs one indexed
+// plugin's own column on auth_users, so the usual check costs one indexed
 // read; only an enabled user with a device token on the request costs the
 // device lookup. With WithPolicy it asks the policy, with a sign-in that
 // names no method; CreateSession calls SecondFactorRequiredForSignIn instead.
@@ -1193,7 +1193,7 @@ func (p *Plugin) RegenerateRecoveryCodesWith(ctx context.Context, in CodeRequest
 }
 
 type factorRow struct {
-	// extra marks a further factor read from auth_two_factor_method; its
+	// extra marks a further factor read from auth_two_factor_methods; its
 	// failures and lockedUntil are the primary row's, which are shared.
 	extra       bool
 	createdAt   time.Time
@@ -1271,7 +1271,7 @@ func (p *Plugin) doEnroll(ctx context.Context, c *auth.Call, in EnrollRequest) (
 		}
 	}
 	// A code factor has no secret: the row's secret column is empty and the
-	// codes live in the core's auth_code table while they are open.
+	// codes live in the core's auth_codes table while they are open.
 	var secret []byte
 	sealed := ""
 	if method == MethodTOTP {

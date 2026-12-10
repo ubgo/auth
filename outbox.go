@@ -77,7 +77,7 @@ const outboxMigrationName = "0003_delivery_outbox"
 // background, and a message whose process dies first is lost (the user can
 // ask again).
 //
-// With it, Deliver also writes the message to auth_delivery_outbox in the
+// With it, Deliver also writes the message to auth_delivery_outboxes in the
 // transaction that produced it, so the row exists exactly when the data the
 // message refers to does. The post-commit background send runs as before
 // and deletes the row once the deliverer accepted it; a failed or

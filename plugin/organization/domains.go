@@ -42,7 +42,7 @@ const (
 	TableAliasDomainRequest = "odr"
 )
 
-// Columns of auth_org_domain.
+// Columns of auth_org_domains.
 const (
 	ColDomainID         = "id"
 	ColDomainOrgID      = "org_id"
@@ -56,7 +56,7 @@ const (
 	ColDomainCreatedAt  = "created_at"
 )
 
-// Columns of auth_org_domain_request.
+// Columns of auth_org_domain_requests.
 const (
 	ColRequestID        = "id"
 	ColRequestOrgID     = "org_id"
@@ -641,7 +641,7 @@ func (p *Plugin) domainMigration(t auth.SQLTypes) auth.Migration {
 	}}
 }
 
-// domainCols binds every column of auth_org_domain into d.
+// domainCols binds every column of auth_org_domains into d.
 func domainCols(d *OrgDomain) []sqlb.Binding {
 	return []sqlb.Binding{
 		sqlb.Bind(DomainID, &d.ID), sqlb.Bind(DomainOrgID, &d.OrgID), sqlb.Bind(DomainName, &d.Domain),

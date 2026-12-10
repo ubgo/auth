@@ -10,7 +10,7 @@ import (
 	"github.com/ubgo/sqlb"
 )
 
-// EditableColumn is one of the app's own auth_user columns
+// EditableColumn is one of the app's own auth_users columns
 // (auth.WithUserColumns) that update-user may set from its data object
 // (the update-user data). Build it with Editable; the zero value
 // edits nothing.

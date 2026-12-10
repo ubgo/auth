@@ -44,7 +44,7 @@ const (
 // under WithSweepSchedule.
 var TableSweepRun = sqlb.Table{Name: TableNameSweepRun}
 
-// Typed columns of auth_sweep_run.
+// Typed columns of auth_sweep_runs.
 var (
 	sweepRunNameCol   = sqlb.Col[string](TableSweepRun, colSweepRunName)
 	sweepRunLastRanAt = sqlb.Col[time.Time](TableSweepRun, colSweepRunLastRanAt)
@@ -72,7 +72,7 @@ var ErrSweepTimeout = errors.New("auth: the sweep ran out of its time (WithSweep
 // call while reporting a schedule.
 var ErrSweepScheduleOff = fmt.Errorf("%w: SweepIfDue needs WithSweepSchedule", ErrBadOperation)
 
-// WithSweepSchedule turns SweepIfDue on: it keeps in auth_sweep_run, a
+// WithSweepSchedule turns SweepIfDue on: it keeps in auth_sweep_runs, a
 // one-row table, when the sweep last ran and what it removed. Off by
 // default: an app that calls Sweep from its own scheduler, or runs "auth
 // sweep" from cron, needs neither. The table is declared whatever the

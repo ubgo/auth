@@ -22,7 +22,7 @@ import (
 // column types, one table_<name>.go file each. It adds what the
 // configuration derives on the core's own tables: an identity uniqueness
 // index per unique identifier kind (identityTable), and the app's own user
-// columns (WithUserColumns, userTable). A plugin's columns on auth_user are
+// columns (WithUserColumns, userTable). A plugin's columns on auth_users are
 // the plugin's (pluginExtension), not the core's.
 func (a *Auth) coreTables(engine string) ([]tableDef, error) {
 	t := a.typesFor(engine)
@@ -100,7 +100,7 @@ func (a *Auth) identityUnique(engine string, t SQLTypes, identity sqlb.Table, k 
 	return nil, indexDef{name: a.identityIndexName(k), cols: cols, unique: true, where: cond, was: a.formerIdentityIndexName(k)}
 }
 
-// extensionColumns is the columns owner adds to auth_user (a plugin's
+// extensionColumns is the columns owner adds to auth_users (a plugin's
 // ColumnExtensions, or the app's under AppName), with the unique index each
 // Unique one has, as every release before the switch named it.
 func (a *Auth) extensionColumns(engine, owner string) (tableDef, error) {

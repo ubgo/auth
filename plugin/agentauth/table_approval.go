@@ -6,7 +6,7 @@ import (
 	"github.com/ubgo/auth"
 )
 
-// approvalTable is auth_agent_approval: one row is one pending approval
+// approvalTable is auth_agent_approvals: one row is one pending approval
 // request of an agent (device authorization or CIBA): the capabilities (or
 // the claim) it asks for, the user and host, the user code's hash, the login
 // hint and binding message, the polling interval, its status and its expiry.

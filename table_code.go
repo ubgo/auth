@@ -1,6 +1,6 @@
 package auth
 
-// codeTable is auth_code: one row is one short one-time code sent to a
+// codeTable is auth_codes: one row is one short one-time code sent to a
 // subject (an address or a number) for one purpose, stored as its hash, with
 // its failed attempts, its expiry and, for a reusable generated code, the
 // code itself sealed (CodeOptions.Reuse).

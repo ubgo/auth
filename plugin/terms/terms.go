@@ -7,9 +7,9 @@
 // knowing this plugin exists. Users who signed up before a new version accept
 // it with the accept operation.
 //
-// The latest acceptance sits on auth_user, for a cheap "has this user
+// The latest acceptance sits on auth_users, for a cheap "has this user
 // accepted" check; every acceptance is also kept, one row per version and
-// time, in auth_terms_acceptance, read with History, for the record a
+// time, in auth_terms_acceptances, read with History, for the record a
 // regulator or a dispute asks for.
 package terms
 
@@ -39,7 +39,7 @@ const TermsHeader = "Terms-Version"
 //ds:def id=endpointaccept-7pkjepnw owner=@khanakia stability=stable
 const EndpointAccept auth.EndpointID = "terms.accept"
 
-// Columns this plugin adds to auth_user.
+// Columns this plugin adds to auth_users.
 const (
 	ColVersion    = "terms_version"
 	ColAcceptedAt = "terms_accepted_at"
@@ -74,7 +74,7 @@ var (
 	AcceptanceAt      = sqlb.Col[time.Time](TableAcceptance, ColAcceptanceAt)
 )
 
-// Typed columns on auth_user, for an app that reports on acceptance in its own
+// Typed columns on auth_users, for an app that reports on acceptance in its own
 // queries.
 var (
 	Version    = sqlb.Col[string](auth.TableUser, ColVersion)
@@ -82,7 +82,7 @@ var (
 )
 
 // TermsColumns is this plugin's flat part of a composite user. Flat because
-// the columns live on auth_user itself (ADR-0001); an empty TermsVersion means
+// the columns live on auth_users itself (ADR-0001); an empty TermsVersion means
 // the user never accepted any version.
 type TermsColumns struct {
 	TermsVersion    string
@@ -173,14 +173,14 @@ func (p *Plugin) UserTables() []auth.UserTable {
 const Generation = 2
 
 // statementBackfill names the data step that fills the history from the
-// columns on auth_user, the second statement of migrationHistory.
+// columns on auth_users, the second statement of migrationHistory.
 const statementBackfill = "backfill_acceptance_history"
 
 // Schema declares the history table and the step that fills it from the
-// columns on auth_user, once: the work of migrationHistory, so a database
+// columns on auth_users, once: the work of migrationHistory, so a database
 // that ran it records the step without running it again, and one older than
 // it, or a fresh one, runs it (on a fresh one it finds no row). The columns
-// on auth_user are Columns, which the core hands to auto mode as this
+// on auth_users are Columns, which the core hands to auto mode as this
 // plugin's extension of that table, applied before the step.
 func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, error) {
 	history, err := p.legacyMigrations(engine, t)
@@ -243,7 +243,7 @@ func (p *Plugin) Operations() []auth.Operation { return []auth.Operation{p.accep
 // who existed before the plugin read as having accepted no version.
 const sqlEmptyString = "''"
 
-// Columns adds the accepted version and time to auth_user.
+// Columns adds the accepted version and time to auth_users.
 func (p *Plugin) Columns() []auth.ColumnExtension {
 	return []auth.ColumnExtension{
 		{Table: auth.TableNameUser, Name: ColVersion, Type: auth.ColumnText, Default: sqlEmptyString},
@@ -267,7 +267,7 @@ func (p *Plugin) DataHooks() auth.DataHooks {
 	}}
 }
 
-// record stores acceptance of the current version: the latest on auth_user
+// record stores acceptance of the current version: the latest on auth_users
 // and a history row. Accepting the version the user already accepted is a
 // no-op, so the first acceptance's time stands and a double click adds no
 // row.

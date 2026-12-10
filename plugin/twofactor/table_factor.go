@@ -2,7 +2,7 @@ package twofactor
 
 import "github.com/ubgo/auth"
 
-// factorTable is auth_two_factor: one row is one user's primary second
+// factorTable is auth_two_factors: one row is one user's primary second
 // factor, keyed by the user: its method and secret, created unconfirmed by
 // enroll and confirmed by confirm, the last time step it accepted (so a code
 // is never accepted twice), and the failure count and lockout that guard it.

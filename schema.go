@@ -22,7 +22,7 @@ var (
 	TableMigrations   = sqlb.Table{Name: TableNameMigrations}
 )
 
-// Typed columns on auth_user.
+// Typed columns on auth_users.
 //
 // The Go type of each column is what makes every predicate and binding built
 // on it checkable: comparing UserCreatedAt with a string does not compile.
@@ -38,7 +38,7 @@ var (
 	UserSessionsValidAfter = sqlb.Col[*time.Time](TableUser, ColUserSessionsValidAfter)
 )
 
-// Typed columns on auth_identity.
+// Typed columns on auth_identities.
 var (
 	IdentityID         = sqlb.Col[string](TableIdentity, ColIdentityID)
 	IdentityUserID     = sqlb.Col[string](TableIdentity, ColIdentityUserID)
@@ -51,7 +51,7 @@ var (
 	IdentityCreatedAt  = sqlb.Col[time.Time](TableIdentity, ColIdentityCreatedAt)
 )
 
-// Typed columns on auth_session.
+// Typed columns on auth_sessions.
 var (
 	SessionID            = sqlb.Col[string](TableSession, ColSessionID)
 	SessionUserID        = sqlb.Col[string](TableSession, ColSessionUserID)
@@ -85,7 +85,7 @@ var (
 	SessionPreviousValidUntil = sqlb.Col[*time.Time](TableSession, ColSessionPreviousValidUntil)
 )
 
-// Typed columns on auth_verification.
+// Typed columns on auth_verifications.
 var (
 	VerificationID         = sqlb.Col[string](TableVerification, ColVerificationID)
 	VerificationIdentifier = sqlb.Col[string](TableVerification, ColVerificationIdentifier)

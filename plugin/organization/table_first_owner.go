@@ -2,7 +2,7 @@ package organization
 
 import "github.com/ubgo/auth"
 
-// firstOwnerTable is auth_org_first_owner, declared under FirstOwners: one
+// firstOwnerTable is auth_org_first_owners, declared under FirstOwners: one
 // row is one address EnsureOwners brought in, the user it became and when;
 // kept when that user is deleted, which is the point.
 func firstOwnerTable() auth.TableSchema {

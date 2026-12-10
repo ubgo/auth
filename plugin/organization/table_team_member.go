@@ -2,7 +2,7 @@ package organization
 
 import "github.com/ubgo/auth"
 
-// teamMemberTable is auth_org_team_member, declared under Teams: one row is
+// teamMemberTable is auth_org_team_members, declared under Teams: one row is
 // one user's membership of one team and when it began; the key records each
 // membership once.
 func teamMemberTable() auth.TableSchema {

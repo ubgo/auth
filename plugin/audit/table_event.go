@@ -6,7 +6,7 @@ import (
 	"github.com/ubgo/auth"
 )
 
-// eventTable is audit_event: one row is one audited operation, when it ran,
+// eventTable is audit_events: one row is one audited operation, when it ran,
 // which operation and plugin over which transport, whether it succeeded and
 // with which error code, who did it to whom (actor, session, subject,
 // impersonator), from where, in which organization, at which severity and
