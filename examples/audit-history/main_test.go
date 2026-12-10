@@ -26,7 +26,7 @@ const (
 	signInOp auth.EndpointID = "password.sign-in"
 )
 
-// TestAuditHistory_Table runs the history on the audit_event table.
+// TestAuditHistory_Table runs the history on the audit_events table.
 func TestAuditHistory_Table(t *testing.T) { runHistory(t, nil) }
 
 // TestAuditHistory_QuerierSink runs the same history on a sink that

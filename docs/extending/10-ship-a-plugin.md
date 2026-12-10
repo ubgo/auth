@@ -98,7 +98,7 @@ Check: every number the README states (a limit, a TTL, a length) comes from a na
 
 Tag the module (`v0.1.0`), remove or bump past the `replace` directive, and run the whole gate once more from a clean module cache: `GOFLAGS=-mod=mod go build ./... && go vet ./... && go test ./...`. Then add the plugin to an app with `go get github.com/you/authchat@v0.1.0` and run that app's tests; the app's `go.sum` should gain your module and its direct dependencies and nothing else.
 
-Two names are fixed from the first release on: the plugin name is the route prefix and the owner of the plugin's migrations, so renaming it orphans those migrations in every deployment; and an identifier kind's name is written to `auth_identity.kind`. Treat both as part of the API.
+Two names are fixed from the first release on: the plugin name is the route prefix and the owner of the plugin's migrations, so renaming it orphans those migrations in every deployment; and an identifier kind's name is written to `auth_identities.kind`. Treat both as part of the API.
 
 ## What can go wrong
 

@@ -736,7 +736,7 @@ Every rule of the sealed cache holds: a copy is used only with the session token
 
 The difference to weigh: the claims are signed, not encrypted. Whoever holds the cookie (or the `Set-Auth-Session-Cache` header in bearer mode) can read the session's IP address, user agent and app data, and the user's name and image. Keep the sealed `auth.NewSnapshotCache` when that matters.
 
-Try it: in the same example, read the session once, then `sqlite3 jwt-session.db 'delete from auth_session'`: `/me` still answers from the signed copy until it expires (one minute there), sign-out clears it, and the copy sent to `/reports` as a bearer token is refused with `jwt: token is not valid: type "ubgo-auth.session-cache+jwt"` in the log.
+Try it: in the same example, read the session once, then `sqlite3 jwt-session.db 'delete from auth_sessions'`: `/me` still answers from the signed copy until it expires (one minute there), sign-out clears it, and the copy sent to `/reports` as a bearer token is refused with `jwt: token is not valid: type "ubgo-auth.session-cache+jwt"` in the log.
 
 Check: `TestSessionCacheIsASignedJWT` in the example; `TestSessionCache_PassesTheCacheContract` runs `sessiontest.RunCache` (the contract every cache passes, the core's and Redis's included) with each algorithm, and `TestJWT_SessionCacheEndToEnd` runs it over HTTP on all three engines.
 

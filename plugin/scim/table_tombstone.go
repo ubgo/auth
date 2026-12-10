@@ -9,6 +9,8 @@ import "github.com/ubgo/auth"
 func tombstoneTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table:      TableTombstone,
+		Type:       "AuthScimTombstone",
+		Was:        formerTableNameTombstone,
 		PrimaryKey: []string{ColConnectionID, ColExternalIDKey},
 		Columns: []auth.SchemaColumn{
 			{Name: ColConnectionID, Type: auth.ColumnKey},

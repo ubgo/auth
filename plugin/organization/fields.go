@@ -128,7 +128,7 @@ func (p *Plugin) fieldMigrations(t auth.SQLTypes) []auth.Migration {
 				def = " DEFAULT " + f.Default
 			}
 			out = append(out, auth.Migration{Owner: PluginName, Name: "0006_field_" + s.label + "_" + f.Name, Statements: []string{
-				"ALTER TABLE " + p.core.TableName(s.table) + " ADD COLUMN " + f.Name + " " + typ + null + def,
+				"ALTER TABLE " + p.formerName(s.table) + " ADD COLUMN " + f.Name + " " + typ + null + def,
 			}})
 		}
 	}

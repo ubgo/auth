@@ -86,10 +86,10 @@ Login-finish sets a full session (cookie or bearer token) and returns the user (
 
 | Table | Columns | Notes |
 |---|---|---|
-| `auth_passkey` ([`TableNamePasskey`](ds:block?id=tablenamepasskey-euzk3h7u), alias `pk`) | `id` (primary key), `user_id` (deleted with the user by `a.DeleteUser`; no foreign key), `credential_id` (unique), `credential_json` (the whole `webauthn.Credential`: public key, sign count, flags), `name`, `created_at`, `last_used_at` | Index `auth_passkey_user_idx` on `user_id`. |
-| `auth_passkey_security_key` ([`TableNameSecurityKey`](ds:block?id=tablenamesecuritykey-4kt9wm2q), alias `pksk`) | the same columns as `auth_passkey` | Security keys registered as a second factor through `twofactor.WithSecurityKeys(pk.SecurityKeys())`. No sign-in, re-authentication, list or remove operation of this plugin reads it, so a key here never signs anyone in. |
+| `auth_passkeys` ([`TableNamePasskey`](ds:block?id=tablenamepasskey-euzk3h7u), alias `pk`) | `id` (primary key), `user_id` (deleted with the user by `a.DeleteUser`; no foreign key), `credential_id` (unique), `credential_json` (the whole `webauthn.Credential`: public key, sign count, flags), `name`, `created_at`, `last_used_at` | Index `authpasskey_user_id` on `user_id`. |
+| `auth_passkey_security_keys` ([`TableNameSecurityKey`](ds:block?id=tablenamesecuritykey-4kt9wm2q), alias `pksk`) | the same columns as `auth_passkeys` | Security keys registered as a second factor through `twofactor.WithSecurityKeys(pk.SecurityKeys())`. No sign-in, re-authentication, list or remove operation of this plugin reads it, so a key here never signs anyone in. |
 
-Migrations `0001_passkey` and `0002_passkey_security_key`, owner `passkey`. Typed columns for reads: `TablePasskey`, `PasskeyID`, `UserID`, `CredentialID`, `Credential`, `Name`, `CreatedAt`, `LastUsedAt`. This table is not part of the core's stable-column contract (`stability_test.go` covers `auth_user`, `auth_identity` and `auth_session` only), so treat its columns as internal.
+Migrations `0001_passkey` and `0002_passkey_security_key`, owner `passkey`. Typed columns for reads: `TablePasskey`, `PasskeyID`, `UserID`, `CredentialID`, `Credential`, `Name`, `CreatedAt`, `LastUsedAt`. This table is not part of the core's stable-column contract (`stability_test.go` covers `auth_users`, `auth_identities` and `auth_sessions` only), so treat its columns as internal.
 
 ## Errors
 

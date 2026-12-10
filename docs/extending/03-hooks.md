@@ -238,10 +238,10 @@ func (p *Plugin) DataHooks() auth.DataHooks {
 ```
 <!-- /ds:block hash=735771 -->
 
-A hook that must write to `auth_user` uses `auth.SetUserColumn` with the `ctx` it was given, which carries the transaction; it refuses a column the plugin did not add. The `referral` plugin in `examples/custom-plugin` fills its column in `User.AfterCreate` this way, so a user never exists without a code.
+A hook that must write to `auth_users` uses `auth.SetUserColumn` with the `ctx` it was given, which carries the transaction; it refuses a column the plugin did not add. The `referral` plugin in `examples/custom-plugin` fills its column in `User.AfterCreate` this way, so a user never exists without a code.
 
 <!-- ds:block id=core-setusercolumn-27hrnywb -->
-**SetUserColumn** · [`columns.go:160-168`](../../columns.go#L160-L168)
+**SetUserColumn** · [`columns.go:164-172`](../../columns.go#L164-L172)
 
 ```go
 func SetUserColumn[T any](ctx context.Context, a *Auth, plugin, userID string, col sqlb.Expr[T], v T) error {
@@ -256,7 +256,7 @@ func SetUserColumn[T any](ctx context.Context, a *Auth, plugin, userID string, c
 ```
 <!-- /ds:block hash=973b87 -->
 
-Check: a sign-up from a blocked domain answers `400` with `guard.domain_blocked`, and `SELECT COUNT(*) FROM auth_user` is unchanged. Every hook must use the `tx` or `ctx` it is given: a write through `a.DB()` would escape the rollback.
+Check: a sign-up from a blocked domain answers `400` with `guard.domain_blocked`, and `SELECT COUNT(*) FROM auth_users` is unchanged. Every hook must use the `tx` or `ctx` it is given: a write through `a.DB()` would escape the rollback.
 
 ## Step 4 — Act after the commit, or whether or not it commits
 
@@ -304,7 +304,7 @@ Check: in the example's test, one wrong password, one right one and one refused 
 
 ## Step 5 — Add a column for the hook to use
 
-A hook often needs a flag of its own on the user: when something happened, a setting. Add a column to `auth_user` with `ColumnExtender`; the core writes its migration for each engine, the column is an ordinary flat field of the app's user struct, and only the plugin that added it may write it.
+A hook often needs a flag of its own on the user: when something happened, a setting. Add a column to `auth_users` with `ColumnExtender`; the core writes its migration for each engine, the column is an ordinary flat field of the app's user struct, and only the plugin that added it may write it.
 
 <!-- ds:block id=core-columnextension-awxhnyvt -->
 **ColumnExtension** · [`columns.go:54-69`](../../columns.go#L54-L69)
@@ -348,7 +348,7 @@ Check: a `NOT NULL` column needs a `Default`, so the rows that already exist can
 
 - `auth: hook names an operation that is not registered: plugin "guard" hooks "password.sign-in"` — the operation's plugin is not in the list, or the id is misspelled. Add the dependency with `Requires`.
 - `auth: plugin dependency not registered: "guard" requires "password"` — the required plugin is missing.
-- `auth: two owners for one column: column "auth_user"."guard_pin_hash" is added by "guard" and by plugin "other"` — two plugins add one column name; prefix yours.
+- `auth: two owners for one column: column "auth_users"."guard_pin_hash" is added by "guard" and by plugin "other"` — two plugins add one column name; prefix yours.
 - `auth: two owners for one column: column "x" is NOT NULL with no default, so existing rows cannot be filled` — add `Default`, or make the column `Nullable`.
 - `auth: plugin writes a column it does not own: "guard" writes "name"` — `SetUserColumn` is only for the plugin's own columns; the core's are changed through the core API.
 - A hook's error with a `500` — a plain Go error has no code or status. Declare it with `auth.NewError` (see [Operations](02-operations.md)), and the transport answers the status you chose.

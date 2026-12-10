@@ -65,7 +65,7 @@ Network: every IdP call goes through a client that refuses redirects and refuses
 
 ## Accounts and linking
 
-`auth_sso_account` keys an IdP account on `(provider_id, subject)`: the OIDC `sub` or the SAML NameID. A first sign-in links to an existing user with the same email only when the provider is trusted (a default provider, a domain-verified one, or `TrustProviders`), the address is in one of the provider's domains, and the local identity is verified; otherwise it is refused with `sso.account_exists`. `WithResolveUser` decides first when the app knows better. A link to an existing user (by a `WithResolveUser` decision or by the matching verified address) tells that user's verified identities through the core's [sign-in method notice](../../docs/concepts/sessions.md#tell-the-user-when-a-way-to-sign-in-is-added-on-by-default), after the sign-in commits (off with `auth.WithoutSignInMethodNotices`); a user the provider creates tells nobody. Pinned by `integration/TestMethodNotice_SSOLink`.
+`auth_sso_accounts` keys an IdP account on `(provider_id, subject)`: the OIDC `sub` or the SAML NameID. A first sign-in links to an existing user with the same email only when the provider is trusted (a default provider, a domain-verified one, or `TrustProviders`), the address is in one of the provider's domains, and the local identity is verified; otherwise it is refused with `sso.account_exists`. `WithResolveUser` decides first when the app knows better. A link to an existing user (by a `WithResolveUser` decision or by the matching verified address) tells that user's verified identities through the core's [sign-in method notice](../../docs/concepts/sessions.md#tell-the-user-when-a-way-to-sign-in-is-added-on-by-default), after the sign-in commits (off with `auth.WithoutSignInMethodNotices`); a user the provider creates tells nobody. Pinned by `integration/TestMethodNotice_SSOLink`.
 
 ## Options
 
@@ -102,7 +102,7 @@ The plugin names no organization module. An adapter over `plugin/organization` (
 
 ## Tables
 
-`auth_sso_provider` (one row per provider; the OIDC client secret and SAML keys sealed with a key derived from `auth.WithSecret`; the pending domain token and its expiry; the provider fields as JSON) and `auth_sso_account`. `auth.RenameTable(sso.TableProvider, name)` renames a table. No foreign keys; `DeleteUser` removes a user's sso accounts, and a provider outlives the admin who registered it.
+`auth_sso_providers` (one row per provider; the OIDC client secret and SAML keys sealed with a key derived from `auth.WithSecret`; the pending domain token and its expiry; the provider fields as JSON) and `auth_sso_accounts`. `auth.RenameTable(sso.TableProvider, name)` renames a table. No foreign keys; `DeleteUser` removes a user's sso accounts, and a provider outlives the admin who registered it.
 
 ## Testing
 

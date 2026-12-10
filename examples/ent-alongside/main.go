@@ -1,6 +1,6 @@
 // Command ent-alongside uses ent for the app's own tables beside the library:
 // ent opens on the same *sql.DB, joins the library's transaction so a user and
-// the app's row commit or roll back together, and the app reads auth_user with
+// the app's row commit or roll back together, and the app reads auth_users with
 // sqlb handles next to ent queries.
 //
 //	go run ./ent-alongside
@@ -147,14 +147,14 @@ func createUserWithNote(ctx context.Context, a *auth.Auth, name, body string, fa
 	return u, err
 }
 
-// UserRow is one auth_user row with the app's notes for it.
+// UserRow is one auth_users row with the app's notes for it.
 type UserRow struct {
 	ID    string
 	Name  string
 	Notes []*ent.Note
 }
 
-// listUsersWithNotes reads auth_user with the library's typed column handles
+// listUsersWithNotes reads auth_users with the library's typed column handles
 // and the app's notes with ent. The columns come from handles (auth.UserID),
 // not SQL text, so a renamed column keeps working and a removed one fails to
 // compile at upgrade.

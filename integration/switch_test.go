@@ -3,7 +3,12 @@ package integration
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +17,7 @@ import (
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/plugin/oauthprovider"
 	"github.com/ubgo/sqlb"
+	"github.com/ubgo/sqlb/catalog"
 	"github.com/ubgo/sqlb/contrib/migrate"
 )
 
@@ -77,23 +83,196 @@ func switchApp(t *testing.T, db *sql.DB, d sqlb.Dialect, prefix string) *auth.Au
 // names it.
 func laterChanges(a *auth.Auth) []string {
 	op, client := a.PluginOwnerName(oauthprovider.PluginName), a.TableName(oauthprovider.TableClient)
+	// The client's indexes under ent's names: the type, lower case, under
+	// the table prefix, and the columns.
+	index := strings.TrimSuffix(client, oauthprovider.TableNameClient) + "authoauthclient_"
 	return []string{
 		op + `: table "` + client + `" column "` + oauthprovider.ColOrigin + `"`,
 		op + `: table "` + client + `" column "` + oauthprovider.ColLastUsedAt + `"`,
-		op + `: table "` + client + `" index "` + client + `_origin_idx"`,
+		op + `: table "` + client + `" index "` + index + oauthprovider.ColOrigin + "_" + oauthprovider.ColLastUsedAt + `"`,
 		op + `: table "` + client + `" column "` + oauthprovider.ColRegistrationSource + `"`,
-		op + `: table "` + client + `" index "` + client + `_source_idx"`,
+		op + `: table "` + client + `" index "` + index + oauthprovider.ColRegistrationSource + `"`,
 		op + `: table "` + a.TableName(oauthprovider.TableLock) + `"`,
 		op + `: statement "seed_lock_rows"`,
 	}
 }
 
-// checkSwitchChanges fails t for every schema change the switch made that
-// laterChanges does not list, and for every one it lists that the switch
-// did not make.
-func checkSwitchChanges(t *testing.T, a *auth.Auth, applied migrate.Changes) {
+// entRenames is every rename the dry run before the switch plans, each
+// "<owner>: <object>" as migrate.Change names it: a database the numbered
+// releases made has every table, index and constraint under the name it had
+// before ent naming, and the switch renames each in place (naming.go in the
+// core). Called before the switch; checkSwitchStatus and checkSwitchChanges
+// take them beside laterChanges, and sameAsFresh proves where they lead.
+func entRenames(t *testing.T, ctx context.Context, db *sql.DB, a *auth.Auth) []string {
 	t.Helper()
-	want := laterChanges(a)
+	cfg, err := a.MigrateConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cs, err := a.Contributions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := migrate.PlanDB(ctx, db, cfg, cs...)
+	if err != nil {
+		t.Fatalf("plan before the switch: %v", err)
+	}
+	var out []string
+	for _, c := range plan {
+		switch c.Kind {
+		case migrate.ChangeRenameTable, migrate.ChangeRenameIndex, migrate.ChangeRenameConstraint:
+			out = append(out, c.Owner+": "+c.Object)
+		case migrate.ChangeRenameColumn:
+			t.Errorf("the switch renames a column, which ent naming never does: %s %s", c.Owner, c.Object)
+		}
+	}
+	if len(out) == 0 {
+		t.Fatal("the dry run before the switch plans no rename; a database the numbered releases made has every table under its singular name")
+	}
+	return out
+}
+
+// schemaOf is every table of the database as sqlb's catalogue reads it,
+// written out so two databases compare as text.
+func schemaOf(t *testing.T, ctx context.Context, db *sql.DB, d sqlb.Dialect) string {
+	t.Helper()
+	names, err := catalog.Tables(ctx, db, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := catalog.Read(ctx, db, d, names)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := slices.Sorted(maps.Keys(snap.Tables))
+	var b strings.Builder
+	for _, k := range keys {
+		// The ledger every numbered release kept stays after the switch
+		// (Legacy adopts it in place); a fresh install never had one.
+		if strings.HasSuffix(k, auth.TableNameMigrations) {
+			continue
+		}
+		lt := snap.Tables[k]
+		// Statistics, not shape.
+		lt.EstimatedRows = 0
+		js, err := json.Marshal(lt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprintf(&b, "%s: %s\n", k, js)
+	}
+	return b.String()
+}
+
+// namesOf is every name the switch to ent naming renames, table by table:
+// the table, its primary key, and each index and unique constraint by name
+// and columns. A unique constraint a numbered release wrote inline on
+// SQLite is the engine's sqlite_autoindex_<table>_<n>, which no statement
+// can rename and every release has matched to the declared unique index by
+// its columns, so it is written by its columns alone, as the fresh install's
+// unique index on the same columns is (autoFrom: the other database's
+// autoindexes, by table and columns, which namesOf also returns).
+func namesOf(t *testing.T, ctx context.Context, db *sql.DB, d sqlb.Dialect, autoFrom map[string]bool) (string, map[string]bool) {
+	t.Helper()
+	names, err := catalog.Tables(ctx, db, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := catalog.Read(ctx, db, d, names)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	autos := map[string]bool{}
+	for k, lt := range snap.Tables {
+		if strings.HasSuffix(k, auth.TableNameMigrations) {
+			continue
+		}
+		out = append(out, k+" pk "+lt.PrimaryKeyName)
+		for _, ix := range lt.Indexes {
+			if strings.HasPrefix(ix.Name, "sqlite_autoindex_") {
+				autos[k+" "+strings.Join(ix.Columns, ",")] = true
+			}
+		}
+		for _, ix := range lt.Indexes {
+			cols := strings.Join(ix.Columns, ",")
+			switch {
+			case ix.Unique && (autos[k+" "+cols] || autoFrom[k+" "+cols]):
+				out = append(out, k+" unique ("+cols+")")
+			case ix.Unique:
+				out = append(out, k+" unique "+ix.Name+" ("+cols+")")
+			default:
+				out = append(out, k+" index "+ix.Name+" ("+cols+")")
+			}
+		}
+	}
+	slices.Sort(out)
+	return strings.Join(slices.Compact(out), "\n"), autos
+}
+
+// sameAsFresh fails t unless the database the switch left (got, schemaOf
+// before this call) is the one a fresh install of this release makes for
+// the same configuration: same tables, columns, keys, indexes and
+// constraints under the same names. It empties the database to make the
+// fresh install.
+func sameAsFresh(t *testing.T, ctx context.Context, eng engine, prefix, got string) {
+	t.Helper()
+	db, d := eng.open(t)
+	a := switchApp(t, db, d, prefix)
+	if _, err := a.Migrate(ctx); err != nil {
+		t.Fatalf("fresh install: %v", err)
+	}
+	if want := schemaOf(t, ctx, db, d); got != want {
+		if dir := os.Getenv("AUTH_SCHEMA_DIFF_DIR"); dir != "" {
+			_ = os.WriteFile(filepath.Join(dir, strings.ReplaceAll(t.Name(), "/", "_")+".got"), []byte(got), 0o644)
+			_ = os.WriteFile(filepath.Join(dir, strings.ReplaceAll(t.Name(), "/", "_")+".want"), []byte(want), 0o644)
+		}
+		t.Errorf("the switched database differs from a fresh install at %s", firstDiff(got, want))
+	}
+}
+
+// statusIsRenames fails t unless st, the status before the switch, lists
+// exactly renames (entRenames): the rows Legacy will adopt count as applied,
+// and ent naming renames every object in place.
+func statusIsRenames(t *testing.T, st []auth.MigrationState, renames []string) {
+	t.Helper()
+	var got []string
+	for _, s := range st {
+		got = append(got, s.Owner+": "+s.Name)
+	}
+	slices.Sort(got)
+	want := slices.Sorted(slices.Values(renames))
+	if !slices.Equal(got, want) {
+		t.Errorf("status before the switch:\n  %s\nwant the renames:\n  %s", strings.Join(got, "\n  "), strings.Join(want, "\n  "))
+	}
+}
+
+// isRename reports whether c is one of renames: a change the switch makes
+// to bring a database the numbered releases made to ent's names.
+func isRename(c migrate.Change, renames []string) bool {
+	return slices.Contains(renames, c.Owner+": "+c.Object)
+}
+
+// sameNamesAsFresh is sameAsFresh over namesOf: the names a fresh install
+// of this release gives every table, index and unique constraint.
+func sameNamesAsFresh(t *testing.T, ctx context.Context, eng engine, prefix, got string, autos map[string]bool) {
+	t.Helper()
+	db, d := eng.open(t)
+	a := switchApp(t, db, d, prefix)
+	if _, err := a.Migrate(ctx); err != nil {
+		t.Fatalf("fresh install: %v", err)
+	}
+	if want, _ := namesOf(t, ctx, db, d, autos); got != want {
+		t.Errorf("the switched database's names differ from a fresh install's at %s", firstDiff(got, want))
+	}
+}
+
+// checkSwitchChanges fails t for every schema change the switch made that
+// laterChanges and renames do not list, and for every one they list that
+// the switch did not make.
+func checkSwitchChanges(t *testing.T, a *auth.Auth, applied migrate.Changes, renames []string) {
+	t.Helper()
+	want := append(laterChanges(a), renames...)
 	var made []string
 	for _, c := range applied {
 		if c.Script == nil && strings.HasPrefix(c.Object, "state") {
@@ -115,9 +294,9 @@ func checkSwitchChanges(t *testing.T, a *auth.Auth, applied migrate.Changes) {
 // checkSwitchStatus fails t unless the status before the switch lists
 // exactly laterChanges: the rows Legacy will adopt count as applied, so
 // only what was declared since the last numbered release is pending.
-func checkSwitchStatus(t *testing.T, a *auth.Auth, st []auth.MigrationState) {
+func checkSwitchStatus(t *testing.T, a *auth.Auth, st []auth.MigrationState, renames []string) {
 	t.Helper()
-	later := laterChanges(a)
+	later := append(laterChanges(a), renames...)
 	for _, s := range st {
 		if !slices.Contains(later, s.Owner+": "+s.Name) {
 			t.Errorf("status before the switch lists a change not declared since: %+v", s)
@@ -164,7 +343,8 @@ func TestSwitch_AnInstallOfTheLastNumberedReleaseIsAdoptedUnchanged(t *testing.T
 				if err != nil {
 					t.Fatalf("status before the switch: %v", err)
 				}
-				checkSwitchStatus(t, a, st)
+				renames := entRenames(t, ctx, db, a)
+				checkSwitchStatus(t, a, st, renames)
 				if err := a.RequireSchema(ctx); !errors.Is(err, auth.ErrSchemaBehind) {
 					t.Fatalf("RequireSchema before the switch: %v, want ErrSchemaBehind for the changes declared since", err)
 				}
@@ -176,7 +356,7 @@ func TestSwitch_AnInstallOfTheLastNumberedReleaseIsAdoptedUnchanged(t *testing.T
 				if len(res.Adopted) != len(ms) {
 					t.Errorf("adopted %d rows, the old ledger has %d", len(res.Adopted), len(ms))
 				}
-				checkSwitchChanges(t, a, res.Applied)
+				checkSwitchChanges(t, a, res.Applied, renames)
 				if len(res.Findings) != 0 {
 					t.Errorf("the switch reported %d findings:\n%v", len(res.Findings), res.Findings)
 				}
@@ -187,6 +367,11 @@ func TestSwitch_AnInstallOfTheLastNumberedReleaseIsAdoptedUnchanged(t *testing.T
 				if done, err := a.Migrate(ctx); err != nil || len(done) != 0 {
 					t.Fatalf("Migrate after the switch: %v, %v", done, err)
 				}
+				// A numbered release's database keeps the shapes those releases
+				// gave it (adoption accepts them); its names are a fresh
+				// install's.
+				got, autos := namesOf(t, ctx, db, d, nil)
+				sameNamesAsFresh(t, ctx, eng, prefix, got, autos)
 			})
 		}
 	}
@@ -235,6 +420,7 @@ func TestSwitch_AThirdPartyMigratorIsAdopted(t *testing.T) {
 				t.Fatal(err)
 			}
 			ms := legacyInstall(t, ctx, db, a)
+			renames := entRenames(t, ctx, db, a)
 			res, err := autoRun(t, ctx, db, a)
 			if err != nil {
 				t.Fatalf("switch: %v", err)
@@ -243,7 +429,7 @@ func TestSwitch_AThirdPartyMigratorIsAdopted(t *testing.T) {
 				t.Errorf("adopted %d rows, the old ledger has %d", len(res.Adopted), len(ms))
 			}
 			for _, c := range res.Applied {
-				if c.Script != nil {
+				if c.Script != nil && !isRename(c, renames) {
 					t.Errorf("the switch ran %s: %s", c.Owner, c.Object)
 				}
 			}
@@ -297,7 +483,7 @@ func TestSwitch_AnOlderNumberedReleaseGetsWhatLaterReleasesAdded(t *testing.T) {
 			session := a.TableName(auth.TableSession)
 			for _, want := range []string{
 				a.CoreOwnerName() + `: table "` + session + `" column "previous_token_hash"`,
-				a.CoreOwnerName() + `: table "` + session + `" index "` + session + `_previous_token_idx"`,
+				a.CoreOwnerName() + `: table "` + session + `" index "authsession_previous_token_hash"`,
 			} {
 				if !slices.Contains(made, want) {
 					t.Errorf("the switch did not make %s; made %v", want, made)

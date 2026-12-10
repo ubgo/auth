@@ -6,7 +6,7 @@ An app with a plugin of its own, `nickname` (two operations and an error code), 
 
 | Path | What it is |
 |---|---|
-| `nickname/nickname.go` | The plugin: `nickname.set` (POST) and `nickname.get` (GET), a column on `auth_user`, the code `nickname.too_long` |
+| `nickname/nickname.go` | The plugin: `nickname.set` (POST) and `nickname.get` (GET), a column on `auth_users`, the code `nickname.too_long` |
 | `main.go` | Wires email, password and nickname; routes `auth ...` to `authcli.Main`; a `go:generate` directive that writes the client |
 | `main_test.go` | The plugin over HTTP end to end, and the freshness check: `auth client ts` into a temporary folder must equal `web/src/auth` |
 | `web/src/auth/` | The five generated files, committed. Never edit them |

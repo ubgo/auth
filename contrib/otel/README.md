@@ -31,7 +31,7 @@ a, err := auth.New(append(opts, auth.WithDB(db, dialect), auth.WithBaseURL(baseU
 | operation | `auth.operation <id>` (`auth.operation core.session`) | `auth.operation`, `auth.plugin`, `auth.transport` |
 | hook | `auth.hook <before\|after> <id> <plugin or app>` | the above plus `auth.hook.stage`, `auth.hook.source` |
 | plugin middleware | `auth.middleware <plugin> <route>` | `auth.plugin`, `auth.transport`, `auth.route` (no operation): one per `authhttp.HTTPMiddlewarer` middleware run around a request |
-| database | `auth.db <verb> <table>` (`auth.db select auth_user`) | the operation's attributes when a call is running, plus `db.operation.name` (`select`, `insert`, `update`, `delete`, `query`) and `db.collection.name` (the real table): one per statement the core or a plugin runs through `Exec`, `One` or `Each`; never the SQL or its arguments |
+| database | `auth.db <verb> <table>` (`auth.db select auth_users`) | the operation's attributes when a call is running, plus `db.operation.name` (`select`, `insert`, `update`, `delete`, `query`) and `db.collection.name` (the real table): one per statement the core or a plugin runs through `Exec`, `One` or `Each`; never the SQL or its arguments |
 | data hook | `auth.db_hook <stage> <model>` (`auth.db_hook before_create user`) | the same keys, holding the stage and the core model: one per `auth.DataHooks` function |
 
 A span that ends with an error has status `Error` with the error code as its description and in `auth.error.code`. The error text is never recorded: an internal error's text may hold SQL or a value, and it stays out of the trace the way it stays out of the response (`auth.internal`). No event is added either.

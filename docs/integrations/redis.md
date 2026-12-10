@@ -133,7 +133,7 @@ func NewSessionStore(client redis.Cmdable, opts ...Option) *SessionStore {
 ```go
 	switch cfg.Store {
 	case storeDatabase:
-		// Nothing to add: auth_session is the default.
+		// Nothing to add: auth_sessions is the default.
 	case storeMemory:
 		opts = append(opts, auth.WithSessionStore(auth.NewMemorySessionStore()))
 	case storeRedis:
@@ -192,7 +192,7 @@ seen
 
 The TTL is the session's seven-day idle lifetime, and the cache key appeared after the first `/me`.
 
-What you give up against the default store: a Redis session joins no database transaction, so a sign-up whose surrounding transaction rolls back can leave a session nobody holds the token of; it expires by itself. And a plugin's session condition (`SessionChecker`) may name only `auth_user` columns, because the user is loaded in its own query; `auth.New` refuses one on `auth_session` with `auth: a session check can use only auth_session and auth_user`.
+What you give up against the default store: a Redis session joins no database transaction, so a sign-up whose surrounding transaction rolls back can leave a session nobody holds the token of; it expires by itself. And a plugin's session condition (`SessionChecker`) may name only `auth_users` columns, because the user is loaded in its own query; `auth.New` refuses one on `auth_sessions` with `auth: a session check can use only auth_sessions and auth_users`.
 
 ## Step 4 — Cache the lookup across instances
 
@@ -227,7 +227,7 @@ Check: in the transcript above, the `ubgo:auth:cache:` key appears after the fir
 | `auth.internal` (500) on every request, log says `auth: rate store: redisrate: ...` | Redis is unreachable. The limiter fails closed: a failure is never a count of zero, which would read as "under the limit". | Fix the connection; or run without a rate store until it is back. |
 | `auth.internal` (500) with `redisrate: read session` in the log | The session store cannot reach Redis. A store failure is a 500, never a silent sign-out. | Same. |
 | `auth.New` fails with `WithRateStore and WithDBRateStore both set` | Both options given. | Keep one. |
-| `auth.New` fails with `auth: a session check can use only auth_session and auth_user` naming a plugin | A plugin's session condition uses an `auth_session` column, which the Redis store cannot join. | Keep that plugin on the SQL store, or ask its author for a user-only condition. |
+| `auth.New` fails with `auth: a session check can use only auth_sessions and auth_users` naming a plugin | A plugin's session condition uses an `auth_sessions` column, which the Redis store cannot join. | Keep that plugin on the SQL store, or ask its author for a user-only condition. |
 | A banned user keeps working for a while | The eviction failed (look for `auth: session cache eviction failed` in the log), or a plugin suspended the user without calling `EvictCachedSessions`. | Fix the Redis connection, or have the plugin call `a.EvictCachedSessions(ctx, userID)`; the entry is gone within the TTL either way. |
 | The rate store fails on every hit against an older Redis | `EXPIRE` with the `NX` option needs Redis 7. | Upgrade Redis. |
 

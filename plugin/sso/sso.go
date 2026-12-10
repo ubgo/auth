@@ -190,9 +190,9 @@ var (
 // foreign key (ADR-0002): DeleteUser removes a user's sso accounts through
 // UserTables, and a provider outlives the admin who registered it.
 const (
-	TableNameProvider  = "auth_sso_provider"
+	TableNameProvider  = "auth_sso_providers"
 	TableAliasProvider = "ssop"
-	TableNameAccount   = "auth_sso_account"
+	TableNameAccount   = "auth_sso_accounts"
 	TableAliasAccount  = "ssoa"
 
 	ColID             = "id"

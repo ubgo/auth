@@ -81,8 +81,8 @@ go run ./core-options sql | grep -E 'CREATE TABLE "auth_(user|password)"'
 ```
 
 ```sql
-CREATE TABLE "auth_password" ("user_id" UUID NOT NULL, "hash" TEXT NOT NULL, "updated_at" TIMESTAMPTZ NOT NULL, PRIMARY KEY ("user_id"));
-CREATE TABLE "auth_user" ("id" UUID NOT NULL, "name" TEXT NOT NULL DEFAULT '', "image" TEXT NOT NULL DEFAULT '', "created_at" TIMESTAMPTZ NOT NULL, "updated_at" TIMESTAMPTZ NOT NULL, "sessions_valid_after" TIMESTAMPTZ, PRIMARY KEY ("id"));
+CREATE TABLE "auth_passwords" ("user_id" UUID NOT NULL, "hash" TEXT NOT NULL, "updated_at" TIMESTAMPTZ NOT NULL, PRIMARY KEY ("user_id"));
+CREATE TABLE "auth_users" ("id" UUID NOT NULL, "name" TEXT NOT NULL DEFAULT '', "image" TEXT NOT NULL DEFAULT '', "created_at" TIMESTAMPTZ NOT NULL, "updated_at" TIMESTAMPTZ NOT NULL, "sessions_valid_after" TIMESTAMPTZ, PRIMARY KEY ("id"));
 ```
 
 Without the override the same column is `id TEXT`. The password plugin's table follows because it declares its user id `auth.ColumnID` (`auth.SchemaDeclarer`).

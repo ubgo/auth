@@ -14,6 +14,8 @@ import (
 func keyTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableKey,
+		Type:  "AuthApiKey",
+		Was:   formerTableNameKey,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColUserID, Type: auth.ColumnID},

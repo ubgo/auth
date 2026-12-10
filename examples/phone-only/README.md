@@ -97,7 +97,7 @@ phone.New(phone.Login(), phone.Recover(), phone.SignInWithCode(), phone.WithSMS(
 
 Every SMS costs money, and attackers trigger floods of codes to premium numbers they own (SMS pumping). The plugin already limits `send-code` to 3 per number in 10 minutes and 20 per IP an hour; `AllowPrefixes("+1", "+44")` refuses every other country, and `phone.LimitRange` caps a whole number range.
 
-There is no phone column on `auth_user`: a number lives in `auth_identity`, so the app's user struct has it as a nested field, filled by a join in the same statement:
+There is no phone column on `auth_users`: a number lives in `auth_identities`, so the app's user struct has it as a nested field, filled by a join in the same statement:
 
 ```go
 type appUser struct {

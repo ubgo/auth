@@ -2,7 +2,7 @@
 
 You will have handles in your app: a signed-in user claims one and can rename it any time, anyone can ask whether a handle is free, names such as `admin` and your own route names can never be claimed, and the handle signs in with the user's password.
 
-Use this plugin when people are shown to each other, or appear in URLs, and need a name that is not their email address. A handle is an identifier like an address or a number, so it lives in the same `auth_identity` table and follows the same rules, but it has no verification flow and cannot receive a message: it can sign in, never recover an account.
+Use this plugin when people are shown to each other, or appear in URLs, and need a name that is not their email address. A handle is an identifier like an address or a number, so it lives in the same `auth_identities` table and follows the same rules, but it has no verification flow and cannot receive a message: it can sign in, never recover an account.
 
 ## Before you start
 
@@ -198,7 +198,7 @@ curl -s -b ada.txt -X POST localhost:8081/auth/username/set -H "$O" -d '{"userna
 Check the rows. One handle per user, as `is_primary`, with the display spelling in `value_raw`:
 
 ```sh
-sqlite3 username.db "select kind, value, value_raw, is_primary from auth_identity order by created_at;"
+sqlite3 username.db "select kind, value, value_raw, is_primary from auth_identities order by created_at;"
 ```
 
 ```text
@@ -210,7 +210,7 @@ username|ada_lovelace|ada_lovelace|1
 
 ## Step 5 — Read the handle in your own queries
 
-A handle lives in `auth_identity`, not in `auth_user`, so your user struct has it as a nested field filled by a join in the same statement. The example's `/me` loads it that way:
+A handle lives in `auth_identities`, not in `auth_users`, so your user struct has it as a nested field filled by a join in the same statement. The example's `/me` loads it that way:
 
 <!-- ds:block id=appuser-p3n55cug -->
 **appUser** · [`examples/username/main.go:133-136`](../../examples/username/main.go#L133-L136)
@@ -399,5 +399,5 @@ Every method with its route and types: [TypeScript client reference › username
 
 - [Email](email.md) is the identifier that recovers the account a handle signs in to.
 - [Identifiers and verification](../concepts/identifiers-and-verification.md) explains why a handle is unique over every row while an address is unique among verified ones.
-- [Databases](../concepts/databases.md) covers composite user queries and the stable columns of `auth_identity`.
+- [Databases](../concepts/databases.md) covers composite user queries and the stable columns of `auth_identities`.
 - The package [README](../../plugin/username/README.md) is the full reference; the Go reference is on [pkg.go.dev](https://pkg.go.dev/github.com/ubgo/auth/plugin/username).

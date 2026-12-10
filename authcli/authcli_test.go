@@ -37,7 +37,7 @@ func TestMain_UsageAndSQL(t *testing.T) {
 		t.Fatalf("extra arg: %d", code)
 	}
 	code, out, _ := run(t, a, "migrate", "sql")
-	if code != authcli.ExitOK || !strings.Contains(out, `CREATE TABLE "auth_user" (`) {
+	if code != authcli.ExitOK || !strings.Contains(out, `CREATE TABLE "auth_users" (`) {
 		t.Fatalf("sql: %d %q", code, out)
 	}
 	// No database: status and migrate fail with a reason, not a panic.

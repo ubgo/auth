@@ -1,5 +1,5 @@
 // Package referral is a plugin written outside the library, to show the plugin
-// contract from the outside: it adds a column to auth_user, fills it in a data
+// contract from the outside: it adds a column to auth_users, fills it in a data
 // hook when a user is created, and serves one operation that reads it.
 //
 // It uses only exported API, so anything it does, a plugin in your own repo
@@ -26,21 +26,21 @@ const (
 	codeBytes = 5
 )
 
-// Code is the column this plugin adds to auth_user. Nullable, so a pointer:
+// Code is the column this plugin adds to auth_users. Nullable, so a pointer:
 // users created before the plugin was added have none.
 //
 //ds:def id=code-zcb8fwrm
 var Code = sqlb.Col[*string](auth.TableUser, ColCode)
 
 // ReferralColumns is this plugin's part of the app's composite user. Embed it:
-// the column is on auth_user, so the field is flat.
+// the column is on auth_users, so the field is flat.
 //
 //ds:def id=referralcolumns-aefg6jvc
 type ReferralColumns struct {
 	ReferralCode *string
 }
 
-// Bindings binds ReferralColumns for a query on auth_user.
+// Bindings binds ReferralColumns for a query on auth_users.
 //
 //ds:def id=bindings-rjc6nqd2
 func Bindings(c *ReferralColumns) []sqlb.Binding {
@@ -84,7 +84,7 @@ func (p *Plugin) Init(a *auth.Auth) error {
 	return nil
 }
 
-// Columns adds referral_code to auth_user. The core writes its migration for
+// Columns adds referral_code to auth_users. The core writes its migration for
 // each engine; the plugin writes none.
 //
 //ds:def id=plugin-columns-2szmrbsf

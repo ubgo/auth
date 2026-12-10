@@ -14,21 +14,21 @@ import (
 const (
 	// TableNameHost holds hosts: the runtimes (an MCP client, a CLI, a
 	// desktop app) that hold a key and register agents.
-	TableNameHost  = "auth_agent_host"
+	TableNameHost  = "auth_agent_hosts"
 	TableAliasHost = "aah"
 	// TableNameAgent holds agents, each with its own public key.
-	TableNameAgent  = "auth_agent"
+	TableNameAgent  = "auth_agents"
 	TableAliasAgent = "aag"
 	// TableNameGrant holds capability grants, one row per capability and
 	// constraint scope.
-	TableNameGrant  = "auth_agent_grant"
+	TableNameGrant  = "auth_agent_grants"
 	TableAliasGrant = "aagr"
 	// TableNameApproval holds pending device-authorization requests.
-	TableNameApproval  = "auth_agent_approval"
+	TableNameApproval  = "auth_agent_approvals"
 	TableAliasApproval = "aaap"
 	// TableNameJTI records spent JWT ids until they expire, so each agent or
 	// host JWT authenticates once on every server sharing the database.
-	TableNameJTI  = "auth_agent_jti"
+	TableNameJTI  = "auth_agent_jtis"
 	TableAliasJTI = "aajt"
 )
 
@@ -211,7 +211,7 @@ func (p *Plugin) DataHooks() auth.DataHooks {
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema.
-const Generation = 1
+const Generation = 2
 
 // Schema declares the plugin's tables as its three numbered migrations left
 // them. A spent JWT id is a primary key, so a second insert of the same one
@@ -241,7 +241,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}
-	host, agent, grant, approval, jti := p.core.TableName(TableHost), p.core.TableName(TableAgent), p.core.TableName(TableGrant), p.core.TableName(TableApproval), p.core.TableName(TableJTI)
+	host, agent, grant, approval, jti := p.formerName(TableHost), p.formerName(TableAgent), p.formerName(TableGrant), p.formerName(TableApproval), p.formerName(TableJTI)
 	var st []string
 	table := func(name, cols string, indexes ...[2]string) {
 		if engine == auth.EngineMySQL {

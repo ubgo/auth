@@ -501,7 +501,7 @@ func signIn(t *testing.T, a *auth.Auth, pw *password.Plugin, identifier, secret 
 	}
 }
 
-// storedHash reads a user's auth_password row.
+// storedHash reads a user's auth_passwords row.
 func storedHash(t *testing.T, a *auth.Auth, userID string) string {
 	t.Helper()
 	var h string

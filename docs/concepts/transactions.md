@@ -74,7 +74,7 @@ func signup(ctx context.Context, a *auth.Auth, pw *password.Plugin, in signupReq
 
 A `Tx` inside a `Tx` joins the outer one; only the outermost commits. A library operation called from your callback (`pw.SignUp`) is itself a mutation that would open a transaction, so it joins yours instead.
 
-Check: in the example, a second sign-up with a workspace name that already exists hits the app's unique index; afterwards `select count(*) from auth_user` is still 1 and the log holds no mail for the second user.
+Check: in the example, a second sign-up with a workspace name that already exists hits the app's unique index; afterwards `select count(*) from auth_users` is still 1 and the log holds no mail for the second user.
 
 ```text
 users|1
@@ -172,7 +172,7 @@ Outside `a.Tx`, every library call runs on the database handle in its own statem
 
 Non-SQL session stores (memory, Redis) join no transaction: a sign-up that rolls back after creating its session leaves that session in the store with a token nobody holds, until it expires. The default SQL store has no such gap.
 
-Check: with the default store, `select count(*) from auth_session` after the failed sign-up above is 0.
+Check: with the default store, `select count(*) from auth_sessions` after the failed sign-up above is 0.
 
 ## Step 6 — Hooks run inside the transaction
 

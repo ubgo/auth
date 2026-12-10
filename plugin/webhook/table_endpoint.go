@@ -16,6 +16,8 @@ func endpointTable(engine string) auth.TableSchema {
 	}
 	return auth.TableSchema{
 		Table: TableEndpoint,
+		Type:  "WebhookEndpoint",
+		Was:   formerTableNameEndpoint,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColURL, Type: auth.ColumnLong},

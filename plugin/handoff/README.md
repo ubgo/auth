@@ -59,7 +59,7 @@ The routes are under your mount prefix (for example `/auth`).
 
 ## Tables and columns
 
-The plugin owns no table and adds no column. A token is a core verification token (`auth_verification`) with purpose [`PurposeHandoff`](ds:block?id=purposehandoff-6y9kr3mt) (`handoff.token`); its identifier is the user id and its meta the id of the session that minted it, followed, for a bound token, by a newline and the challenge.
+The plugin owns no table and adds no column. A token is a core verification token (`auth_verifications`) with purpose [`PurposeHandoff`](ds:block?id=purposehandoff-6y9kr3mt) (`handoff.token`); its identifier is the user id and its meta the id of the session that minted it, followed, for a bound token, by a newline and the challenge.
 
 ## Errors
 

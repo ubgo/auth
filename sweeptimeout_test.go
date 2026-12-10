@@ -45,7 +45,7 @@ func TestSweepIfDue_Timeout(t *testing.T) {
 	if time.Since(start) > 5*time.Second {
 		t.Fatalf("the run took %s; the limit is 20ms", time.Since(start))
 	}
-	if _, ok := out.Deleted["core.auth_session"]; !ok {
+	if _, ok := out.Deleted["core.auth_sessions"]; !ok {
 		t.Fatalf("the counts so far are not in the outcome: %v", out.Deleted)
 	}
 	for _, q := range s.statements() {

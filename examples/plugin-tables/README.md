@@ -16,18 +16,18 @@ It creates `plugin-tables.db` (SQLite), migrates it, and listens on `http://loca
 At start-up the core creates the plugin's table with its own and the other plugins' (contrib/migrate's auto mode):
 
 ```text
-2026/12/06 07:27:11 migrated ubgo/auth: table "auth_code"
-2026/12/06 07:27:11 migrated ubgo/auth: table "auth_delivery_outbox"
-2026/12/06 07:27:11 migrated ubgo/auth: table "auth_identity"
-2026/12/06 07:27:11 migrated ubgo/auth: table "auth_rate_limit"
-2026/12/06 07:27:11 migrated ubgo/auth: table "auth_session"
-2026/12/06 07:27:11 migrated ubgo/auth: table "auth_sweep_run"
-2026/12/06 07:27:11 migrated ubgo/auth: table "auth_user"
-2026/12/06 07:27:11 migrated ubgo/auth: table "auth_verification"
+2026/12/06 07:27:11 migrated ubgo/auth: table "auth_codes"
+2026/12/06 07:27:11 migrated ubgo/auth: table "auth_delivery_outboxes"
+2026/12/06 07:27:11 migrated ubgo/auth: table "auth_identities"
+2026/12/06 07:27:11 migrated ubgo/auth: table "auth_rate_limits"
+2026/12/06 07:27:11 migrated ubgo/auth: table "auth_sessions"
+2026/12/06 07:27:11 migrated ubgo/auth: table "auth_sweep_runs"
+2026/12/06 07:27:11 migrated ubgo/auth: table "auth_users"
+2026/12/06 07:27:11 migrated ubgo/auth: table "auth_verifications"
 2026/12/06 07:27:11 migrated ubgo/auth/plugin/devices: table "auth_device"
-2026/12/06 07:27:11 migrated ubgo/auth/plugin/email: table "auth_user" column "primary_email"
-2026/12/06 07:27:11 migrated ubgo/auth/plugin/email: table "auth_user" column "email_verified_at"
-2026/12/06 07:27:11 migrated ubgo/auth/plugin/password: table "auth_password"
+2026/12/06 07:27:11 migrated ubgo/auth/plugin/email: table "auth_users" column "primary_email"
+2026/12/06 07:27:11 migrated ubgo/auth/plugin/email: table "auth_users" column "email_verified_at"
+2026/12/06 07:27:11 migrated ubgo/auth/plugin/password: table "auth_passwords"
 2026/12/06 07:27:11 listening on http://localhost:8081
 ```
 

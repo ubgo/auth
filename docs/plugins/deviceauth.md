@@ -66,7 +66,7 @@ func (p *Plugin) TokenHandler(opts ...authhttp.Option) http.Handler {
 ```
 <!-- /ds:block hash=8d4102 -->
 
-Run `a.Migrate(ctx)` once: the plugin owns one table, `auth_device_code`, with both codes stored as SHA-256 hashes.
+Run `a.Migrate(ctx)` once: the plugin owns one table, `auth_device_codes`, with both codes stored as SHA-256 hashes.
 
 ## Step 2 — The client asks for a code
 

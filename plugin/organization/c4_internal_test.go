@@ -74,7 +74,7 @@ func TestMembersPageQuery_PagesInJoinOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`INNER JOIN "auth_user"`, `ORDER BY "om"."joined_at" ASC, "om"."user_id" ASC`, `LIMIT`, `OFFSET`} {
+	for _, want := range []string{`INNER JOIN "auth_users"`, `ORDER BY "om"."joined_at" ASC, "om"."user_id" ASC`, `LIMIT`, `OFFSET`} {
 		if !strings.Contains(q.SQL, want) {
 			t.Fatalf("SQL lacks %s:\n%s", want, q.SQL)
 		}

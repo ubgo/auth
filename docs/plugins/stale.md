@@ -157,7 +157,7 @@ The default wording is English; the delivering plugin's templates per locale win
 
 ## Step 5 — Report on dormant accounts
 
-The plugin adds two nullable columns to `auth_user`, created by `a.Migrate`, with typed columns for your own queries:
+The plugin adds two nullable columns to `auth_users`, created by `a.Migrate`, with typed columns for your own queries:
 
 | Column | Typed column | Meaning |
 |---|---|---|

@@ -109,7 +109,7 @@ func TestMembersQuery_JoinsTheCoreUser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`INNER JOIN "auth_user"`, `"om"."org_id" = `, `ORDER BY "om"."joined_at" ASC`} {
+	for _, want := range []string{`INNER JOIN "auth_users"`, `"om"."org_id" = `, `ORDER BY "om"."joined_at" ASC`} {
 		if !strings.Contains(q.SQL, want) {
 			t.Fatalf("SQL lacks %s:\n%s", want, q.SQL)
 		}

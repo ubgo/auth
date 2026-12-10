@@ -71,13 +71,13 @@ The routes are under your mount prefix (for example `/auth`). The plugin declare
 
 The plugin owns no table.
 
-- **Handles:** each handle is a row of the core `auth_identity` table with `kind = 'username'`: `value` holds the normalized form, `value_raw` what the user typed. The core's `0000_identity_unique_username_all` migration (`…_all_scoped` under `ScopedByTenant()`) adds the unique index.
-- **Queries:** the plugin reads `auth_identity` under the alias `uni` ([`TableAliasIdentity`](ds:block?id=tablealiasidentity-r7attc8r)).
+- **Handles:** each handle is a row of the core `auth_identities` table with `kind = 'username'`: `value` holds the normalized form, `value_raw` what the user typed. The core's `0000_identity_unique_username_all` migration (`…_all_scoped` under `ScopedByTenant()`) adds the unique index.
+- **Queries:** the plugin reads `auth_identities` under the alias `uni` ([`TableAliasIdentity`](ds:block?id=tablealiasidentity-r7attc8r)).
   - `username.UserJoin()` with `username.UserBindings(&u.Handle)` fills a nested `username.Data` (`Handle`, `Display`) in a composite user query.
   - `username.Of(a, userID, &d)` builds the standalone lookup.
   - `username.ByHandleQuery(a, handle, &u)` resolves a user from a handle.
 
-`stability_test.go` lists every `auth_identity` column these read (`user_id`, `kind`, `value`, `value_raw`, `is_primary`, `created_at`) as stable.
+`stability_test.go` lists every `auth_identities` column these read (`user_id`, `kind`, `value`, `value_raw`, `is_primary`, `created_at`) as stable.
 
 ## Errors
 

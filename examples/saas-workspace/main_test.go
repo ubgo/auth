@@ -65,7 +65,7 @@ func TestSignup_FailedWorkspaceRollsBackTheUser(t *testing.T) {
 	if _, err := a.FindIdentity(context.Background(), email.KindEmail, bobEmail, false); !errors.Is(err, auth.ErrIdentityNotFound) {
 		t.Fatalf("bob's identity after the rollback: %v, want ErrIdentityNotFound", err)
 	}
-	if users := countRows(t, a, "SELECT COUNT(*) FROM auth_user"); users != 1 {
+	if users := countRows(t, a, "SELECT COUNT(*) FROM auth_users"); users != 1 {
 		t.Fatalf("%d users, want only alice", users)
 	}
 	if n := box.count(a, bobEmail); n != 0 {
@@ -94,7 +94,7 @@ func TestSignup_Refusals(t *testing.T) {
 	if e := post[errorAnswer](t, b, "/signup", fields{"email": aliceEmail, "password": testPassword, "workspace": acme}, http.StatusForbidden); e.Error.Code != auth.ErrOriginNotTrusted.Code {
 		t.Fatalf("cross-site sign-up = %+v", e.Error)
 	}
-	if users := countRows(t, a, "SELECT COUNT(*) FROM auth_user"); users != 0 {
+	if users := countRows(t, a, "SELECT COUNT(*) FROM auth_users"); users != 0 {
 		t.Fatalf("%d users after two refused sign-ups", users)
 	}
 }

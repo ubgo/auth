@@ -18,11 +18,11 @@ Flags: `-store database|memory|redis|custom|stateless`, `-cache none|snapshot|me
 
 | Choice | Each request costs | A revocation (sign-out elsewhere, ban) takes effect | Gives up |
 |---|---|---|---|
-| `-store database` (default) | one query: `auth_session` joined to `auth_user` | at once | nothing; joins your transactions, so a rolled-back sign-up leaves no session |
+| `-store database` (default) | one query: `auth_sessions` joined to `auth_users` | at once | nothing; joins your transactions, so a rolled-back sign-up leaves no session |
 | `-store memory` | a map lookup, then the user by primary key | at once, in this process | sessions end on restart and are not shared between instances; the store joins no transaction |
 | `-store redis` | one Redis round trip, then the user by primary key | at once, on every instance | joins no transaction; a rolled-back sign-up can leave a session nobody holds the token of, which expires by itself |
 | `-store custom` | whatever your store costs, then the user by primary key | as your store says | your store must keep the contract; `sessiontest.Run` checks it |
-| `-store stateless` | opening the token, then the user by primary key | bans at once; sign-out-all and password reset at once through `auth_user.sessions_valid_after`; a sign-out on one device only clears that device's cookie | listing sessions beyond the current one and revoking one by one (`auth.sessions_unavailable`); the token is about 400 characters; rotating the key signs everyone out |
+| `-store stateless` | opening the token, then the user by primary key | bans at once; sign-out-all and password reset at once through `auth_users.sessions_valid_after`; a sign-out on one device only clears that device's cookie | listing sessions beyond the current one and revoking one by one (`auth.sessions_unavailable`); the token is about 400 characters; rotating the key signs everyone out |
 | `-cache snapshot` | nothing on a hit: the client sends back a sealed copy, and no store or table is touched | when the entry expires, at most the cache TTL (two minutes here, capped at fifteen by the core) | a cookie or header of about 1.2 KB on every request |
 | `-cache memory` | a map lookup on a hit | when the entry expires, in this process | one cache per instance |
 | `-cache redis` | one Redis round trip on a hit | when the entry expires, on every instance | a Redis |
@@ -55,14 +55,14 @@ Set-Cookie: __Host-auth_session=dAcl6CmF-Mh7er9ZMzT1xs81rxnad0_ZRI-X-QA4vkI; Pat
 
 ### Stateless: the token is the session
 
-`go run ./session-strategies -store stateless`. The cookie is now the sealed session itself, and `auth_session` stays empty:
+`go run ./session-strategies -store stateless`. The cookie is now the sealed session itself, and `auth_sessions` stays empty:
 
 ```sh
 curl -si -c laptop.txt -X POST localhost:8081/auth/password/sign-up -H 'Origin: http://localhost:8081' \
   -d '{"identifier":"alice@example.com","password":"correct horse battery staple"}' | grep '^Set-Cookie'
 curl -s -c phone.txt -X POST localhost:8081/auth/password/sign-in -H 'Origin: http://localhost:8081' \
   -d '{"identifier":"alice@example.com","password":"correct horse battery staple"}'
-sqlite3 session-strategies.db 'select count(*) from auth_session'
+sqlite3 session-strategies.db 'select count(*) from auth_sessions'
 ```
 
 ```text
@@ -88,7 +88,7 @@ curl -s -b laptop.txt -X POST localhost:8081/auth/sessions/revoke -H 'Origin: ht
 ```sh
 curl -s -b phone.txt -X POST localhost:8081/auth/sign-out-all -H 'Origin: http://localhost:8081'
 curl -s -b laptop.txt localhost:8081/me
-sqlite3 session-strategies.db 'select sessions_valid_after from auth_user'
+sqlite3 session-strategies.db 'select sessions_valid_after from auth_users'
 ```
 
 ```text
@@ -189,7 +189,7 @@ opts = append(opts, auth.WithSessionPolicy(auth.ByCredential(webLifetime, appLif
 
 A store of your own implements `auth.SessionStore`: seven methods, no raw tokens (only their hashes), and the contract in the interface's documentation. [`logstore.go`](logstore.go) is one that delegates; `TestCustomStore` runs it through `sessiontest.Run`, the same suite the SQL, memory and Redis stores pass, so a rule it broke would be named before it shipped.
 
-`main_test.go` drives every store the same way (sign up, `/me`, sign out, refused), adds Redis when `AUTH_REDIS_ADDR` is set, and pins each promise: stateless leaves `auth_session` empty, answers `auth.sessions_unavailable` for another session's id, and ends the laptop's session when the phone signs out everywhere; the snapshot and memory caches answer three requests with one store lookup, counted through the logging store; a bearer sign-in gets the app lifetime and a cookie the web one; a bad flag, a missing Redis address and a malformed key are refused.
+`main_test.go` drives every store the same way (sign up, `/me`, sign out, refused), adds Redis when `AUTH_REDIS_ADDR` is set, and pins each promise: stateless leaves `auth_sessions` empty, answers `auth.sessions_unavailable` for another session's id, and ends the laptop's session when the phone signs out everywhere; the snapshot and memory caches answer three requests with one store lookup, counted through the logging store; a bearer sign-in gets the app lifetime and a cookie the web one; a bad flag, a missing Redis address and a malformed key are refused.
 
 ## Limits
 

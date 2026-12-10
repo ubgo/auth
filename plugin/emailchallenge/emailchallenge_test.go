@@ -89,7 +89,7 @@ func TestWiring(t *testing.T) {
 	}
 	for _, engine := range []string{auth.EnginePostgres, auth.EngineMySQL, auth.EngineSQLite} {
 		ms, err := schemaHistory(p.Schema(engine, auth.TypesFor(engine)))
-		if err != nil || len(ms) != 1 || !strings.Contains(ms[0].Statements[0], emailchallenge.TableNameChallenge) {
+		if err != nil || len(ms) != 1 || !strings.Contains(ms[0].Statements[0], "auth_email_challenge") /* the frozen history keeps the former name */ {
 			t.Fatalf("%s migrations = %+v %v", engine, ms, err)
 		}
 	}

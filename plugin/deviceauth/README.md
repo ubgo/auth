@@ -61,7 +61,7 @@ A default-alphabet user code is matched ignoring case, spaces and dashes (`Norma
 
 ## Table
 
-`auth_device_code` (alias `dac`): `id`, `device_code_hash` and `user_code_hash` (SHA-256, unique), `user_id`, `client_id`, `scope`, `status` (`pending`, `approved`, `denied`), `expires_at`, `last_polled_at`, `polling_interval_ms`, `grant_name` and `resource` (set by a `Grant`), `created_at`. Both codes are stored hashed, so a database read hands nobody a live approval. No foreign key (ADR-0002): `UserTables` lists `user_id`, so `DeleteUser` removes a user's claimed codes, and `Sweep` deletes expired ones.
+`auth_device_codes` (alias `dac`): `id`, `device_code_hash` and `user_code_hash` (SHA-256, unique), `user_id`, `client_id`, `scope`, `status` (`pending`, `approved`, `denied`), `expires_at`, `last_polled_at`, `polling_interval_ms`, `grant_name` and `resource` (set by a `Grant`), `created_at`. Both codes are stored hashed, so a database read hands nobody a live approval. No foreign key (ADR-0002): `UserTables` lists `user_id`, so `DeleteUser` removes a user's claimed codes, and `Sweep` deletes expired ones.
 
 ## Errors
 

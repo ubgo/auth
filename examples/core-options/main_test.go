@@ -94,7 +94,7 @@ func TestIDs(t *testing.T) {
 	if got := get[meResponse](t, b, "/me", http.StatusOK); got.ID != userID {
 		t.Fatalf("/me = %+v, want %s", got, userID)
 	}
-	for _, table := range []string{"auth_user", "auth_identity", "auth_session"} {
+	for _, table := range []string{"auth_users", "auth_identities", "auth_sessions"} {
 		var id string
 		if err := db.QueryRow("SELECT id FROM " + table).Scan(&id); err != nil {
 			t.Fatalf("%s: %v", table, err)
@@ -124,7 +124,7 @@ func TestSQLTypes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`CREATE TABLE "auth_user" ("id" UUID NOT NULL`, `CREATE TABLE "auth_session" ("id" UUID NOT NULL, "user_id" UUID NOT NULL`, `CREATE TABLE "auth_password" ("user_id" UUID NOT NULL`} {
+	for _, want := range []string{`CREATE TABLE "auth_users" ("id" UUID NOT NULL`, `CREATE TABLE "auth_sessions" ("id" UUID NOT NULL, "user_id" UUID NOT NULL`, `CREATE TABLE "auth_passwords" ("user_id" UUID NOT NULL`} {
 		if !strings.Contains(typed, want) {
 			t.Fatalf("the typed script lacks %q:\n%s", want, typed)
 		}
@@ -138,7 +138,7 @@ func TestSQLTypes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(builtin, `CREATE TABLE "auth_user" ("id" TEXT NOT NULL`) {
+	if !strings.Contains(builtin, `CREATE TABLE "auth_users" ("id" TEXT NOT NULL`) {
 		t.Fatalf("the built-in script does not type ids TEXT:\n%s", builtin)
 	}
 
@@ -230,7 +230,7 @@ func TestEnsureAccount_CopiesAtOnce(t *testing.T) {
 		}
 	}
 	var n int
-	if err := db.QueryRow("SELECT COUNT(*) FROM auth_user").Scan(&n); err != nil || n != 1 {
+	if err := db.QueryRow("SELECT COUNT(*) FROM auth_users").Scan(&n); err != nil || n != 1 {
 		t.Fatalf("users = %d (%v), want 1", n, err)
 	}
 }

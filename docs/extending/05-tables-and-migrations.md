@@ -6,7 +6,7 @@ You will have a plugin that owns a table of its own: declared to the core once, 
 
 - [Plugin anatomy](01-plugin-anatomy.md) and [Operations](02-operations.md): the table is read and written from operations.
 - The example is [`examples/plugin-tables/devices`](../../examples/plugin-tables/devices/devices.go): each user names the devices they trust. `go test ./plugin-tables/...` in `examples/` runs it on SQLite; the library's own tables are tested on Postgres and MySQL too, and a plugin table should be.
-- A column a plugin adds to `auth_user` is a different thing, and simpler: see [Hooks](03-hooks.md). Reach for a table when the data is many rows per user, or larger than a flag, a timestamp or a short string.
+- A column a plugin adds to `auth_users` is a different thing, and simpler: see [Hooks](03-hooks.md). Reach for a table when the data is many rows per user, or larger than a flag, a timestamp or a short string.
 
 ## Step 1 — Name the table and its columns, typed
 
@@ -65,7 +65,7 @@ Check: `auth migrate orphans` on a database that has your table, with the plugin
 The plugin describes its table and the core does the rest: [`auth.SchemaDeclarer`](ds:block?id=core-schemadeclarer-q7m2kd5w)'s `Schema(engine, t)` returns a [`PluginSchema`](ds:block?id=core-pluginschema-w4n8kp2d), and the core renders each [`auth.TableSchema`](ds:block?id=core-tableschema-8nq2wk6x) in it into the engine's `CREATE TABLE` under the table's real name (the app's `auth.WithTablePrefix` or `auth.RenameTable` applies), in the app's column types ([`auth.WithSQLTypes`](ds:block?id=opt-withsqltypes-8pz4qm2k) applies), and hands it to auto mode as the plugin's own owner, `ubgo/auth/plugin/<name>`. The plugin writes no SQL.
 
 <!-- ds:block id=core-schemadeclarer-q7m2kd5w -->
-**SchemaDeclarer** · [`contribute.go:62-64`](../../contribute.go#L62-L64)
+**SchemaDeclarer** · [`contribute.go:70-72`](../../contribute.go#L70-L72)
 
 ```go
 type SchemaDeclarer interface {
@@ -75,14 +75,14 @@ type SchemaDeclarer interface {
 <!-- /ds:block hash=b65cb5 -->
 
 <!-- ds:block id=core-pluginschema-w4n8kp2d -->
-**PluginSchema** · [`contribute.go:69-87`](../../contribute.go#L69-L87)
+**PluginSchema** · [`contribute.go:77-95`](../../contribute.go#L77-L95)
 
 ```go
 type PluginSchema struct {
 	// Generation numbers the plugin's definitions, 1 or more, raised with
 	// every change to its tables, statements or column extensions; a release
 	// below the database's changes nothing for the plugin (contrib/migrate's
-	// Contribution.Generation). Zero is 1.
+	// Contribution.Generation). Zero is PluginBaseGeneration.
 	Generation int
 	// Tables are the plugin's own tables.
 	Tables []TableSchema
@@ -100,7 +100,7 @@ type PluginSchema struct {
 ```
 <!-- /ds:block hash=eccd69 -->
 
-A `TableSchema` has a primary key (`ID`, one generated id, or `PrimaryKey` for any other key), [`SchemaColumn`](ds:block?id=core-schemacolumn-5kq8wn2x)s with a portable `ColumnType`, `Nullable`, `Default` and `Unique`, and [`SchemaIndex`](ds:block?id=core-schemaindex-3wn7kq4d)es, each created as `<real table name>_<index>` so two prefixed instances in one Postgres schema never collide. Type a column that holds a generated id or refers to one (your primary key from `a.NewID`, `user_id`) `ColumnID`, and other short indexed text (a status, a kind) `ColumnKey`: an app that passes `SQLTypes{ID: "UUID"}` gets UUID ids, and a `Key` column must still hold `"active"`. A column that stores `""` for "none" stays `ColumnKey`, because a UUID column cannot hold `""`. There is no foreign key and no `ON DELETE CASCADE`: the library creates none anywhere (ADR-0002), tables are plain storage, and a user's rows are removed in Go by the declaration in step 4 below.
+A `TableSchema` has a primary key (`ID`, one generated id, or `PrimaryKey` for any other key), [`SchemaColumn`](ds:block?id=core-schemacolumn-5kq8wn2x)s with a portable `ColumnType`, `Nullable`, `Default` and `Unique`, and [`SchemaIndex`](ds:block?id=core-schemaindex-3wn7kq4d)es, each created as `<real table name>_<index>` so two prefixed instances in one Postgres schema never collide. Setting `Type` to the table's ent type name (`AcmeDevice` for `acme_devices`) names the indexes and unique constraints as ent does instead, as the built-in plugins do ([Names as ent gives them](../concepts/databases.md#names-as-ent-gives-them)); `Was`, the label the table had before, renames the table and every index and constraint named the old way in place on the next start, and a plugin's frozen history writes the old names through [`a.TableNameAs`](ds:block?id=core-tablenameas-7wq3nk5d). Type a column that holds a generated id or refers to one (your primary key from `a.NewID`, `user_id`) `ColumnID`, and other short indexed text (a status, a kind) `ColumnKey`: an app that passes `SQLTypes{ID: "UUID"}` gets UUID ids, and a `Key` column must still hold `"active"`. A column that stores `""` for "none" stays `ColumnKey`, because a UUID column cannot hold `""`. There is no foreign key and no `ON DELETE CASCADE`: the library creates none anywhere (ADR-0002), tables are plain storage, and a user's rows are removed in Go by the declaration in step 4 below.
 
 <!-- ds:block id=devices-migrations-kn89f6ym -->
 **Plugin.Schema** · [`examples/plugin-tables/devices/devices.go:225-244`](../../examples/plugin-tables/devices/devices.go#L225-L244)
@@ -239,9 +239,9 @@ myapp auth migrate orphans     # tables, columns and owners no registered plugin
 ```
 
 ```text
-applied ubgo/auth: table "auth_user"
-applied ubgo/auth/plugin/email: table "auth_user" column "primary_email"
-applied ubgo/auth/plugin/password: table "auth_password"
+applied ubgo/auth: table "auth_users"
+applied ubgo/auth/plugin/email: table "auth_users" column "primary_email"
+applied ubgo/auth/plugin/password: table "auth_passwords"
 applied ubgo/auth/plugin/devices: table "auth_device"
 ```
 
@@ -454,9 +454,9 @@ go run ./plugin-sweeper auth sweep
 ```
 
 ```text
-core.auth_code	0
-core.auth_session	0
-core.auth_verification	0
+core.auth_codes	0
+core.auth_sessions	0
+core.auth_verifications	0
 tickets	0
 ```
 
@@ -470,7 +470,7 @@ Check: `myapp auth sweep` prints one line per table it touched, the core's first
 - `auth: table alias conflicts with a registered alias: alias "dv" claimed by plugin "x" and by plugin "devices" (table auth_device)` — two plugins chose one alias; rename yours.
 - `auth: … a migration changed after it was applied: devices/0001_devices in auth_migrations` — `History` is not the migration exactly as the release ran it; restore it byte for byte. Never edit `History`; change `Schema` and raise `Generation`.
 - `migrate.ErrNotInPhase1` on MySQL — the change to `Schema` adds an entry to `Uniques` (a `UNIQUE` constraint inside `CREATE TABLE`) of a table that exists. Use `SchemaColumn.Unique` or a unique `SchemaIndex`, which is an index added on every engine; `Uniques` is only for tables as earlier releases created them.
-- `auth: plugin writes a column it does not own: "devices" writes "name"` — `auth.SetUserColumn` is for a plugin's own column on `auth_user`; a plugin table is written with `Exec`.
+- `auth: plugin writes a column it does not own: "devices" writes "name"` — `auth.SetUserColumn` is for a plugin's own column on `auth_users`; a plugin table is written with `Exec`.
 - `no such table: auth_device` under `auth.WithTablePrefix` or `auth.RenameTable` — a statement named the table by its constant instead of through the Auth. Build it with `sqlb` against `TableDevice`, or name it with `a.TableName(TableDevice)`.
 - `auth: RenameTable names a table that no registered plugin or the core declares: "auth_device"` — the app renamed your table but did not list your plugin, or your plugin does not return the table from `Tables`.
 - `auth: user table is not valid: plugin "devices" lists "auth_devices", which it does not declare in Tables` — `UserTables` names a table `Tables` does not return; use the same table value in both.

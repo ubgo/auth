@@ -335,7 +335,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}
-	st := "CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableMetadata) + " (" +
+	st := "CREATE TABLE IF NOT EXISTS " + p.formerName(TableMetadata) + " (" +
 		ColUserID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
 		ColPublic + " " + t.Doc + " NOT NULL, " +
 		ColPrivate + " " + t.Doc + " NOT NULL, " +

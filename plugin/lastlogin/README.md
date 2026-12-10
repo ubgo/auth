@@ -64,7 +64,7 @@ The cookie follows the database record's rules: none for the promotion after a s
 
 ## Tables and columns
 
-The plugin owns no table. It adds two columns to `auth_user`:
+The plugin owns no table. It adds two columns to `auth_users`:
 
 | Column | Type | Meaning |
 |---|---|---|

@@ -11,6 +11,8 @@ import "github.com/ubgo/auth"
 func connectionTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table:      TableConnection,
+		Type:       "AuthScimConnection",
+		Was:        formerTableNameConnection,
 		PrimaryKey: []string{ColID},
 		Columns: []auth.SchemaColumn{
 			{Name: ColID, Type: auth.ColumnKey},

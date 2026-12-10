@@ -87,7 +87,7 @@ func TestObservability(t *testing.T) {
 	if st := ops[1].Status(); st.Code != codes.Unset {
 		t.Fatalf("good sign-in span status = %+v", st)
 	}
-	if !hasChild(spans, ops[1], "auth.db insert auth_session") {
+	if !hasChild(spans, ops[1], "auth.db insert auth_sessions") {
 		t.Fatal("the session insert is not a child of the sign-in span")
 	}
 

@@ -173,7 +173,7 @@ func openTestDB(t *testing.T) *sql.DB {
 func countUsers(t *testing.T, db *sql.DB) int {
 	t.Helper()
 	var n int
-	if err := db.QueryRow("SELECT COUNT(*) FROM auth_user").Scan(&n); err != nil {
+	if err := db.QueryRow("SELECT COUNT(*) FROM auth_users").Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n

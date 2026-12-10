@@ -1238,7 +1238,7 @@ func TestR32_UserTablesAreRegisteredAndNoForeignKeys(t *testing.T) {
 			scim.New(scim.Connections(scim.Connection{ID: "c", Credentials: []scim.Credential{{ID: "k", Token: "t"}}}), scim.ManagedConnections()),
 			oauth.New(oauth.WithProviders(px.Wrap(&fakeIdP{}))), px, oauthpopup.New())
 		ms := must[[]auth.Migration](t)(a.Migrations())
-		schema := auth.ExpectedSchema(ms)
+		schema := declaredSchema(t, a)
 		registered := map[string]bool{}
 		for _, ut := range a.UserTables() {
 			cols, ok := schema[a.TableName(ut.Table)]

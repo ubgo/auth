@@ -8,6 +8,8 @@ import "github.com/ubgo/auth"
 func jtiTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table:      TableJTI,
+		Type:       "AuthAgentJti",
+		Was:        formerTableNameJTI,
 		PrimaryKey: []string{ColID},
 		Columns: []auth.SchemaColumn{
 			{Name: ColID, Type: auth.ColumnKey},

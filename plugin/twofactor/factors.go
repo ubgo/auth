@@ -57,7 +57,7 @@ const (
 // The table of a user's further code factors, one row per method.
 const (
 	//ds:def id=tablenamemethod-8vq3kd7w owner=@khanakia stability=stable
-	TableNameMethod  = "auth_two_factor_method"
+	TableNameMethod  = "auth_two_factor_methods"
 	TableAliasMethod = "tfm"
 )
 
@@ -278,7 +278,7 @@ func (p *Plugin) defineFactorOps() {
 // a user has at most one factor of each code method.
 func (p *Plugin) methodMigration(t auth.SQLTypes) auth.Migration {
 	return auth.Migration{Owner: PluginName, Name: "0006_two_factor_method_table", Statements: []string{
-		"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableMethod) + " (" +
+		"CREATE TABLE IF NOT EXISTS " + p.formerName(TableMethod) + " (" +
 			ColUserID + " " + t.ID + " NOT NULL, " +
 			ColMethod + " " + t.Key + " NOT NULL, " +
 			ColSecret + " " + t.Text + " NOT NULL, " +

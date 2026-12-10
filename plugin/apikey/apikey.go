@@ -46,7 +46,7 @@ const (
 // The plugin's table.
 const (
 	//ds:def id=tablenamekey-4q22c5ze owner=@khanakia stability=stable
-	TableNameKey  = "auth_api_key"
+	TableNameKey  = "auth_api_keys"
 	TableAliasKey = "ak"
 	//ds:def id=colid-wve5u4tk owner=@khanakia stability=stable
 	ColID = "id"
@@ -409,7 +409,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}
-	table := p.core.TableName(TableKey)
+	table := p.formerName(TableKey)
 	keyUserIndex := table + keyUserIndexSuffix
 	create := "CREATE TABLE IF NOT EXISTS " + table + " (" +
 		ColID + " " + t.ID + " NOT NULL PRIMARY KEY, " +

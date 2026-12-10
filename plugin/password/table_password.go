@@ -7,6 +7,8 @@ import "github.com/ubgo/auth"
 func passwordTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table:      TablePassword,
+		Type:       "AuthPassword",
+		Was:        formerTableNamePassword,
 		PrimaryKey: []string{ColUserID},
 		Columns: []auth.SchemaColumn{
 			{Name: ColUserID, Type: auth.ColumnID},

@@ -161,7 +161,7 @@ func TestR31_OIDCSignInCreatesThenSignsBackIn(t *testing.T) {
 			t.Fatalf("register answer %v", reg)
 		}
 		var raw string
-		if err := e.db.QueryRow("SELECT oidc_config FROM " + tbl("auth_sso_provider")).Scan(&raw); err != nil {
+		if err := e.db.QueryRow("SELECT oidc_config FROM " + tbl("auth_sso_providers")).Scan(&raw); err != nil {
 			t.Fatal(err)
 		}
 		if strings.Contains(raw, w.idp.ClientSecret) || !strings.Contains(raw, "clientSecretSealed") {
@@ -174,7 +174,7 @@ func TestR31_OIDCSignInCreatesThenSignsBackIn(t *testing.T) {
 		if st, body := w.me(t); st != http.StatusOK || !strings.Contains(body, "Ada") {
 			t.Fatalf("me %d %s", st, body)
 		}
-		if n := r31Count(t, e, "auth_sso_account", ""); n != 1 {
+		if n := r31Count(t, e, "auth_sso_accounts", ""); n != 1 {
 			t.Fatalf("%d accounts", n)
 		}
 		// Not trusted and no TrustEmailVerified: the address is unverified.
@@ -187,7 +187,7 @@ func TestR31_OIDCSignInCreatesThenSignsBackIn(t *testing.T) {
 		if res.StatusCode != http.StatusFound {
 			t.Fatalf("second sign-in %d %s", res.StatusCode, readAll(t, res))
 		}
-		if n := r31Count(t, e, "auth_user", ""); n != 2 {
+		if n := r31Count(t, e, "auth_users", ""); n != 2 {
 			t.Fatalf("%d users after two sign-ins of one person", n)
 		}
 	})
@@ -265,7 +265,7 @@ func TestR31_OIDCCallbackRefusals(t *testing.T) {
 		if c := code(w.web.get(t, "/auth/sso/callback?code=planted&providerId=acme-okta")); c != "sso.state_invalid" {
 			t.Fatalf("initiated: %s", c)
 		}
-		if n := r31Count(t, e, "auth_user", ""); n != 1 {
+		if n := r31Count(t, e, "auth_users", ""); n != 1 {
 			t.Fatalf("a refused callback created a user: %d", n)
 		}
 	})
@@ -486,7 +486,7 @@ func TestR31_ManagementAccess(t *testing.T) {
 		if st, out := w.call(t, w.admin, http.MethodPost, "/auth/sso/delete-provider", map[string]any{"providerId": "acme-okta"}); st != http.StatusOK {
 			t.Fatalf("delete: %d %v", st, out)
 		}
-		if n := r31Count(t, e, "auth_sso_account", ""); n != 0 {
+		if n := r31Count(t, e, "auth_sso_accounts", ""); n != 0 {
 			t.Fatalf("delete left %d accounts", n)
 		}
 	})
@@ -563,7 +563,7 @@ func TestR31_SAMLSignInReplayAndRefusals(t *testing.T) {
 			t.Fatalf("me %d %s", st, body)
 		}
 		var issuer, subject string
-		if err := e.db.QueryRow("SELECT issuer, subject FROM "+tbl("auth_sso_account")).Scan(&issuer, &subject); err != nil || issuer != idp.EntityID || subject != "ada@"+r31Domain {
+		if err := e.db.QueryRow("SELECT issuer, subject FROM "+tbl("auth_sso_accounts")).Scan(&issuer, &subject); err != nil || issuer != idp.EntityID || subject != "ada@"+r31Domain {
 			t.Fatalf("account key %q %q %v", issuer, subject, err)
 		}
 
@@ -604,7 +604,7 @@ func TestR31_SAMLSignInReplayAndRefusals(t *testing.T) {
 		if c := r31ErrCode(w.acs(t, idp.Response(u), "acme-saml")); c != "sso.saml_unsolicited" {
 			t.Fatalf("unsolicited: %s", c)
 		}
-		if n := r31Count(t, e, "auth_user", ""); n != 2 {
+		if n := r31Count(t, e, "auth_users", ""); n != 2 {
 			t.Fatalf("%d users", n)
 		}
 	})

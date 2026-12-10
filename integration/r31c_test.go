@@ -122,13 +122,13 @@ func r31Race(t *testing.T, mail string) {
 		if ok == 0 {
 			t.Fatal("no sign-in succeeded")
 		}
-		if u := r31Count(t, e, "auth_user", ""); u != 2 {
+		if u := r31Count(t, e, "auth_users", ""); u != 2 {
 			t.Fatalf("%d users (admin + one)", u)
 		}
-		if a := r31Count(t, e, "auth_sso_account", ""); a != 1 {
+		if a := r31Count(t, e, "auth_sso_accounts", ""); a != 1 {
 			t.Fatalf("%d links", a)
 		}
-		if id := r31Count(t, e, "auth_identity", " WHERE value = 'ada@"+r31Domain+"'"); mail != "" && id != 1 {
+		if id := r31Count(t, e, "auth_identities", " WHERE value = 'ada@"+r31Domain+"'"); mail != "" && id != 1 {
 			t.Fatalf("%d identities for the address", id)
 		}
 	})

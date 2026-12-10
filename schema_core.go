@@ -30,7 +30,7 @@ func (a *Auth) coreTables(engine string) ([]tableDef, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []tableDef{
+	defs := []tableDef{
 		user,
 		a.identityTable(engine, t),
 		a.sessionTable(t),
@@ -39,7 +39,11 @@ func (a *Auth) coreTables(engine string) ([]tableDef, error) {
 		a.rateLimitTable(t),
 		a.deliveryOutboxTable(t),
 		a.sweepRunTable(t),
-	}, nil
+	}
+	for i := range defs {
+		defs[i].entNamed = true
+	}
+	return defs, nil
 }
 
 // realTable is the table label under its real name in this Auth
@@ -87,13 +91,13 @@ func (a *Auth) identityUnique(engine string, t SQLTypes, identity sqlb.Table, k 
 			cols = []string{ColIdentityScopeID, gen}
 		}
 		return &columnDef{name: gen, typ: t.Value, kind: goString, nullable: true, generated: &expr},
-			indexDef{name: a.identityIndexName(k), cols: cols, unique: true}
+			indexDef{name: a.identityIndexName(k), cols: cols, unique: true, was: a.formerIdentityIndexName(k)}
 	}
 	cols := []string{ColIdentityValue}
 	if k.ScopedByTenant {
 		cols = []string{ColIdentityScopeID, ColIdentityValue}
 	}
-	return nil, indexDef{name: a.identityIndexName(k), cols: cols, unique: true, where: cond}
+	return nil, indexDef{name: a.identityIndexName(k), cols: cols, unique: true, where: cond, was: a.formerIdentityIndexName(k)}
 }
 
 // extensionColumns is the columns owner adds to auth_user (a plugin's
@@ -112,7 +116,7 @@ func (a *Auth) extensionColumns(engine, owner string) (tableDef, error) {
 		}
 		out.cols = append(out.cols, col)
 		if c.Unique {
-			out.indexes = append(out.indexes, indexDef{name: a.columnKeyIndexName(c), cols: []string{c.Name}, unique: true})
+			out.indexes = append(out.indexes, indexDef{name: a.columnKeyIndexName(engine, c), cols: []string{c.Name}, unique: true, was: a.formerColumnKeyIndexName(c)})
 		}
 	}
 	return out, nil

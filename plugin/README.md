@@ -100,7 +100,7 @@ A plugin is any value with a `Name() string` method. Everything else is an optio
 | Serve routes and Go calls | `OperationProvider`: operations made with `auth.Define` |
 | Run code before or after any operation | `OperationHooker` |
 | React to users, identities or sessions being created or changed | `DataHooker` |
-| Add columns to `auth_user` | `ColumnExtender` |
+| Add columns to `auth_users` | `ColumnExtender` |
 | Own tables, declared once for every engine | `TableOwner` and `SchemaDeclarer` |
 | Add an identifier kind | `IdentifierProvider` |
 | Send mail, SMS or anything else | `Deliverer` |

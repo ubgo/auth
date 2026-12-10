@@ -9,7 +9,7 @@ Use this plugin for a "give $10, get $10" program, a waitlist that moves people 
 - An app with sign-in, as in [your first app](../start/first-app.md).
 - The example program this guide is built from, with a `main_test.go` that drives the same steps and a `README.md` with the same transcript: [`examples/referral`](../../examples/referral/). `go run ./referral` in `examples/` serves it on `localhost:8081`.
 - The plugin is its own module, `github.com/ubgo/auth/plugin/referral`, because referrals are not authentication: an app without them never compiles it. `go get github.com/ubgo/auth/plugin/referral`.
-- What it stores: `auth_referral_code` (one code per user), `auth_referral` (one row per referred user, unique) and `auth_referral_step` (one row per step reached, with the metadata you pass).
+- What it stores: `auth_referral_codes` (one code per user), `auth_referrals` (one row per referred user, unique) and `auth_referral_steps` (one row per step reached, with the metadata you pass).
 - The reference for every option, route and error is the package's [README](../../plugin/referral/README.md).
 
 ## Step 1 — Wire the plugin with your steps and your reward

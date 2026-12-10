@@ -1,6 +1,6 @@
 // Command custom-plugin runs the quick start app with a plugin of its own,
 // referral (in ./referral): every user gets a referral code at sign-up, stored
-// in a column the plugin adds to auth_user, and GET /auth/referral/code
+// in a column the plugin adds to auth_users, and GET /auth/referral/code
 // returns it.
 //
 //	go run ./custom-plugin
@@ -115,7 +115,7 @@ func newHandler(a *auth.Auth) http.Handler {
 }
 
 // appUser is the app's composite user: the core columns and each plugin's
-// columns on auth_user, all flat, loaded in one statement.
+// columns on auth_users, all flat, loaded in one statement.
 //
 //ds:def id=appuser-yeztggtk
 type appUser struct {

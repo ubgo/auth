@@ -1,8 +1,11 @@
 package auth
 
 import (
+	"slices"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/ubgo/sqlb"
 	"github.com/ubgo/sqlb/contrib/migrate"
@@ -56,6 +59,15 @@ type indexDef struct {
 	unique bool
 	// where makes the index partial (Postgres and SQLite).
 	where sqlb.Predicate
+	// was is the name the index had before ent naming, renamed in place by
+	// Migrate (renames); empty when it never had another.
+	was string
+}
+
+// formerly is ix with the name it had before ent naming.
+func (ix indexDef) formerly(name string) indexDef {
+	ix.was = name
+	return ix
 }
 
 // uniqueDef is a UNIQUE constraint written inside its CREATE TABLE, as every
@@ -74,6 +86,9 @@ type indexDef struct {
 type uniqueDef struct {
 	name string
 	cols []string
+	// was is the constraint's name before ent naming when it had one of its
+	// own; empty when each engine named it (renames derives that name).
+	was string
 }
 
 // tableDef is one declared table.
@@ -83,6 +98,13 @@ type tableDef struct {
 	cols    []columnDef
 	uniques []uniqueDef
 	indexes []indexDef
+	// was is the table's real name before ent naming, renamed in place by
+	// Migrate (renames); empty or t.Name when it keeps its name.
+	was string
+	// entNamed is a table whose indexes and constraints take ent's names
+	// (the core's, and a TableSchema with Type), so renames moves each from
+	// the name it had before; a table without it keeps their names.
+	entNamed bool
 }
 
 // spec is c's column definition on table t, typed by its Go kind.
@@ -307,4 +329,138 @@ func column(t SQLTypes, name string, kind ColumnType, rule columnRule) columnDef
 	c := columnDef{name: name, nullable: rule.nullable, def: rule.def}
 	c.typ, c.kind = portableType(t, kind)
 	return c
+}
+
+// formerName is the real name d had before ent naming: was, or its name now
+// when it kept it.
+func (d tableDef) formerName() string {
+	if d.was != "" {
+		return d.was
+	}
+	return d.t.Name
+}
+
+// renames is every contrib/migrate rename hint d needs on engine to move a
+// database made before ent naming to d's names in place, rows and all: the
+// table, each index that had another name, and each unique constraint whose
+// name changes on this engine. A hint whose rename ran finds nothing the
+// next time, so the list stays as it is.
+func (d tableDef) renames(engine string) []migrate.Rename {
+	var out []migrate.Rename
+	if d.formerName() != d.t.Name {
+		out = append(out, migrate.RenameTable(d.t, d.formerName()))
+	}
+	if !d.entNamed {
+		return out
+	}
+	for _, ix := range d.indexes {
+		if ix.was == "" {
+			continue
+		}
+		// Postgres cut a former name past 63 bytes when it created it.
+		from := ix.was
+		if engine == EnginePostgres {
+			from = postgresCut(from)
+		}
+		if from != ix.name {
+			out = append(out, migrate.RenameIndex(ix.build(engine, d.t), from))
+		}
+	}
+	mysqlNames := map[string]int{}
+	for _, u := range d.uniques {
+		switch engine {
+		case EngineMySQL:
+			// An unnamed constraint was named by MySQL after its first
+			// column, _2, _3 for a name the table already had; one that stays
+			// unnamed keeps that name.
+			from := u.was
+			if from == "" {
+				first := u.cols[0]
+				mysqlNames[first]++
+				if from = first; mysqlNames[first] > 1 {
+					from = first + "_" + strconv.Itoa(mysqlNames[first])
+				}
+			}
+			if u.name != "" && u.name != from {
+				out = append(out, migrate.RenameConstraint(ddl.TableConstraint{Table: d.t, Name: u.name}, from))
+			}
+		case EngineSQLite:
+			from := u.was
+			if from == "" {
+				from = pgUniqueName(d.formerName(), uniqueDef{cols: u.cols})
+			}
+			if to := pgUniqueName(d.t.Name, u); to != from {
+				// SQLite holds it as a unique index (buildSQLite).
+				out = append(out, migrate.RenameIndex(indexDef{name: to, cols: u.cols, unique: true}.build(engine, d.t), from))
+			}
+		default:
+			// Postgres: the name the database holds, by how the release that
+			// made it wrote the constraint: one it named, cut past 63 bytes;
+			// an inline one the numbered releases left unnamed, which Postgres
+			// named itself (postgresKeyName); or the name auto mode declared
+			// for it (pgUniqueName), cut past 63 bytes.
+			to := pgUniqueName(d.t.Name, u)
+			froms := []string{postgresCut(u.was)}
+			if u.was == "" {
+				froms = []string{postgresKeyName(d.formerName(), u.cols), postgresCut(pgUniqueName(d.formerName(), uniqueDef{cols: u.cols}))}
+			}
+			for i, from := range froms {
+				if from != to && !slices.Contains(froms[:i], from) {
+					out = append(out, migrate.RenameConstraint(ddl.TableConstraint{Table: d.t, Name: to}, from))
+				}
+			}
+		}
+	}
+	return out
+}
+
+// postgresIdentifierLimit is the longest identifier Postgres keeps; it cuts
+// a longer one without an error.
+const postgresIdentifierLimit = 63
+
+// postgresCut is name as Postgres keeps it: its first 63 bytes, less the
+// bytes of a character the cut would split.
+func postgresCut(name string) string {
+	n := postgresIdentifierLimit
+	if len(name) <= n {
+		return name
+	}
+	for n > 0 && !utf8.RuneStart(name[n]) {
+		n--
+	}
+	return name[:n]
+}
+
+// postgresKeyName is the name Postgres gives a UNIQUE constraint on columns
+// of table written without one: makeObjectName in its source, table, the
+// columns joined by "_" (until they reach 64 bytes) and "key", the longer of
+// the first two cut a byte at a time until the whole fits 63 bytes.
+func postgresKeyName(table string, columns []string) string {
+	var cols string
+	for _, c := range columns {
+		if cols != "" {
+			cols += "_"
+		}
+		cols += c
+		if len(cols) >= 64 {
+			break
+		}
+	}
+	const label = "key"
+	overhead := len(label) + 2
+	n1, n2 := len(table), len(cols)
+	for n1+n2 > postgresIdentifierLimit-overhead {
+		if n1 > n2 {
+			n1--
+		} else {
+			n2--
+		}
+	}
+	cut := func(s string, n int) string {
+		for n > 0 && n < len(s) && !utf8.RuneStart(s[n]) {
+			n--
+		}
+		return s[:n]
+	}
+	return cut(table, n1) + "_" + cut(cols, n2) + "_" + label
 }

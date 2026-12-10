@@ -1,6 +1,6 @@
 # ent: your own tables beside the library's
 
-You will have an app that uses ent for its own tables, opened on the same database the library uses, writing an ent row in the same transaction as a library call, and reading `auth_user` from the app side with typed handles next to ent queries.
+You will have an app that uses ent for its own tables, opened on the same database the library uses, writing an ent row in the same transaction as a library call, and reading `auth_users` from the app side with typed handles next to ent queries.
 
 ## Before you start
 
@@ -27,7 +27,7 @@ Check: `client.Note.Query().Count(ctx)` answers on the same file the library mig
 
 ## Step 2 — Migrate each side with its own tool
 
-The library creates its tables with `a.Migrate`; ent creates the app's tables with `client.Schema.Create`. ent's schema holds no auth table, so its migration has nothing to alter in them, and the library's ledger knows nothing about yours. Run the library first so a foreign key from your table to `auth_user` could resolve (the example uses none, as every app table beside the library does). On SQLite, ent's migrator needs foreign keys on (`_pragma=foreign_keys(1)`).
+The library creates its tables with `a.Migrate`; ent creates the app's tables with `client.Schema.Create`. ent's schema holds no auth table, so its migration has nothing to alter in them, and the library's ledger knows nothing about yours. Run the library first so a foreign key from your table to `auth_users` could resolve (the example uses none, as every app table beside the library does). On SQLite, ent's migrator needs foreign keys on (`_pragma=foreign_keys(1)`).
 
 Keeping auth tables out of ent's schema is what makes a plain `Schema.Create` safe: it only ever sees your tables.
 
@@ -78,7 +78,7 @@ Two rules follow from this:
 
 ## Step 4 — Read auth tables with handles, not strings
 
-An app may read the auth tables freely; it must not write them. Read `auth_user` with the library's exported sqlb column handles, and your own tables with ent:
+An app may read the auth tables freely; it must not write them. Read `auth_users` with the library's exported sqlb column handles, and your own tables with ent:
 
 <!-- ds:block id=entalong-list-c2vj6ahs -->
 **listUsersWithNotes** · [`examples/ent-alongside/main.go:163-187`](../../examples/ent-alongside/main.go#L163-L187)
@@ -121,7 +121,7 @@ Check: running the example prints `usr_… Alice notes=1`. The handles (`auth.Us
 | `database is locked` on SQLite inside the callback | ent wrote through the database (`openEnt(db)`) while the library's transaction held the writer. | Write through `txClient(tx)`. |
 | `foreign_keys pragma is off` from `Schema.Create` | ent's SQLite migrator requires foreign keys. | Add `_pragma=foreign_keys(1)` to the DSN. |
 | The ent row survives a failed sign-up | The row was written with a client opened on the database, not on `tx`. | Build the client from `tx` inside the callback. |
-| ent generates a type for `auth_user` | Its schema describes an auth table. | Delete that schema. Read the table with sqlb handles. |
+| ent generates a type for `auth_users` | Its schema describes an auth table. | Delete that schema. Read the table with sqlb handles. |
 
 ## Next
 

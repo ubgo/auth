@@ -16,7 +16,7 @@ Instance A listens on `http://localhost:8081` and instance B on `http://localhos
 The log says where the counters are:
 
 ```text
-2026/09/29 13:48:29 rate limits: counted in the database table auth_rate_limit
+2026/09/29 13:48:29 rate limits: counted in the database table auth_rate_limits
 2026/09/29 13:48:29 instance A listening on localhost:8081
 2026/09/29 13:48:29 instance B listening on localhost:8082
 ```
@@ -74,7 +74,7 @@ X-Instance: B
 The counters are rows, one per key and window. Keys are hashed, so the table never holds an address or an IP:
 
 ```sh
-sqlite3 multi-instance.db 'SELECT hits, expires_at FROM auth_rate_limit'
+sqlite3 multi-instance.db 'SELECT hits, expires_at FROM auth_rate_limits'
 ```
 
 ```text

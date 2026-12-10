@@ -12,6 +12,8 @@ import (
 func passwordHistoryTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TablePasswordHistory,
+		Type:  "AuthPasswordHistory",
+		Was:   formerTableNamePasswordHistory,
 		ID:    ColHistoryID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColHistoryUserID, Type: auth.ColumnID},

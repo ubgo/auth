@@ -72,7 +72,7 @@ A resend for a verified number texts nothing and is not an error. Remove takes t
 curl -s -b alice.txt -X POST localhost:8081/auth/phone/resend -H "$O" -d '{"phone":"+15550100100"}'
 curl -s -b alice.txt -X POST localhost:8081/auth/phone/remove -H "$O" -d '{"phone":"+15550100100"}'
 curl -s -b alice.txt localhost:8081/me
-sqlite3 phone-account.db "select kind, value, value_raw, verified_at is not null as verified, is_primary from auth_identity order by created_at;"
+sqlite3 phone-account.db "select kind, value, value_raw, verified_at is not null as verified, is_primary from auth_identities order by created_at;"
 ```
 
 ```json
@@ -93,7 +93,7 @@ The phone plugin with no sign-in option, and a shorter code lifetime, which the 
 phone.New(phone.WithSMS(sms), phone.WithCodeTTL(codeTTL))
 ```
 
-There is no phone column on `auth_user`: a number lives in `auth_identity`, so the app's user struct has it as a nested field, filled by a join on kind and primary in the same statement. A user without a verified number gets an empty `phone.Data`, not a missing row:
+There is no phone column on `auth_users`: a number lives in `auth_identities`, so the app's user struct has it as a nested field, filled by a join on kind and primary in the same statement. A user without a verified number gets an empty `phone.Data`, not a missing row:
 
 ```go
 type appUser struct {

@@ -59,7 +59,7 @@ var (
 	ErrPINWrong      = auth.NewError("guard.pin_wrong", http.StatusBadRequest, "That PIN is not right.")
 )
 
-// The plugin's columns on auth_user, typed.
+// The plugin's columns on auth_users, typed.
 var (
 	SuspendedAt = sqlb.Col[*time.Time](auth.TableUser, ColSuspendedAt)
 	PINHash     = sqlb.Col[*string](auth.TableUser, ColPINHash)
@@ -128,7 +128,7 @@ func (p *Plugin) Init(a *auth.Auth) error {
 //ds:def id=guard-requires-sr5wkkdp owner=@khanakia stability=stable
 func (p *Plugin) Requires() []string { return []string{password.PluginName, email.PluginName} }
 
-// Columns adds the two flags to auth_user; the core writes their migrations.
+// Columns adds the two flags to auth_users; the core writes their migrations.
 //
 //ds:def id=guard-columns-7dyww6fr owner=@khanakia stability=stable
 func (p *Plugin) Columns() []auth.ColumnExtension {
@@ -200,7 +200,7 @@ func (p *Plugin) DataHooks() auth.DataHooks {
 
 // SessionPredicates refuses every session of a suspended user, on the next
 // request: the condition is part of the session lookup itself. It names
-// only auth_user, so it works with every session store and in stateless mode.
+// only auth_users, so it works with every session store and in stateless mode.
 //
 //ds:def id=guard-sessionpredicates-bhn849gb owner=@khanakia stability=stable
 func (p *Plugin) SessionPredicates() []sqlb.Predicate {

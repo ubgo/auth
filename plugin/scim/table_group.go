@@ -7,6 +7,8 @@ import "github.com/ubgo/auth"
 func groupTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableGroup,
+		Type:  "AuthScimGroup",
+		Was:   formerTableNameGroup,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColConnectionID, Type: auth.ColumnKey},

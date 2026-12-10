@@ -14,7 +14,7 @@ A separate module, because referrals are not authentication: an app without them
 
 ## What it does
 
-- Every new user gets an eight-character code (`auth_referral_code`).
+- Every new user gets an eight-character code (`auth_referral_codes`).
 - A sign-up that brings a code in the `Referral-Code` header, or in the cookie `POST /auth/referral/remember {code}` sets, records the referral and its `sign_up` step in the sign-up's transaction; a header code naming nobody refuses the sign-up, a stale cookie is ignored. Only a self sign-up (no session, key or signed-in user on the request) is referred; `AttributeWhen(fn)` replaces that rule.
 - `MarkStep(ctx, referredUserID, step, metadata)` records the app's own steps from Go; the last required step completes the referral once.
 - `GET /auth/referral/dashboard` and `GET /auth/referral/list` show the signed-in user's code, counts and referred users (addresses masked unless `ShowEmails()`).

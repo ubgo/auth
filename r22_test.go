@@ -143,7 +143,7 @@ func TestWithDeliveryOutbox_Refusals(t *testing.T) {
 	}
 	// The outbox table is declared whatever the option (schema_core.go), so
 	// a sweep finds it even when the process that filled it is another.
-	if sql, err := off.MigrationSQL(); err != nil || !strings.Contains(sql, `CREATE TABLE "auth_delivery_outbox"`) {
+	if sql, err := off.MigrationSQL(); err != nil || !strings.Contains(sql, `CREATE TABLE "auth_delivery_outboxes"`) {
 		t.Errorf("the outbox table is not declared without the option: %v", err)
 	}
 }
@@ -187,7 +187,7 @@ func TestOutbox_MigrationPerEngine(t *testing.T) {
 
 // outboxRows answers the due-rows query with rows.
 func outboxRows(rows ...[]driver.Value) scriptAnswer {
-	return scriptAnswer{match: "FROM auth_delivery_outbox WHERE", cols: []string{"id", "payload", "attempts"}, rows: rows}
+	return scriptAnswer{match: "FROM auth_delivery_outboxes WHERE", cols: []string{"id", "payload", "attempts"}, rows: rows}
 }
 
 // TestDeliver_WritesTheOutboxRowAndClearsItAfterTheSend: Deliver writes the
@@ -206,7 +206,7 @@ func TestDeliver_WritesTheOutboxRowAndClearsItAfterTheSend(t *testing.T) {
 	}
 	a.WaitDeliveries()
 	log := s.statements()
-	ins, del := indexOf(log, "INSERT INTO auth_delivery_outbox"), indexOf(log, "DELETE FROM auth_delivery_outbox WHERE id = $1")
+	ins, del := indexOf(log, "INSERT INTO auth_delivery_outboxes"), indexOf(log, "DELETE FROM auth_delivery_outboxes WHERE id = $1")
 	if ins < 0 || del < ins || len(m.sent) != 1 {
 		t.Fatalf("statements %q, sent %q", log, m.sent)
 	}
@@ -223,12 +223,12 @@ func TestDeliver_WritesTheOutboxRowAndClearsItAfterTheSend(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.WaitDeliveries()
-	if log := s2.statements(); indexOf(log, "UPDATE auth_delivery_outbox SET next_attempt_at = ? WHERE id = ?") < 0 || indexOf(log, "DELETE FROM auth_delivery_outbox") >= 0 {
+	if log := s2.statements(); indexOf(log, "UPDATE auth_delivery_outboxes SET next_attempt_at = ? WHERE id = ?") < 0 || indexOf(log, "DELETE FROM auth_delivery_outboxes") >= 0 {
 		t.Fatalf("a failed send must release the row for a retry: %q", log)
 	}
 
 	var buf bytes.Buffer
-	s3 := &script{failOn: "DELETE FROM auth_delivery_outbox"}
+	s3 := &script{failOn: "DELETE FROM auth_delivery_outboxes"}
 	c := outboxAuth(t, s3, sqlb.SQLiteDialect{}, &outboxMail{}, WithLogger(slog.New(slog.NewTextHandler(&buf, nil))))
 	if err := c.Deliver(ctx, to, msg); err != nil {
 		t.Fatal(err)
@@ -238,7 +238,7 @@ func TestDeliver_WritesTheOutboxRowAndClearsItAfterTheSend(t *testing.T) {
 		t.Fatalf("a failed delete is not logged: %q", buf.String())
 	}
 
-	d := outboxAuth(t, &script{failOn: "INSERT INTO auth_delivery_outbox"}, sqlb.SQLiteDialect{}, &outboxMail{})
+	d := outboxAuth(t, &script{failOn: "INSERT INTO auth_delivery_outboxes"}, sqlb.SQLiteDialect{}, &outboxMail{})
 	if err := d.Deliver(ctx, to, msg); !errors.Is(err, errScript) {
 		t.Fatalf("a failed outbox write: %v", err)
 	}
@@ -283,11 +283,11 @@ func TestSendOutbox_SendsClaimsAndReportsEveryFailure(t *testing.T) {
 	}
 
 	for name, sc := range map[string]*script{
-		"the read":  {answers: []scriptAnswer{{match: "FROM auth_delivery_outbox WHERE", err: errScript}}},
-		"a scan":    {answers: []scriptAnswer{{match: "FROM auth_delivery_outbox WHERE", cols: []string{"id"}, rows: [][]driver.Value{{"dlv_1"}}}}},
-		"the rows":  {answers: []scriptAnswer{{match: "FROM auth_delivery_outbox WHERE", cols: []string{"id", "payload", "attempts"}, nextErr: errScript}}},
+		"the read":  {answers: []scriptAnswer{{match: "FROM auth_delivery_outboxes WHERE", err: errScript}}},
+		"a scan":    {answers: []scriptAnswer{{match: "FROM auth_delivery_outboxes WHERE", cols: []string{"id"}, rows: [][]driver.Value{{"dlv_1"}}}}},
+		"the rows":  {answers: []scriptAnswer{{match: "FROM auth_delivery_outboxes WHERE", cols: []string{"id", "payload", "attempts"}, nextErr: errScript}}},
 		"the claim": {failOn: "SET attempts", answers: []scriptAnswer{outboxRows([]driver.Value{"dlv_1", good, int64(1)})}},
-		"the end":   {failOn: "DELETE FROM auth_delivery_outbox", answers: []scriptAnswer{outboxRows([]driver.Value{"dlv_1", good, int64(1)})}},
+		"the end":   {failOn: "DELETE FROM auth_delivery_outboxes", answers: []scriptAnswer{outboxRows([]driver.Value{"dlv_1", good, int64(1)})}},
 	} {
 		b := outboxAuth(t, sc, sqlb.SQLiteDialect{}, &outboxMail{})
 		if _, err := b.SendOutbox(ctx); err == nil {
@@ -302,10 +302,10 @@ func TestSweepOutbox_DeletesOldRows(t *testing.T) {
 	ctx := context.Background()
 	s := &script{}
 	b := outboxAuth(t, s, sqlb.SQLiteDialect{}, &outboxMail{})
-	if _, err := b.sweepOutbox(ctx, time.Now()); err != nil || indexOf(s.statements(), "DELETE FROM auth_delivery_outbox WHERE created_at < ?") < 0 {
+	if _, err := b.sweepOutbox(ctx, time.Now()); err != nil || indexOf(s.statements(), "DELETE FROM auth_delivery_outboxes WHERE created_at < ?") < 0 {
 		t.Fatalf("sweep: %v %q", err, s.statements())
 	}
-	c := outboxAuth(t, &script{failOn: "DELETE FROM auth_delivery_outbox"}, sqlb.SQLiteDialect{}, &outboxMail{})
+	c := outboxAuth(t, &script{failOn: "DELETE FROM auth_delivery_outboxes"}, sqlb.SQLiteDialect{}, &outboxMail{})
 	if _, err := c.sweepOutbox(ctx, time.Now()); !errors.Is(err, errScript) {
 		t.Fatalf("a failed delete: %v", err)
 	}

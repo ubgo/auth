@@ -163,7 +163,7 @@ func matchOf(binding []byte) string {
 // expired. No foreign key (ADR-0002) and no user id: the challenge is about
 // an identifier, whose account may not exist yet.
 const (
-	TableNameChallenge  = "auth_email_challenge"
+	TableNameChallenge  = "auth_email_challenges"
 	TableAliasChallenge = "ech"
 
 	ColID           = "id"
@@ -432,7 +432,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 		return nil, err
 	}
 	st := []string{
-		"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableChallenge) + " (" +
+		"CREATE TABLE IF NOT EXISTS " + p.formerName(TableChallenge) + " (" +
 			ColID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
 			ColIdentifier + " " + t.Long + " NOT NULL, " +
 			ColApprovalHash + " " + t.Hash + " NOT NULL UNIQUE, " +

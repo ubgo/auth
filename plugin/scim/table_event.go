@@ -8,6 +8,8 @@ import "github.com/ubgo/auth"
 func eventTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableEvent,
+		Type:  "AuthScimEvent",
+		Was:   formerTableNameEvent,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColConnectionID, Type: auth.ColumnKey},

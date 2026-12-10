@@ -8,6 +8,8 @@ import "github.com/ubgo/auth"
 func acceptanceTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table:      TableAcceptance,
+		Type:       "AuthTermsAcceptance",
+		Was:        formerTableNameAcceptance,
 		PrimaryKey: []string{ColAcceptanceUserID, ColAcceptanceVer, ColAcceptanceAt},
 		Columns: []auth.SchemaColumn{
 			{Name: ColAcceptanceUserID, Type: auth.ColumnID},

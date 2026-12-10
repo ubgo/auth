@@ -95,7 +95,7 @@ const (
 
 // The plugin's table: one row per (wallet, chain), owned by one user.
 const (
-	TableNameWallet  = "auth_siwe_wallet"
+	TableNameWallet  = "auth_siwe_wallets"
 	TableAliasWallet = "sw"
 	ColID            = "id"
 	ColUserID        = "user_id"
@@ -400,7 +400,7 @@ func (p *Plugin) Init(a *auth.Auth) error {
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema.
-const Generation = 1
+const Generation = 2
 
 // Schema declares auth_siwe_wallet as migrationWallet left it: (address,
 // chain_id) is unique, so one wallet on one chain belongs to one user, and
@@ -428,7 +428,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}
-	table := p.core.TableName(TableWallet)
+	table := p.formerName(TableWallet)
 	indexUser := table + indexUserSuffix
 	create := "CREATE TABLE IF NOT EXISTS " + table + " (" +
 		ColID + " " + t.ID + " NOT NULL PRIMARY KEY, " +

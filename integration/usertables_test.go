@@ -74,13 +74,12 @@ func everyPlugin(t *testing.T, e *env) []auth.Plugin {
 func TestGuard_UserTablesAreDeleted(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		a := e.newAuth(t, nil, everyPlugin(t, e)...)
-		ms := must[[]auth.Migration](t)(a.Migrations())
-		schema := auth.ExpectedSchema(ms)
+		schema := declaredSchema(t, a)
 		registered := map[string]bool{}
 		for _, ut := range a.UserTables() {
 			cols, ok := schema[a.TableName(ut.Table)]
 			if !ok || !slices.Contains(cols, ut.Column) {
-				t.Errorf("registered user table %s.%s is not in the schema the migrations create", ut.Table.Name, ut.Column)
+				t.Errorf("registered user table %s.%s is not in the declared schema", ut.Table.Name, ut.Column)
 			}
 			registered[a.TableName(ut.Table)+"."+ut.Column] = true
 		}
@@ -205,4 +204,35 @@ func TestCreateSession_RefusesAnUnknownUser(t *testing.T) {
 			_ = a.Close()
 		}
 	})
+}
+
+// declaredSchema is every table's columns as this release declares them,
+// the core's and every plugin's (their contributions' tables and their
+// columns on another owner's table): what Migrate makes and CheckSchema
+// compares. The frozen history (a.Migrations) writes the names tables had
+// before ent naming, so it is not the schema.
+func declaredSchema(t *testing.T, a *auth.Auth) map[string][]string {
+	t.Helper()
+	cs, err := a.Contributions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string][]string{}
+	for _, c := range cs {
+		for _, tb := range c.Tables {
+			d, err := tb.Describe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, col := range d.Columns {
+				out[d.Name] = append(out[d.Name], col.Name)
+			}
+		}
+		for _, x := range c.Extend {
+			for _, col := range x.Columns {
+				out[x.Table.Name] = append(out[x.Table.Name], col.ColumnName())
+			}
+		}
+	}
+	return out
 }

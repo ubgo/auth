@@ -428,7 +428,7 @@ func TestSweepIfDue(t *testing.T) {
 		for _, o := range outs {
 			if o.Ran {
 				ran++
-				if o.Total() != 1 || o.Deleted["core.auth_session"] != 1 {
+				if o.Total() != 1 || o.Deleted["core.auth_sessions"] != 1 {
 					t.Fatalf("the run deleted %v", o.Deleted)
 				}
 			}
@@ -462,7 +462,7 @@ func TestSweepIfDue(t *testing.T) {
 		if err := e.db.QueryRow("SELECT COUNT(*), MAX(counts) FROM "+a.TableName(auth.TableSweepRun)).Scan(&rows, &counts); err != nil || rows != 1 {
 			t.Fatalf("rows of the last run = %d (%v)", rows, err)
 		}
-		if !strings.Contains(counts, `{"owner":"core.auth_session","deleted":0}`) {
+		if !strings.Contains(counts, `{"owner":"core.auth_sessions","deleted":0}`) {
 			t.Fatalf("the stored counts: %s", counts)
 		}
 	})

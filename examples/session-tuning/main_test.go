@@ -122,7 +122,7 @@ func TestSecondaryStorage(t *testing.T) {
 	}
 	var rows int
 	if err := env.db.QueryRow("SELECT count(*) FROM " + auth.TableNameSession).Scan(&rows); err != nil || rows != 0 {
-		t.Fatalf("auth_session rows = %d, %v; want none", rows, err)
+		t.Fatalf("auth_sessions rows = %d, %v; want none", rows, err)
 	}
 	post[auth.Done](t, env.b, "/auth/sign-out", none{}, http.StatusOK)
 	if n := kv.count(kvSessionPrefix); n != 0 {

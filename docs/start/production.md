@@ -313,7 +313,7 @@ func rateStore(redisAddr string) (auth.Option, error) {
 ```
 <!-- /ds:block hash=b1815c -->
 
-`auth.WithDBRateStore()` counts in the `auth_rate_limit` table, which the sweep cleans; `contrib/redis` counts in Redis. [examples/multi-instance](../../examples/multi-instance) proves five wrong passwords spread over two instances lock the account on both.
+`auth.WithDBRateStore()` counts in the `auth_rate_limits` table, which the sweep cleans; `contrib/redis` counts in Redis. [examples/multi-instance](../../examples/multi-instance) proves five wrong passwords spread over two instances lock the account on both.
 
 Check: with two instances behind the load balancer, five wrong passwords get `429 auth.rate_limited` on the sixth whichever instance answers.
 
@@ -332,7 +332,7 @@ A message lost to a provider outage or a deploy that killed the process is only 
 `auth.WithLogger(*slog.Logger)` sets where the core logs: a failed delivery (`auth: delivery failed`, with the kind and the purpose), a failed outbox write, and the start-up and first-request warnings. The `auth operation failed` line for an internal error, with the operation id and the error, is written by the transport, so give `authhttp.Logger(l)` the same logger (the gin, echo and fiber adapters take the same `authhttp` options); both default to `slog.Default()`. Internal errors never reach a response (`500 auth.internal` carries no detail), and secrets are redacted in every format: a token, a password or a code prints as `[redacted]` even in a logged request struct.
 
 <!-- ds:block id=opt-withlogger-pbykcub2 -->
-**WithLogger** · [`auth.go:619-626`](../../auth.go#L619-L626)
+**WithLogger** · [`auth.go:623-630`](../../auth.go#L623-L630)
 
 ```go
 func WithLogger(l *slog.Logger) Option {
@@ -425,10 +425,10 @@ func newTracerProvider(p sdktrace.SpanProcessor) *sdktrace.TracerProvider {
 Try it: a wrong password, then the right one. The refused call's span has status `Error` with the code as its description, the observer records the same code, and the logger reports a verification mail the provider rejected (lines trimmed of their time):
 
 ```text
-{"level":"INFO","msg":"span","name":"auth.db select auth_password","status":"Unset","description":"","duration":"28.583µs"}
+{"level":"INFO","msg":"span","name":"auth.db select auth_passwords","status":"Unset","description":"","duration":"28.583µs"}
 {"level":"INFO","msg":"span","name":"auth.operation password.sign-in","status":"Error","description":"password.invalid_credentials","duration":"77.857625ms"}
 {"level":"INFO","msg":"auth call","op":"password.sign-in","plugin":"password","transport":"http","outcome":"password.invalid_credentials","duration":"77.896ms"}
-{"level":"INFO","msg":"span","name":"auth.db insert auth_session","status":"Unset","description":"","duration":"51.458µs"}
+{"level":"INFO","msg":"span","name":"auth.db insert auth_sessions","status":"Unset","description":"","duration":"51.458µs"}
 {"level":"INFO","msg":"auth call","op":"password.sign-in","plugin":"password","transport":"http","outcome":"ok","duration":"77.091ms"}
 {"level":"ERROR","msg":"auth: delivery failed","kind":"email","purpose":"verify","error":"mail provider rejected the message"}
 ```

@@ -369,7 +369,7 @@ func TestLDAP_AFailedIDLeavesNoHalfLinkedUser(t *testing.T) {
 // winner's row between the loser's lookup and its own insert.
 func TestLDAP_RacingFirstSignInsAreTold(t *testing.T) {
 	winner := auth.WithDataHooks(auth.DataHooks{User: auth.TableHooks[auth.User]{AfterCreate: func(ctx context.Context, tx sqlb.DBTX, u *auth.User) error {
-		_, err := tx.ExecContext(ctx, "INSERT INTO auth_ldap_account (id, user_id, subject, dn, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?)",
+		_, err := tx.ExecContext(ctx, "INSERT INTO auth_ldap_accounts (id, user_id, subject, dn, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?)",
 			"lda_winner", "usr_winner", "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", "uid=ada", time.Now(), time.Now())
 		return err
 	}}})

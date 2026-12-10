@@ -14,6 +14,8 @@ import (
 func codeTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableCode,
+		Type:  "AuthOauthCode",
+		Was:   formerTableNameCode,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColCodeHash, Type: auth.ColumnHash},

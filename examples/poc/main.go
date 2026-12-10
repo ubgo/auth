@@ -34,11 +34,11 @@ import (
 //
 // # Flat or nested follows the schema, not the cardinality
 //
-// auth.User is embedded because its fields ARE columns of auth_user: they
+// auth.User is embedded because its fields ARE columns of auth_users: they
 // survive with no join at all, so they belong to the user directly. Every
 // plugin's contribution is a named field because it comes from a different
-// table, whether the core owns that table (auth_identity) or the plugin does
-// (auth_org_member). One join, one nested struct.
+// table, whether the core owns that table (auth_identities) or the plugin does
+// (auth_org_members). One join, one nested struct.
 //
 // This is the rule an ORM already applies and the reason it is worth copying:
 // the Go shape then tells you what the SQL does. Flattening a joined table into
@@ -50,9 +50,9 @@ import (
 // organization. A genuine one-to-many, such as every identity a user owns, can
 // only be a slice filled by its own query; step 2b below shows one.
 type AppUser struct {
-	// Embedded: these are COLUMNS ON auth_user, so they are flat fields of the
+	// Embedded: these are COLUMNS ON auth_users, so they are flat fields of the
 	// user exactly as the schema has them: u.ID, u.Name from the core, and
-	// u.PrimaryEmail from the column the email plugin adds to auth_user.
+	// u.PrimaryEmail from the column the email plugin adds to auth_users.
 	auth.User
 	email.EmailColumns
 
@@ -60,8 +60,8 @@ type AppUser struct {
 	// its own struct rather than being flattened into the user. Same rule an
 	// ORM applies — a column is a field, another table is an edge.
 	//
-	//  Phone, Username -> auth_identity  (a table the core owns)
-	//  Membership      -> auth_org_member (a table the plugin owns)
+	//  Phone, Username -> auth_identities  (a table the core owns)
+	//  Membership      -> auth_org_members (a table the plugin owns)
 	//
 	// Read as u.Phone.Number, u.Username.Handle, u.Membership.Role. The extra
 	// selector is what tells a reader which fields cost a join and which ones
@@ -179,10 +179,10 @@ func run() error {
 	}
 	show("1. composite user: core + plugin columns + 3 plugin joins, ONE statement", built)
 	fmt.Println("  shape follows the schema, like an ORM:")
-	fmt.Println("    u.ID, u.PrimaryEmail       flat   - columns ON auth_user")
-	fmt.Println("    u.Phone.Number             nested - joined from auth_identity")
-	fmt.Println("    u.Username.Handle          nested - joined from auth_identity")
-	fmt.Println("    u.Membership.Role          nested - joined from auth_org_member")
+	fmt.Println("    u.ID, u.PrimaryEmail       flat   - columns ON auth_users")
+	fmt.Println("    u.Phone.Number             nested - joined from auth_identities")
+	fmt.Println("    u.Username.Handle          nested - joined from auth_identities")
+	fmt.Println("    u.Membership.Role          nested - joined from auth_org_members")
 
 	var member organization.Member
 	built, err = organization.MembersQuery(a, "org_42", &member)

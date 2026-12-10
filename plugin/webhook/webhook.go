@@ -37,8 +37,8 @@ const PluginName = "webhook"
 
 // Table and column names, prefixed with the plugin name.
 const (
-	TableNameEndpoint = "webhook_endpoint"
-	TableNameDelivery = "webhook_delivery"
+	TableNameEndpoint = "webhook_endpoints"
+	TableNameDelivery = "webhook_deliveries"
 
 	ColID         = "id"
 	ColURL        = "url"
@@ -356,7 +356,7 @@ func (p *Plugin) Tables() []sqlb.Table { return []sqlb.Table{TableEndpoint, Tabl
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema.
-const Generation = 1
+const Generation = 2
 
 // Schema declares both tables as migrationName left them. No foreign keys,
 // as everywhere in the library (ADR-0002): a delivery outlives a deleted
@@ -383,7 +383,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}
-	ep, dl := p.core.TableName(TableEndpoint), p.core.TableName(TableDelivery)
+	ep, dl := p.formerName(TableEndpoint), p.formerName(TableDelivery)
 	endpoint := "CREATE TABLE IF NOT EXISTS " + ep + " (" +
 		ColID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
 		ColURL + " " + t.Long + " NOT NULL, " +

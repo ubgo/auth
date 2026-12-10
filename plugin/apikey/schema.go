@@ -4,7 +4,7 @@ import "github.com/ubgo/auth"
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema.
-const Generation = 1
+const Generation = 2
 
 // Schema declares auth_api_key as its four numbered migrations left it (the
 // columns of 0002 to 0004 added after the first ones, in that order), for

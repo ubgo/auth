@@ -8,7 +8,7 @@ import (
 )
 
 // Note is the app's own row, written next to a user the library creates.
-// UserID holds an auth_user id with no foreign key, as every app table beside
+// UserID holds an auth_users id with no foreign key, as every app table beside
 // the library does.
 type Note struct{ ent.Schema }
 

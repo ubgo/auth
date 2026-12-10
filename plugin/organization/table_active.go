@@ -13,6 +13,8 @@ import (
 func activeTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableActive,
+		Type:  "AuthOrgActive",
+		Was:   formerTableNameActive,
 		ID:    ColActiveSessionID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColActiveUserID, Type: auth.ColumnID},

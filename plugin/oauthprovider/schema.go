@@ -12,16 +12,16 @@ import (
 // user columns, so auth.DeleteUser removes a user's rows.
 const (
 	//ds:def id=oauthprovider-tableclient-n4x8kq2v owner=@khanakia stability=stable
-	TableNameClient  = "auth_oauth_client"
+	TableNameClient  = "auth_oauth_clients"
 	TableAliasClient = "oac"
 	//ds:def id=oauthprovider-tablecode-t6m3wp9z owner=@khanakia stability=stable
-	TableNameCode  = "auth_oauth_code"
+	TableNameCode  = "auth_oauth_codes"
 	TableAliasCode = "oaco"
 	//ds:def id=oauthprovider-tabletoken-c2h7vb5r owner=@khanakia stability=stable
-	TableNameToken  = "auth_oauth_token"
+	TableNameToken  = "auth_oauth_tokens"
 	TableAliasToken = "oat"
 	//ds:def id=oauthprovider-tableconsent-y9q4kd3s owner=@khanakia stability=stable
-	TableNameConsent  = "auth_oauth_consent"
+	TableNameConsent  = "auth_oauth_consents"
 	TableAliasConsent = "oacn"
 )
 
@@ -76,7 +76,7 @@ const (
 //
 //ds:def id=oauthprovider-tablelock-8vq3wn5k owner=@khanakia stability=stable
 const (
-	TableNameLock  = "auth_oauth_lock"
+	TableNameLock  = "auth_oauth_locks"
 	TableAliasLock = "oalk"
 )
 
@@ -252,7 +252,7 @@ const (
 	// TableNameAssertion records spent private_key_jwt assertion ids until
 	// they expire, so one assertion authenticates once.
 	//ds:def id=oauthprovider-tableassertion-v5k2np8w owner=@khanakia stability=stable
-	TableNameAssertion  = "auth_oauth_assertion"
+	TableNameAssertion  = "auth_oauth_assertions"
 	TableAliasAssertion = "oaas"
 )
 
@@ -352,7 +352,7 @@ func (p *Plugin) UserTables() []auth.UserTable {
 // Raise it with every change to Schema. 1 is the shape the numbered
 // migrations left; 2 adds the client's origin and last use; 3 the
 // registration source and the lock table.
-const Generation = 3
+const Generation = 4
 
 // sqlFalse and sqlOne are the SQL literal defaults the numbered migrations
 // gave the NOT NULL columns they added to tables with rows.
@@ -385,15 +385,24 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 			clientResourceTable(),
 		},
 		// The registration lock's row, so the first budgeted registrations
-		// never race to make it (takeLock still makes it if it is gone).
-		Statements: []migrate.Statement{migrate.Once(statementLockRows, migrate.Write(
-			sqlb.NewInsert(p.core.Dialect()).Into(TableLock).Row(sqlb.Set(LockID, LockRegistration))))},
+		// never race to make it (takeLock still makes it if it is gone); as
+		// the releases before ent naming wrote it into the lock table's
+		// former name too (Formerly), so a database that ran it records it
+		// as done.
+		Statements: []migrate.Statement{migrate.Once(statementLockRows, p.lockRowSeed(TableLock)).
+			Formerly(p.lockRowSeed(sqlb.Table{Name: p.formerName(TableLock), Alias: TableLock.Alias}))},
 		History: history,
 	}, nil
 }
 
 // statementLockRows names the data step that seeds TableNameLock.
 const statementLockRows = "seed_lock_rows"
+
+// lockRowSeed writes the registration lock's row into lock, the lock table
+// under its name now or its former one.
+func (p *Plugin) lockRowSeed(lock sqlb.Table) migrate.EngineScript {
+	return migrate.Write(sqlb.NewInsert(p.core.Dialect()).Into(lock).Row(sqlb.Set(sqlb.Col[string](lock, ColID), LockRegistration)))
+}
 
 // legacyMigrations is the plugin's numbered migrations, FROZEN as the
 // releases before auto mode ran them, in the order they ran (0007 after
@@ -403,7 +412,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}
-	client, code, token, consent := p.core.TableName(TableClient), p.core.TableName(TableCode), p.core.TableName(TableToken), p.core.TableName(TableConsent)
+	client, code, token, consent := p.formerName(TableClient), p.formerName(TableCode), p.formerName(TableToken), p.formerName(TableConsent)
 	var st []string
 	table := func(name, cols string, indexes ...[2]string) {
 		if engine == auth.EngineMySQL {
@@ -484,7 +493,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 		alter(client, ColFetchedAt, t.Timestamp+" NULL"),
 		alter(code, ColResource, t.Doc+" NULL"),
 		alter(token, ColResource, t.Doc+" NULL"),
-		"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableAssertion) + " (" + ColID + " " + t.Key + " NOT NULL PRIMARY KEY, " + ColExpiresAt + " " + t.Timestamp + " NOT NULL)" + t.TableSuffix,
+		"CREATE TABLE IF NOT EXISTS " + p.formerName(TableAssertion) + " (" + ColID + " " + t.Key + " NOT NULL PRIMARY KEY, " + ColExpiresAt + " " + t.Timestamp + " NOT NULL)" + t.TableSuffix,
 	}
 	return []auth.Migration{
 		{Owner: PluginName, Name: migrationTables, Statements: st},
@@ -510,17 +519,17 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 			alter(client, ColSoftwareID, t.Text+" NULL"), alter(client, ColSoftwareVersion, t.Text+" NULL"), alter(client, ColSoftwareStatement, t.Doc+" NULL"),
 		}},
 		{Owner: PluginName, Name: migrationRegistry, Statements: []string{
-			"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableResource) + " (" + ColID + " " + t.Key + " NOT NULL PRIMARY KEY, " +
+			"CREATE TABLE IF NOT EXISTS " + p.formerName(TableResource) + " (" + ColID + " " + t.Key + " NOT NULL PRIMARY KEY, " +
 				ColIdentifier + " " + t.Doc + " NOT NULL, " + ColName + " " + t.Text + " NULL, " + ColAccessTTL + " " + t.Int + " NULL, " +
 				ColRefreshTTL + " " + t.Int + " NULL, " + ColAllowedScopes + " " + t.Doc + " NULL, " + ColCustomClaims + " " + t.Doc + " NULL, " +
 				ColDPoPRequired + " " + t.Bool + " NOT NULL, " + ColDisabled + " " + t.Bool + " NOT NULL, " + ColMetadata + " " + t.Doc + " NULL, " +
 				ColCreatedAt + " " + t.Timestamp + " NOT NULL, " + ColUpdatedAt + " " + t.Timestamp + " NOT NULL)" + t.TableSuffix,
-			"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableClientResource) + " (" + ColClientID + " " + t.Key + " NOT NULL, " +
+			"CREATE TABLE IF NOT EXISTS " + p.formerName(TableClientResource) + " (" + ColClientID + " " + t.Key + " NOT NULL, " +
 				ColResourceID + " " + t.Key + " NOT NULL, " + ColCreatedAt + " " + t.Timestamp + " NOT NULL, " +
 				"PRIMARY KEY (" + ColClientID + ", " + ColResourceID + "))" + t.TableSuffix,
 		}},
 		{Owner: PluginName, Name: migrationResourceSigning, Statements: []string{
-			"ALTER TABLE " + p.core.TableName(TableResource) + " ADD COLUMN " + ColSigningAlg + " " + t.Key + " NULL",
+			"ALTER TABLE " + p.formerName(TableResource) + " ADD COLUMN " + ColSigningAlg + " " + t.Key + " NULL",
 		}},
 		{Owner: PluginName, Name: migrationBinding, Statements: []string{
 			alter(token, ColX5T, t.Key+" NULL"), alter(token, ColReferenceID, t.Key+" NULL"),
@@ -530,7 +539,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 		{Owner: PluginName, Name: migrationRound14, Statements: []string{
 			alter(token, ColAccessRevokedAt, t.Timestamp+" NULL"), alter(token, ColReplay, t.Doc+" NULL"), alter(token, ColReplayExpires, t.Timestamp+" NULL"),
 			alter(consent, ColResources, t.Doc+" NULL"), alter(client, ColSecretEncrypted, t.Doc+" NULL"),
-			alter(p.core.TableName(TableResource), ColSigningKeyID, t.Key+" NULL"), alter(p.core.TableName(TableResource), ColPolicyVersion, t.Int+" NOT NULL DEFAULT 1"), alter(p.core.TableName(TableClientResource), ColMetadata, t.Doc+" NULL"),
+			alter(p.formerName(TableResource), ColSigningKeyID, t.Key+" NULL"), alter(p.formerName(TableResource), ColPolicyVersion, t.Int+" NOT NULL DEFAULT 1"), alter(p.formerName(TableClientResource), ColMetadata, t.Doc+" NULL"),
 		}},
 	}, nil
 }

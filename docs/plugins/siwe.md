@@ -9,7 +9,7 @@ Use this plugin for a web3 app, a community that gates on wallets, or any produc
 - An app with sign-in, as in [your first app](../start/first-app.md). Add the [email plugin](email.md) if users should be able to add an address later, or for `RequireEmail`.
 - The example program this guide is built from, with a `main_test.go` that signs with a fixed test key and a `README.md` with the same steps: [`examples/siwe-sign-in`](../../examples/siwe-sign-in/). `go run ./siwe-sign-in` in `examples/` serves a page on `localhost:8081` that works with a browser wallet such as MetaMask.
 - The plugin is its own module, `github.com/ubgo/auth/plugin/siwe`, because it depends on a secp256k1 library: an app without wallets never compiles it. It does not depend on go-ethereum. `go get github.com/ubgo/auth/plugin/siwe`.
-- What it stores: `auth_siwe_wallet`, one row per wallet and chain, owned by one user, address kept lower-case so every spelling of a wallet is one row. Nonces are core verification tokens, stored hashed.
+- What it stores: `auth_siwe_wallets`, one row per wallet and chain, owned by one user, address kept lower-case so every spelling of a wallet is one row. Nonces are core verification tokens, stored hashed.
 - The reference for every option, route and error is the package's [README](../../plugin/siwe/README.md).
 
 ## Step 1 — Wire the plugin

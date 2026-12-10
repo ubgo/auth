@@ -54,7 +54,7 @@ const (
 	// handle OpenID Connect calls preferred_username.
 	claimHostedDomain = "hd"
 	claimLogin        = "preferred_username"
-	// colLogin is the app's own column on auth_user that keeps the
+	// colLogin is the app's own column on auth_users that keeps the
 	// provider's login handle. App columns start with "app_".
 	colLogin = "app_login"
 )

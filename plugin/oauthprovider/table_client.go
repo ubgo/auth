@@ -17,6 +17,8 @@ import (
 func clientTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table:      TableClient,
+		Type:       "AuthOauthClient",
+		Was:        formerTableNameClient,
 		PrimaryKey: []string{ColID},
 		Columns: []auth.SchemaColumn{
 			{Name: ColID, Type: auth.ColumnKey},

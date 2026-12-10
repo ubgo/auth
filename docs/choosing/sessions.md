@@ -1,13 +1,13 @@
 # Choose a session strategy
 
-This guide answers: where does a signed-in session live, how does the client hold it, and what does each request cost? The default (a row in `auth_session`, a `__Host-` cookie, one query per request that also loads the user) is right for most apps; everything below is a deliberate trade away from it. The modes and their trades are explained in [Sessions › Step 6](../concepts/sessions.md#step-6--where-sessions-live-the-modes), and [session-strategies](../../examples/session-strategies/) runs every one from one program.
+This guide answers: where does a signed-in session live, how does the client hold it, and what does each request cost? The default (a row in `auth_sessions`, a `__Host-` cookie, one query per request that also loads the user) is right for most apps; everything below is a deliberate trade away from it. The modes and their trades are explained in [Sessions › Step 6](../concepts/sessions.md#step-6--where-sessions-live-the-modes), and [session-strategies](../../examples/session-strategies/) runs every one from one program.
 
 ## Where the session lives
 
 | Situation | Choose | What you gain | What you give up | Guide | Example |
 |---|---|---|---|---|---|
 | Most apps, one database | The default SQL store (no option) | Revoke per device, list sessions, survives restarts, joins the user in the same query | One database query per request | [Sessions › Step 1](../concepts/sessions.md#step-1--the-token-and-the-row) | [quickstart](../../examples/quickstart/) |
-| Several instances that already share Redis | `auth.WithSessionStore(redis.NewSessionStore(client))` | Shared across instances, expires by TTL | No database transaction around the session; a plugin's session condition may name `auth_user` columns only | [Redis › Step 3](../integrations/redis.md#step-3--keep-sessions-in-redis) | [session-strategies](../../examples/session-strategies/) |
+| Several instances that already share Redis | `auth.WithSessionStore(redis.NewSessionStore(client))` | Shared across instances, expires by TTL | No database transaction around the session; a plugin's session condition may name `auth_users` columns only | [Redis › Step 3](../integrations/redis.md#step-3--keep-sessions-in-redis) | [session-strategies](../../examples/session-strategies/) |
 | You run another key-value store (Valkey, Memcached, a cloud KV) | `auth.WithSecondaryStorage(kv)`: four methods | Sessions and rate counters in your store | The store keeps a per-user list itself; users, identities and tokens stay in SQL | [Sessions › secondary storage](../concepts/sessions.md#keep-sessions-in-any-key-value-store-withsecondarystorage) | [session-tuning](../../examples/session-tuning/) |
 | The database must stay the record, reads should be fast | `auth.MirrorSessionStore(auth.SQLSessionStore(), fast)` | Reads try the copy first; the database stays authoritative | Two writes per change | [Extend sessions › Step 5](../extending/08-extend-sessions.md#step-5--combine-two-stores-and-revoke-stateless-tokens) | — |
 | A prototype or a test, one process | `auth.NewMemorySessionStore()` | No query at all | Every deploy signs everyone out; instances do not share | [Sessions › Step 6](../concepts/sessions.md#step-6--where-sessions-live-the-modes) | [session-strategies](../../examples/session-strategies/) |
@@ -51,7 +51,7 @@ Any store can take `auth.WithSessionCache(c, ttl)`, which skips the lookup for u
 
 - With a memory store, every deploy signs everyone out.
 - In stateless mode, the session list answers `auth.sessions_unavailable` (409): nothing about a session exists on the server. The stateless key is `auth.SealKeySize` bytes; another length fails at `auth.New`.
-- With Redis or stateless sessions, a plugin whose session condition names `auth_session` columns is refused at `auth.New`: those stores cannot join that table. Keep that plugin on the SQL store.
+- With Redis or stateless sessions, a plugin whose session condition names `auth_sessions` columns is refused at `auth.New`: those stores cannot join that table. Keep that plugin on the SQL store.
 - A store failure is a 500, never a silent sign-out; an unreachable Redis fails every request until it is back.
 - A bearer client gets a cookie instead of `Set-Auth-Token`: the sign-in request lacked `Auth-Token-Mode: bearer`. A WebView that shares the browser's cookie jar sends the cookie too, and the cookie wins.
 - A client-held cache copy outlives a revocation until it expires; keep the TTL short where bans must bite at once.

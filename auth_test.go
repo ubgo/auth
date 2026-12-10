@@ -246,15 +246,15 @@ func TestMigrations_IdentityIndexFollowsThePolicy(t *testing.T) {
 		my   []string
 	}{
 		{"unique among verified", mailKind(),
-			`CREATE UNIQUE INDEX "auth_identity_mail_verified_uniq" ON "auth_identity" ("value") WHERE ("kind" = 'mail' AND "verified_at" IS NOT NULL)`,
+			`CREATE UNIQUE INDEX "authidentity_mail_verified_value" ON "auth_identities" ("value") WHERE ("kind" = 'mail' AND "verified_at" IS NOT NULL)`,
 			[]string{"`mail_verified_uniq_value` VARCHAR(320) GENERATED ALWAYS AS (CASE WHEN (`kind` = 'mail' AND `verified_at` IS NOT NULL) THEN `value` END) STORED",
-				"CREATE UNIQUE INDEX `auth_identity_mail_verified_uniq` ON `auth_identity` (`mail_verified_uniq_value`)"}},
+				"CREATE UNIQUE INDEX `authidentity_mail_verified_value` ON `auth_identities` (`mail_verified_uniq_value`)"}},
 		{"unique over every row", handleKind(),
-			`CREATE UNIQUE INDEX "auth_identity_handle_all_uniq" ON "auth_identity" ("value") WHERE "kind" = 'handle'`,
-			[]string{"CREATE UNIQUE INDEX `auth_identity_handle_all_uniq` ON `auth_identity` (`handle_all_uniq_value`)"}},
+			`CREATE UNIQUE INDEX "authidentity_handle_all_value" ON "auth_identities" ("value") WHERE "kind" = 'handle'`,
+			[]string{"CREATE UNIQUE INDEX `authidentity_handle_all_value` ON `auth_identities` (`handle_all_uniq_value`)"}},
 		{"unique per tenant", mailKind(auth.ScopedByTenant()),
-			`CREATE UNIQUE INDEX "auth_identity_mail_verified_scoped_uniq" ON "auth_identity" ("scope_id", "value") WHERE ("kind" = 'mail' AND "verified_at" IS NOT NULL)`,
-			[]string{"ON `auth_identity` (`scope_id`, `mail_verified_scoped_uniq_value`)"}},
+			`CREATE UNIQUE INDEX "authidentity_mail_verified_scoped_value" ON "auth_identities" ("scope_id", "value") WHERE ("kind" = 'mail' AND "verified_at" IS NOT NULL)`,
+			[]string{"ON `auth_identities` (`scope_id`, `mail_verified_scoped_uniq_value`)"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -8,6 +8,8 @@ import "github.com/ubgo/auth"
 func (p *Plugin) domainRequestTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableDomainRequest,
+		Type:  "AuthOrgDomainRequest",
+		Was:   formerTableNameDomainRequest,
 		ID:    ColRequestID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColRequestOrgID, Type: auth.ColumnID},
@@ -21,7 +23,7 @@ func (p *Plugin) domainRequestTable() auth.TableSchema {
 		Uniques: []auth.SchemaUnique{
 			// A user has one request per organization (named after the table's real
 			// name, as domainMigration named it).
-			{Name: p.core.TableName(TableDomainRequest) + requestUniqueSuffix, Columns: []string{ColRequestOrgID, ColRequestUserID}},
+			{Name: p.formerName(TableDomainRequest) + requestUniqueSuffix, Columns: []string{ColRequestOrgID, ColRequestUserID}},
 		},
 	}
 }

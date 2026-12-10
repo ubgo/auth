@@ -21,7 +21,7 @@ import (
 
 // The table SweepIfDue keeps its last run in, and its columns.
 const (
-	TableNameSweepRun = "auth_sweep_run"
+	TableNameSweepRun = "auth_sweep_runs"
 
 	colSweepRunName      = "name"
 	colSweepRunLastRanAt = "last_ran_at"

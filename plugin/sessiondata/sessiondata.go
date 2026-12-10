@@ -163,7 +163,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}
-	table := p.core.TableName(TableData)
+	table := p.formerName(TableData)
 	index := table + indexUserSuffix
 	create := "CREATE TABLE IF NOT EXISTS " + table + " (" +
 		ColSessionID + " " + t.ID + " NOT NULL PRIMARY KEY, " +

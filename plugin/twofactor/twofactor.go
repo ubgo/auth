@@ -124,10 +124,10 @@ const PurposeCode auth.Purpose = "twofactor.code"
 // holds the hashes of the user's single-use recovery codes.
 const (
 	//ds:def id=tablenamefactor-qk9j7b3v owner=@khanakia stability=stable
-	TableNameFactor  = "auth_two_factor"
+	TableNameFactor  = "auth_two_factors"
 	TableAliasFactor = "tf"
 	//ds:def id=tablenamerecovery-74y7xq39 owner=@khanakia stability=stable
-	TableNameRecovery = "auth_two_factor_recovery"
+	TableNameRecovery = "auth_two_factor_recoveries"
 	TableAliasRecover = "tfr"
 
 	ColUserID      = "user_id"
@@ -866,7 +866,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}
-	factor := p.core.TableName(TableFactor)
+	factor := p.formerName(TableFactor)
 	return []auth.Migration{{Owner: PluginName, Name: "0001_two_factor", Statements: []string{
 		"CREATE TABLE IF NOT EXISTS " + factor + " (" +
 			ColUserID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
@@ -876,7 +876,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 			ColFailures + " " + t.Int + " NOT NULL DEFAULT 0, " +
 			ColLockedUntil + " " + t.Timestamp + " NULL, " +
 			ColCreatedAt + " " + t.Timestamp + " NOT NULL)" + t.TableSuffix,
-		"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableRecovery) + " (" +
+		"CREATE TABLE IF NOT EXISTS " + p.formerName(TableRecovery) + " (" +
 			ColRecoveryID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
 			ColRecoveryUser + " " + t.ID + " NOT NULL, " +
 			ColRecoveryHash + " " + t.Hash + " NOT NULL UNIQUE, " +
@@ -890,10 +890,10 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 		// "" means the plugin's Issuer and no sealed copy: what every row
 		// made before these columns existed had.
 		"ALTER TABLE " + factor + " ADD COLUMN " + ColIssuer + " " + t.Text + " NOT NULL DEFAULT ''",
-		"ALTER TABLE " + p.core.TableName(TableRecovery) + " ADD COLUMN " + ColRecoverySealed + " " + t.Long + " NOT NULL DEFAULT ''",
+		"ALTER TABLE " + p.formerName(TableRecovery) + " ADD COLUMN " + ColRecoverySealed + " " + t.Long + " NOT NULL DEFAULT ''",
 	}}, {Owner: PluginName, Name: "0005_two_factor_recovery_seq", Statements: []string{
 		// 0 for every existing code: those then sort by id, which is stable.
-		"ALTER TABLE " + p.core.TableName(TableRecovery) + " ADD COLUMN " + ColRecoverySeq + " " + t.Int + " NOT NULL DEFAULT 0",
+		"ALTER TABLE " + p.formerName(TableRecovery) + " ADD COLUMN " + ColRecoverySeq + " " + t.Int + " NOT NULL DEFAULT 0",
 	}}, p.methodMigration(t)}, nil
 }
 

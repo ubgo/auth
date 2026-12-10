@@ -27,7 +27,7 @@ import (
 // The security-key table: one row per key, the same shape as auth_passkey.
 const (
 	//ds:def id=tablenamesecuritykey-4kt9wm2q owner=@khanakia stability=stable
-	TableNameSecurityKey  = "auth_passkey_security_key"
+	TableNameSecurityKey  = "auth_passkey_security_keys"
 	TableAliasSecurityKey = "pksk"
 )
 
@@ -82,7 +82,7 @@ func securityKeySelection(attachment string) (protocol.AuthenticatorSelection, e
 // declared inside CREATE TABLE on MySQL, which has no CREATE INDEX IF NOT
 // EXISTS.
 func (p *Plugin) securityKeyMigration(engine string, t auth.SQLTypes) auth.Migration {
-	table := p.core.TableName(TableSecurityKey)
+	table := p.formerName(TableSecurityKey)
 	index := table + indexSecurityKeyUserSuffix
 	create := "CREATE TABLE IF NOT EXISTS " + table + " (" +
 		ColID + " " + t.ID + " NOT NULL PRIMARY KEY, " +

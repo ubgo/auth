@@ -12,6 +12,8 @@ import (
 func accountTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableAccount,
+		Type:  "AuthLdapAccount",
+		Was:   formerTableNameAccount,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColUserID, Type: auth.ColumnID},

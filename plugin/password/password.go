@@ -76,7 +76,7 @@ const PurposeResetCode auth.Purpose = "password.reset_code"
 // id, so "has a password" is a primary-key lookup.
 const (
 	//ds:def id=tablenamepassword-wn2mjcwy owner=@khanakia stability=stable
-	TableNamePassword  = "auth_password"
+	TableNamePassword  = "auth_passwords"
 	TableAliasPassword = "pw"
 	ColUserID          = "user_id"
 	ColHash            = "hash"
@@ -687,7 +687,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 		return nil, err
 	}
 	ms := []auth.Migration{{Owner: PluginName, Name: "0001_password", Statements: []string{
-		"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TablePassword) + " (" +
+		"CREATE TABLE IF NOT EXISTS " + p.formerName(TablePassword) + " (" +
 			ColUserID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
 			ColHash + " " + t.Text + " NOT NULL, " +
 			ColUpdatedAt + " " + t.Timestamp + " NOT NULL)" + t.TableSuffix,

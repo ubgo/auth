@@ -6,7 +6,7 @@ You will have chosen where sessions live, put a cache of your own in front of th
 
 - [Session rules](07-session-rules.md): what a session is, how it is looked up, and the conditions plugins add to it.
 - The examples: [`examples/session-strategies`](../../examples/session-strategies/main.go) runs one app with every built-in store, cache and the lifetime policy, chosen by flag, and has a custom store, `loggingStore`; [`examples/plugin-hooks`](../../examples/plugin-hooks/cache.go) has a custom cache and a plugin's own policy.
-- The default needs nothing: sessions are rows in `auth_session`, looked up with one query that joins the user. Change it only for a reason you can name — several instances with no shared database, a hot path that must skip the lookup, an app that must stay signed in for a year.
+- The default needs nothing: sessions are rows in `auth_sessions`, looked up with one query that joins the user. Change it only for a reason you can name — several instances with no shared database, a hot path that must skip the lookup, an app that must stay signed in for a year.
 
 ## Step 1 — Know the shape: what the core keeps, what a store does
 
@@ -45,7 +45,7 @@ type SessionStore interface {
 ```
 <!-- /ds:block hash=78e741 -->
 
-The SQL store, the default, also loads the user in the same query, with every plugin's session condition applied. A store that can do that implements `SessionUserFinder`; one that cannot costs a request two queries, and `auth.New` then refuses a session condition that names `auth_session`, because there is no join for it to run in.
+The SQL store, the default, also loads the user in the same query, with every plugin's session condition applied. A store that can do that implements `SessionUserFinder`; one that cannot costs a request two queries, and `auth.New` then refuses a session condition that names `auth_sessions`, because there is no join for it to run in.
 
 <!-- ds:block id=core-sessionuserfinder-mpexgk37 -->
 **SessionUserFinder** · [`sessionstore.go:66-71`](../../sessionstore.go#L66-L71)
@@ -329,7 +329,7 @@ func sessionOptions(key []byte, list auth.SessionRevocations) []auth.Option {
 ```
 <!-- /ds:block hash=bc8269 -->
 
-Try it: `go run ./session-revocation`, sign up with `-H 'Auth-Token-Mode: bearer'` and keep the `Set-Auth-Token` value, then `GET /me` with it (200), `POST /auth/sign-out` with it (`{"ok":true}`), and `GET /me` again: `{"error":{"code":"auth.signed_out","message":"Sign in to continue."}}`, while `select count(*) from auth_session` is still 0. The [example's README](../../examples/session-revocation/README.md) has the transcript.
+Try it: `go run ./session-revocation`, sign up with `-H 'Auth-Token-Mode: bearer'` and keep the `Set-Auth-Token` value, then `GET /me` with it (200), `POST /auth/sign-out` with it (`{"ok":true}`), and `GET /me` again: `{"error":{"code":"auth.signed_out","message":"Sign in to continue."}}`, while `select count(*) from auth_sessions` is still 0. The [example's README](../../examples/session-revocation/README.md) has the transcript.
 
 Check: after a stateless sign-out with a list, the old token is `auth.signed_out` on every instance that shares the list. In the example, `TestSignOutEndsTheTokenAtOnce` proves it and that another session of the same user survives, and `TestWithoutTheListATokenOutlivesSignOut` proves the same token keeps working without the list.
 
@@ -337,7 +337,7 @@ Check: after a stateless sign-out with a list, the old token is `auth.signed_out
 
 - `auth: operation description is not valid: WithStatelessSessions and WithSessionStore both set` — a deployment has one store or none; choose.
 - `auth: operation description is not valid: stateless sessions: auth: seal key is 16 bytes, want 32` — the stateless key is `auth.SealKeySize` bytes.
-- `auth: a session check can use only auth_session and auth_user: plugin "x" names table alias "s"; the session lookup has only auth_user (u): the session store does not join it` — with a store that is not a `SessionUserFinder`, or in stateless mode, a plugin's session condition may name `auth_user` only.
+- `auth: a session check can use only auth_sessions and auth_users: plugin "x" names table alias "s"; the session lookup has only auth_users (u): the session store does not join it` — with a store that is not a `SessionUserFinder`, or in stateless mode, a plugin's session condition may name `auth_users` only.
 - `auth: session cache: …` — the cache's `Get`, `Put` or `Drop` failed. It is a 500, not a sign-out: a failing cache must not sign anyone out, and must not sign anyone in either.
 - `auth: look up session: …` — the store's `Find` failed with something other than `auth.ErrSessionNotFound`. Return that sentinel for "not there"; anything else means the store itself failed.
 - Sessions that do not list, or `auth.sessions_unavailable` (409) — stateless mode: nothing about a session exists on the server, so only the request's own can be shown or ended.

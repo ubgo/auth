@@ -4,7 +4,7 @@
 // also shows the log kept somewhere other than the database: a sink that
 // implements Querier serves the same reads.
 //
-//	go run ./audit-history            # events in the audit_event table
+//	go run ./audit-history            # events in the audit_events table
 //	go run ./audit-history -memory    # events in the process, for the demo
 //
 // Mail is printed to the log instead of sent; plug an SMTP or API client
@@ -67,7 +67,7 @@ func sqliteDSN(path string) string {
 }
 
 func main() {
-	memory := flag.Bool("memory", false, "keep events in the process instead of the audit_event table")
+	memory := flag.Bool("memory", false, "keep events in the process instead of the audit_events table")
 	flag.Parse()
 
 	db, err := sql.Open("sqlite", sqliteDSN(dbFile))
@@ -110,7 +110,7 @@ type app struct {
 }
 
 // newApp wires email, passwords, the app's export operation and the audit
-// log. A nil sink keeps events in the audit_event table; any other sink
+// log. A nil sink keeps events in the audit_events table; any other sink
 // receives them instead, and the reads work only when it implements
 // audit.Querier. The test builds the app with the same function.
 //

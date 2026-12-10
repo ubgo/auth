@@ -113,7 +113,7 @@ const (
 // anything else, so the stored value is always one the app can answer in.
 var supportedLocales = append([]string{localeEnglish}, i18n.Locales...)
 
-// colLocale is the app's column on auth_user that holds the user's chosen
+// colLocale is the app's column on auth_users that holds the user's chosen
 // language. The app owns it (auth.AppName); the library only reads it.
 const colLocale = "app_locale"
 

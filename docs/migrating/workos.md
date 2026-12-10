@@ -59,11 +59,11 @@ func readWorkOS(in input) ([]record, error) {
 
 | WorkOS | Here | Note |
 |---|---|---|
-| `id` (`user_01H…`) | `auth_user.id` | Kept |
+| `id` (`user_01H…`) | `auth_users.id` | Kept |
 | `email`, `email_verified` | an `email` identity, verified when WorkOS said so, primary | WorkOS verifies addresses at sign-up, so most are verified |
-| `first_name` + `last_name` | `auth_user.name` | |
-| `profile_picture_url` | `auth_user.image` | |
-| `created_at` | `auth_user.created_at` | |
+| `first_name` + `last_name` | `auth_users.name` | |
+| `profile_picture_url` | `auth_users.image` | |
+| `created_at` | `auth_users.created_at` | |
 | password | none | WorkOS does not export hashes; every record carries the note `password not imported`, and step 4 says what the user does |
 | social sign-ins | none | WorkOS keeps the provider link in its own account; the user signs in with the provider here and the plugin links by verified address, or import the link (`oauth.ImportAccount`); `oauth.TrustedProviders` only for a provider whose addresses you control (never a multi-tenant Microsoft app) |
 | SSO connections, Directory Sync | none | Re-created per customer with `plugin/sso` and `plugin/scim`, [step 5](#step-5--sso-connections-and-directory-sync) |

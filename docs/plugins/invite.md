@@ -8,7 +8,7 @@ Use this plugin for a closed beta, an internal tool, a community that grows by w
 
 - An app with sign-in, as in [your first app](../start/first-app.md), and `plugin/email` with a mailer: `auth.New` refuses the plugin without one (`invite.ErrNoEmail`), because a private invite is mailed, unless you pass `invite.PublicOnly()`.
 - The example program this guide is built from, with a `main_test.go` that drives the same steps and a `README.md` with the same transcript: [`examples/invite-only`](../../examples/invite-only/). `go run ./invite-only` in `examples/` serves it on `localhost:8081`.
-- What the plugin stores: `auth_invite` (one row per invite, its token as a hash, its uses and its state) and `auth_invite_use` (one row per user per invite). Deleting a user removes the invites they created and their uses.
+- What the plugin stores: `auth_invites` (one row per invite, its token as a hash, its uses and its state) and `auth_invite_uses` (one row per user per invite). Deleting a user removes the invites they created and their uses.
 - What it does not do: grant anything. An invite can carry a role, which the plugin hands to your `OnAccepted` callback inside the same transaction; applying it (`admin.SetRole`, an organization membership, a row in your own table) is your code.
 - The reference for every option, route and error is the package's [README](../../plugin/invite/README.md).
 

@@ -198,7 +198,7 @@ func TestR31_SAMLSingleLogoutIdPInitiated(t *testing.T) {
 		w.login(t)
 		w.web.post(t, "/auth/sign-out", map[string]any{}).Body.Close()
 		var n int
-		if err := e.db.QueryRow("SELECT COUNT(*) FROM " + tbl("auth_verification") + " WHERE purpose = 'sso.saml_session_id' AND consumed_at IS NULL").Scan(&n); err != nil || n != 0 {
+		if err := e.db.QueryRow("SELECT COUNT(*) FROM " + tbl("auth_verifications") + " WHERE purpose = 'sso.saml_session_id' AND consumed_at IS NULL").Scan(&n); err != nil || n != 0 {
 			t.Fatalf("%d open SAML session records after sign-out (%v)", n, err)
 		}
 	})

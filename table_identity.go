@@ -9,8 +9,9 @@ package auth
 func (a *Auth) identityTable(engine string, t SQLTypes) tableDef {
 	identity := a.realTable(TableIdentity)
 	def := tableDef{
-		t:  identity,
-		pk: []string{ColIdentityID},
+		t:   identity,
+		was: a.FormerTableName(TableIdentity),
+		pk:  []string{ColIdentityID},
 		cols: []columnDef{
 			column(t, ColIdentityID, ColumnID, notNull),
 			column(t, ColIdentityUserID, ColumnID, notNull),
@@ -24,9 +25,9 @@ func (a *Auth) identityTable(engine string, t SQLTypes) tableDef {
 		},
 		indexes: []indexDef{
 			// A user's identifiers (the account page, DeleteUser).
-			{name: identity.Name + indexSuffixUser, cols: []string{ColIdentityUserID}},
+			a.entIndex(TableIdentity, typeIdentity, ColIdentityUserID).formerly(a.FormerTableName(TableIdentity) + indexSuffixUser),
 			// Sign-in: the identity of one kind and value.
-			{name: identity.Name + indexSuffixLookup, cols: []string{ColIdentityKind, ColIdentityValue}},
+			a.entIndex(TableIdentity, typeIdentity, ColIdentityKind, ColIdentityValue).formerly(a.FormerTableName(TableIdentity) + indexSuffixLookup),
 		},
 	}
 	for _, k := range a.uniqueKinds() {

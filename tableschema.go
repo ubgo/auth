@@ -72,6 +72,21 @@ type TableSchema struct {
 	// they were made, a database those releases made is adopted as it is.
 	// A new table uses SchemaColumn.Unique or a unique SchemaIndex instead.
 	Uniques []SchemaUnique
+	// Type is the table's ent type name (AuthAccount for auth_accounts).
+	// With it the table's indexes and constraints are named the way
+	// entgo.io/ent names them: an index, and a unique constraint over
+	// several columns, <type in lower case>_<columns>; a unique column
+	// <table>_<column>_key on Postgres and SQLite and the column's own name
+	// on MySQL (see naming.go in the core). An index's Name and a unique
+	// constraint's Name then give the names they had before, which Migrate
+	// renames in place. Empty keeps the naming below
+	// (<real table name>_<Name>).
+	Type string
+	// Was is the label the table had before (auth_account for a table now
+	// auth_accounts): Migrate renames the table from its real name under
+	// that label (TableNameAs), with its rows, and the history a plugin
+	// keeps frozen writes that name. Empty when the table kept its label.
+	Was string
 }
 
 // SchemaUnique is a UNIQUE constraint inside a CREATE TABLE. Name is the
@@ -234,12 +249,16 @@ func (s TableSchema) validate() error {
 // schemaTable is s declared under its real name in the types t, for auto
 // mode: the table SchemaMigration writes, with its indexes named the same
 // way, <real table name>_<Name>.
-func (a *Auth) schemaTable(t SQLTypes, s TableSchema) (tableDef, error) {
+func (a *Auth) schemaTable(engine string, t SQLTypes, s TableSchema) (tableDef, error) {
 	if err := s.validate(); err != nil {
 		return tableDef{}, err
 	}
 	table := sqlb.Table{Name: a.TableName(s.Table)}
-	d := tableDef{t: table, pk: s.PrimaryKey}
+	former := table.Name
+	if s.Was != "" {
+		former = a.TableNameAs(s.Table, s.Was)
+	}
+	d := tableDef{t: table, pk: s.PrimaryKey, was: former}
 	if s.ID != "" {
 		d.pk = []string{s.ID}
 		d.cols = append(d.cols, columnDef{name: s.ID, typ: t.ID, kind: goString})
@@ -251,11 +270,38 @@ func (a *Auth) schemaTable(t SQLTypes, s TableSchema) (tableDef, error) {
 		}
 		d.cols = append(d.cols, col)
 	}
-	for _, u := range s.Uniques {
-		d.uniques = append(d.uniques, uniqueDef{name: u.Name, cols: u.Columns})
+	if s.Type == "" {
+		for _, u := range s.Uniques {
+			d.uniques = append(d.uniques, uniqueDef{name: u.Name, cols: u.Columns})
+		}
+		for _, i := range s.allIndexes() {
+			d.indexes = append(d.indexes, indexDef{name: table.Name + "_" + i.Name, cols: i.Columns, unique: i.Unique})
+		}
+		return d, nil
 	}
-	for _, i := range s.allIndexes() {
-		d.indexes = append(d.indexes, indexDef{name: table.Name + "_" + i.Name, cols: i.Columns, unique: i.Unique})
+	// ent's names, each object renamed from the name it had before.
+	d.entNamed = true
+	for _, u := range s.Uniques {
+		if len(u.Columns) == 1 {
+			// A unique field: each engine names it as before, now after the
+			// table's new name (pgUniqueName, MySQL after the column).
+			d.uniques = append(d.uniques, uniqueDef{cols: u.Columns, was: u.Name})
+			continue
+		}
+		d.uniques = append(d.uniques, uniqueDef{name: a.entIndexName(s.Table, s.Type, u.Columns...), cols: u.Columns, was: u.Name})
+	}
+	for _, i := range s.Indexes {
+		d.indexes = append(d.indexes, a.entIndex(s.Table, s.Type, i.Columns...).formerly(former+"_"+i.Name))
+		d.indexes[len(d.indexes)-1].unique = i.Unique
+	}
+	for _, c := range s.Columns {
+		if c.Unique {
+			name := table.Name + "_" + c.Name + "_key"
+			if engine == EngineMySQL {
+				name = c.Name
+			}
+			d.indexes = append(d.indexes, indexDef{name: name, cols: []string{c.Name}, unique: true, was: former + "_" + c.Name + "_key"})
+		}
 	}
 	return d, nil
 }

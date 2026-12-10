@@ -1,6 +1,6 @@
 # An admin page with each user's plan
 
-An admin table of users with their plan and project count, newest first, in one query. The plan and the projects are the app's own tables; the query joins them to `auth_user` with typed columns on both sides. Banning and unbanning are the admin plugin's routes.
+An admin table of users with their plan and project count, newest first, in one query. The plan and the projects are the app's own tables; the query joins them to `auth_users` with typed columns on both sides. Banning and unbanning are the admin plugin's routes.
 
 ## Run it
 
@@ -51,7 +51,7 @@ curl -s -b bob.txt localhost:8081/admin/users
 {"error":{"code":"admin.forbidden","message":"Only an administrator can do this."}}
 ```
 
-Alice is. Carol's `email` is null because only a verified primary address is copied to `auth_user`:
+Alice is. Carol's `email` is null because only a verified primary address is copied to `auth_users`:
 
 ```sh
 curl -s -b alice.txt localhost:8081/admin/users
@@ -129,7 +129,7 @@ a.Select().
 The SQL it builds on SQLite (`go test -v -run UsersQuery ./admin-plan`):
 
 ```sql
-SELECT "u"."id", "u"."primary_email", "u"."created_at", "u"."admin_banned_at", "pl"."plan", count("pj"."id") FROM "auth_user" AS "u" LEFT JOIN "app_plan" AS "pl" ON ("pl"."user_id" = "u"."id") LEFT JOIN "app_project" AS "pj" ON ("pj"."owner_id" = "u"."id") GROUP BY "u"."id", "u"."primary_email", "u"."created_at", "u"."admin_banned_at", "pl"."plan" ORDER BY "u"."created_at" DESC, "u"."id" ASC LIMIT ? OFFSET ?
+SELECT "u"."id", "u"."primary_email", "u"."created_at", "u"."admin_banned_at", "pl"."plan", count("pj"."id") FROM "auth_users" AS "u" LEFT JOIN "app_plan" AS "pl" ON ("pl"."user_id" = "u"."id") LEFT JOIN "app_project" AS "pj" ON ("pj"."owner_id" = "u"."id") GROUP BY "u"."id", "u"."primary_email", "u"."created_at", "u"."admin_banned_at", "pl"."plan" ORDER BY "u"."created_at" DESC, "u"."id" ASC LIMIT ? OFFSET ?
 ```
 
 The admin check is the app's own rule as middleware; it reads the admin plugin's column like any other column of the user:
@@ -144,7 +144,7 @@ Reading and joining the auth tables is open to the app. Writing them is not: the
 
 ## Limits
 
-- Only the columns [stability_test.go](../../stability_test.go) lists are a stable contract, and `auth_user.primary_email` and `auth_user.admin_banned_at` are not among them yet: plugin columns may change between versions. Using the plugins' typed columns (`email.PrimaryEmail`, `admin.BannedAt`) instead of strings turns such a change into a compile error rather than a runtime one.
+- Only the columns [stability_test.go](../../stability_test.go) lists are a stable contract, and `auth_users.primary_email` and `auth_users.admin_banned_at` are not among them yet: plugin columns may change between versions. Using the plugins' typed columns (`email.PrimaryEmail`, `admin.BannedAt`) instead of strings turns such a change into a compile error rather than a runtime one.
 - The admin plugin's own `GET /auth/admin/users` lists users without app data; this page is the app's, because only the app knows what a plan is.
 - The app schema is SQLite's; on Postgres or MySQL use `auth.TypesFor(engine).Key` for the id columns.
 

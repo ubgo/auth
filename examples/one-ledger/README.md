@@ -13,17 +13,17 @@ It is a release job: it creates `one-ledger.db` (SQLite), migrates everything, c
 
 ```text
 2026/12/06 08:33:34 migrated acme/shop: table "shop_order"
-2026/12/06 08:33:34 migrated ubgo/auth: table "auth_code"
-2026/12/06 08:33:34 migrated ubgo/auth: table "auth_delivery_outbox"
-2026/12/06 08:33:34 migrated ubgo/auth: table "auth_identity"
-2026/12/06 08:33:34 migrated ubgo/auth: table "auth_rate_limit"
-2026/12/06 08:33:34 migrated ubgo/auth: table "auth_session"
-2026/12/06 08:33:34 migrated ubgo/auth: table "auth_sweep_run"
-2026/12/06 08:33:34 migrated ubgo/auth: table "auth_user"
-2026/12/06 08:33:34 migrated ubgo/auth: table "auth_verification"
-2026/12/06 08:33:34 migrated ubgo/auth/plugin/email: table "auth_user" column "primary_email"
-2026/12/06 08:33:34 migrated ubgo/auth/plugin/email: table "auth_user" column "email_verified_at"
-2026/12/06 08:33:34 migrated ubgo/auth/plugin/password: table "auth_password"
+2026/12/06 08:33:34 migrated ubgo/auth: table "auth_codes"
+2026/12/06 08:33:34 migrated ubgo/auth: table "auth_delivery_outboxes"
+2026/12/06 08:33:34 migrated ubgo/auth: table "auth_identities"
+2026/12/06 08:33:34 migrated ubgo/auth: table "auth_rate_limits"
+2026/12/06 08:33:34 migrated ubgo/auth: table "auth_sessions"
+2026/12/06 08:33:34 migrated ubgo/auth: table "auth_sweep_runs"
+2026/12/06 08:33:34 migrated ubgo/auth: table "auth_users"
+2026/12/06 08:33:34 migrated ubgo/auth: table "auth_verifications"
+2026/12/06 08:33:34 migrated ubgo/auth/plugin/email: table "auth_users" column "primary_email"
+2026/12/06 08:33:34 migrated ubgo/auth/plugin/email: table "auth_users" column "email_verified_at"
+2026/12/06 08:33:34 migrated ubgo/auth/plugin/password: table "auth_passwords"
 2026/12/06 08:33:34 schema ok
 ```
 

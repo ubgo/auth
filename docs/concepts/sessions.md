@@ -126,7 +126,7 @@ func CurrentSession(ctx context.Context) (Session, bool) {
 ```
 <!-- /ds:block hash=ec8d08 -->
 
-Check: `select token_hash from auth_session` shows 32-byte hashes and nothing that could be presented as a cookie.
+Check: `select token_hash from auth_sessions` shows 32-byte hashes and nothing that could be presented as a cookie.
 
 ## Step 2 — How the client holds it
 
@@ -496,7 +496,7 @@ Check: `TestSlidingLifetime` in `examples/session-tuning`: a session used after 
 
 ### Keep sessions in any key-value store: WithSecondaryStorage
 
-Use this when you already run a key-value store (Redis, Valkey, Memcached, a cloud KV) and want sessions and rate counters there instead of in `auth_session`. [`auth.WithSecondaryStorage(kv)`](ds:block?id=opt-withsecondarystorage-4wd9nq2k) takes anything with the four methods of [`auth.SecondaryStorage`](ds:block?id=core-secondarystorage-8nq3kw5d); this one is a map with a TTL, enough to see what lands in it:
+Use this when you already run a key-value store (Redis, Valkey, Memcached, a cloud KV) and want sessions and rate counters there instead of in `auth_sessions`. [`auth.WithSecondaryStorage(kv)`](ds:block?id=opt-withsecondarystorage-4wd9nq2k) takes anything with the four methods of [`auth.SecondaryStorage`](ds:block?id=core-secondarystorage-8nq3kw5d); this one is a map with a TTL, enough to see what lands in it:
 
 <!-- ds:block id=session-tuning-memorykv-qaqbuguv -->
 **memoryKV** · [`examples/session-tuning/main.go:278-282`](../../examples/session-tuning/main.go#L278-L282)
@@ -510,7 +510,7 @@ type memoryKV struct {
 ```
 <!-- /ds:block hash=241813 -->
 
-After a sign-up the store holds one `auth:session:` key and the rate counters, `auth_session` holds no row, and sign-out removes the key. A later `WithSessionStore` or `WithRateStore` replaces its half. Check: `TestSecondaryStorage` in `examples/session-tuning`.
+After a sign-up the store holds one `auth:session:` key and the rate counters, `auth_sessions` holds no row, and sign-out removes the key. A later `WithSessionStore` or `WithRateStore` replaces its half. Check: `TestSecondaryStorage` in `examples/session-tuning`.
 
 ### Store no client address: WithoutIPTracking
 
@@ -573,11 +573,11 @@ Stateless sessions load the user on every request so a ban applies at once. [`au
 
 Check: `TestStatelessVersion`, `TestStatelessReadEvery` and `TestDeferredRefresh` in `examples/session-tuning`; the read test shows a "sign out everywhere" ending a stateless token at once by default, and only after the interval under `WithStatelessRefreshWithoutRead`.
 
-Check: with a cache, a second request after sign-in reaches no database; with stateless sessions, `select count(*) from auth_session` stays 0.
+Check: with a cache, a second request after sign-in reaches no database; with stateless sessions, `select count(*) from auth_sessions` stays 0.
 
 ## Step 7 — App data on the session
 
-A session can carry data of your own: the workspace the user is in, the device the sign-in came from, a flag resolved at sign-in. It is JSON on the session (`Session.Data`), typed in Go on your side, and it goes wherever the session goes: the row, the Redis hash, the memory map, the stateless token, the client's snapshot, every cache entry. A request reads it with no query, because it came with the session. What is about the user rather than the session goes on `auth_user` instead ([user columns](../extending/04-user-columns.md)).
+A session can carry data of your own: the workspace the user is in, the device the sign-in came from, a flag resolved at sign-in. It is JSON on the session (`Session.Data`), typed in Go on your side, and it goes wherever the session goes: the row, the Redis hash, the memory map, the stateless token, the client's snapshot, every cache entry. A request reads it with no query, because it came with the session. What is about the user rather than the session goes on `auth_users` instead ([user columns](../extending/04-user-columns.md)).
 
 <!-- ds:block id=core-appdata-7hq2kx4m -->
 **AppData** · [`sessiondata.go:39`](../../sessiondata.go#L39-L39)
@@ -671,7 +671,7 @@ The data survives a sliding refresh, a token rotation and the second-factor prom
 
 The same data can live in a table of its own instead, keyed by session id and cleaned when the session ends, through [`plugin/sessiondata`](../plugins/sessiondata.md): the same typed API, one query per read, nothing in a token or a cache. [`examples/session-data`](../../examples/session-data/) uses both.
 
-Check: after `auth.SetSessionData`, `select data from auth_session where id = …` shows the compact JSON on every engine; after sign-out the row is gone with it.
+Check: after `auth.SetSessionData`, `select data from auth_sessions where id = …` shows the compact JSON on every engine; after sign-out the row is gone with it.
 
 ## Step 8 — Deleting an account
 
@@ -752,7 +752,7 @@ With `ConfirmByLink`, the same call mails a link instead, and the link's token d
 {"error":{"code":"auth.token_invalid","message":"This link or code is not valid any more."}}
 ```
 
-Check: after `/auth/account/delete`, `/auth/session` answers `401`, and `select count(*) from auth_user where id = …` is 0 on every engine. `TestDeleteAccount_NeedsFreshSignIn` and `TestDeleteAccount_ByMailedLink` in `examples/account-settings` run both modes.
+Check: after `/auth/account/delete`, `/auth/session` answers `401`, and `select count(*) from auth_users where id = …` is 0 on every engine. `TestDeleteAccount_NeedsFreshSignIn` and `TestDeleteAccount_ByMailedLink` in `examples/account-settings` run both modes.
 
 ### Require a recent sign-in: WithFreshWindow
 
@@ -915,7 +915,7 @@ The unknown-device mail tells the user after the fact. `auth.WithImpossibleTrave
 - A user gets "A new way to sign in was added to your account" and did not add anything — someone with their session added an address, a number or a provider account. They sign in, remove it (`email.remove`, `phone.remove`, `oauth.unlink`), change their password and sign out every other session; the notice names what was added and from which device.
 - `auth.field_invalid` (400) on `/auth/profile` — the field is not listed in `WithProfileFields`, or its JSON type does not match the column (a number for a text column).
 - `auth.New` fails on `WithSessionArchive` — the session store is not the SQL one, or sessions are stateless; on `WithDeviceSessionExtras` — `WithMultiSession` or `WithSessionExtras` is missing.
-- `auth: a session check can use only auth_session and auth_user: …` at start — a plugin's session condition names `auth_session` but the store does not join it (memory, Redis, stateless). Use the SQL store or a condition on `auth_user` only.
+- `auth: a session check can use only auth_sessions and auth_users: …` at start — a plugin's session condition names `auth_sessions` but the store does not join it (memory, Redis, stateless). Use the SQL store or a condition on `auth_users` only.
 
 ## Next
 

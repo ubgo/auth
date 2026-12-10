@@ -15,7 +15,7 @@ import (
 // (same connection, same externalId) gets the same account back, not a
 // second one beside a deactivated first.
 const (
-	TableNameTombstone  = "auth_scim_tombstone"
+	TableNameTombstone  = "auth_scim_tombstones"
 	TableAliasTombstone = "sct"
 	ColDeletedAt        = "deleted_at"
 )
@@ -33,7 +33,7 @@ var (
 // tombstoneMigration creates the tombstone table: part of legacyMigrations,
 // FROZEN.
 func (p *Plugin) tombstoneMigration(t auth.SQLTypes) string {
-	return "CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableTombstone) + " (" +
+	return "CREATE TABLE IF NOT EXISTS " + p.formerName(TableTombstone) + " (" +
 		ColConnectionID + " " + t.Key + " NOT NULL, " +
 		ColExternalIDKey + " " + t.Key + " NOT NULL, " +
 		ColUserID + " " + t.ID + " NOT NULL, " +

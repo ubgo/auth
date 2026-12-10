@@ -110,7 +110,7 @@ curl -s -X POST localhost:8081/t/acme/auth/password/sign-in -H "$O" -d '{"identi
 {"error":{"code":"password.invalid_credentials","message":"The sign-in details are not right."}}
 ```
 
-Each identity row records its tenant in `auth_identity.scope_id`:
+Each identity row records its tenant in `auth_identities.scope_id`:
 
 ```text
 alice@example.com|acme|usr_snvm4iv5sb2jrr4iu3zximq6
@@ -119,7 +119,7 @@ alice@example.com|globex|usr_wmidytm5szqconbgbtelfn65
 
 Users, sessions and tokens are not scoped by default: a user is a user, and a session cookie is for the origin. The tenant is a property of the identifier. Magic links carry the tenant they were sent in and refuse a click in another; one-time codes are bound to the tenant through the identifier they were sent to.
 
-Check: `select value, scope_id, user_id from auth_identity` shows one row per tenant for the shared address.
+Check: `select value, scope_id, user_id from auth_identities` shows one row per tenant for the shared address.
 
 ### Bind sessions to their tenant: WithScopedSessions
 

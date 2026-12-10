@@ -1,0 +1,27 @@
+func (a *Auth) Contributions() ([]migrate.Contribution, error) {
+	engine := a.Engine()
+	if err := supported(engine); err != nil {
+		return nil, err
+	}
+	t := a.typesFor(engine)
+	defs, err := a.coreTables(engine)
+	if err != nil {
+		return nil, err
+	}
+	core := migrate.Contribution{Owner: a.CoreOwnerName(), Generation: CoreGeneration}
+	for _, d := range defs {
+		core.Tables = append(core.Tables, d.build(engine, t))
+		core.Renames = append(core.Renames, d.renames(engine)...)
+	}
+	out := []migrate.Contribution{core}
+	for _, p := range a.plugins {
+		c, ok, err := a.pluginContribution(engine, t, p)
+		if err != nil {
+			return nil, fmt.Errorf("auth: plugin %q: %w", p.Name(), err)
+		}
+		if ok {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}

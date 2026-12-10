@@ -16,17 +16,17 @@ It creates `concepts-tenancy.db` (SQLite), migrates it, and listens on `http://l
 The unique index for the email kind is the scoped one:
 
 ```text
-2026/12/06 08:29:40 migrated ubgo/auth: table "auth_code"
-2026/12/06 08:29:40 migrated ubgo/auth: table "auth_delivery_outbox"
-2026/12/06 08:29:40 migrated ubgo/auth: table "auth_identity"
-2026/12/06 08:29:40 migrated ubgo/auth: table "auth_rate_limit"
-2026/12/06 08:29:40 migrated ubgo/auth: table "auth_session"
-2026/12/06 08:29:40 migrated ubgo/auth: table "auth_sweep_run"
-2026/12/06 08:29:40 migrated ubgo/auth: table "auth_user"
-2026/12/06 08:29:40 migrated ubgo/auth: table "auth_verification"
-2026/12/06 08:29:40 migrated ubgo/auth/plugin/email: table "auth_user" column "primary_email"
-2026/12/06 08:29:40 migrated ubgo/auth/plugin/email: table "auth_user" column "email_verified_at"
-2026/12/06 08:29:40 migrated ubgo/auth/plugin/password: table "auth_password"
+2026/12/06 08:29:40 migrated ubgo/auth: table "auth_codes"
+2026/12/06 08:29:40 migrated ubgo/auth: table "auth_delivery_outboxes"
+2026/12/06 08:29:40 migrated ubgo/auth: table "auth_identities"
+2026/12/06 08:29:40 migrated ubgo/auth: table "auth_rate_limits"
+2026/12/06 08:29:40 migrated ubgo/auth: table "auth_sessions"
+2026/12/06 08:29:40 migrated ubgo/auth: table "auth_sweep_runs"
+2026/12/06 08:29:40 migrated ubgo/auth: table "auth_users"
+2026/12/06 08:29:40 migrated ubgo/auth: table "auth_verifications"
+2026/12/06 08:29:40 migrated ubgo/auth/plugin/email: table "auth_users" column "primary_email"
+2026/12/06 08:29:40 migrated ubgo/auth/plugin/email: table "auth_users" column "email_verified_at"
+2026/12/06 08:29:40 migrated ubgo/auth/plugin/password: table "auth_passwords"
 ```
 
 The same address signs up at two tenants and gets two users, each visible under its own tenant:
@@ -61,7 +61,7 @@ curl -s -X POST localhost:8081/auth/password/sign-up -H "$O" -d '{"identifier":"
 In the database, each identity carries its tenant:
 
 ```sh
-sqlite3 concepts-tenancy.db "select value, scope_id, user_id from auth_identity order by scope_id;"
+sqlite3 concepts-tenancy.db "select value, scope_id, user_id from auth_identities order by scope_id;"
 ```
 
 ```text

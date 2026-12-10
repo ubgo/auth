@@ -85,7 +85,7 @@ None of its own. `migrate` writes the ledger contrib/migrate's auto mode keeps, 
 
 | Property | Pinned by |
 |---|---|
-| `--dry-run` and `status` change nothing: after a dry run, `auth_user` does not exist. | `TestCLI_StatusDryRunMigrate` (integration) |
+| `--dry-run` and `status` change nothing: after a dry run, `auth_users` does not exist. | `TestCLI_StatusDryRunMigrate` (integration) |
 | A migration edited after it was applied is reported as `CHANGED` and fails the command. | `TestCLI_StatusDryRunMigrate` (integration) |
 | Every database command fails with exit 1 and a reason when there is no database, never exit 0 with an empty report. | `TestMain_EveryDatabaseCommandFailsWithoutADatabase` |
 | A status that cannot be written fails instead of passing silently. | `TestCLI_ReportsWhatIsLeftAndWriteFailures` (integration) |

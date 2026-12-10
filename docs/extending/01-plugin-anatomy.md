@@ -64,7 +64,7 @@ The interfaces, by what they let a plugin do. Each one has its own guide.
 | `auth.RateLimiter` | declares rate limits for its operations | [Operations](02-operations.md) |
 | `auth.OperationHooker` | runs before and after other plugins' operations | [Hooks](03-hooks.md) |
 | `auth.DataHooker` | runs around writes to the core tables | [Hooks](03-hooks.md) |
-| `auth.ColumnExtender` | adds columns to `auth_user` | [Hooks](03-hooks.md) |
+| `auth.ColumnExtender` | adds columns to `auth_users` | [Hooks](03-hooks.md) |
 | `auth.TableOwner`, `auth.SchemaDeclarer` (or, with hand-written DDL, `auth.TypedMigrator` and the older `auth.Migrator`), `auth.Sweeper` | owns tables of its own | [Tables and migrations](05-tables-and-migrations.md) |
 | `auth.SessionChecker`, `auth.SecondFactor` | adds conditions to every session, or a second step to sign-in | [Session rules](07-session-rules.md) |
 | `auth.IdentifierProvider`, `auth.Deliverer`, `auth.SignInMethod` | registers an identifier kind (email, phone, handle), delivers messages to it, signs users in | [Identifiers and delivery](06-identifiers-and-delivery.md), with [`examples/plugin-delivery`](../../examples/plugin-delivery) |
@@ -210,7 +210,7 @@ Check: `auth.New` returns no error, and the start-up log lists your migrations a
 6. Column extensions: one owner per column, a default for every `NOT NULL` column. `auth: two owners for one column`.
 7. At least one plugin reports `SignsIn() == true`. `auth: no sign-in method; add a plugin such as password or oauth`.
 8. Each plugin's `Validate`, then each plugin's `Init`.
-9. Token prefixes, session checks, operations and hooks: ids and routes unique, every hook aimed at a registered operation. `auth: two operations share an id or a route`, `auth: hook names an operation that is not registered`, `auth: a session check can use only auth_session and auth_user`.
+9. Token prefixes, session checks, operations and hooks: ids and routes unique, every hook aimed at a registered operation. `auth: two operations share an id or a route`, `auth: hook names an operation that is not registered`, `auth: a session check can use only auth_sessions and auth_users`.
 10. Trusted origins: each one an absolute URL. `auth: origin is not an absolute URL`.
 
 ## What can go wrong

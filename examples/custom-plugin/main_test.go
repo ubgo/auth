@@ -122,8 +122,8 @@ func TestReferral_MigrationIsWrittenByTheCore(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`ALTER TABLE "auth_user" ADD COLUMN "referral_code"`,
-		`CREATE UNIQUE INDEX "auth_user_referral_code_key" ON "auth_user" ("referral_code")`,
+		`ALTER TABLE "auth_users" ADD COLUMN "referral_code"`,
+		`CREATE UNIQUE INDEX "auth_users_referral_code_key" ON "auth_users" ("referral_code")`,
 	} {
 		if !strings.Contains(ddl, want) {
 			t.Fatalf("migration SQL lacks %q:\n%s", want, ddl)

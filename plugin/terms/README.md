@@ -60,14 +60,14 @@ The operation id is [`terms.EndpointAccept`](ds:block?id=endpointaccept-7pkjepnw
 
 ## Tables and columns
 
-It adds two columns to `auth_user`, the latest acceptance:
+It adds two columns to `auth_users`, the latest acceptance:
 
 | Column | Type | Meaning |
 |---|---|---|
 | `terms_version` | text, default `''` | The last version the user accepted; `''` for never |
 | `terms_accepted_at` | timestamp, nullable | When they accepted it |
 
-And it owns [`auth_terms_acceptance`](ds:block?id=terms-tablenameacceptance-8wv3kq2n), alias `tma`, one row per acceptance, removed by `DeleteUser`:
+And it owns [`auth_terms_acceptances`](ds:block?id=terms-tablenameacceptance-8wv3kq2n), alias `tma`, one row per acceptance, removed by `DeleteUser`:
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -75,7 +75,7 @@ And it owns [`auth_terms_acceptance`](ds:block?id=terms-tablenameacceptance-8wv3
 | `version` | text | The version accepted |
 | `accepted_at` | timestamp | When |
 
-The key is all three columns, so a version accepted again after the current one changed back to it is a second row. Accepting the version the user already accepted adds nothing and keeps the first time. The migration that creates the table copies the acceptance already on `auth_user`, so a deployment that had the plugin before keeps it; earlier acceptances were overwritten before anything kept them. Typed columns: `terms.TableAcceptance`, `terms.AcceptanceUserID`, `terms.AcceptanceVersion`, `terms.AcceptanceAt`.
+The key is all three columns, so a version accepted again after the current one changed back to it is a second row. Accepting the version the user already accepted adds nothing and keeps the first time. The migration that creates the table copies the acceptance already on `auth_users`, so a deployment that had the plugin before keeps it; earlier acceptances were overwritten before anything kept them. Typed columns: `terms.TableAcceptance`, `terms.AcceptanceUserID`, `terms.AcceptanceVersion`, `terms.AcceptanceAt`.
 
 Typed columns: `terms.Version`, `terms.AcceptedAt`; `terms.TermsColumns` + `terms.Bindings` for a composite user or `LoadUserColumns`. These plugin columns are not in the stability contract (`stability_test.go` covers only the core's own columns).
 

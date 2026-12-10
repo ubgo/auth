@@ -16,7 +16,7 @@ import (
 // transaction. It sits beside GroupMapper: the mapper sees groups, the
 // projection sees users and roles.
 const (
-	TableNameGrant  = "auth_scim_grant"
+	TableNameGrant  = "auth_scim_grants"
 	TableAliasGrant = "scx"
 	ColRole         = "role"
 )
@@ -74,7 +74,7 @@ func ProjectRoles(rp RoleProjection) Option { return func(p *Plugin) { p.roles =
 
 // grantMigration creates the grant table: part of legacyMigrations, FROZEN.
 func (p *Plugin) grantMigration(t auth.SQLTypes) string {
-	return "CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableGrant) + " (" +
+	return "CREATE TABLE IF NOT EXISTS " + p.formerName(TableGrant) + " (" +
 		ColConnectionID + " " + t.Key + " NOT NULL, " +
 		ColGroupID + " " + t.ID + " NOT NULL, " +
 		ColSCIMUserID + " " + t.ID + " NOT NULL, " +

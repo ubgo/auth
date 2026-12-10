@@ -104,7 +104,7 @@ Update changes only the fields present (`ErrNoChanges` when none is); `expiresIn
 
 ## Tables and columns
 
-The plugin owns `auth_api_key` ([`TableNameKey`](ds:block?id=tablenamekey-4q22c5ze), alias `ak`), created by migration `0001_api_key` (owner `apikey`):
+The plugin owns `auth_api_keys` ([`TableNameKey`](ds:block?id=tablenamekey-4q22c5ze), alias `ak`), created by migration `0001_api_key` (owner `apikey`):
 
 | Column | Constant | Meaning |
 |---|---|---|
@@ -129,7 +129,7 @@ The plugin owns `auth_api_key` ([`TableNameKey`](ds:block?id=tablenamekey-4q22c5
 | `organization_id` | [`ColOrganizationID`](ds:block?id=colorganizationid-q3vx8nkt) | The owning organization of an organization-owned key, whose `user_id` is then `""`, so no user-side query and no `DeleteUser` ever reaches it; NULL for a user's key (migration `0004_api_key_org`) |
 | `permissions` | [`ColPermissions`](ds:block?id=colpermissions-h7cw4mzp) | The key's permissions as a JSON object of resource to actions, NULL for none (`0004`) |
 
-Index `auth_api_key_user_idx` on `user_id`, `auth_api_key_config_idx` on `config_id`, and `auth_api_key_org_idx` on `organization_id`. Typed columns are exported as `KeyID`, `KeyUserID`, and so on. These columns are not in the core's stable-column contract (`stability_test.go` covers `auth_user`, `auth_identity` and `auth_session` only), so treat them as readable but not frozen across minor versions.
+Index `authapikey_user_id` on `user_id`, `authapikey_config_id` on `config_id`, and `authapikey_organization_id` on `organization_id`. Typed columns are exported as `KeyID`, `KeyUserID`, and so on. These columns are not in the core's stable-column contract (`stability_test.go` covers `auth_users`, `auth_identities` and `auth_sessions` only), so treat them as readable but not frozen across minor versions.
 
 ## Errors
 
@@ -181,7 +181,7 @@ By default an unknown, revoked, expired or disabled key, or one belonging to a b
 | Overlapping token prefixes are refused at wiring | `TestNew_RefusesOverlappingTokenPrefixes` |
 | A failed `last_used_at` write signs nobody out and is logged | `TestTokensAPIKey_RecordUseFailureIsOnlyLogged` |
 | An Auth without a database reports `auth.ErrNoDatabase` instead of panicking | `TestNoDatabase_ReportsInsteadOfPanicking` |
-| Only the key's SHA-256 and a short hint are stored: no column of `auth_api_key` holds the key or its random part | `TestTokensAPIKey_OnlyTheHashIsStored` |
+| Only the key's SHA-256 and a short hint are stored: no column of `auth_api_keys` holds the key or its random part | `TestTokensAPIKey_OnlyTheHashIsStored` |
 | Every database failure on create, list, revoke and resolve reaches the caller | `TestTokensAPIKey_Faults` |
 | A paused key is refused like an unknown one; another user's key cannot be updated | `TestTokensAPIKey_Update` |
 | A burst of requests never exceeds `RateMax`, and `Remaining` never goes below zero, on Postgres and MySQL | `TestTokensAPIKey_LimitsHoldUnderConcurrency` |

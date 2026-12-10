@@ -90,10 +90,10 @@ curl -s -b ada.txt localhost:8081/me
 {"id":"usr_onk5awmdb3rucs3y4spihacn","handle":"ada","display":"Ada"}
 ```
 
-The rows afterwards. A handle is a row of `auth_identity` like an address, stored verified and primary, with the typed spelling in `value_raw`:
+The rows afterwards. A handle is a row of `auth_identities` like an address, stored verified and primary, with the typed spelling in `value_raw`:
 
 ```sh
-sqlite3 username.db "select kind, value, value_raw, is_primary from auth_identity order by created_at;"
+sqlite3 username.db "select kind, value, value_raw, is_primary from auth_identities order by created_at;"
 ```
 
 ```text
@@ -113,7 +113,7 @@ username.New(username.Login(), username.Reserved(reservedHandles...), username.R
 
 `RenameLimit` lets a user rename once a day; the first handle and a change of case are never counted. `Login()` is what lets the handle sign in; the password plugin's identifier field then takes an address or a handle, and the core tells them apart by shape. A handle cannot receive mail, so email with `Recover()` stays in the list: username and password alone fail in `auth.New` with `password: no identifier can recover an account; …`.
 
-The handle lives in `auth_identity`, so the app's user struct has it as a nested field filled by a join in the same statement:
+The handle lives in `auth_identities`, so the app's user struct has it as a nested field filled by a join in the same statement:
 
 ```go
 type appUser struct {

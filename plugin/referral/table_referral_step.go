@@ -8,6 +8,8 @@ import "github.com/ubgo/auth"
 func referralStepTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table:      TableStep,
+		Type:       "AuthReferralStep",
+		Was:        formerTableNameStep,
 		PrimaryKey: []string{ColStepReferral, ColStep},
 		Columns: []auth.SchemaColumn{
 			{Name: ColStepReferral, Type: auth.ColumnID},

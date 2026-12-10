@@ -14,7 +14,7 @@ import (
 // The database rate store's table. Counters live in the app's own database,
 // so every app instance shares them with no new infrastructure.
 const (
-	TableNameRateLimit = "auth_rate_limit"
+	TableNameRateLimit = "auth_rate_limits"
 	colRateKeyHash     = "key_hash"
 	colRateHits        = "hits"
 	colRateExpiresAt   = "expires_at"

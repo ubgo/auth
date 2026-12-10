@@ -28,9 +28,9 @@ const minHashSecretSize = 32
 // also keep their credentials and an event log (scimManagedConnection,
 // scimManagedCredential, scimManagedConnectionEvent).
 const (
-	TableNameConnection = "auth_scim_connection"
-	TableNameCredential = "auth_scim_credential"
-	TableNameEvent      = "auth_scim_event"
+	TableNameConnection = "auth_scim_connections"
+	TableNameCredential = "auth_scim_credentials"
+	TableNameEvent      = "auth_scim_events"
 
 	TableAliasConnection = "scn"
 	TableAliasCredential = "scr"
@@ -469,7 +469,7 @@ func (p *Plugin) newConn(id, domain string, managed bool, creationReq *string, a
 // legacyMigrations, FROZEN.
 func (p *Plugin) managedMigration(t auth.SQLTypes) []string {
 	return []string{
-		"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableConnection) + " (" +
+		"CREATE TABLE IF NOT EXISTS " + p.formerName(TableConnection) + " (" +
 			ColID + " " + t.Key + " NOT NULL PRIMARY KEY, " +
 			ColProvisioningDomain + " " + t.Key + " NOT NULL, " +
 			ColManaged + " " + t.Bool + " NOT NULL, " +
@@ -482,7 +482,7 @@ func (p *Plugin) managedMigration(t auth.SQLTypes) []string {
 			ColDecomCursor + " " + t.Key + " NOT NULL, " +
 			ColReconciledUsers + " " + t.Int + " NOT NULL, " +
 			ColBatches + " " + t.Int + " NOT NULL)" + t.TableSuffix,
-		"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableCredential) + " (" +
+		"CREATE TABLE IF NOT EXISTS " + p.formerName(TableCredential) + " (" +
 			ColID + " " + t.Key + " NOT NULL PRIMARY KEY, " +
 			ColConnectionID + " " + t.Key + " NOT NULL, " +
 			ColDigest + " " + t.Hash + " NOT NULL, " +
@@ -494,7 +494,7 @@ func (p *Plugin) managedMigration(t auth.SQLTypes) []string {
 			ColLastUsedAt + " " + t.Timestamp + " NULL, " +
 			ColRevokedAt + " " + t.Timestamp + " NULL, " +
 			ColRevokedBy + " " + t.Key + " NULL)" + t.TableSuffix,
-		"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableEvent) + " (" +
+		"CREATE TABLE IF NOT EXISTS " + p.formerName(TableEvent) + " (" +
 			ColID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
 			ColConnectionID + " " + t.Key + " NOT NULL, " +
 			ColSequence + " " + t.Int + " NOT NULL, " +

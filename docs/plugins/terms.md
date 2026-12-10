@@ -6,7 +6,7 @@ You will have an app that records which version of its terms each user accepted 
 
 - An app with sign-in, as in [your first app](../start/first-app.md). The plugin works with every sign-in method, because it hooks user creation rather than any one form.
 - The example is [`examples/terms`](../../examples/terms): email and password sign-in, a public route that tells the form which version to show, and a dashboard behind the check. `go run ./terms` in `examples/` serves it on `localhost:8081`; `go test ./terms` runs the flow below.
-- What the plugin stores: two columns on `auth_user`, `terms_version` and `terms_accepted_at`. It keeps only the latest acceptance, not a history, and it does not store or serve the text of the terms; the version is a label the app chooses.
+- What the plugin stores: two columns on `auth_users`, `terms_version` and `terms_accepted_at`. It keeps only the latest acceptance, not a history, and it does not store or serve the text of the terms; the version is a label the app chooses.
 
 ## Step 1 — Wire the plugin with the current version
 
@@ -49,7 +49,7 @@ The header name is [`Terms-Version`](ds:block?id=termsheader-zzzc6jza) (`terms.T
 The form sends the version in the `Terms-Version` header of the sign-up request. Nothing else changes: a data hook on user creation reads the header and records the acceptance in the same transaction, so every sign-up method (password, code, link, provider) records it without knowing the plugin exists.
 
 <!-- ds:block id=plugin-datahooks-vu9edt3a -->
-**Plugin.DataHooks** · [`plugin/terms/terms.go:250-259`](../../plugin/terms/terms.go#L250-L259)
+**Plugin.DataHooks** · [`plugin/terms/terms.go:259-268`](../../plugin/terms/terms.go#L259-L268)
 
 ```go
 func (p *Plugin) DataHooks() auth.DataHooks {
@@ -91,7 +91,7 @@ curl -s -c bob.txt -X POST localhost:8081/auth/password/sign-up -H "$O" -H 'Term
 Check from Go, with `Accepted`:
 
 <!-- ds:block id=plugin-accepted-tac4udsa -->
-**Plugin.Accepted** · [`plugin/terms/terms.go:352-358`](../../plugin/terms/terms.go#L352-L358)
+**Plugin.Accepted** · [`plugin/terms/terms.go:361-367`](../../plugin/terms/terms.go#L361-L367)
 
 ```go
 func (p *Plugin) Accepted(ctx context.Context, userID string) (bool, error) {
@@ -123,7 +123,7 @@ func newHandler(a *auth.Auth, tm *terms.Plugin) http.Handler {
 <!-- /ds:block hash=b06c44 -->
 
 <!-- ds:block id=plugin-requirecurrent-vdvad52z -->
-**Plugin.RequireCurrent** · [`plugin/terms/terms.go:365-380`](../../plugin/terms/terms.go#L365-L380)
+**Plugin.RequireCurrent** · [`plugin/terms/terms.go:374-389`](../../plugin/terms/terms.go#L374-L389)
 
 ```go
 func (p *Plugin) RequireCurrent() func(http.Handler) http.Handler {
@@ -193,7 +193,7 @@ From Go: `tm.Accept(ctx, version)`, where `ctx` carries the request (`a.WithRequ
 
 ### The acceptance history
 
-`auth_user` holds only the latest acceptance. Every acceptance is also kept, one row per version and time, in the plugin's table [`auth_terms_acceptance`](ds:block?id=terms-tablenameacceptance-8wv3kq2n), for the record a regulator or a dispute asks for. [`tm.History(ctx, userID)`](ds:block?id=terms-history-6pw2nk8r) returns it oldest first, as `[]terms.Acceptance{Version, AcceptedAt}`; there is no route, so expose it from your own admin page. `DeleteUser` removes the rows. On a deployment that had the plugin before the table, the migration copies each user's latest acceptance from `auth_user`; the ones before it were overwritten before anything kept them.
+`auth_users` holds only the latest acceptance. Every acceptance is also kept, one row per version and time, in the plugin's table [`auth_terms_acceptances`](ds:block?id=terms-tablenameacceptance-8wv3kq2n), for the record a regulator or a dispute asks for. [`tm.History(ctx, userID)`](ds:block?id=terms-history-6pw2nk8r) returns it oldest first, as `[]terms.Acceptance{Version, AcceptedAt}`; there is no route, so expose it from your own admin page. `DeleteUser` removes the rows. On a deployment that had the plugin before the table, the migration copies each user's latest acceptance from `auth_users`; the ones before it were overwritten before anything kept them.
 
 ## Options you may want
 

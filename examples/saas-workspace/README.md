@@ -70,7 +70,7 @@ curl -s -X POST localhost:8081/signup -H 'Origin: https://evil.example' \
 The tables afterwards hold Alice alone, and the log holds no mail for Bob:
 
 ```sh
-sqlite3 saas-workspace.db "select 'users', count(*) from auth_user; select 'identities', group_concat(value) from auth_identity; select * from workspace;"
+sqlite3 saas-workspace.db "select 'users', count(*) from auth_users; select 'identities', group_concat(value) from auth_identities; select * from workspace;"
 ```
 
 ```text

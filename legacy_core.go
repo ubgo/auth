@@ -29,7 +29,7 @@ import (
 func (a *Auth) legacyCoreMigrations(engine string) []Migration {
 	t := a.typesFor(engine)
 	ine := "IF NOT EXISTS "
-	user, identity, session, verification, code := a.TableName(TableUser), a.TableName(TableIdentity), a.TableName(TableSession), a.TableName(TableVerification), a.TableName(TableCode)
+	user, identity, session, verification, code := a.FormerTableName(TableUser), a.FormerTableName(TableIdentity), a.FormerTableName(TableSession), a.FormerTableName(TableVerification), a.FormerTableName(TableCode)
 	// mysqlIdx declares a table's indexes inside its CREATE TABLE: MySQL has
 	// no CREATE INDEX IF NOT EXISTS. The other engines get them as separate
 	// statements below.
@@ -40,7 +40,7 @@ func (a *Auth) legacyCoreMigrations(engine string) []Migration {
 		var b strings.Builder
 		for _, i := range coreIndexes {
 			if i.table.Name == table.Name {
-				b.WriteString(", INDEX " + a.coreIndexName(i) + " (" + i.cols + ")")
+				b.WriteString(", INDEX " + a.formerCoreIndexName(i) + " (" + i.cols + ")")
 			}
 		}
 		return b.String()
@@ -98,7 +98,7 @@ func (a *Auth) legacyCoreMigrations(engine string) []Migration {
 		colCodeCreatedAt+" "+t.Timestamp+" NOT NULL"+mysqlIdx(TableCode)+")"+t.TableSuffix)
 	if engine != EngineMySQL {
 		for _, i := range coreIndexes {
-			st = append(st, "CREATE INDEX "+ine+a.coreIndexName(i)+" ON "+a.TableName(i.table)+" ("+i.cols+")")
+			st = append(st, "CREATE INDEX "+ine+a.formerCoreIndexName(i)+" ON "+a.FormerTableName(i.table)+" ("+i.cols+")")
 		}
 	}
 	return []Migration{
@@ -130,7 +130,7 @@ func (a *Auth) legacyCoreMigrations(engine string) []Migration {
 		{Owner: CorePluginName, Name: sessionPreviousTokenMigrationName, Statements: []string{
 			"ALTER TABLE " + session + " ADD COLUMN " + ColSessionPreviousTokenHash + " " + t.Hash + " NULL",
 			"ALTER TABLE " + session + " ADD COLUMN " + ColSessionPreviousValidUntil + " " + t.Timestamp + " NULL",
-			"CREATE INDEX " + a.TableName(TableSession) + indexSuffixPreviousToken + " ON " + session + " (" + ColSessionPreviousTokenHash + ")",
+			"CREATE INDEX " + a.FormerTableName(TableSession) + indexSuffixPreviousToken + " ON " + session + " (" + ColSessionPreviousTokenHash + ")",
 		}},
 	}
 }
@@ -178,8 +178,8 @@ const (
 func (a *Auth) legacyIdentityIndexMigration(engine, owner string, k IdentifierKind) Migration {
 	mode := uniqueMode(k)
 	name := "0000_identity_unique_" + string(k.Name) + "_" + mode
-	idxName := a.identityIndexName(k)
-	identity := a.TableName(TableIdentity)
+	idxName := a.formerIdentityIndexName(k)
+	identity := a.FormerTableName(TableIdentity)
 	cond := ColIdentityKind + " = '" + string(k.Name) + "'"
 	if k.UniqueOnlyVerified {
 		cond += " AND " + ColIdentityVerifiedAt + " IS NOT NULL"
@@ -213,7 +213,7 @@ func (a *Auth) legacyIdentityIndexMigration(engine, owner string, k IdentifierKi
 // statements take the real name.
 func (a *Auth) legacyColumnMigration(engine string, c ColumnExtension) Migration {
 	t := a.typesFor(engine)
-	table := a.realTableName(c.Table)
+	table := a.TableNameAs(TableUser, formerUserLabel)
 	var typ string
 	switch c.Type {
 	case ColumnText:
@@ -235,9 +235,9 @@ func (a *Auth) legacyColumnMigration(engine string, c ColumnExtension) Migration
 	}
 	st := []string{"ALTER TABLE " + table + " ADD COLUMN " + c.Name + " " + typ + null + def}
 	if c.Unique {
-		st = append(st, "CREATE UNIQUE INDEX "+a.columnKeyIndexName(c)+" ON "+table+" ("+c.Name+")")
+		st = append(st, "CREATE UNIQUE INDEX "+a.formerColumnKeyIndexName(c)+" ON "+table+" ("+c.Name+")")
 	}
-	return Migration{Owner: c.owner, Name: "0000_column_" + c.Table + "_" + c.Name, Statements: st}
+	return Migration{Owner: c.owner, Name: "0000_column_" + formerUserLabel + "_" + c.Name, Statements: st}
 }
 
 // rateLimitMigration creates the table of the database rate store, under its
@@ -245,7 +245,7 @@ func (a *Auth) legacyColumnMigration(engine string, c ColumnExtension) Migration
 func (a *Auth) legacyRateLimitMigration(engine string) Migration {
 	t := a.typesFor(engine)
 	return Migration{Owner: CorePluginName, Name: rateLimitMigrationName, Statements: []string{
-		"CREATE TABLE IF NOT EXISTS " + a.TableName(TableRateLimit) + " (" +
+		"CREATE TABLE IF NOT EXISTS " + a.FormerTableName(TableRateLimit) + " (" +
 			colRateKeyHash + " " + t.Hash + " NOT NULL PRIMARY KEY, " +
 			colRateHits + " " + t.Int + " NOT NULL, " +
 			colRateExpiresAt + " " + t.Timestamp + " NOT NULL)" + t.TableSuffix,
@@ -256,7 +256,7 @@ func (a *Auth) legacyRateLimitMigration(engine string) Migration {
 func (a *Auth) legacyOutboxMigration(engine string) Migration {
 	t := a.typesFor(engine)
 	return Migration{Owner: CorePluginName, Name: outboxMigrationName, Statements: []string{
-		"CREATE TABLE IF NOT EXISTS " + a.TableName(TableDeliveryOutbox) + " (" +
+		"CREATE TABLE IF NOT EXISTS " + a.FormerTableName(TableDeliveryOutbox) + " (" +
 			colOutboxID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
 			colOutboxPayload + " " + t.Doc + " NOT NULL, " +
 			colOutboxAttempts + " " + t.Int + " NOT NULL, " +
@@ -269,7 +269,7 @@ func (a *Auth) legacyOutboxMigration(engine string) Migration {
 func (a *Auth) legacySweepRunMigration(engine string) Migration {
 	t := a.typesFor(engine)
 	return Migration{Owner: CorePluginName, Name: sweepRunMigrationName, Statements: []string{
-		"CREATE TABLE IF NOT EXISTS " + a.TableName(TableSweepRun) + " (" +
+		"CREATE TABLE IF NOT EXISTS " + a.FormerTableName(TableSweepRun) + " (" +
 			colSweepRunName + " " + t.Key + " NOT NULL PRIMARY KEY, " +
 			colSweepRunLastRanAt + " " + t.Timestamp + " NOT NULL, " +
 			colSweepRunDeleted + " " + t.Int + " NOT NULL, " +

@@ -6,8 +6,9 @@ package auth
 func (a *Auth) sessionTable(t SQLTypes) tableDef {
 	session := a.realTable(TableSession)
 	return tableDef{
-		t:  session,
-		pk: []string{ColSessionID},
+		t:   session,
+		was: a.FormerTableName(TableSession),
+		pk:  []string{ColSessionID},
 		cols: []columnDef{
 			column(t, ColSessionID, ColumnID, notNull),
 			column(t, ColSessionUserID, ColumnID, notNull),
@@ -36,9 +37,9 @@ func (a *Auth) sessionTable(t SQLTypes) tableDef {
 		},
 		indexes: []indexDef{
 			// A user's sessions (list, revoke all).
-			{name: session.Name + indexSuffixUser, cols: []string{ColSessionUserID}},
+			a.entIndex(TableSession, typeSession, ColSessionUserID).formerly(a.FormerTableName(TableSession) + indexSuffixUser),
 			// The previous token during its grace period after a rotation.
-			{name: session.Name + indexSuffixPreviousToken, cols: []string{ColSessionPreviousTokenHash}},
+			a.entIndex(TableSession, typeSession, ColSessionPreviousTokenHash).formerly(a.FormerTableName(TableSession) + indexSuffixPreviousToken),
 		},
 	}
 }

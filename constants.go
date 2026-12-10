@@ -13,10 +13,10 @@ package auth
 // tables no schema declares, so a consumer excludes "auth_*" in one glob that
 // keeps working as plugins add tables.
 const (
-	TableNameUser         = "auth_user"
-	TableNameIdentity     = "auth_identity"
-	TableNameSession      = "auth_session"
-	TableNameVerification = "auth_verification"
+	TableNameUser         = "auth_users"
+	TableNameIdentity     = "auth_identities"
+	TableNameSession      = "auth_sessions"
+	TableNameVerification = "auth_verifications"
 	// TableNameMigrations is the migration ledger. It is written only by the
 	// sqlb ledger.
 	//ds:def id=tablenamemigrations-xra38puh owner=@khanakia stability=stable

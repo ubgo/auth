@@ -12,6 +12,8 @@ import (
 func (p *Plugin) inviteTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableInvite,
+		Type:  "AuthOrgInvite",
+		Was:   formerTableNameInvite,
 		ID:    ColInviteID,
 		// The WithFields columns of this table follow its own.
 		Columns: append([]auth.SchemaColumn{

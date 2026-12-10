@@ -15,6 +15,8 @@ import (
 func tokenTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableToken,
+		Type:  "AuthOauthToken",
+		Was:   formerTableNameToken,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColAccessHash, Type: auth.ColumnHash},

@@ -162,13 +162,13 @@ func (p *Plugin) Resend(ctx context.Context, address string) error {
 ```
 <!-- /ds:block hash=184f89 -->
 
-Check: after verifying, a resend for the address sends nothing, and the list shows it verified and primary. The first verified address becomes primary by itself, and `auth_user` keeps a copy of it:
+Check: after verifying, a resend for the address sends nothing, and the list shows it verified and primary. The first verified address becomes primary by itself, and `auth_users` keeps a copy of it:
 
 ```sh
 curl -s -X POST localhost:8081/auth/email/resend -H "$O" -d '{"email":"alice@example.com"}'
 curl -s -X POST localhost:8081/auth/email/resend -H "$O" -d '{"email":"nobody@example.com"}'
 curl -s -b alice.txt localhost:8081/auth/email/list
-sqlite3 quickstart.db "select value, verified_at is not null as verified, is_primary from auth_identity; select primary_email, email_verified_at is not null from auth_user;"
+sqlite3 quickstart.db "select value, verified_at is not null as verified, is_primary from auth_identities; select primary_email, email_verified_at is not null from auth_users;"
 ```
 
 ```json
@@ -370,7 +370,7 @@ type Address struct {
 ```
 <!-- /ds:block hash=57186d -->
 
-Check: removing the primary address hands primary to the next verified one, and `auth_user.primary_email` follows. Another user may add Alice's address to their account, or change to it, and is answered exactly as for a free address, but no verify link or code is mailed: Alice's inbox gets the duplicate sign-up notice instead ("Someone tried to sign up with your address"). An address another account has verified cannot be verified again; only a link mailed before Alice verified it can still be opened, and it answers `auth.identity_taken`.
+Check: removing the primary address hands primary to the next verified one, and `auth_users.primary_email` follows. Another user may add Alice's address to their account, or change to it, and is answered exactly as for a free address, but no verify link or code is mailed: Alice's inbox gets the duplicate sign-up notice instead ("Someone tried to sign up with your address"). An address another account has verified cannot be verified again; only a link mailed before Alice verified it can still be opened, and it answers `auth.identity_taken`.
 
 ## Step 4 — Change the address, and undo a change
 
@@ -592,7 +592,7 @@ type CodeSignInResult struct {
 ```
 <!-- /ds:block hash=f3cb9a -->
 
-`SecondFactorRequired` is true when the session is pending a second factor. The two-factor plugin's default policy does not ask after a sign-in code, so it is false unless the app passes `twofactor.WithPolicy(twofactor.AskEverySignIn)` (or a policy of its own that asks); then a user with two-factor on gets a pending session until the second factor is passed; see [two-factor](twofactor.md). The `Token` field is for Go callers and bearer clients and is never written to JSON. With `SignUpWithCode()`, a `name` and an `image` in the request (`SignInCodeAs` or `SignInCodeWith` from Go) become the new account's name and picture; both are ignored for an account that exists. Other columns of `auth_user` go at the top level of the body or in a `fields` object (one sent both ways is `auth.field_invalid`): only the columns the app lists in `auth.WithSignUpFields`, each of its declared type (`text` a JSON string, `int` an integer, `bool` a boolean, `timestamp` an RFC 3339 string), else `400 auth.field_invalid` before the code is checked. They too are ignored for an account that exists.
+`SecondFactorRequired` is true when the session is pending a second factor. The two-factor plugin's default policy does not ask after a sign-in code, so it is false unless the app passes `twofactor.WithPolicy(twofactor.AskEverySignIn)` (or a policy of its own that asks); then a user with two-factor on gets a pending session until the second factor is passed; see [two-factor](twofactor.md). The `Token` field is for Go callers and bearer clients and is never written to JSON. With `SignUpWithCode()`, a `name` and an `image` in the request (`SignInCodeAs` or `SignInCodeWith` from Go) become the new account's name and picture; both are ignored for an account that exists. Other columns of `auth_users` go at the top level of the body or in a `fields` object (one sent both ways is `auth.field_invalid`): only the columns the app lists in `auth.WithSignUpFields`, each of its declared type (`text` a JSON string, `int` an integer, `bool` a boolean, `timestamp` an RFC 3339 string), else `400 auth.field_invalid` before the code is checked. They too are ignored for an account that exists.
 
 Check: a code lives [10 minutes](ds:block?id=defaultcodettl-u6wv36f8) (`DefaultCodeTTL`, `WithCodeTTL`) and survives `auth.DefaultCodeMaxAttempts` wrong guesses (`WithMaxAttempts`). Codes are limited to [3](ds:block?id=codesendlimit-qfj4z5qd) per address per [15 minutes](ds:block?id=codesendwindow-dcte2wg4) and guesses to [10](ds:block?id=codetrylimit-g634sbgs) in the same window (`WithCodeSendLimit`, `WithCodeTryLimit`). The fourth request in the example's run is refused, and a value that is no address gets the uniform answer without a mail:
 
@@ -610,7 +610,7 @@ curl -s -X POST localhost:8081/auth/email/send-code -H "$O" -d '{"email":"alice@
 
 ## Step 6 — Read the address in your own queries
 
-The verified primary address is copied to two columns on `auth_user`, so your user struct reads it flat, with no join. Embed `email.EmailColumns` and bind it beside the core's columns:
+The verified primary address is copied to two columns on `auth_users`, so your user struct reads it flat, with no join. Embed `email.EmailColumns` and bind it beside the core's columns:
 
 <!-- ds:block id=emailcolumns-nkpp3jz8 -->
 **EmailColumns** · [`plugin/email/email.go:166-169`](../../plugin/email/email.go#L166-L169)
@@ -644,7 +644,7 @@ func (u *appUser) Bindings() []sqlb.Binding {
 ```
 <!-- /ds:block hash=621396 -->
 
-Both fields are nil until the user has a verified primary address, which is the only kind that is copied. Every address, verified or not, is a row of `auth_identity` with `kind = 'email'`; see [databases](../concepts/databases.md) for reading and joining it.
+Both fields are nil until the user has a verified primary address, which is the only kind that is copied. Every address, verified or not, is a row of `auth_identities` with `kind = 'email'`; see [databases](../concepts/databases.md) for reading and joining it.
 
 ## Step 7 — Refuse some addresses: disposable domains and domains without mail
 

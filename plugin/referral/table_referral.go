@@ -7,6 +7,8 @@ import "github.com/ubgo/auth"
 func referralTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableReferral,
+		Type:  "AuthReferral",
+		Was:   formerTableNameReferral,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColReferrer, Type: auth.ColumnID},

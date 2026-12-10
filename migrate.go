@@ -487,17 +487,21 @@ var coreIndexes = []coreIndex{
 	{TableVerification, indexSuffixLookup, ColVerificationIdentifier + ", " + ColVerificationPurpose},
 }
 
-// coreIndexName is the real name of a core index.
-func (a *Auth) coreIndexName(i coreIndex) string { return a.TableName(i.table) + i.suffix }
+// formerCoreIndexName is the name a core index had before ent naming, the
+// one the frozen history writes and Migrate renames from.
+func (a *Auth) formerCoreIndexName(i coreIndex) string { return a.FormerTableName(i.table) + i.suffix }
 
 // coreIndexNames lists every core index's real name, for the identifier
 // length check.
 func (a *Auth) coreIndexNames() []string {
-	out := make([]string, 0, len(coreIndexes))
-	for _, i := range coreIndexes {
-		out = append(out, a.coreIndexName(i))
+	return []string{
+		a.entIndexName(TableIdentity, typeIdentity, ColIdentityUserID),
+		a.entIndexName(TableIdentity, typeIdentity, ColIdentityKind, ColIdentityValue),
+		a.entIndexName(TableSession, typeSession, ColSessionUserID),
+		a.entIndexName(TableSession, typeSession, ColSessionPreviousTokenHash),
+		a.entIndexName(TableVerification, typeVerification, ColVerificationIdentifier, ColVerificationPurpose),
+		a.entIndexName(TableCode, typeCode, colCodeSubject, colCodePurpose),
 	}
-	return append(out, a.TableName(TableSession)+indexSuffixPreviousToken)
 }
 
 // The parts of an identity uniqueness index name,
@@ -526,7 +530,7 @@ const maxIdentifierLength = 63
 // and left the kind without its uniqueness rule. A renamed or prefixed
 // identity table is checked against the same limit at New
 // (checkDerivedIdentifiers).
-const maxKindNameLength = maxIdentifierLength - len(TableNameIdentity) - len(identitySep) - len(identitySep+uniqueModeVerified+uniqueModeScoped) - len(identityIndexSuffix)
+const maxKindNameLength = maxIdentifierLength - len(formerIdentityLabel) - len(identitySep) - len(identitySep+uniqueModeVerified+uniqueModeScoped) - len(identityIndexSuffix)
 
 // uniqueMode is the mode part of an identity uniqueness index name and of its
 // migration name: which rows the kind must be unique among.
@@ -542,11 +546,31 @@ func uniqueMode(k IdentifierKind) string {
 }
 
 // identityIndexName is the real name of a kind's uniqueness index.
-func (a *Auth) identityIndexName(k IdentifierKind) string {
-	return a.TableName(TableIdentity) + identitySep + string(k.Name) + identitySep + uniqueMode(k) + identityIndexSuffix
+func (a *Auth) formerIdentityIndexName(k IdentifierKind) string {
+	return a.FormerTableName(TableIdentity) + identitySep + string(k.Name) + identitySep + uniqueMode(k) + identityIndexSuffix
 }
 
-// columnKeyIndexName is the real name of a unique column extension's index.
-func (a *Auth) columnKeyIndexName(c ColumnExtension) string {
-	return a.realTableName(c.Table) + "_" + c.Name + "_key"
+// identityIndexName is the name of kind k's uniqueness index in ent's form:
+// the identity type's index base, the kind, the mode and "value"
+// (authidentity_email_verified_value). ent would need a storage key here,
+// since every kind indexes value; the kind and mode are that key. It is as
+// long as formerIdentityIndexName, so maxKindNameLength holds for both.
+func (a *Auth) identityIndexName(k IdentifierKind) string {
+	return a.indexBase(TableIdentity, typeIdentity) + identitySep + string(k.Name) + identitySep + uniqueMode(k) + identitySep + ColIdentityValue
+}
+
+// formerColumnKeyIndexName is the name a unique column extension's index had
+// before ent naming, on every engine.
+func (a *Auth) formerColumnKeyIndexName(c ColumnExtension) string {
+	return a.TableNameAs(TableUser, formerUserLabel) + "_" + c.Name + "_key"
+}
+
+// columnKeyIndexName is a unique column extension's index named as ent names
+// a unique field: <users table>_<column>_key on Postgres and SQLite, the
+// column's own name on MySQL.
+func (a *Auth) columnKeyIndexName(engine string, c ColumnExtension) string {
+	if engine == EngineMySQL {
+		return c.Name
+	}
+	return a.TableName(TableUser) + "_" + c.Name + "_key"
 }

@@ -4,7 +4,7 @@ import "github.com/ubgo/auth"
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema.
-const Generation = 1
+const Generation = 2
 
 // Schema declares auth_session_data as its one numbered migration made it,
 // keyed by the session id, for contrib/migrate's auto mode; History is the

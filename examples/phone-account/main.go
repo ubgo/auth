@@ -115,8 +115,8 @@ func newHandler(a *auth.Auth) http.Handler {
 	return mux
 }
 
-// appUser is the app's composite user: auth_user's columns are flat, and the
-// number, which lives in auth_identity, is a nested struct loaded by a join in
+// appUser is the app's composite user: auth_users's columns are flat, and the
+// number, which lives in auth_identities, is a nested struct loaded by a join in
 // the same statement (ADR-0001). Only a verified number is primary, so the
 // join finds nothing until the code is checked.
 //

@@ -8,6 +8,8 @@ import "github.com/ubgo/auth"
 func teamMemberTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table:      TableTeamMember,
+		Type:       "AuthOrgTeamMember",
+		Was:        formerTableNameTeamMember,
 		PrimaryKey: []string{ColTeamMemberTeamID, ColTeamMemberUserID},
 		Columns: []auth.SchemaColumn{
 			{Name: ColTeamMemberTeamID, Type: auth.ColumnID},

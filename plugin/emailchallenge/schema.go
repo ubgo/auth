@@ -4,7 +4,7 @@ import "github.com/ubgo/auth"
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema.
-const Generation = 1
+const Generation = 2
 
 // Schema declares auth_email_challenge as its one numbered migration made it,
 // for contrib/migrate's auto mode; History is the frozen legacyMigrations, so

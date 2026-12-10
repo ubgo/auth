@@ -72,7 +72,7 @@ const (
 
 // The plugin's table: one row per directory account, linked to one user.
 const (
-	TableNameAccount  = "auth_ldap_account"
+	TableNameAccount  = "auth_ldap_accounts"
 	TableAliasAccount = "lda"
 	ColID             = "id"
 	ColUserID         = "user_id"
@@ -339,7 +339,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}
-	table := p.core.TableName(TableAccount)
+	table := p.formerName(TableAccount)
 	indexUser := table + indexUserSuffix
 	create := "CREATE TABLE IF NOT EXISTS " + table + " (" +
 		ColID + " " + t.ID + " NOT NULL PRIMARY KEY, " +

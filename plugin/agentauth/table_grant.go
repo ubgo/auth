@@ -12,6 +12,8 @@ import (
 func grantTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableGrant,
+		Type:  "AuthAgentGrant",
+		Was:   formerTableNameGrant,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColAgentID, Type: auth.ColumnID},

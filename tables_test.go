@@ -55,8 +55,8 @@ func TestTableNames_PrefixAndRenameResolve(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{
-		TableNameUser: "members", TableNameMigrations: "schema_log", TableNameIdentity: "t_auth_identity",
-		TableNameSession: "t_auth_session", TableNameCode: "t_auth_code", TableNameRateLimit: "t_auth_rate_limit",
+		TableNameUser: "members", TableNameMigrations: "schema_log", TableNameIdentity: "t_auth_identities",
+		TableNameSession: "t_auth_sessions", TableNameCode: "t_auth_codes", TableNameRateLimit: "t_auth_rate_limits",
 		"auth_widget": "t_auth_widget", "app_orders": "app_orders",
 	}
 	for label, real := range want {
@@ -74,12 +74,12 @@ func TestTableNames_PrefixAndRenameResolve(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range []string{`FROM "members" AS "u"`, `JOIN "t_auth_session" AS "s"`, `"u"."id"`, `"s"."user_id"`} {
+	for _, s := range []string{`FROM "members" AS "u"`, `JOIN "t_auth_sessions" AS "s"`, `"u"."id"`, `"s"."user_id"`} {
 		if !strings.Contains(q.SQL, s) {
 			t.Errorf("SQL lacks %s:\n%s", s, q.SQL)
 		}
 	}
-	if strings.Contains(q.SQL, "auth_user") || strings.Contains(q.SQL, `"auth_session"`) {
+	if strings.Contains(q.SQL, "auth_users") || strings.Contains(q.SQL, `"auth_sessions"`) {
 		t.Fatalf("a label leaked into the SQL:\n%s", q.SQL)
 	}
 	ins, err := sqlb.NewInsert(a.Dialect()).Into(TableUser).Row(sqlb.Set(UserID, "usr_1")).Build()
@@ -176,9 +176,9 @@ func TestTableNames_Refusals(t *testing.T) {
 		{"a hand-built table", []Option{RenameTable(sqlb.Table{Name: "x"}, "y")}, ErrUnknownTable, `"x"`},
 		{"a plugin table whose plugin is absent", []Option{RenameTable(sqlb.Table{Name: "auth_api_key"}, "keys")}, ErrUnknownTable, "WithPlugins"},
 		{"a table renamed twice", []Option{RenameTable(TableUser, "a"), RenameTable(TableUser, "b")}, ErrTableNameConflict, "renamed twice"},
-		{"two tables with one real name", []Option{RenameTable(TableUser, "same"), RenameTable(TableSession, "same")}, ErrTableNameConflict, `"auth_session" and "auth_user" are both "same"`},
-		{"a real name that is another table's", []Option{RenameTable(TableUser, TableNameSession)}, ErrTableNameConflict, `"auth_session"`},
-		{"a prefix colliding with a rename", []Option{WithTablePrefix("t_"), RenameTable(TableUser, "t_auth_session")}, ErrTableNameConflict, `"t_auth_session"`},
+		{"two tables with one real name", []Option{RenameTable(TableUser, "same"), RenameTable(TableSession, "same")}, ErrTableNameConflict, `"auth_sessions" and "auth_users" are both "same"`},
+		{"a real name that is another table's", []Option{RenameTable(TableUser, TableNameSession)}, ErrTableNameConflict, `"auth_sessions"`},
+		{"a prefix colliding with a rename", []Option{WithTablePrefix("t_"), RenameTable(TableUser, "t_auth_sessions")}, ErrTableNameConflict, `"t_auth_sessions"`},
 		{"a name with a dash", []Option{RenameTable(TableUser, "my-users")}, ErrBadTableName, `"my-users"`},
 		{"a name starting with a digit", []Option{RenameTable(TableUser, "1users")}, ErrBadTableName, `"1users"`},
 		{"an empty name", []Option{RenameTable(TableUser, "")}, ErrBadTableName, `""`},
@@ -206,13 +206,13 @@ func TestTableNames_ColumnNamedLikeATableIsRefusedUnderRenaming(t *testing.T) {
 		t.Fatalf("without renaming: %v", err)
 	}
 	_, err := newTables(t, WithTablePrefix("t_"), WithUserColumns(col))
-	if !errors.Is(err, ErrTableNameConflict) || !strings.Contains(err.Error(), "t_auth_user.auth_session is named like a table") {
+	if !errors.Is(err, ErrTableNameConflict) || !strings.Contains(err.Error(), "t_auth_users.auth_sessions is named like a table") {
 		t.Fatalf("under renaming: %v", err)
 	}
 	// An alias named like a table label is refused the same way.
 	p := tablePlugin{name: "widgets", table: sqlb.Table{Name: "auth_widget", Alias: TableNameCode}}
 	_, err = New(WithDialect(sqlb.PostgresDialect{}), WithPlugins(p), WithTablePrefix("t_"))
-	if !errors.Is(err, ErrTableNameConflict) || !strings.Contains(err.Error(), `alias "auth_code"`) {
+	if !errors.Is(err, ErrTableNameConflict) || !strings.Contains(err.Error(), `alias "auth_codes"`) {
 		t.Fatalf("alias: %v", err)
 	}
 	// Renaming on an engine the migrations do not support cannot be checked
@@ -305,7 +305,7 @@ func TestOptions_RunsEachInOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.TableName(TableUser) != "b_auth_user" || a.Config().BaseURL != "https://x.example" {
+	if a.TableName(TableUser) != "b_auth_users" || a.Config().BaseURL != "https://x.example" {
 		t.Fatalf("TableName = %q BaseURL = %q", a.TableName(TableUser), a.Config().BaseURL)
 	}
 }
@@ -313,7 +313,7 @@ func TestOptions_RunsEachInOrder(t *testing.T) {
 // TestSweepKey_IsOwnerDotLabel pins the SweepResult key shape, which stays
 // the label under renaming.
 func TestSweepKey_IsOwnerDotLabel(t *testing.T) {
-	if got := sweepKey(CorePluginName, TableNameSession); got != "core.auth_session" {
+	if got := sweepKey(CorePluginName, TableNameSession); got != "core.auth_sessions" {
 		t.Fatalf("sweepKey = %q", got)
 	}
 }
@@ -324,7 +324,7 @@ func TestSweepKey_IsOwnerDotLabel(t *testing.T) {
 func TestTableNames_DerivedIndexLengthsAreChecked(t *testing.T) {
 	longKind := kindsPlugin{name: "k", kinds: []IdentifierKind{{Name: IdentifierKindName(strings.Repeat("k", maxKindNameLength)), Unique: true, UniqueOnlyVerified: true, ScopedByTenant: true, CanLogin: true, Normalize: func(s string) (string, error) { return s, nil }}}}
 	_, err := New(WithDialect(sqlb.PostgresDialect{}), WithPlugins(longKind), WithTablePrefix("p_"))
-	if !errors.Is(err, ErrBadTableName) || !strings.Contains(err.Error(), "index name") || !strings.Contains(err.Error(), "_uniq") {
+	if !errors.Is(err, ErrBadTableName) || !strings.Contains(err.Error(), "index name") || !strings.Contains(err.Error(), "_value") {
 		t.Fatalf("identity index over the limit: %v", err)
 	}
 	col := ColumnExtension{Name: strings.Repeat("c", 31), Type: ColumnText, Nullable: true, Unique: true}

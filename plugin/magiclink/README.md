@@ -66,7 +66,7 @@ The routes are under your mount prefix (for example `/auth`).
 
 ## Tables and columns
 
-The plugin owns no table and adds no column. A link is a core verification token (`auth_verification`) with purpose [`PurposeSignIn`](ds:block?id=purposesignin-9w1k7l0e) (`magiclink.sign-in`). Its identifier is `<kind>:<normalized value>` and its meta is the tenant it was sent in.
+The plugin owns no table and adds no column. A link is a core verification token (`auth_verifications`) with purpose [`PurposeSignIn`](ds:block?id=purposesignin-9w1k7l0e) (`magiclink.sign-in`). Its identifier is `<kind>:<normalized value>` and its meta is the tenant it was sent in.
 
 ## Errors
 

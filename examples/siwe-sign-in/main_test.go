@@ -567,7 +567,7 @@ func TestSIWE_AFailedWalletIDLeavesNoUser(t *testing.T) {
 func TestSIWE_RacingFirstSignInsOfOneWalletAreTold(t *testing.T) {
 	var addr string
 	winner := auth.WithDataHooks(auth.DataHooks{User: auth.TableHooks[auth.User]{AfterCreate: func(ctx context.Context, tx sqlb.DBTX, u *auth.User) error {
-		_, err := tx.ExecContext(ctx, "INSERT INTO auth_siwe_wallet (id, user_id, address, chain_id, is_primary, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+		_, err := tx.ExecContext(ctx, "INSERT INTO auth_siwe_wallets (id, user_id, address, chain_id, is_primary, created_at) VALUES (?, ?, ?, ?, ?, ?)",
 			"wlt_winner", "usr_winner", strings.ToLower(addr), mainnet, true, time.Now())
 		return err
 	}}})

@@ -454,7 +454,7 @@ func TestC2_SAMLACSRefusals(t *testing.T) {
 		}
 		_, err = w.p.ACS(ctx, in)
 		c2Want(t, "a repointed provider", err, sso.ErrProviderChanged)
-		if n := r31Count(t, e, "auth_sso_account", ""); n != 0 {
+		if n := r31Count(t, e, "auth_sso_accounts", ""); n != 0 {
 			t.Fatalf("%d accounts after refusals only", n)
 		}
 	})
@@ -1151,9 +1151,9 @@ func TestC2_ProviderForDomain(t *testing.T) {
 // a hand edit would.
 func c2Corrupt(t *testing.T, e *env, providerID, column, value string) {
 	t.Helper()
-	q := "UPDATE " + tbl("auth_sso_provider") + " SET " + column + " = ? WHERE provider_id = ?"
+	q := "UPDATE " + tbl("auth_sso_providers") + " SET " + column + " = ? WHERE provider_id = ?"
 	if e.engine == auth.EnginePostgres {
-		q = "UPDATE " + tbl("auth_sso_provider") + " SET " + column + " = $1 WHERE provider_id = $2"
+		q = "UPDATE " + tbl("auth_sso_providers") + " SET " + column + " = $1 WHERE provider_id = $2"
 	}
 	if _, err := e.db.Exec(q, value, providerID); err != nil {
 		t.Fatal(err)
@@ -1186,7 +1186,7 @@ func TestC2_CorruptProviderRows(t *testing.T) {
 			if _, err := w.p.ListProviders(w.as()); err == nil {
 				t.Errorf("a list over %s = %s answered", c.column, c.value)
 			}
-			if _, err := e.db.Exec("DELETE FROM " + tbl("auth_sso_provider")); err != nil {
+			if _, err := e.db.Exec("DELETE FROM " + tbl("auth_sso_providers")); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -1331,7 +1331,7 @@ func TestC2_LinkRaceIsLinkedElsewhere(t *testing.T) {
 		inner, innerFlow = &second, flow2
 		_, err := w.p.Callback(c2Ctx(w.a, "", flow1), first)
 		c2Want(t, "the slower first sign-in", err, sso.ErrLinkedElsewhere)
-		if n := r31Count(t, e, "auth_sso_account", ""); n != 0 {
+		if n := r31Count(t, e, "auth_sso_accounts", ""); n != 0 {
 			t.Fatalf("%d accounts after a rolled-back race", n)
 		}
 	})
@@ -1409,7 +1409,7 @@ func TestC2_OIDCTokenWithoutSubject(t *testing.T) {
 		if _, err := w.oidcSignIn(t, sso.SignInRequest{ProviderID: c2OIDC}); err == nil {
 			t.Fatal("an ID token without a subject signed in")
 		}
-		if n := r31Count(t, e, "auth_user", ""); n != 1 {
+		if n := r31Count(t, e, "auth_users", ""); n != 1 {
 			t.Fatalf("%d users", n)
 		}
 	})
@@ -1440,7 +1440,7 @@ func TestC2_ACSErrorPage(t *testing.T) {
 		if res.StatusCode != http.StatusFound || !strings.HasPrefix(loc, "/oops") {
 			t.Fatalf("a refused response: %d %q", res.StatusCode, loc)
 		}
-		if n := r31Count(t, e, "auth_sso_account", ""); n != 0 {
+		if n := r31Count(t, e, "auth_sso_accounts", ""); n != 0 {
 			t.Fatalf("%d accounts", n)
 		}
 	})
@@ -1564,7 +1564,7 @@ func TestC2_OrganizationAssignment(t *testing.T) {
 		in := w.oidcRequest(c2OIDC)
 		in.OrganizationID = "org-2"
 		w.register(t, in)
-		if _, err := e.db.Exec("UPDATE " + tbl("auth_sso_provider") + " SET domain_verified = TRUE"); err != nil {
+		if _, err := e.db.Exec("UPDATE " + tbl("auth_sso_providers") + " SET domain_verified = TRUE"); err != nil {
 			t.Fatal(err)
 		}
 		if got, err := w.p.AssignByVerifiedDomain(bg, "u3", c2Person, true); err != nil || got != sso.AssignAmbiguous {

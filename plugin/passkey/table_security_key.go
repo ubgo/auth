@@ -13,6 +13,8 @@ import (
 func securityKeyTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableSecurityKey,
+		Type:  "AuthPasskeySecurityKey",
+		Was:   formerTableNameSecurityKey,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColUserID, Type: auth.ColumnID},

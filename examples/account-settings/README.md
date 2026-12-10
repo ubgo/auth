@@ -15,7 +15,7 @@ It creates `account-settings.db` (SQLite) in the current directory, creates the 
 
 ### Profile fields
 
-Sign up. The app added two columns to `auth_user`, a time zone and a billing plan, and `/me` reads them back with their defaults:
+Sign up. The app added two columns to `auth_users`, a time zone and a billing plan, and `/me` reads them back with their defaults:
 
 ```sh
 curl -s -c cookies.txt -X POST localhost:8095/auth/password/sign-up -H 'Origin: http://localhost:8095' \
@@ -219,7 +219,7 @@ auth.WithFreshWindow(freshWindow),
 auth.WithAccountDeletion(deletion),
 ```
 
-- `WithUserColumns` adds the app's own columns to `auth_user`; the library migrates them like a plugin's. Both columns here are `NOT NULL` with a default.
+- `WithUserColumns` adds the app's own columns to `auth_users`; the library migrates them like a plugin's. Both columns here are `NOT NULL` with a default.
 - `WithProfileFields` lists which of those columns `POST /auth/profile` may set, in its `fields` object. A column not listed (the plan), a name nobody declared, or a value of the wrong type is `auth.field_invalid` (400) and nothing is written. The app writes the plan itself with `auth.SetUserColumn(ctx, a, auth.AppName, userID, Plan, "pro")`.
 - `WithMultiSession(3)` lets a browser hold three accounts; `0` means the library default of five. It adds `GET /auth/device-sessions`, `POST /auth/device-sessions/switch` and `POST /auth/device-sessions/revoke`, and makes sign-out end every account on the browser. Past the cap a sign-in is `auth.too_many_device_sessions` (409); an id the browser does not hold is `auth.device_session_not_found` (404).
 - `WithSessionArchive` keeps an ended session's row with `RevokedAt` set instead of deleting it, for sign-out, revoking by id and a password reset alike. `a.RevokedSessions(ctx, userID)` reads them; the app's `signedOut` handler serves that list. It needs the SQL session store.

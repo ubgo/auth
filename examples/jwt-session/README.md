@@ -57,7 +57,7 @@ The cache cookie is a JWT too, with the header `typ` `ubgo-auth.session-cache+jw
 The session is read from that copy, not from the database. Delete every session row and `/me` still answers until the copy expires (one minute here); sign-out clears the copy and the session ends:
 
 ```sh
-sqlite3 jwt-session.db 'delete from auth_session'
+sqlite3 jwt-session.db 'delete from auth_sessions'
 curl -s -b c.txt localhost:8091/me
 curl -s -c c.txt -b c.txt -X POST localhost:8091/auth/sign-out -H 'Origin: http://localhost:8091'
 curl -s -b c.txt localhost:8091/me

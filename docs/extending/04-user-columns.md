@@ -1,6 +1,6 @@
 # Add columns to the user table
 
-You will have a plugin that adds a column to `auth_user`, fills it when a user is created, and an app that reads it as a flat field of its own user struct, all in one query.
+You will have a plugin that adds a column to `auth_users`, fills it when a user is created, and an app that reads it as a flat field of its own user struct, all in one query.
 
 ## Before you start
 
@@ -24,7 +24,7 @@ Check: the name is also the column's name in the database, so pick it with the p
 
 ## Step 2 — Tell the core about the column
 
-`Columns()` is the optional interface `auth.ColumnExtender`. The core declares the column for every engine, with the right type spelling for each, as the plugin's extension of `auth_user` (`Contribution.Extend` in `sqlb/contrib/migrate`'s auto mode), recorded under the plugin's owner, `ubgo/auth/plugin/<name>`; the plugin writes no DDL. Only `auth_user` can be extended, because it is the one row every request loads.
+`Columns()` is the optional interface `auth.ColumnExtender`. The core declares the column for every engine, with the right type spelling for each, as the plugin's extension of `auth_users` (`Contribution.Extend` in `sqlb/contrib/migrate`'s auto mode), recorded under the plugin's owner, `ubgo/auth/plugin/<name>`; the plugin writes no DDL. Only `auth_users` can be extended, because it is the one row every request loads.
 
 <!-- ds:block id=plugin-columns-2szmrbsf -->
 **Plugin.Columns** · [`examples/custom-plugin/referral/referral.go:91-93`](../../examples/custom-plugin/referral/referral.go#L91-L93)
@@ -38,7 +38,7 @@ func (p *Plugin) Columns() []auth.ColumnExtension {
 
 A `NOT NULL` column needs a `Default`, so rows created before the plugin was added can be filled. `Unique: true` adds a unique index.
 
-An app with no plugin to write adds its own columns the same way with `auth.WithUserColumns(cols...)`: the same `ColumnExtension` (`Table` may be left empty), the same checks, declared by the core with `auth_user` (owner `ubgo/auth`; the releases before auto mode recorded them under [`app`](ds:block?id=core-appname-3kq8vz2m)), and written through `auth.SetUserColumn(ctx, a, auth.AppName, userID, col, value)`. A column a plugin also adds fails `auth.New`, and no plugin may be named `app`.
+An app with no plugin to write adds its own columns the same way with `auth.WithUserColumns(cols...)`: the same `ColumnExtension` (`Table` may be left empty), the same checks, declared by the core with `auth_users` (owner `ubgo/auth`; the releases before auto mode recorded them under [`app`](ds:block?id=core-appname-3kq8vz2m)), and written through `auth.SetUserColumn(ctx, a, auth.AppName, userID, col, value)`. A column a plugin also adds fails `auth.New`, and no plugin may be named `app`.
 
 <!-- ds:block id=opt-withusercolumns-7mt4wq9k -->
 **WithUserColumns** · [`columns.go:92-94`](../../columns.go#L92-L94)
@@ -63,8 +63,8 @@ func TestReferral_MigrationIsWrittenByTheCore(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`ALTER TABLE "auth_user" ADD COLUMN "referral_code"`,
-		`CREATE UNIQUE INDEX "auth_user_referral_code_key" ON "auth_user" ("referral_code")`,
+		`ALTER TABLE "auth_users" ADD COLUMN "referral_code"`,
+		`CREATE UNIQUE INDEX "auth_users_referral_code_key" ON "auth_users" ("referral_code")`,
 	} {
 		if !strings.Contains(ddl, want) {
 			t.Fatalf("migration SQL lacks %q:\n%s", want, ddl)
@@ -72,12 +72,12 @@ func TestReferral_MigrationIsWrittenByTheCore(t *testing.T) {
 	}
 }
 ```
-<!-- /ds:block hash=579747 -->
+<!-- /ds:block hash=4b8d07 -->
 
 What the database holds after `a.Migrate` (from the example's README, run on SQLite):
 
 ```text
-CREATE UNIQUE INDEX "auth_user_referral_code_key" ON "auth_user" ("referral_code")
+CREATE UNIQUE INDEX "auth_users_referral_code_key" ON "auth_users" ("referral_code")
 ubgo/auth/plugin/referral|change/15
 ubgo/auth/plugin/referral|change/16
 ubgo/auth/plugin/referral|state/17
@@ -150,7 +150,7 @@ func TestReferral_FailedSignUpLeavesNoCode(t *testing.T) {
 
 ## Step 4 — Give the app a struct for the column
 
-The app's user struct is composed from each plugin's columns struct. The convention the library follows (its ADR-0001, "struct shape follows the schema"): a column on `auth_user` is a flat field, and anything reached by a join is a nested struct. A plugin exports its columns struct and a `Bindings` function that pairs each column with its scan target.
+The app's user struct is composed from each plugin's columns struct. The convention the library follows (its ADR-0001, "struct shape follows the schema"): a column on `auth_users` is a flat field, and anything reached by a join is a nested struct. A plugin exports its columns struct and a `Bindings` function that pairs each column with its scan target.
 
 <!-- ds:block id=referralcolumns-aefg6jvc -->
 **ReferralColumns** · [`examples/custom-plugin/referral/referral.go:39-41`](../../examples/custom-plugin/referral/referral.go#L39-L41)
@@ -241,9 +241,9 @@ func meHandler(a *auth.Auth) http.Handler {
 
 Check: `GET /me` returns the email plugin's `primary_email` and the referral code together, with one query behind it.
 
-## Step 7 — When the data is not on auth_user: a nested struct and a join
+## Step 7 — When the data is not on auth_users: a nested struct and a join
 
-Phone numbers live in `auth_identity`, not on `auth_user`, so the phone plugin's part of the composite user is a nested struct filled through a `LEFT JOIN`. The struct implements the optional `auth.Joiner` interface, and `a.LoadUser` adds the joins to the same statement. This is the shape to copy when your plugin's data lives in a table of its own.
+Phone numbers live in `auth_identities`, not on `auth_users`, so the phone plugin's part of the composite user is a nested struct filled through a `LEFT JOIN`. The struct implements the optional `auth.Joiner` interface, and `a.LoadUser` adds the joins to the same statement. This is the shape to copy when your plugin's data lives in a table of its own.
 
 <!-- ds:block id=appuser-dtrcdfrt -->
 **appUser** · [`examples/phone-only/main.go:120-123`](../../examples/phone-only/main.go#L120-L123)
@@ -282,11 +282,11 @@ Every one of these is returned by `auth.New`, so a broken plugin fails at start-
 
 | Error | When |
 |---|---|
-| `auth: two owners for one column: plugin "x" extends "auth_session"; only auth_user is extendable` | `Table` is not `auth.TableNameUser`. |
+| `auth: two owners for one column: plugin "x" extends "auth_sessions"; only auth_users is extendable` | `Table` is not `auth.TableNameUser`. |
 | `auth: two owners for one column: column name "Code" must match ^[a-z][a-z0-9_]{0,30}$` | The name has an uppercase letter, a dash, or is too long. |
 | `auth: two owners for one column: column "x" has unknown type "varchar"` | `Type` is not one of `auth.ColumnTypeValues`. |
 | `auth: two owners for one column: column "x" is NOT NULL with no default, so existing rows cannot be filled` | `Nullable: false` with an empty `Default`. |
-| `auth: two owners for one column: column "auth_user"."referral_code" is added by "referral" and by plugin "growth"` | Two plugins add one column name. The example's test `TestReferral_TwoOwnersOfAColumnFailAtStartUp` triggers it. |
+| `auth: two owners for one column: column "auth_users"."referral_code" is added by "referral" and by plugin "growth"` | Two plugins add one column name. The example's test `TestReferral_TwoOwnersOfAColumnFailAtStartUp` triggers it. |
 
 At run time:
 
@@ -299,4 +299,4 @@ At run time:
 
 - [Tables and migrations](05-tables-and-migrations.md): give a plugin a table of its own when a column is not enough.
 - [Testing a plugin](09-testing-plugins.md): the test that proves a failed transaction leaves no column value.
-- [examples/custom-plugin](../../examples/custom-plugin), the whole program with its transcript; [examples/admin-plan](../../examples/admin-plan), the app's own tables joined to `auth_user` with typed columns.
+- [examples/custom-plugin](../../examples/custom-plugin), the whole program with its transcript; [examples/admin-plan](../../examples/admin-plan), the app's own tables joined to `auth_users` with typed columns.

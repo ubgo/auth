@@ -9,7 +9,7 @@ Use this plugin for an internal tool, a staff portal or any app whose users alre
 - An app with sign-in, as in [your first app](../start/first-app.md), and the [email plugin](email.md) if you want a directory account to find the user who signed up another way by address.
 - The example program this guide is built from, with a `main_test.go` that drives the same steps and a `README.md` with the same transcript: [`examples/ldap-sign-in`](../../examples/ldap-sign-in/). `go run ./ldap-sign-in` in `examples/` serves it on `localhost:8081` with a one-user demo directory, so no server is needed to try it.
 - The plugin is its own module, `github.com/ubgo/auth/plugin/ldap`, because it depends on go-ldap: an app without LDAP never compiles it. `go get github.com/ubgo/auth/plugin/ldap`.
-- What it stores: `auth_ldap_account`, one row per directory account, linked to one user. It stores no password and no copy of the entry.
+- What it stores: `auth_ldap_accounts`, one row per directory account, linked to one user. It stores no password and no copy of the entry.
 - The reference for every option, route and error is the package's [README](../../plugin/ldap/README.md).
 
 ## Step 1 — Point the plugin at a directory

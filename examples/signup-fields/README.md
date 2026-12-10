@@ -1,6 +1,6 @@
 # Signup fields: fill the app's own columns at sign-up
 
-The sign-up form sends more than an email and a password: here a company name, a seat count and a newsletter choice. The app declares those columns on `auth_user` with `auth.WithUserColumns`, lists the ones a stranger may set with `auth.WithSignUpFields`, and the library writes them in the same transaction as the new account. A fourth column, the billing plan, is declared but not listed, so no sign-up body can set it.
+The sign-up form sends more than an email and a password: here a company name, a seat count and a newsletter choice. The app declares those columns on `auth_users` with `auth.WithUserColumns`, lists the ones a stranger may set with `auth.WithSignUpFields`, and the library writes them in the same transaction as the new account. A fourth column, the billing plan, is declared but not listed, so no sign-up body can set it.
 
 ## Run it
 

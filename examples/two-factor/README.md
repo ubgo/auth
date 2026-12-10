@@ -115,7 +115,7 @@ func accountLabel(ctx context.Context, a *auth.Auth, u auth.User) string {
 		}
 ```
 
-Whether a user has the factor on is a flat column the plugin adds to `auth_user`, so reading it costs no join:
+Whether a user has the factor on is a flat column the plugin adds to `auth_users`, so reading it costs no join:
 
 ```go
 var cols twofactor.TwoFactorColumns

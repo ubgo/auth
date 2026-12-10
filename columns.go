@@ -129,6 +129,10 @@ func (a *Auth) addColumns(owner map[string]string, name string, cols []ColumnExt
 		who = "auth.WithUserColumns"
 	}
 	for _, c := range cols {
+		if c.Table == formerUserLabel {
+			// Written before ent naming renamed auth_user; the same table.
+			c.Table = TableNameUser
+		}
 		switch {
 		case c.Table != TableNameUser:
 			return fmt.Errorf("%w: %s extends %q; only %s is extendable", ErrColumnConflict, who, c.Table, TableNameUser)

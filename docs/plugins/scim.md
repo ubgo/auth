@@ -55,7 +55,7 @@ func (p *Plugin) Handler() http.Handler { return http.HandlerFunc(p.serve) }
 ```
 <!-- /ds:block hash=90d140 -->
 
-Run `a.Migrate(ctx)` once: the plugin owns three tables and adds `scim_deactivated_at` to `auth_user`. With many customers, keep their tokens in your own table and authenticate them with `scim.VerifyBearerToken(fn)`, which returns the `Principal` (connection id and scopes) for a token or `scim.ErrUnauthorized`.
+Run `a.Migrate(ctx)` once: the plugin owns three tables and adds `scim_deactivated_at` to `auth_users`. With many customers, keep their tokens in your own table and authenticate them with `scim.VerifyBearerToken(fn)`, which returns the `Principal` (connection id and scopes) for a token or `scim.ErrUnauthorized`.
 
 Check: the public discovery document answers without a token, and everything else needs it (from the example's [walkthrough](../../examples/scim/README.md)):
 

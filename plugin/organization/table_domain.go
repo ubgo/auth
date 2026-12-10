@@ -9,6 +9,8 @@ import "github.com/ubgo/auth"
 func (p *Plugin) domainTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableDomain,
+		Type:  "AuthOrgDomain",
+		Was:   formerTableNameDomain,
 		ID:    ColDomainID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColDomainOrgID, Type: auth.ColumnID},
@@ -27,7 +29,7 @@ func (p *Plugin) domainTable() auth.TableSchema {
 			{Columns: []string{ColDomainVerified}},
 			// An organization claims a domain once (named after the table's real
 			// name, as domainMigration named it).
-			{Name: p.core.TableName(TableDomain) + domainUniqueSuffix, Columns: []string{ColDomainOrgID, ColDomainName}},
+			{Name: p.formerName(TableDomain) + domainUniqueSuffix, Columns: []string{ColDomainOrgID, ColDomainName}},
 		},
 	}
 }

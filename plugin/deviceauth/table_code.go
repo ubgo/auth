@@ -9,6 +9,8 @@ import "github.com/ubgo/auth"
 func codeTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableCode,
+		Type:  "AuthDeviceCode",
+		Was:   formerTableNameCode,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColDeviceCodeHash, Type: auth.ColumnHash},

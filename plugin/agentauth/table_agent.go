@@ -13,6 +13,8 @@ import (
 func agentTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableAgent,
+		Type:  "AuthAgent",
+		Was:   formerTableNameAgent,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColName, Type: auth.ColumnShortText},

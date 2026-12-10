@@ -79,7 +79,7 @@ func TestStateless(t *testing.T) {
 		t.Fatal(err)
 	}
 	if rows != 0 {
-		t.Fatalf("auth_session holds %d rows in stateless mode", rows)
+		t.Fatalf("auth_sessions holds %d rows in stateless mode", rows)
 	}
 	if !laptop.hasCookie(authhttp.CookieName) {
 		t.Fatal("no session cookie")

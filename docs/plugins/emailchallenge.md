@@ -9,7 +9,7 @@ Use this plugin for an app whose users start on a laptop and read mail on a phon
 - An app with an identifier plugin that can deliver, usually `plugin/email` with a mailer, as in [your first app](../start/first-app.md).
 - How it differs from [magic links](magiclink.md): a magic link signs in whichever browser opens it. Here the browser that starts the challenge keeps a poll token, the link only approves, and the poll of that browser is what creates the session.
 - The example program this guide is built from, with a `main_test.go` that drives the same steps on two devices and a `README.md` with the same transcript: [`examples/email-challenge`](../../examples/email-challenge/).
-- What the plugin stores: one table, `auth_email_challenge`, one row per open challenge, deleted when it completes and swept when it expires. Every secret in it is a hash; the code is a core one-time code (`auth_code`) bound to the challenge.
+- What the plugin stores: one table, `auth_email_challenges`, one row per open challenge, deleted when it completes and swept when it expires. Every secret in it is a hash; the code is a core one-time code (`auth_codes`) bound to the challenge.
 
 ## Step 1 — Wire the plugin, and serve the approval page
 

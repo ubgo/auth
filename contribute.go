@@ -29,10 +29,18 @@ const (
 )
 
 // CoreGeneration is the generation of the core's declared tables: 1 for
-// the shape the numbered migrations up to 0010_sweep_run left. Raise it with
-// every change to coreTables; migratetest.Generations fails the test that
-// forgets.
-const CoreGeneration = 1
+// the shape the numbered migrations up to 0010_sweep_run left, 2 for ent's
+// names (plural tables, ent's index and unique names, naming.go). Raise it
+// with every change to coreTables; migratetest.Generations fails the test
+// that forgets.
+const CoreGeneration = 2
+
+// PluginBaseGeneration is the generation of a plugin's contribution when the
+// plugin declares none (a plugin with only columns on auth_users or only
+// numbered migrations, or a PluginSchema with Generation 0): 2 since ent
+// naming renamed auth_user, which every such plugin's columns extend, so its
+// recorded state changed with the core's.
+const PluginBaseGeneration = 2
 
 // instance is "@<prefix>" under WithTablePrefix, else empty.
 func (a *Auth) instance() string {
@@ -70,7 +78,7 @@ type PluginSchema struct {
 	// Generation numbers the plugin's definitions, 1 or more, raised with
 	// every change to its tables, statements or column extensions; a release
 	// below the database's changes nothing for the plugin (contrib/migrate's
-	// Contribution.Generation). Zero is 1.
+	// Contribution.Generation). Zero is PluginBaseGeneration.
 	Generation int
 	// Tables are the plugin's own tables.
 	Tables []TableSchema
@@ -107,6 +115,7 @@ func (a *Auth) Contributions() ([]migrate.Contribution, error) {
 	core := migrate.Contribution{Owner: a.CoreOwnerName(), Generation: CoreGeneration}
 	for _, d := range defs {
 		core.Tables = append(core.Tables, d.build(engine, t))
+		core.Renames = append(core.Renames, d.renames(engine)...)
 	}
 	out := []migrate.Contribution{core}
 	for _, p := range a.plugins {
@@ -126,7 +135,7 @@ func (a *Auth) Contributions() ([]migrate.Contribution, error) {
 // columns on auth_user as an extension. ok is false for a plugin with none
 // of these.
 func (a *Auth) pluginContribution(engine string, t SQLTypes, p Plugin) (migrate.Contribution, bool, error) {
-	c := migrate.Contribution{Owner: a.PluginOwnerName(p.Name()), Generation: 1}
+	c := migrate.Contribution{Owner: a.PluginOwnerName(p.Name()), Generation: PluginBaseGeneration}
 	has := false
 	if sd, ok := p.(SchemaDeclarer); ok {
 		s, err := sd.Schema(engine, t)
@@ -137,11 +146,12 @@ func (a *Auth) pluginContribution(engine string, t SQLTypes, p Plugin) (migrate.
 			c.Generation = s.Generation
 		}
 		for _, ts := range s.Tables {
-			d, err := a.schemaTable(t, ts)
+			d, err := a.schemaTable(engine, t, ts)
 			if err != nil {
 				return c, false, err
 			}
 			c.Tables = append(c.Tables, d.build(engine, t))
+			c.Renames = append(c.Renames, d.renames(engine)...)
 		}
 		c.Statements = s.Statements
 		has = len(c.Tables) > 0 || len(c.Statements) > 0
@@ -165,6 +175,9 @@ func (a *Auth) pluginContribution(engine string, t SQLTypes, p Plugin) (migrate.
 		x := migrate.TableExtension{Table: ext.t, Columns: ext.specs()}
 		for _, ix := range ext.indexes {
 			x.Indexes = append(x.Indexes, ix.build(engine, ext.t))
+			if ix.was != "" && ix.was != ix.name {
+				c.Renames = append(c.Renames, migrate.RenameIndex(ix.build(engine, ext.t), ix.was))
+			}
 		}
 		c.Extend = append(c.Extend, x)
 		has = true

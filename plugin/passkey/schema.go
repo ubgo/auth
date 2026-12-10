@@ -4,7 +4,7 @@ import "github.com/ubgo/auth"
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema.
-const Generation = 1
+const Generation = 2
 
 // Schema declares auth_passkey and auth_passkey_security_key, the same shape,
 // as the two numbered migrations made them, for contrib/migrate's auto mode;

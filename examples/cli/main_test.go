@@ -52,7 +52,7 @@ func TestCLI_MigrateThenServe(t *testing.T) {
 	}
 
 	out = run(t, a, authcli.ExitOK, "migrate")
-	if !strings.Contains(out, "applied "+a.CoreOwnerName()+`: table "auth_user"`) {
+	if !strings.Contains(out, "applied "+a.CoreOwnerName()+`: table "auth_users"`) {
 		t.Fatalf("migrate:\n%s", out)
 	}
 	if out := run(t, a, authcli.ExitOK, "migrate"); !strings.Contains(out, "nothing to apply") {
@@ -70,7 +70,7 @@ func TestCLI_MigrateThenServe(t *testing.T) {
 // usage error, exit code 2, which a script can tell from a failure.
 func TestCLI_SQLAndUsage(t *testing.T) {
 	a := newTestAuth(t, openTestDB(t))
-	if out := run(t, a, authcli.ExitOK, "migrate", "sql"); !strings.Contains(out, `CREATE TABLE "auth_user" (`) {
+	if out := run(t, a, authcli.ExitOK, "migrate", "sql"); !strings.Contains(out, `CREATE TABLE "auth_users" (`) {
 		t.Fatalf("sql:\n%s", out)
 	}
 	if err := requireMigrated(context.Background(), a); !errors.Is(err, errPending) {
@@ -95,10 +95,10 @@ func TestCLI_SweepDeletesExpiredSessions(t *testing.T) {
 
 	later := newTestAuth(t, db, auth.WithClock(func() time.Time { return time.Now().Add(pastSessionLife) }))
 	out := run(t, later, authcli.ExitOK, "sweep")
-	if !strings.Contains(out, "core.auth_session\t1") {
+	if !strings.Contains(out, "core.auth_sessions\t1") {
 		t.Fatalf("sweep:\n%s", out)
 	}
-	if out := run(t, later, authcli.ExitOK, "sweep"); strings.Contains(out, "core.auth_session\t1") {
+	if out := run(t, later, authcli.ExitOK, "sweep"); strings.Contains(out, "core.auth_sessions\t1") {
 		t.Fatalf("a second sweep found the session again:\n%s", out)
 	}
 }

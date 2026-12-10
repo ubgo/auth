@@ -12,6 +12,8 @@ import (
 func formerSlugTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table:      TableFormerSlug,
+		Type:       "AuthOrgFormerSlug",
+		Was:        formerTableNameFormerSlug,
 		PrimaryKey: []string{ColFormerSlugSlug},
 		Columns: []auth.SchemaColumn{
 			{Name: ColFormerSlugSlug, Type: auth.ColumnKey},
