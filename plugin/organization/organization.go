@@ -1354,7 +1354,7 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 	if p.formerSlugs {
 		tables = append(tables, formerSlugTable())
 	}
-	// Each data step as it runs now, and as the releases before ent naming
+	// Each data step as it runs now, and as the releases before the naming convention
 	// ran it on the invitation table's former name (Formerly), so a database
 	// that ran it records it as done.
 	accepted, fill := p.inviteDataSteps(sqlb.Table{Name: TableNameInvite})

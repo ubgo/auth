@@ -27,7 +27,7 @@ func (a *Auth) verificationTable(t SQLTypes) tableDef {
 		indexes: []indexDef{
 			// The tokens of one identifier and purpose (resend, spend the
 			// others when one is used).
-			a.entIndex(TableVerification, typeVerification, ColVerificationIdentifier, ColVerificationPurpose).formerly(a.FormerTableName(TableVerification) + indexSuffixLookup),
+			a.conventionIndex(TableVerification, typeVerification, ColVerificationIdentifier, ColVerificationPurpose).formerly(a.FormerTableName(TableVerification) + indexSuffixLookup),
 		},
 	}
 }

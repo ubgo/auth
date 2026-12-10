@@ -65,7 +65,7 @@ Check: `auth migrate orphans` on a database that has your table, with the plugin
 The plugin describes its table and the core does the rest: [`auth.SchemaDeclarer`](ds:block?id=core-schemadeclarer-q7m2kd5w)'s `Schema(engine, t)` returns a [`PluginSchema`](ds:block?id=core-pluginschema-w4n8kp2d), and the core renders each [`auth.TableSchema`](ds:block?id=core-tableschema-8nq2wk6x) in it into the engine's `CREATE TABLE` under the table's real name (the app's `auth.WithTablePrefix` or `auth.RenameTable` applies), in the app's column types ([`auth.WithSQLTypes`](ds:block?id=opt-withsqltypes-8pz4qm2k) applies), and hands it to auto mode as the plugin's own owner, `ubgo/auth/plugin/<name>`. The plugin writes no SQL.
 
 <!-- ds:block id=core-schemadeclarer-q7m2kd5w -->
-**SchemaDeclarer** · [`contribute.go:70-72`](../../contribute.go#L70-L72)
+**SchemaDeclarer** · [`contribute.go:71-73`](../../contribute.go#L71-L73)
 
 ```go
 type SchemaDeclarer interface {
@@ -75,7 +75,7 @@ type SchemaDeclarer interface {
 <!-- /ds:block hash=b65cb5 -->
 
 <!-- ds:block id=core-pluginschema-w4n8kp2d -->
-**PluginSchema** · [`contribute.go:77-95`](../../contribute.go#L77-L95)
+**PluginSchema** · [`contribute.go:78-96`](../../contribute.go#L78-L96)
 
 ```go
 type PluginSchema struct {
@@ -100,7 +100,7 @@ type PluginSchema struct {
 ```
 <!-- /ds:block hash=eccd69 -->
 
-A `TableSchema` has a primary key (`ID`, one generated id, or `PrimaryKey` for any other key), [`SchemaColumn`](ds:block?id=core-schemacolumn-5kq8wn2x)s with a portable `ColumnType`, `Nullable`, `Default` and `Unique`, and [`SchemaIndex`](ds:block?id=core-schemaindex-3wn7kq4d)es, each created as `<real table name>_<index>` so two prefixed instances in one Postgres schema never collide. Setting `Type` to the table's ent type name (`AcmeDevice` for `acme_devices`) names the indexes and unique constraints as ent does instead, as the built-in plugins do ([Names as ent gives them](../concepts/databases.md#names-as-ent-gives-them)); `Was`, the label the table had before, renames the table and every index and constraint named the old way in place on the next start, and a plugin's frozen history writes the old names through [`a.TableNameAs`](ds:block?id=core-tablenameas-7wq3nk5d). Type a column that holds a generated id or refers to one (your primary key from `a.NewID`, `user_id`) `ColumnID`, and other short indexed text (a status, a kind) `ColumnKey`: an app that passes `SQLTypes{ID: "UUID"}` gets UUID ids, and a `Key` column must still hold `"active"`. A column that stores `""` for "none" stays `ColumnKey`, because a UUID column cannot hold `""`. There is no foreign key and no `ON DELETE CASCADE`: the library creates none anywhere (ADR-0002), tables are plain storage, and a user's rows are removed in Go by the declaration in step 4 below.
+A `TableSchema` has a primary key (`ID`, one generated id, or `PrimaryKey` for any other key), [`SchemaColumn`](ds:block?id=core-schemacolumn-5kq8wn2x)s with a portable `ColumnType`, `Nullable`, `Default` and `Unique`, and [`SchemaIndex`](ds:block?id=core-schemaindex-3wn7kq4d)es, each created as `<real table name>_<index>` so two prefixed instances in one Postgres schema never collide. Setting `Type` to the table's type name (`AcmeDevice` for `acme_devices`) names the indexes and unique constraints by the naming convention instead, as the built-in plugins do ([The naming convention](../concepts/databases.md#the-naming-convention)); `Was`, the label the table had before, renames the table and every index and constraint named the old way in place on the next start, and a plugin's frozen history writes the old names through [`a.TableNameAs`](ds:block?id=core-tablenameas-7wq3nk5d). Type a column that holds a generated id or refers to one (your primary key from `a.NewID`, `user_id`) `ColumnID`, and other short indexed text (a status, a kind) `ColumnKey`: an app that passes `SQLTypes{ID: "UUID"}` gets UUID ids, and a `Key` column must still hold `"active"`. A column that stores `""` for "none" stays `ColumnKey`, because a UUID column cannot hold `""`. There is no foreign key and no `ON DELETE CASCADE`: the library creates none anywhere (ADR-0002), tables are plain storage, and a user's rows are removed in Go by the declaration in step 4 below.
 
 <!-- ds:block id=devices-migrations-kn89f6ym -->
 **Plugin.Schema** · [`examples/plugin-tables/devices/devices.go:225-244`](../../examples/plugin-tables/devices/devices.go#L225-L244)

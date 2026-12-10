@@ -80,9 +80,9 @@ func TestSwitchB_AnInstallOfTheLastNumberedReleaseIsAdoptedUnchanged(t *testing.
 					ms := legacyInstall(t, ctx, db, a, noWebhook)
 					created := eng.name == auth.EngineMySQL
 					// Nothing pending before the first start (the status gate)
-					// but the renames to ent's names, and on MySQL the webhook
+					// but the renames to the convention's names, and on MySQL the webhook
 					// tables that release could not make.
-					renames := entRenames(t, ctx, db, a)
+					renames := conventionRenames(t, ctx, db, a)
 					st, err := a.MigrationStatus(ctx)
 					if err != nil {
 						t.Fatalf("status before the switch: %v", err)

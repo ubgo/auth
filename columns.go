@@ -130,7 +130,7 @@ func (a *Auth) addColumns(owner map[string]string, name string, cols []ColumnExt
 	}
 	for _, c := range cols {
 		if c.Table == formerUserLabel {
-			// Written before ent naming renamed auth_user; the same table.
+			// Written before the naming convention renamed auth_user; the same table.
 			c.Table = TableNameUser
 		}
 		switch {

@@ -40,7 +40,7 @@ Every module is tagged on its own (`vX.Y.Z` for the core, `<folder>/vX.Y.Z` for 
 
 **Plugins write core tables only through the core API.** `TestGuard_PluginsNeverWriteCoreTables` enforces it.
 
-**One file per table.** Every table the core or a plugin declares is its own `table_<name>.go`: what one row is, the columns one per line (kind, nullability, default on the line), the key, each unique constraint and index with a comment naming the query it serves. No closures that hide a column's kind, no several columns per line; `coreTables` and a plugin's `Schema` only list the tables. Names follow ent (plural tables, `<type>_<columns>` indexes; `TableSchema.Type`); an existing name changes only with a rename hint (`Was`, `formerly`) and the frozen history keeps the old one. See CONTRIBUTING.
+**One file per table.** Every table the core or a plugin declares is its own `table_<name>.go`: what one row is, the columns one per line (kind, nullability, default on the line), the key, each unique constraint and index with a comment naming the query it serves. No closures that hide a column's kind, no several columns per line; `coreTables` and a plugin's `Schema` only list the tables. Names follow the naming convention (plural tables, `<type>_<columns>` indexes; `TableSchema.Type`); an existing name changes only with a rename hint (`Was`, `formerly`) and the frozen history keeps the old one. See CONTRIBUTING.
 
 **Every closed-set value is a named constant; every export has its own doc comment** saying why it exists and what stays true.
 

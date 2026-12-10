@@ -25,9 +25,9 @@ func (a *Auth) identityTable(engine string, t SQLTypes) tableDef {
 		},
 		indexes: []indexDef{
 			// A user's identifiers (the account page, DeleteUser).
-			a.entIndex(TableIdentity, typeIdentity, ColIdentityUserID).formerly(a.FormerTableName(TableIdentity) + indexSuffixUser),
+			a.conventionIndex(TableIdentity, typeIdentity, ColIdentityUserID).formerly(a.FormerTableName(TableIdentity) + indexSuffixUser),
 			// Sign-in: the identity of one kind and value.
-			a.entIndex(TableIdentity, typeIdentity, ColIdentityKind, ColIdentityValue).formerly(a.FormerTableName(TableIdentity) + indexSuffixLookup),
+			a.conventionIndex(TableIdentity, typeIdentity, ColIdentityKind, ColIdentityValue).formerly(a.FormerTableName(TableIdentity) + indexSuffixLookup),
 		},
 	}
 	for _, k := range a.uniqueKinds() {
