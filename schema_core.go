@@ -41,7 +41,7 @@ func (a *Auth) coreTables(engine string) ([]tableDef, error) {
 		a.sweepRunTable(t),
 	}
 	for i := range defs {
-		defs[i].entNamed = true
+		defs[i].conventionNamed = true
 	}
 	return defs, nil
 }

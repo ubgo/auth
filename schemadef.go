@@ -59,12 +59,12 @@ type indexDef struct {
 	unique bool
 	// where makes the index partial (Postgres and SQLite).
 	where sqlb.Predicate
-	// was is the name the index had before ent naming, renamed in place by
+	// was is the name the index had before the naming convention, renamed in place by
 	// Migrate (renames); empty when it never had another.
 	was string
 }
 
-// formerly is ix with the name it had before ent naming.
+// formerly is ix with the name it had before the naming convention.
 func (ix indexDef) formerly(name string) indexDef {
 	ix.was = name
 	return ix
@@ -86,7 +86,7 @@ func (ix indexDef) formerly(name string) indexDef {
 type uniqueDef struct {
 	name string
 	cols []string
-	// was is the constraint's name before ent naming when it had one of its
+	// was is the constraint's name before the naming convention when it had one of its
 	// own; empty when each engine named it (renames derives that name).
 	was string
 }
@@ -98,13 +98,13 @@ type tableDef struct {
 	cols    []columnDef
 	uniques []uniqueDef
 	indexes []indexDef
-	// was is the table's real name before ent naming, renamed in place by
+	// was is the table's real name before the naming convention, renamed in place by
 	// Migrate (renames); empty or t.Name when it keeps its name.
 	was string
-	// entNamed is a table whose indexes and constraints take ent's names
+	// conventionNamed is a table whose indexes and constraints take the convention's names
 	// (the core's, and a TableSchema with Type), so renames moves each from
 	// the name it had before; a table without it keeps their names.
-	entNamed bool
+	conventionNamed bool
 }
 
 // spec is c's column definition on table t, typed by its Go kind.
@@ -331,7 +331,7 @@ func column(t SQLTypes, name string, kind ColumnType, rule columnRule) columnDef
 	return c
 }
 
-// formerName is the real name d had before ent naming: was, or its name now
+// formerName is the real name d had before the naming convention: was, or its name now
 // when it kept it.
 func (d tableDef) formerName() string {
 	if d.was != "" {
@@ -341,7 +341,7 @@ func (d tableDef) formerName() string {
 }
 
 // renames is every contrib/migrate rename hint d needs on engine to move a
-// database made before ent naming to d's names in place, rows and all: the
+// database made before the naming convention to d's names in place, rows and all: the
 // table, each index that had another name, and each unique constraint whose
 // name changes on this engine. A hint whose rename ran finds nothing the
 // next time, so the list stays as it is.
@@ -350,7 +350,7 @@ func (d tableDef) renames(engine string) []migrate.Rename {
 	if d.formerName() != d.t.Name {
 		out = append(out, migrate.RenameTable(d.t, d.formerName()))
 	}
-	if !d.entNamed {
+	if !d.conventionNamed {
 		return out
 	}
 	for _, ix := range d.indexes {

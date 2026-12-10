@@ -85,7 +85,7 @@ func TestSwitch_OneAutoForTheWholeApplication(t *testing.T) {
 			}
 			a := switchApp(t, db, d, "")
 			ms := legacyInstall(t, ctx, db, a)
-			renames := entRenames(t, ctx, db, a)
+			renames := conventionRenames(t, ctx, db, a)
 
 			res, err := appAuto(t, ctx, db, d, a, eng.name)
 			if err != nil {

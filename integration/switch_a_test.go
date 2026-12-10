@@ -53,8 +53,8 @@ func TestSwitchA_AnInstallOfTheLastNumberedReleaseIsAdoptedUnchanged(t *testing.
 				a := switchAppA(t, db, d, prefix)
 				ms := legacyInstall(t, ctx, db, a)
 				// Nothing pending before the first start (the status gate) but
-				// the renames to ent's names.
-				renames := entRenames(t, ctx, db, a)
+				// the renames to the convention's names.
+				renames := conventionRenames(t, ctx, db, a)
 				st, err := a.MigrationStatus(ctx)
 				if err != nil {
 					t.Fatalf("status before the switch: %v", err)

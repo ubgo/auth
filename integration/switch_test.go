@@ -83,7 +83,7 @@ func switchApp(t *testing.T, db *sql.DB, d sqlb.Dialect, prefix string) *auth.Au
 // names it.
 func laterChanges(a *auth.Auth) []string {
 	op, client := a.PluginOwnerName(oauthprovider.PluginName), a.TableName(oauthprovider.TableClient)
-	// The client's indexes under ent's names: the type, lower case, under
+	// The client's indexes under the convention's names: the type, lower case, under
 	// the table prefix, and the columns.
 	index := strings.TrimSuffix(client, oauthprovider.TableNameClient) + "authoauthclient_"
 	return []string{
@@ -97,13 +97,13 @@ func laterChanges(a *auth.Auth) []string {
 	}
 }
 
-// entRenames is every rename the dry run before the switch plans, each
+// conventionRenames is every rename the dry run before the switch plans, each
 // "<owner>: <object>" as migrate.Change names it: a database the numbered
 // releases made has every table, index and constraint under the name it had
-// before ent naming, and the switch renames each in place (naming.go in the
+// before the naming convention, and the switch renames each in place (naming.go in the
 // core). Called before the switch; checkSwitchStatus and checkSwitchChanges
 // take them beside laterChanges, and sameAsFresh proves where they lead.
-func entRenames(t *testing.T, ctx context.Context, db *sql.DB, a *auth.Auth) []string {
+func conventionRenames(t *testing.T, ctx context.Context, db *sql.DB, a *auth.Auth) []string {
 	t.Helper()
 	cfg, err := a.MigrateConfig()
 	if err != nil {
@@ -123,7 +123,7 @@ func entRenames(t *testing.T, ctx context.Context, db *sql.DB, a *auth.Auth) []s
 		case migrate.ChangeRenameTable, migrate.ChangeRenameIndex, migrate.ChangeRenameConstraint:
 			out = append(out, c.Owner+": "+c.Object)
 		case migrate.ChangeRenameColumn:
-			t.Errorf("the switch renames a column, which ent naming never does: %s %s", c.Owner, c.Object)
+			t.Errorf("the switch renames a column, which the naming convention never does: %s %s", c.Owner, c.Object)
 		}
 	}
 	if len(out) == 0 {
@@ -164,7 +164,7 @@ func schemaOf(t *testing.T, ctx context.Context, db *sql.DB, d sqlb.Dialect) str
 	return b.String()
 }
 
-// namesOf is every name the switch to ent naming renames, table by table:
+// namesOf is every name the switch to the naming convention renames, table by table:
 // the table, its primary key, and each index and unique constraint by name
 // and columns. A unique constraint a numbered release wrote inline on
 // SQLite is the engine's sqlite_autoindex_<table>_<n>, which no statement
@@ -232,8 +232,8 @@ func sameAsFresh(t *testing.T, ctx context.Context, eng engine, prefix, got stri
 }
 
 // statusIsRenames fails t unless st, the status before the switch, lists
-// exactly renames (entRenames): the rows Legacy will adopt count as applied,
-// and ent naming renames every object in place.
+// exactly renames (conventionRenames): the rows Legacy will adopt count as applied,
+// and the naming convention renames every object in place.
 func statusIsRenames(t *testing.T, st []auth.MigrationState, renames []string) {
 	t.Helper()
 	var got []string
@@ -248,7 +248,7 @@ func statusIsRenames(t *testing.T, st []auth.MigrationState, renames []string) {
 }
 
 // isRename reports whether c is one of renames: a change the switch makes
-// to bring a database the numbered releases made to ent's names.
+// to bring a database the numbered releases made to the convention's names.
 func isRename(c migrate.Change, renames []string) bool {
 	return slices.Contains(renames, c.Owner+": "+c.Object)
 }
@@ -343,7 +343,7 @@ func TestSwitch_AnInstallOfTheLastNumberedReleaseIsAdoptedUnchanged(t *testing.T
 				if err != nil {
 					t.Fatalf("status before the switch: %v", err)
 				}
-				renames := entRenames(t, ctx, db, a)
+				renames := conventionRenames(t, ctx, db, a)
 				checkSwitchStatus(t, a, st, renames)
 				if err := a.RequireSchema(ctx); !errors.Is(err, auth.ErrSchemaBehind) {
 					t.Fatalf("RequireSchema before the switch: %v, want ErrSchemaBehind for the changes declared since", err)
@@ -420,7 +420,7 @@ func TestSwitch_AThirdPartyMigratorIsAdopted(t *testing.T) {
 				t.Fatal(err)
 			}
 			ms := legacyInstall(t, ctx, db, a)
-			renames := entRenames(t, ctx, db, a)
+			renames := conventionRenames(t, ctx, db, a)
 			res, err := autoRun(t, ctx, db, a)
 			if err != nil {
 				t.Fatalf("switch: %v", err)

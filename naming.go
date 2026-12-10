@@ -6,24 +6,21 @@ import (
 	"github.com/ubgo/sqlb"
 )
 
-// Names as ent generates them. Every table the library declares is named the
-// way entgo.io/ent names the table of a type, so an app that later moves its
-// schema to ent keeps the database it has. The type of a table is the words
-// of its former singular label, each capitalised (auth_session is
-// AuthSession), and:
+// The naming convention. Every table the library declares follows one
+// convention: plural snake_case tables, indexes named <type>_<columns>. The
+// type of a table is the words of its former singular label, each
+// capitalised (auth_session is AuthSession), and:
 //
-//   - the table is snake_case of the plural of the type, through the inflect
-//     rules ent uses (entc/gen Type.Table): auth_sessions, auth_identities,
+//   - the table is snake_case of the plural of the type, by the usual
+//     English inflection rules: auth_sessions, auth_identities,
 //     auth_password_histories; "metadata" and "data" have no plural, so
 //     auth_user_metadata and auth_session_data keep their names;
 //   - an index, unique or not, over several columns is the type in lower
-//     case and the columns, joined by "_" (entc/gen Type.addIndexes):
-//     authsession_user_id;
-//   - a unique column is ent's unique field: <table>_<column>_key on
-//     Postgres and SQLite, the column's own name on MySQL
-//     (dialect/sql/schema atUniqueC).
+//     case and the columns, joined by "_": authsession_user_id;
+//   - a unique column is <table>_<column>_key on Postgres and SQLite, the
+//     column's own name on MySQL.
 //
-// Two things ent does not have are kept: under WithTablePrefix every index
+// Two further rules of the library's own: under WithTablePrefix every index
 // name starts with the prefix too, because Postgres keeps index names per
 // schema and two prefixed instances in one schema must not share one; and a
 // table RenameTable named bases its index names on that name, so renaming a
@@ -53,14 +50,14 @@ func (a *Auth) indexBase(t sqlb.Table, typeName string) string {
 	return a.tablePrefix + strings.ToLower(typeName)
 }
 
-// entIndexName is ent's name for an index of table t of type typeName over
+// conventionIndexName is the convention's name for an index of table t of type typeName over
 // cols: indexBase, then the columns, joined by "_".
-func (a *Auth) entIndexName(t sqlb.Table, typeName string, cols ...string) string {
+func (a *Auth) conventionIndexName(t sqlb.Table, typeName string, cols ...string) string {
 	return a.indexBase(t, typeName) + "_" + strings.Join(cols, "_")
 }
 
-// The core's tables under the singular labels every release before ent
-// naming gave them, by today's label. The frozen history (legacy_core.go)
+// The core's tables under the singular labels every release before the naming
+// convention gave them, by today's label. The frozen history (legacy_core.go)
 // renders these names, and Migrate renames each table from its former name
 // (coreRenames), so a database those releases made keeps its rows.
 var coreFormerLabels = map[string]string{
@@ -75,7 +72,7 @@ var coreFormerLabels = map[string]string{
 }
 
 // FormerTableName is the real name core table t had under the singular label
-// every release before ent naming gave it (auth_user for TableUser), under
+// every release before the naming convention gave it (auth_user for TableUser), under
 // this Auth's prefix or RenameTable: what the core's frozen history writes,
 // what Migrate renames the table from, and what a plugin's frozen history
 // writes when it names a core table. A table that is not the core's keeps
@@ -91,11 +88,11 @@ func (a *Auth) FormerTableName(t sqlb.Table) string {
 }
 
 // formerUserLabel is auth_user's former label, which a ColumnExtension
-// written before ent naming may still name; addColumns reads it as
+// written before the naming convention may still name; addColumns reads it as
 // TableNameUser.
 const formerUserLabel = "auth_user"
 
-// The ent type of each core table: the words of its former label, each
+// The type name of each core table: the words of its former label, each
 // capitalised. Only the lower-case form reaches a name (indexBase).
 const (
 	typeUser           = "AuthUser"
@@ -112,8 +109,8 @@ const (
 // length of an identifier kind's name (maxKindNameLength) as it always did.
 const formerIdentityLabel = "auth_identity"
 
-// entIndex is a plain index of table t of type typeName over cols, under
-// ent's name for it (entIndexName).
-func (a *Auth) entIndex(t sqlb.Table, typeName string, cols ...string) indexDef {
-	return indexDef{name: a.entIndexName(t, typeName, cols...), cols: cols}
+// conventionIndex is a plain index of table t of type typeName over cols, under
+// the convention's name for it (conventionIndexName).
+func (a *Auth) conventionIndex(t sqlb.Table, typeName string, cols ...string) indexDef {
+	return indexDef{name: a.conventionIndexName(t, typeName, cols...), cols: cols}
 }

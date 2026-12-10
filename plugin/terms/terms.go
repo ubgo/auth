@@ -188,7 +188,7 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 		return auth.PluginSchema{}, err
 	}
 	d := p.core.Dialect()
-	// The backfill as it runs now, and as the releases before ent naming
+	// The backfill as it runs now, and as the releases before the naming convention
 	// ran it on both tables' former names (Formerly), so a database that ran
 	// it records it as done.
 	backfill := backfillScript(d, sqlb.Table{Name: TableNameAcceptance}, sqlb.Table{Name: auth.TableNameUser})
