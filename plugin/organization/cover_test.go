@@ -101,7 +101,7 @@ func TestValidate_RefusesAnEmptyInviteLimit(t *testing.T) {
 }
 
 // TestMembersQuery_JoinsTheCoreUser pins the exported statement an app may run
-// itself: members joined to auth_user, oldest member first.
+// itself: members joined to auth_users, oldest member first.
 func TestMembersQuery_JoinsTheCoreUser(t *testing.T) {
 	p := wireNoDB(t)
 	var m Member

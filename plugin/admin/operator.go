@@ -16,7 +16,7 @@ import (
 // so nothing reaches them over HTTP; the app that calls them decides who may.
 // The reads (IsAdmin, BanOf, AdminUserIDs) let an app's own admin-only routes
 // and its own credentials (an OAuth provider's tokens, which live outside
-// auth_session) agree with the plugin about who is an admin and who is banned.
+// auth_sessions) agree with the plugin about who is an admin and who is banned.
 
 // IsAdmin reports whether userID is an admin by the plugin's own rule: the
 // staff flag (admin_granted_at), AdminIDs, a verified address in AdminEmails,

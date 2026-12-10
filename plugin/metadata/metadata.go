@@ -10,9 +10,9 @@
 //     name is the warning: never trust it for a decision.
 //
 // The documents live in a table of the plugin's own, one row per user,
-// rather than as columns on auth_user, for two reasons. A column extension is
+// rather than as columns on auth_users, for two reasons. A column extension is
 // a short value (VARCHAR(320) on MySQL), too small for a document; and every
-// auth_user column is loaded with the user, so a private document there would
+// auth_users column is loaded with the user, so a private document there would
 // travel with every request's user, one careless encode away from a browser.
 // Here it is read only when asked for.
 //

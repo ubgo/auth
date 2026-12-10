@@ -8,7 +8,7 @@ import (
 
 // activeTable is auth_org_actives: one row is one session's active
 // organization and team, keyed by the session id rather than a column on
-// auth_session, so it works with every session store, with the session's user
+// auth_sessions, so it works with every session store, with the session's user
 // and expiry.
 func activeTable() auth.TableSchema {
 	return auth.TableSchema{

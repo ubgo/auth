@@ -102,7 +102,7 @@ var (
 // n-1 before it, so n is how many passwords a user cannot go back to,
 // counting the one in use. It applies to change, reset, change-expired and
 // SetPassword; sign-up and ImportHash have no earlier password. Earlier
-// passwords are kept as hashes in auth_password_history, which the plugin
+// passwords are kept as hashes in auth_password_histories, which the plugin
 // creates on the first migrate after History is set. Each change checks up to
 // n hashes, so n is capped at MaxHistory. Turning History off later stops the
 // writes and leaves the table and its rows; drop the table if you want the
@@ -263,7 +263,7 @@ func (p *Plugin) historyHashes(ctx context.Context, userID string) ([]string, er
 	return out, nil
 }
 
-// historyRow is one auth_password_history row.
+// historyRow is one auth_password_histories row.
 type historyRow struct {
 	id, hash string
 	seq      int64

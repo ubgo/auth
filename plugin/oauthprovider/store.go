@@ -11,8 +11,8 @@ import (
 )
 
 // Store is where the provider keeps its clients, authorization codes, tokens
-// and consents. The SQL store on the plugin's tables (auth_oauth_client,
-// auth_oauth_code, auth_oauth_token, auth_oauth_consent) is the default;
+// and consents. The SQL store on the plugin's tables (auth_oauth_clients,
+// auth_oauth_codes, auth_oauth_tokens, auth_oauth_consents) is the default;
 // WithStore replaces it, with a key-value store or a separate database, say.
 // The resource registry and the private_key_jwt and DPoP replay caches stay
 // on the core database (auth.WithDB) whatever the store.

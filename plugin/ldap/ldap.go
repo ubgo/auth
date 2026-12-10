@@ -6,7 +6,7 @@
 // default, Client, uses github.com/go-ldap/ldap with TLS required. On a first
 // sign-in the directory account is linked to a user: the user who already
 // holds the entry's verified email address, or a new user created from the
-// entry's attributes. Links live in auth_ldap_account, keyed by a stable id
+// entry's attributes. Links live in auth_ldap_accounts, keyed by a stable id
 // from the entry, so a renamed DN or a changed address still reaches the
 // same user.
 //
@@ -292,7 +292,7 @@ func (p *Plugin) Name() string { return PluginName }
 // SignsIn reports that a directory account is a way in.
 func (p *Plugin) SignsIn() bool { return true }
 
-// Tables declares auth_ldap_account, so auth.New refuses another owner.
+// Tables declares auth_ldap_accounts, so auth.New refuses another owner.
 func (p *Plugin) Tables() []sqlb.Table { return []sqlb.Table{TableAccount} }
 
 // UserTables declares that account rows belong to the user in user_id, so
@@ -474,7 +474,7 @@ func (p *Plugin) subjectOf(e Entry) string {
 	}
 }
 
-// account is one auth_ldap_account row.
+// account is one auth_ldap_accounts row.
 type account struct {
 	id, userID string
 }

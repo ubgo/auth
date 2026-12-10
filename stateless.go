@@ -14,7 +14,7 @@ import (
 // session store and no session row. Every request still loads the user (one
 // primary-key query) with the SessionChecker conditions, so a ban applies at
 // once; DeleteUserSessions ("sign out everywhere", a password reset) sets
-// auth_user.sessions_valid_after, which refuses every token issued before it.
+// auth_users.sessions_valid_after, which refuses every token issued before it.
 //
 // What stateless mode gives up, because the server holds nothing per session:
 // a session cannot be listed beyond the request's own or revoked one by one

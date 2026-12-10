@@ -14,7 +14,7 @@ import (
 // Table names: labels and real names.
 //
 // Every table the core or a plugin declares has a label, the Name in its
-// package-level sqlb.Table value (TableUser.Name is "auth_user"). The label is
+// package-level sqlb.Table value (TableUser.Name is "auth_users"). The label is
 // what the Go code is written against and never changes. The real name is what
 // the database sees, and an app may choose it per Auth with RenameTable and
 // WithTablePrefix: two apps sharing one database, or a schema whose naming

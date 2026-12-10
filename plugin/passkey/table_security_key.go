@@ -8,7 +8,7 @@ import (
 
 // securityKeyTable is auth_passkey_security_keys: one row is one security
 // key (a WebAuthn credential used only as a second factor, never to sign in),
-// in the same shape as auth_passkey: its credential id and the stored
+// in the same shape as auth_passkeys: its credential id and the stored
 // credential, its name, and when it was made and last used.
 func securityKeyTable() auth.TableSchema {
 	return auth.TableSchema{

@@ -220,7 +220,7 @@ func TestR23_TermsHistory(t *testing.T) {
 
 		// A deployment that had the plugin before the table: drop the table
 		// and every ledger row of the plugin, migrate again, and the latest
-		// acceptance is copied from auth_user.
+		// acceptance is copied from auth_users.
 		_, err := e.db.Exec("DROP TABLE " + tbl(terms.TableNameAcceptance))
 		must0(t, err)
 		_, err = e.db.Exec("DELETE FROM "+tbl(migrate.DefaultLedgerTable)+" WHERE owner = "+placeholder(e, 1), b.PluginOwnerName("terms"))

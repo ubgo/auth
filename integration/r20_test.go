@@ -77,7 +77,7 @@ func TestVerificationStore_OutsideTheDatabase(t *testing.T) {
 			t.Fatal("an OAuth sign-in with its state in the memory store issued no session")
 		}
 		if after := r20VerificationRows(t, a); after != before {
-			t.Fatalf("auth_verification went from %d to %d rows with the memory store", before, after)
+			t.Fatalf("auth_verifications went from %d to %d rows with the memory store", before, after)
 		}
 		got, err := a.Sweep(ctx, 0)
 		if err != nil || got[auth.CorePluginName+"."+auth.TableNameVerification] != 0 {

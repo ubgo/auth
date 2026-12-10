@@ -10,7 +10,7 @@ import (
 
 // IdentifierKind is the policy for one way of naming a user. Identifier plugins
 // build one and return it from Identifiers; the core stores every kind in the
-// one auth_identity table and applies these rules to all of them the same way.
+// one auth_identities table and applies these rules to all of them the same way.
 //
 // Why uniqueness is policy and not schema: whether an email must be unique is a
 // product decision. A phone-first app may let a family share an address; a
@@ -21,7 +21,7 @@ import (
 // must have a normalizer. New refuses anything else, because each violation is
 // a deployment that is broken in a way nobody notices until a user is stuck.
 type IdentifierKind struct {
-	// Name is written to auth_identity.kind and to generated index names, so
+	// Name is written to auth_identities.kind and to generated index names, so
 	// it must match KindNamePattern.
 	Name IdentifierKindName
 

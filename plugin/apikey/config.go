@@ -98,7 +98,7 @@ type configSpec struct {
 // Configuration adds a key configuration beside the default one, such as
 // "live" and "test" with the prefixes "sk_live_" and "sk_test_": each has its
 // own prefix, scopes, limits, expiry and name rules, and every key records the
-// configuration it was made under (configId), all in the one auth_api_key
+// configuration it was made under (configId), all in the one auth_api_keys
 // table. A configuration starts from the plugin's own options and applies
 // opts on top; Scopes adds to the inherited list. A create, get, update,
 // revoke or list names one with configId; none means DefaultConfig. The

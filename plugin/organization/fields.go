@@ -274,7 +274,7 @@ func mergeFields(base, over auth.Fields) auth.Fields {
 	return out
 }
 
-// orgCols binds every auth_org column and the org fields to o; call done
+// orgCols binds every auth_orgs column and the org fields to o; call done
 // after each row to fill o.Fields.
 func (p *Plugin) orgCols(o *Org) (cols []sqlb.Binding, done func()) {
 	extra, read := p.orgFields().read()

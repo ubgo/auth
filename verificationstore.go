@@ -16,7 +16,7 @@ import (
 
 // VerificationStore is where single-use verification tokens live: email
 // links, reset links, magic links, OAuth state, passkey ceremonies. The SQL
-// store on auth_verification is the default; WithVerificationStore replaces
+// store on auth_verifications is the default; WithVerificationStore replaces
 // it, with a key-value store, say.
 //
 // A store keeps a token's hash, never the token. The contract every store
@@ -60,7 +60,7 @@ type VerificationStore interface {
 }
 
 // WithVerificationStore keeps verification tokens in s instead of the
-// auth_verification table. NewStorageVerificationStore puts them in a
+// auth_verifications table. NewStorageVerificationStore puts them in a
 // key-value store (contrib/redis NewVerificationStore is that over Redis);
 // NewMemoryVerificationStore keeps them in this process. See
 // VerificationStore for what a store outside the database gives up. The
@@ -117,7 +117,7 @@ type SetIfAbsenter interface {
 // conformance test can run against the SQL store this Auth uses.
 func (a *Auth) VerificationStore() VerificationStore { return a.verifications }
 
-// sqlVerificationStore is the default: auth_verification, inside the
+// sqlVerificationStore is the default: auth_verifications, inside the
 // operation's transaction through ctx.
 type sqlVerificationStore struct{ a *Auth }
 

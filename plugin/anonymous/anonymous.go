@@ -2,7 +2,7 @@
 // who they are: a guest session for a cart, a trial or a draft, and a link to
 // the real account the moment they sign up or sign in.
 //
-// A guest is an ordinary auth_user row with no identifier and the plugin's
+// A guest is an ordinary auth_users row with no identifier and the plugin's
 // is_anonymous column set, so every app table that references a user works
 // for a guest unchanged. The link runs inside the sign-in's own transaction
 // through a data hook on session creation, which is the one step every
@@ -32,26 +32,26 @@ const (
 	EndpointDelete auth.EndpointID = "anonymous.delete"
 )
 
-// ColIsAnonymous is the column this plugin adds to auth_user. It is true for
+// ColIsAnonymous is the column this plugin adds to auth_users. It is true for
 // a guest and false for everyone else, including a guest who later proved an
 // identifier of their own.
 //
 //ds:def id=colisanonymous-7h2kq9mw owner=@khanakia stability=stable
 const ColIsAnonymous = "is_anonymous"
 
-// IsAnonymous is the typed column on auth_user, for an app that filters
+// IsAnonymous is the typed column on auth_users, for an app that filters
 // guests out of its own queries.
 var IsAnonymous = sqlb.Col[bool](auth.TableUser, ColIsAnonymous)
 
 // AnonymousColumns is this plugin's flat part of a composite user: the column
-// is on auth_user, so the field is flat (ADR-0001). The name stutters on
+// is on auth_users, so the field is flat (ADR-0001). The name stutters on
 // purpose: Go names an embedded field after its type, and two plugins both
 // exporting Columns could not be embedded together.
 type AnonymousColumns struct {
 	IsAnonymous bool
 }
 
-// Bindings binds AnonymousColumns for a query on auth_user.
+// Bindings binds AnonymousColumns for a query on auth_users.
 func Bindings(c *AnonymousColumns) []sqlb.Binding {
 	return []sqlb.Binding{sqlb.Bind(IsAnonymous, &c.IsAnonymous)}
 }
@@ -233,7 +233,7 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 	return []auth.RateRule{{Match: EndpointSignIn, Key: auth.ByIP, Limit: p.perIP.n, Window: p.perIP.window}}
 }
 
-// Columns adds is_anonymous to auth_user, default false.
+// Columns adds is_anonymous to auth_users, default false.
 func (p *Plugin) Columns() []auth.ColumnExtension {
 	return []auth.ColumnExtension{{Table: auth.TableNameUser, Name: ColIsAnonymous, Type: auth.ColumnBool, Default: isAnonymousDefault}}
 }
@@ -440,7 +440,7 @@ func (p *Plugin) staleGuests(ctx context.Context, cutoff time.Time) ([]string, e
 	return out, err
 }
 
-// liveSessionID is auth_session.id typed as nullable, for the LEFT join in
+// liveSessionID is auth_sessions.id typed as nullable, for the LEFT join in
 // staleGuests, whose unmatched rows scan NULL.
 var liveSessionID = sqlb.Col[*string](auth.TableSession, auth.ColSessionID)
 

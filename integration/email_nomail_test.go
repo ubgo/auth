@@ -11,7 +11,7 @@ import (
 
 // TestEmailNoMail: an app that only stores addresses it verified itself
 // runs the email plugin with NoMail and no mailer. SetFor stores a verified
-// address as primary and copies it to auth_user; an unverified one is stored
+// address as primary and copies it to auth_users; an unverified one is stored
 // without a verify link and stays unverified; list reads both back, and the
 // routes that would mail are not served.
 func TestEmailNoMail(t *testing.T) {
@@ -34,7 +34,7 @@ func TestEmailNoMail(t *testing.T) {
 			t.Fatalf("addresses = %s", got)
 		}
 		if got := identPrimaryColumn(t, a, u.ID); got != "ada@example.test" {
-			t.Fatalf("auth_user primary = %q", got)
+			t.Fatalf("auth_users primary = %q", got)
 		}
 		// No verify link was made for the unverified address, so no
 		// delivery was attempted and none failed behind the call.

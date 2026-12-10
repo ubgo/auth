@@ -19,7 +19,7 @@ const (
 	// OrphanTable is an auth_* table that neither the core nor a registered
 	// plugin declares. Name is the table.
 	OrphanTable OrphanKind = "table"
-	// OrphanColumn is a column of auth_user that neither the core nor a
+	// OrphanColumn is a column of auth_users that neither the core nor a
 	// registered plugin declares. Name is the column.
 	OrphanColumn OrphanKind = "column"
 )
@@ -131,8 +131,8 @@ func (a *Auth) Orphans(ctx context.Context) ([]Orphan, error) {
 		return nil, err
 	}
 	for _, n := range cols {
-		// MySQL's generated uniqueness columns live on auth_identity, never
-		// on auth_user, so every auth_user column must be declared.
+		// MySQL's generated uniqueness columns live on auth_identities, never
+		// on auth_users, so every auth_users column must be declared.
 		if !columns[n] {
 			out = append(out, Orphan{Kind: OrphanColumn, Name: n})
 		}

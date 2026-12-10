@@ -2,7 +2,7 @@ package organization
 
 import "github.com/ubgo/auth"
 
-// domainTable is auth_org_domain, declared under Domains: one row is one
+// domainTable is auth_org_domains, declared under Domains: one row is one
 // email domain an organization claims, its enrollment mode and the role it
 // grants, its verification token, who added it, and once proved the verified
 // domain and when.

@@ -1,5 +1,5 @@
 // Package oauth signs users in with identity providers such as Google and
-// GitHub. It owns auth_account, one row per linked provider account.
+// GitHub. It owns auth_accounts, one row per linked provider account.
 //
 // state and PKCE are always on. The state is a single-use core verification
 // token that is also bound to the browser through the flow effect, so a
@@ -215,7 +215,7 @@ const (
 	// handler is mounted.
 	//ds:def id=defaultmountprefix-4xrrxrkb owner=@khanakia stability=stable
 	DefaultMountPrefix = "/auth"
-	// idPrefixAccount starts every auth_account id.
+	// idPrefixAccount starts every auth_accounts id.
 	idPrefixAccount = "acc"
 	// startIPLimit starts per startIPWindow per IP: each start writes a state
 	// row, so an unbounded start is a way to fill the verification table.
@@ -1180,11 +1180,11 @@ func (p *Plugin) Name() string { return PluginName }
 // WithProviderSource count, even while their source has no provider yet.
 func (p *Plugin) SignsIn() bool { return len(p.providers) > 0 || len(p.sources) > 0 }
 
-// Tables declares auth_account and its alias, so auth.New can refuse a
+// Tables declares auth_accounts and its alias, so auth.New can refuse a
 // second owner of either.
 func (p *Plugin) Tables() []sqlb.Table { return []sqlb.Table{TableAccount} }
 
-// UserTables declares that auth_account rows belong to the user in user_id,
+// UserTables declares that auth_accounts rows belong to the user in user_id,
 // so DeleteUser removes them (no foreign key does, ADR-0002).
 func (p *Plugin) UserTables() []auth.UserTable {
 	return []auth.UserTable{{Table: TableAccount, Column: ColAccountUserID}}
@@ -2678,7 +2678,7 @@ type ImportAccount struct {
 }
 
 // ImportAccount links a provider account from another system to a user, from
-// Go only: how an import writes auth_account without touching the table by
+// Go only: how an import writes auth_accounts without touching the table by
 // hand, so a person who signed in with Google before keeps landing on the same
 // user. The provider must be configured (ErrProviderUnknown), the user must
 // exist (auth.ErrUserNotFound), and the provider account must not be linked

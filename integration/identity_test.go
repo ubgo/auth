@@ -208,8 +208,8 @@ func TestUsername_SetAvailableReserved(t *testing.T) {
 }
 
 // TestComposite_OneStatementFillsFlatAndNestedFields loads a user whose
-// columns come from auth_user (flat: core and the email plugin's column) and
-// from two joins of auth_identity (nested: phone and handle).
+// columns come from auth_users (flat: core and the email plugin's column) and
+// from two joins of auth_identities (nested: phone and handle).
 func TestComposite_OneStatementFillsFlatAndNestedFields(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		em, pw, un := e.emailPlugin(), e.passwordPlugin(), username.New(username.Login())
@@ -254,7 +254,7 @@ func TestComposite_OneStatementFillsFlatAndNestedFields(t *testing.T) {
 }
 
 // appUser is an application's composite user: flat where the column is on
-// auth_user, nested where it is joined (ADR-0001).
+// auth_users, nested where it is joined (ADR-0001).
 type appUser struct {
 	auth.User
 	email.EmailColumns

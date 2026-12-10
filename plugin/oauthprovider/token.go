@@ -18,7 +18,7 @@ import (
 // Token response and claim names.
 const (
 	tokenTypeBearer = "Bearer"
-	// tokenIDPrefix starts every auth_oauth_token id.
+	// tokenIDPrefix starts every auth_oauth_tokens id.
 	tokenIDPrefix = "oat"
 	// familyPrefix starts the family of a client_credentials token, which
 	// has no code.

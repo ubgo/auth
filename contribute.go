@@ -63,7 +63,7 @@ func (a *Auth) PluginOwnerName(plugin string) string {
 // replacement for Migrator. Schema returns the plugin's tables as they stand,
 // for engine, in t, the app's column types; the core renders each
 // TableSchema into the engine's CREATE TABLE under the table's real name, so
-// a plugin writes no SQL. A plugin's columns on auth_user stay
+// a plugin writes no SQL. A plugin's columns on auth_users stay
 // ColumnExtensions (ColumnExtender), which the core hands to auto mode as
 // the plugin's extension of that table.
 //
@@ -133,7 +133,7 @@ func (a *Auth) Contributions() ([]migrate.Contribution, error) {
 
 // pluginContribution is p's contribution: its declared tables and data
 // steps, or its hand-written migrations when it is still a Migrator, and its
-// columns on auth_user as an extension. ok is false for a plugin with none
+// columns on auth_users as an extension. ok is false for a plugin with none
 // of these.
 func (a *Auth) pluginContribution(engine string, t SQLTypes, p Plugin) (migrate.Contribution, bool, error) {
 	c := migrate.Contribution{Owner: a.PluginOwnerName(p.Name()), Generation: PluginBaseGeneration}
@@ -350,5 +350,5 @@ func (a *Auth) resolveLedgerTable(table string) error {
 	return nil
 }
 
-// userTableRef is the core's auth_user under its real name, for extensions.
+// userTableRef is the core's auth_users under its real name, for extensions.
 func (a *Auth) userTableRef() sqlb.Table { return sqlb.Table{Name: a.TableName(TableUser)} }

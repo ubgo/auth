@@ -2,7 +2,7 @@ package organization
 
 import "github.com/ubgo/auth"
 
-// teamTable is auth_org_team, declared under Teams: one row is one team of an
+// teamTable is auth_org_teams, declared under Teams: one row is one team of an
 // organization, its name, and when it was made and last changed.
 func (p *Plugin) teamTable() auth.TableSchema {
 	return auth.TableSchema{

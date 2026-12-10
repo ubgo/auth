@@ -37,7 +37,7 @@ const (
 	ColAuthTime  = "auth_time"
 )
 
-// auth_oauth_client columns. The id is the client_id.
+// auth_oauth_clients columns. The id is the client_id.
 const (
 	// ColSecretHash is the SHA-256 of the client secret; NULL for a public
 	// client (token_endpoint_auth_method none).
@@ -80,7 +80,7 @@ const (
 	TableAliasLock = "oalk"
 )
 
-// auth_oauth_code columns.
+// auth_oauth_codes columns.
 const (
 	ColCodeHash        = "code_hash"
 	ColRedirectURI     = "redirect_uri"
@@ -91,7 +91,7 @@ const (
 	ColConsumedAt      = "consumed_at"
 )
 
-// auth_oauth_token columns. One row is one issuance: an access token and,
+// auth_oauth_tokens columns. One row is one issuance: an access token and,
 // with offline_access, its refresh token. FamilyID ties every row descended
 // from one code (the code's id) or one client_credentials grant, so a
 // replayed code or a reused refresh token revokes them all.

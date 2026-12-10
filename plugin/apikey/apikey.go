@@ -106,7 +106,7 @@ const (
 	// NameLength changes it.
 	//ds:def id=maxnamelength-89a3u4k8 owner=@khanakia stability=stable
 	maxNameLength = 64
-	// idPrefix starts every auth_api_key id.
+	// idPrefix starts every auth_api_keys id.
 	idPrefix = "key"
 	// scopeSeparator joins scopes in the scopes column; Validate refuses a
 	// scope containing whitespace, so the split is exact.
@@ -208,7 +208,7 @@ type Expiry struct {
 	DefaultDays int
 }
 
-// Plugin is the API-key plugin: it owns auth_api_key, mints keys through
+// Plugin is the API-key plugin: it owns auth_api_keys, mints keys through
 // its operations, and resolves "Bearer <prefix>…" tokens to their owner.
 // Build it with New; the zero value has no operations.
 type Plugin struct {
@@ -344,11 +344,11 @@ func New(opts ...Option) *Plugin {
 // never changes.
 func (p *Plugin) Name() string { return PluginName }
 
-// Tables declares auth_api_key and its alias, so auth.New can refuse a
+// Tables declares auth_api_keys and its alias, so auth.New can refuse a
 // second owner of either.
 func (p *Plugin) Tables() []sqlb.Table { return []sqlb.Table{TableKey} }
 
-// UserTables declares that auth_api_key rows belong to the user in user_id,
+// UserTables declares that auth_api_keys rows belong to the user in user_id,
 // so DeleteUser removes them (no foreign key does, ADR-0002).
 func (p *Plugin) UserTables() []auth.UserTable {
 	return []auth.UserTable{{Table: TableKey, Column: ColUserID}}
@@ -861,7 +861,7 @@ func (p *Plugin) mint(ctx context.Context, s *settings, o owner, in CreateReques
 	return CreateResult{Key: k, Secret: secret}, nil
 }
 
-// keyRow is one auth_api_key row as scanned: the Key's fields plus the
+// keyRow is one auth_api_keys row as scanned: the Key's fields plus the
 // columns a Key does not show (owner, raw scopes, counters, hash).
 type keyRow struct {
 	k           Key

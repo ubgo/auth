@@ -16,7 +16,7 @@ import (
 	"github.com/ubgo/sqlb"
 )
 
-// userRow is one auth_scim_user row.
+// userRow is one auth_scim_users row.
 type userRow struct {
 	id, connectionID, userID string
 	identityID               *string

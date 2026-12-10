@@ -1,5 +1,5 @@
 // Package password is the password sign-in method: argon2id hashes in its own
-// auth_password table, sign-up, sign-in with any sign-in identifier,
+// auth_passwords table, sign-up, sign-in with any sign-in identifier,
 // forgotten-password reset through whatever recovery channel the user has, and
 // change.
 //
@@ -547,8 +547,8 @@ func (p *Plugin) Tables() []sqlb.Table {
 	return []sqlb.Table{TablePassword}
 }
 
-// UserTables declares that auth_password rows (and, under History,
-// auth_password_history rows) belong to the user in user_id, so DeleteUser
+// UserTables declares that auth_passwords rows (and, under History,
+// auth_password_histories rows) belong to the user in user_id, so DeleteUser
 // removes them (no foreign key does, ADR-0002).
 func (p *Plugin) UserTables() []auth.UserTable {
 	out := []auth.UserTable{{Table: TablePassword, Column: ColUserID}}
@@ -738,7 +738,7 @@ type SignUpRequest struct {
 	// (displayUsername), checked by the claimer's display
 	// rules (the username plugin's DisplayForm). Ignored without Username.
 	DisplayUsername string `json:"displayUsername,omitempty"`
-	// Fields sets other auth_user columns of the new account: only the
+	// Fields sets other auth_users columns of the new account: only the
 	// columns auth.WithSignUpFields names, each of its declared JSON type.
 	// Anything else is auth.ErrFieldInvalid (400) before any row is written.
 	// The values go through the core's column writer, in the sign-up
@@ -1000,7 +1000,7 @@ func (p *Plugin) SetPassword(ctx context.Context, userID string, password Secret
 // ImportHash stores a hash from another system as userID's password, from Go
 // only: the user keeps signing in with their old password, which the Hasher or
 // an AcceptLegacyHashes verifier checks and the plugin re-hashes at that
-// sign-in. It is how an import writes auth_password without touching the
+// sign-in. It is how an import writes auth_passwords without touching the
 // table by hand. The string must be in a format the configuration verifies
 // (ErrHashUnrecognized otherwise), the user must exist (auth.ErrUserNotFound)
 // and must have no password yet (ErrHasPassword). No session ends, nothing is

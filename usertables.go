@@ -13,7 +13,7 @@ import (
 // ADR-0002 (2026-10-03): the library creates no foreign keys and no ON DELETE
 // CASCADE, on any engine, in the core or any plugin. Tables are plain storage,
 // so a table can move to another database or shard without a constraint tying
-// it to auth_user, the deletion rules are in Go where tests can see them, and
+// it to auth_users, the deletion rules are in Go where tests can see them, and
 // SQLite needs no pragma for a cascade to happen. In exchange every table that
 // holds a user's rows must say so, and DeleteUser removes those rows itself,
 // inside the transaction that deletes the user.

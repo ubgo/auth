@@ -6,7 +6,7 @@ import "github.com/ubgo/auth"
 // Raise it with every change to Schema.
 const Generation = 2
 
-// Schema declares auth_device_code as its one numbered migration made it,
+// Schema declares auth_device_codes as its one numbered migration made it,
 // for contrib/migrate's auto mode; History is the frozen legacyMigrations, so
 // a database that release migrated is adopted as it is. Both code hashes keep
 // the unnamed UNIQUE constraints that migration wrote.

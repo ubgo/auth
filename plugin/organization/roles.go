@@ -135,7 +135,7 @@ func (p *Plugin) ListRoles(ctx context.Context, orgID string) ([]OrgRole, error)
 	return r.Roles, err
 }
 
-// roleBindings binds every auth_org_role column to r.
+// roleBindings binds every auth_org_roles column to r.
 func roleBindings(r *OrgRole, perm *PermissionDoc) []sqlb.Binding {
 	return []sqlb.Binding{
 		sqlb.Bind(RoleID, &r.ID), sqlb.Bind(RoleOrgID, &r.OrgID), sqlb.Bind(RoleName, &r.Role),

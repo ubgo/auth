@@ -15,7 +15,7 @@ func (signIn) Name() string  { return "stub" }
 func (signIn) SignsIn() bool { return true }
 
 // TestNew_BanCheckPassesTheSessionCheckGuard: the ban predicate uses only
-// auth_user, so auth.New accepts it.
+// auth_users, so auth.New accepts it.
 func TestNew_BanCheckPassesTheSessionCheckGuard(t *testing.T) {
 	if _, err := auth.New(auth.WithPlugins(signIn{}, admin.New())); err != nil {
 		t.Fatal(err)
