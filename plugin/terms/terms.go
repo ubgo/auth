@@ -197,15 +197,9 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 			Where(sqlb.And(sqlb.NotEq(version, ""), sqlb.IsNotNull(at))))
 	return auth.PluginSchema{
 		Generation: Generation,
-		Tables: []auth.TableSchema{{
-			Table:      TableAcceptance,
-			PrimaryKey: []string{ColAcceptanceUserID, ColAcceptanceVer, ColAcceptanceAt},
-			Columns: []auth.SchemaColumn{
-				{Name: ColAcceptanceUserID, Type: auth.ColumnID},
-				{Name: ColAcceptanceVer, Type: auth.ColumnShortText},
-				{Name: ColAcceptanceAt, Type: auth.ColumnTimestamp},
-			},
-		}},
+		Tables: []auth.TableSchema{
+			acceptanceTable(),
+		},
 		Statements: []migrate.Statement{migrate.Once(statementBackfill, migrate.Write(backfill)).IsMigration(migrationHistory)},
 		History:    history,
 	}, nil

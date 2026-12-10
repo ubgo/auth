@@ -273,3 +273,38 @@ func (ix indexDef) build(engine string, t sqlb.Table) migrate.ExtensionIndex {
 	}
 	return q.OnColumns(r[0], r[1:]...)
 }
+
+// columnRule is a declared column's NULL rule and default, the part of its
+// line after the name and the kind: notNull, nullable, or NOT NULL with one
+// of the defaults below.
+type columnRule struct {
+	nullable bool
+	// def is the default, of the column's Go kind, or nil for none.
+	def any
+}
+
+// The rules a core column is declared with. A default is typed by the
+// column's Go kind, so defaultFalse is written as each engine spells a
+// boolean and defaultZero as an integer.
+var (
+	// notNull is NOT NULL with no default.
+	notNull = columnRule{}
+	// nullable allows NULL, with no default.
+	nullable = columnRule{nullable: true}
+	// defaultEmpty is NOT NULL DEFAULT '' (a text column).
+	defaultEmpty = columnRule{def: ""}
+	// defaultZero is NOT NULL DEFAULT 0 (an integer column).
+	defaultZero = columnRule{def: int64(0)}
+	// defaultFalse is NOT NULL DEFAULT false (a boolean column).
+	defaultFalse = columnRule{def: false}
+)
+
+// column declares one core column: its name, its portable kind, spelled in
+// the app's column types t exactly as a plugin's SchemaColumn of that kind
+// is (portableType), and its rule. One call is one column, so a table's
+// columns read one per line.
+func column(t SQLTypes, name string, kind ColumnType, rule columnRule) columnDef {
+	c := columnDef{name: name, nullable: rule.nullable, def: rule.def}
+	c.typ, c.kind = portableType(t, kind)
+	return c
+}

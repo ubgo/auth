@@ -48,7 +48,7 @@ func newHandler(a *auth.Auth, sp *scim.Plugin) http.Handler {
 SCIM is a REST protocol with its own media type, verbs and error schema, so it is served by its own handler rather than as library operations:
 
 <!-- ds:block id=scim-handler-2m6xv8qn -->
-**Plugin.Handler** · [`plugin/scim/scim.go:701`](../../plugin/scim/scim.go#L701-L701)
+**Plugin.Handler** · [`plugin/scim/scim.go:623`](../../plugin/scim/scim.go#L623-L623)
 
 ```go
 func (p *Plugin) Handler() http.Handler { return http.HandlerFunc(p.serve) }

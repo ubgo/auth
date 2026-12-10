@@ -65,6 +65,8 @@ Where the results go: a tracking issue, "Security audit for vX.Y.0", opened when
 
 A plugin implements `Name()` plus the optional interfaces it needs: operations, hooks, columns on `auth_user`, its own tables and migrations, identifier kinds, delivery channels, session checks, second factors. The [extension guides](docs/extending) cover each one step by step. Look at `plugin/username` for the smallest complete one and `plugin/organization` for one that owns tables. Add its integration tests to `integration/`, and a cookbook example under `examples/` when it changes how an app is wired.
 
+**One file per table.** Every table the core or a plugin declares lives in its own `table_<name>.go` in that folder (`table_session.go`, `plugin/twofactor/table_device.go`): a comment saying what one row is, then its columns one per line in their real order with the kind, nullability and default on that line, its key, and its unique constraints and indexes, each with a one-line comment naming the query or rule it serves. No helper closures that hide a column's kind and no several columns on one line; the core's tables use `column(t, name, ColumnKind, rule)`, a plugin's `auth.SchemaColumn` literals. `coreTables` and a plugin's `Schema` only list the tables, one line each. A layout change never changes a table: `TestDDL_DefaultIsByteIdentical` and `TestDDL_GenerationsAreRaisedWithEveryChange` must pass with their files untouched.
+
 ## Where a contribution lives
 
 | You are adding | Where it goes | What it ships with |

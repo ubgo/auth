@@ -19,96 +19,33 @@ import (
 // configuration filled without asking the ledger whether it ever ran.
 
 // coreTables is every core table, under its real name and in the app's
-// column types. It adds what the configuration derives on the core's own
-// tables: an identity uniqueness index per unique identifier kind, and the
-// app's own user columns (WithUserColumns). A plugin's columns on auth_user
-// are the plugin's (pluginExtension), not the core's.
+// column types, one table_<name>.go file each. It adds what the
+// configuration derives on the core's own tables: an identity uniqueness
+// index per unique identifier kind (identityTable), and the app's own user
+// columns (WithUserColumns, userTable). A plugin's columns on auth_user are
+// the plugin's (pluginExtension), not the core's.
 func (a *Auth) coreTables(engine string) ([]tableDef, error) {
 	t := a.typesFor(engine)
-	real := func(l sqlb.Table) sqlb.Table { return sqlb.Table{Name: a.TableName(l)} }
-	user, identity, session, verification, code := real(TableUser), real(TableIdentity), real(TableSession), real(TableVerification), real(TableCode)
-
-	id := func(name string) columnDef { return columnDef{name: name, typ: t.ID, kind: goString} }
-	ts := func(name string, nullable bool) columnDef {
-		return columnDef{name: name, typ: t.Timestamp, kind: goTime, nullable: nullable}
-	}
-	str := func(name, typ string, def any, nullable bool) columnDef {
-		return columnDef{name: name, typ: typ, kind: goString, def: def, nullable: nullable}
-	}
-	flag := func(name string) columnDef { return columnDef{name: name, typ: t.Bool, kind: goBool, def: false} }
-	num := func(name string, def any) columnDef { return columnDef{name: name, typ: t.Int, kind: goInt, def: def} }
-	hash := func(name string, nullable bool) columnDef {
-		return columnDef{name: name, typ: t.Hash, kind: goBytes, nullable: nullable}
-	}
-	index := func(table sqlb.Table, suffix string, cols ...string) indexDef {
-		return indexDef{name: table.Name + suffix, cols: cols}
-	}
-
-	userTable := tableDef{t: user, pk: []string{ColUserID}, cols: []columnDef{
-		id(ColUserID), str(ColUserName, t.Text, "", false), str(ColUserImage, t.Long, "", false),
-		ts(ColUserCreatedAt, false), ts(ColUserUpdatedAt, false), ts(ColUserSessionsValidAfter, true),
-	}}
-	appCols, err := a.extensionColumns(engine, AppName)
+	user, err := a.userTable(engine, t)
 	if err != nil {
 		return nil, err
 	}
-	userTable.cols = append(userTable.cols, appCols.cols...)
-	userTable.indexes = append(userTable.indexes, appCols.indexes...)
-
-	identityTable := tableDef{t: identity, pk: []string{ColIdentityID}, cols: []columnDef{
-		id(ColIdentityID), id(ColIdentityUserID), str(ColIdentityKind, t.Key, nil, false), str(ColIdentityValue, t.Value, nil, false),
-		str(ColIdentityValueRaw, t.Value, "", false), ts(ColIdentityVerifiedAt, true), flag(ColIdentityIsPrimary),
-		str(ColIdentityScopeID, t.Key, nil, true), ts(ColIdentityCreatedAt, false),
-	}, indexes: []indexDef{
-		index(identity, indexSuffixUser, ColIdentityUserID),
-		index(identity, indexSuffixLookup, ColIdentityKind, ColIdentityValue),
-	}}
-	for _, k := range a.uniqueKinds() {
-		col, ix := a.identityUnique(engine, t, identity, k)
-		if col != nil {
-			identityTable.cols = append(identityTable.cols, *col)
-		}
-		identityTable.indexes = append(identityTable.indexes, ix)
-	}
-
 	return []tableDef{
-		userTable,
-		identityTable,
-		{t: session, pk: []string{ColSessionID}, cols: []columnDef{
-			id(ColSessionID), id(ColSessionUserID), hash(ColSessionTokenHash, false), ts(ColSessionExpiresAt, false),
-			ts(ColSessionLastSeenAt, false), str(ColSessionIP, t.Text, "", false), str(ColSessionUserAgent, t.Long, "", false),
-			ts(ColSessionCreatedAt, false), flag(ColSessionFactorPending), str(ColSessionImpersonator, t.ID, nil, true),
-			flag(ColSessionTransient), num(ColSessionIdleSeconds, int64(0)), num(ColSessionRefreshSeconds, int64(0)),
-			ts(ColSessionMaxExpiresAt, true), ts(ColSessionRevokedAt, true), str(ColSessionData, t.Doc, nil, true),
-			ts(ColSessionReauthenticatedAt, true), str(ColSessionTasks, t.Text, "", false),
-			hash(ColSessionPreviousTokenHash, true), ts(ColSessionPreviousValidUntil, true),
-		}, uniques: []uniqueDef{{cols: []string{ColSessionTokenHash}}}, indexes: []indexDef{
-			index(session, indexSuffixUser, ColSessionUserID),
-			index(session, indexSuffixPreviousToken, ColSessionPreviousTokenHash),
-		}},
-		{t: verification, pk: []string{ColVerificationID}, cols: []columnDef{
-			id(ColVerificationID), str(ColVerificationIdentifier, t.Key, nil, false), str(ColVerificationPurpose, t.Key, nil, false),
-			hash(ColVerificationTokenHash, false), ts(ColVerificationExpiresAt, false), ts(ColVerificationConsumedAt, true),
-			str(ColVerificationMeta, t.Long, "", false), ts(ColVerificationCreatedAt, false),
-		}, uniques: []uniqueDef{{cols: []string{ColVerificationTokenHash}}}, indexes: []indexDef{
-			index(verification, indexSuffixLookup, ColVerificationIdentifier, ColVerificationPurpose),
-		}},
-		{t: code, pk: []string{colCodeID}, cols: []columnDef{
-			id(colCodeID), str(colCodeSubject, t.Value, nil, false), str(colCodePurpose, t.Key, nil, false), hash(colCodeHash, false),
-			num(colCodeAttempts, int64(0)), ts(colCodeExpiresAt, false), ts(colCodeCreatedAt, false), str(colCodeSealed, t.Long, nil, true),
-		}, indexes: []indexDef{index(code, indexSuffixSubject, colCodeSubject, colCodePurpose)}},
-		{t: real(TableRateLimit), pk: []string{colRateKeyHash}, cols: []columnDef{
-			hash(colRateKeyHash, false), {name: colRateHits, typ: t.Int, kind: goInt}, ts(colRateExpiresAt, false),
-		}},
-		{t: real(TableDeliveryOutbox), pk: []string{colOutboxID}, cols: []columnDef{
-			id(colOutboxID), str(colOutboxPayload, t.Doc, nil, false), {name: colOutboxAttempts, typ: t.Int, kind: goInt},
-			ts(colOutboxNextAttemptAt, false), ts(colOutboxCreatedAt, false),
-		}},
-		{t: real(TableSweepRun), pk: []string{colSweepRunName}, cols: []columnDef{
-			str(colSweepRunName, t.Key, nil, false), ts(colSweepRunLastRanAt, false),
-			{name: colSweepRunDeleted, typ: t.Int, kind: goInt}, str(colSweepRunCounts, t.Doc, nil, false),
-		}},
+		user,
+		a.identityTable(engine, t),
+		a.sessionTable(t),
+		a.verificationTable(t),
+		a.codeTable(t),
+		a.rateLimitTable(t),
+		a.deliveryOutboxTable(t),
+		a.sweepRunTable(t),
 	}, nil
+}
+
+// realTable is the table label under its real name in this Auth
+// (RenameTable, WithTablePrefix), the name its DDL is written with.
+func (a *Auth) realTable(label sqlb.Table) sqlb.Table {
+	return sqlb.Table{Name: a.TableName(label)}
 }
 
 // uniqueKinds is every identifier kind a configured plugin registers as
@@ -164,8 +101,7 @@ func (a *Auth) identityUnique(engine string, t SQLTypes, identity sqlb.Table, k 
 // Unique one has, as every release before the switch named it.
 func (a *Auth) extensionColumns(engine, owner string) (tableDef, error) {
 	t := a.typesFor(engine)
-	user := sqlb.Table{Name: a.TableName(TableUser)}
-	out := tableDef{t: user}
+	out := tableDef{t: a.realTable(TableUser)}
 	for _, c := range a.columns {
 		if c.owner != owner {
 			continue

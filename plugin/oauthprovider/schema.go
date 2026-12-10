@@ -1,7 +1,6 @@
 package oauthprovider
 
 import (
-	"strings"
 	"time"
 
 	"github.com/ubgo/auth"
@@ -373,136 +372,17 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 	if err != nil {
 		return auth.PluginSchema{}, err
 	}
-	col := func(name string, ct auth.ColumnType) auth.SchemaColumn {
-		return auth.SchemaColumn{Name: name, Type: ct}
-	}
-	null := func(name string, ct auth.ColumnType) auth.SchemaColumn {
-		return auth.SchemaColumn{Name: name, Type: ct, Nullable: true}
-	}
-	flag := func(name string) auth.SchemaColumn {
-		return auth.SchemaColumn{Name: name, Type: auth.ColumnBool, Default: sqlFalse}
-	}
-	// index is the index <table><suffix> over cols, declared by its suffix.
-	index := func(suffix string, cols ...string) auth.SchemaIndex {
-		return auth.SchemaIndex{Name: strings.TrimPrefix(suffix, "_"), Columns: cols}
-	}
-	unique := func(cols ...string) auth.SchemaUnique { return auth.SchemaUnique{Columns: cols} }
 	return auth.PluginSchema{
 		Generation: Generation,
 		Tables: []auth.TableSchema{
-			{
-				Table:      TableClient,
-				PrimaryKey: []string{ColID},
-				Columns: []auth.SchemaColumn{
-					col(ColID, auth.ColumnKey), null(ColSecretHash, auth.ColumnHash), col(ColName, auth.ColumnShortText),
-					col(ColRedirectURIs, auth.ColumnDoc), col(ColScopes, auth.ColumnDoc), col(ColGrantTypes, auth.ColumnDoc),
-					col(ColAuthMethod, auth.ColumnKey), col(ColSkipConsent, auth.ColumnBool), col(ColRequirePKCE, auth.ColumnBool),
-					col(ColIntrospectAny, auth.ColumnBool), null(ColUserID, auth.ColumnID), null(ColDisabledAt, auth.ColumnTimestamp),
-					null(ColClientURI, auth.ColumnDoc), null(ColLogoURI, auth.ColumnDoc), null(ColContacts, auth.ColumnDoc),
-					null(ColTosURI, auth.ColumnDoc), null(ColPolicyURI, auth.ColumnDoc),
-					col(ColCreatedAt, auth.ColumnTimestamp), col(ColUpdatedAt, auth.ColumnTimestamp),
-					// 0002
-					null(ColPostLogoutURIs, auth.ColumnDoc), flag(ColEndSession), null(ColJWKS, auth.ColumnDoc),
-					null(ColDiscovery, auth.ColumnKey), null(ColFetchedAt, auth.ColumnTimestamp),
-					// 0003, 0005, 0006
-					null(ColSubjectType, auth.ColumnKey),
-					null(ColBackchannelURI, auth.ColumnDoc), flag(ColBackchannelSession),
-					flag(ColDPoPBound),
-					// 0008, 0009, 0010
-					null(ColAppType, auth.ColumnKey), null(ColCCScopes, auth.ColumnDoc), null(ColReferenceID, auth.ColumnKey),
-					null(ColMetadata, auth.ColumnDoc), null(ColSecretExpires, auth.ColumnTimestamp),
-					null(ColCIMDExpires, auth.ColumnTimestamp), null(ColCIMDETag, auth.ColumnDoc), null(ColCIMDLastMod, auth.ColumnShortText),
-					null(ColSoftwareID, auth.ColumnShortText), null(ColSoftwareVersion, auth.ColumnShortText), null(ColSoftwareStatement, auth.ColumnDoc),
-					// 0013, 0014
-					null(ColJWKSURI, auth.ColumnDoc),
-					null(ColSecretEncrypted, auth.ColumnDoc),
-					// generation 2: a row from before holds the origin that is
-					// never swept or counted.
-					{Name: ColOrigin, Type: auth.ColumnKey, Default: sqlOriginUnknown},
-					null(ColLastUsedAt, auth.ColumnTimestamp),
-					// generation 3
-					null(ColRegistrationSource, auth.ColumnKey),
-				},
-				Indexes: []auth.SchemaIndex{
-					index(idxClientUser, ColUserID), index(idxClientOrigin, ColOrigin, ColLastUsedAt),
-					index(idxClientSource, ColRegistrationSource),
-				},
-			},
-			{
-				Table: TableCode,
-				ID:    ColID,
-				Columns: []auth.SchemaColumn{
-					col(ColCodeHash, auth.ColumnHash), col(ColClientID, auth.ColumnKey), col(ColUserID, auth.ColumnID),
-					col(ColSessionID, auth.ColumnID), col(ColRedirectURI, auth.ColumnDoc), col(ColScopes, auth.ColumnDoc),
-					null(ColChallenge, auth.ColumnKey), null(ColChallengeMethod, auth.ColumnKey), null(ColNonce, auth.ColumnDoc),
-					col(ColAuthTime, auth.ColumnTimestamp), col(ColExpiresAt, auth.ColumnTimestamp), null(ColConsumedAt, auth.ColumnTimestamp),
-					col(ColCreatedAt, auth.ColumnTimestamp),
-					// 0002, 0004, 0006, 0012
-					null(ColResource, auth.ColumnDoc), null(ColUserInfoClaims, auth.ColumnDoc), null(ColDPoPJKT, auth.ColumnKey),
-					null(ColReferenceID, auth.ColumnKey),
-				},
-				Indexes: []auth.SchemaIndex{index(idxCodeUser, ColUserID)},
-				Uniques: []auth.SchemaUnique{unique(ColCodeHash)},
-			},
-			{
-				Table: TableToken,
-				ID:    ColID,
-				Columns: []auth.SchemaColumn{
-					col(ColAccessHash, auth.ColumnHash), null(ColRefreshHash, auth.ColumnHash), col(ColFamilyID, auth.ColumnID),
-					col(ColClientID, auth.ColumnKey), null(ColUserID, auth.ColumnID), null(ColSessionID, auth.ColumnID),
-					col(ColScopes, auth.ColumnDoc), col(ColAccessExpiresAt, auth.ColumnTimestamp), null(ColRefreshExpiresAt, auth.ColumnTimestamp),
-					null(ColAuthTime, auth.ColumnTimestamp), col(ColCreatedAt, auth.ColumnTimestamp), null(ColRotatedAt, auth.ColumnTimestamp),
-					null(ColRevokedAt, auth.ColumnTimestamp),
-					// 0002, 0004, 0006, 0012, 0014
-					null(ColResource, auth.ColumnDoc), null(ColUserInfoClaims, auth.ColumnDoc), null(ColJKT, auth.ColumnKey),
-					null(ColX5T, auth.ColumnKey), null(ColReferenceID, auth.ColumnKey),
-					null(ColAccessRevokedAt, auth.ColumnTimestamp), null(ColReplay, auth.ColumnDoc), null(ColReplayExpires, auth.ColumnTimestamp),
-				},
-				Indexes: []auth.SchemaIndex{index(idxTokenFamily, ColFamilyID), index(idxTokenUser, ColUserID)},
-				Uniques: []auth.SchemaUnique{unique(ColAccessHash), unique(ColRefreshHash)},
-			},
-			{
-				Table: TableConsent,
-				ID:    ColID,
-				Columns: []auth.SchemaColumn{
-					col(ColUserID, auth.ColumnID), col(ColClientID, auth.ColumnKey), col(ColScopes, auth.ColumnDoc),
-					col(ColCreatedAt, auth.ColumnTimestamp), col(ColUpdatedAt, auth.ColumnTimestamp),
-					// 0004, 0012, 0014
-					null(ColUserInfoClaims, auth.ColumnDoc), null(ColReferenceID, auth.ColumnKey), null(ColResources, auth.ColumnDoc),
-				},
-				Uniques: []auth.SchemaUnique{{Name: p.core.TableName(TableConsent) + idxConsentPair, Columns: []string{ColUserID, ColClientID}}},
-			},
-			{
-				Table:      TableAssertion,
-				PrimaryKey: []string{ColID},
-				Columns:    []auth.SchemaColumn{col(ColID, auth.ColumnKey), col(ColExpiresAt, auth.ColumnTimestamp)},
-			},
-			{
-				Table:      TableResource,
-				PrimaryKey: []string{ColID},
-				Columns: []auth.SchemaColumn{
-					col(ColID, auth.ColumnKey), col(ColIdentifier, auth.ColumnDoc), null(ColName, auth.ColumnShortText),
-					null(ColAccessTTL, auth.ColumnInt), null(ColRefreshTTL, auth.ColumnInt), null(ColAllowedScopes, auth.ColumnDoc),
-					null(ColCustomClaims, auth.ColumnDoc), col(ColDPoPRequired, auth.ColumnBool), col(ColDisabled, auth.ColumnBool),
-					null(ColMetadata, auth.ColumnDoc), col(ColCreatedAt, auth.ColumnTimestamp), col(ColUpdatedAt, auth.ColumnTimestamp),
-					// 0011, 0014
-					null(ColSigningAlg, auth.ColumnKey), null(ColSigningKeyID, auth.ColumnKey),
-					{Name: ColPolicyVersion, Type: auth.ColumnInt, Default: sqlOne},
-				},
-			},
-			{
-				Table:      TableLock,
-				PrimaryKey: []string{ColID},
-				Columns:    []auth.SchemaColumn{col(ColID, auth.ColumnKey), null(ColTakenAt, auth.ColumnTimestamp)},
-			},
-			{
-				Table:      TableClientResource,
-				PrimaryKey: []string{ColClientID, ColResourceID},
-				Columns: []auth.SchemaColumn{
-					col(ColClientID, auth.ColumnKey), col(ColResourceID, auth.ColumnKey), col(ColCreatedAt, auth.ColumnTimestamp),
-					null(ColMetadata, auth.ColumnDoc),
-				},
-			},
+			clientTable(),
+			codeTable(),
+			tokenTable(),
+			p.consentTable(),
+			assertionTable(),
+			resourceTable(),
+			lockTable(),
+			clientResourceTable(),
 		},
 		// The registration lock's row, so the first budgeted registrations
 		// never race to make it (takeLock still makes it if it is gone).

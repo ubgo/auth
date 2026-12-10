@@ -372,38 +372,9 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 	return auth.PluginSchema{
 		Generation: Generation,
 		Tables: []auth.TableSchema{
-			{
-				Table: TableCode,
-				ID:    ColCodeUserID,
-				Columns: []auth.SchemaColumn{
-					{Name: ColCode, Type: auth.ColumnKey},
-					{Name: ColCodeCreatedAt, Type: auth.ColumnTimestamp},
-				},
-				Uniques: []auth.SchemaUnique{{Columns: []string{ColCode}}},
-			},
-			{
-				Table: TableReferral,
-				ID:    ColID,
-				Columns: []auth.SchemaColumn{
-					{Name: ColReferrer, Type: auth.ColumnID},
-					{Name: ColReferred, Type: auth.ColumnID},
-					{Name: ColUsedCode, Type: auth.ColumnKey},
-					{Name: ColStatus, Type: auth.ColumnKey},
-					{Name: ColCompletedAt, Type: auth.ColumnTimestamp, Nullable: true},
-					{Name: ColCreatedAt, Type: auth.ColumnTimestamp},
-				},
-				Uniques: []auth.SchemaUnique{{Columns: []string{ColReferred}}},
-			},
-			{
-				Table:      TableStep,
-				PrimaryKey: []string{ColStepReferral, ColStep},
-				Columns: []auth.SchemaColumn{
-					{Name: ColStepReferral, Type: auth.ColumnID},
-					{Name: ColStep, Type: auth.ColumnKey},
-					{Name: ColStepMeta, Type: auth.ColumnLong},
-					{Name: ColStepAt, Type: auth.ColumnTimestamp},
-				},
-			},
+			referralCodeTable(),
+			referralTable(),
+			referralStepTable(),
 		},
 		History: history,
 	}, nil

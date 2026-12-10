@@ -1333,116 +1333,26 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 	if err != nil {
 		return auth.PluginSchema{}, err
 	}
-	col := func(name string, ct auth.ColumnType) auth.SchemaColumn {
-		return auth.SchemaColumn{Name: name, Type: ct}
-	}
-	null := func(name string, ct auth.ColumnType) auth.SchemaColumn {
-		return auth.SchemaColumn{Name: name, Type: ct, Nullable: true}
-	}
-	// fields is the WithFields columns of table, after its own.
-	fields := func(table sqlb.Table) []auth.SchemaColumn {
-		var out []auth.SchemaColumn
-		for _, s := range p.fieldSets() {
-			if s.table != table {
-				continue
-			}
-			for _, f := range s.fields {
-				out = append(out, auth.SchemaColumn{Name: f.Name, Type: f.Type, Nullable: f.Nullable, Default: f.Default})
-			}
-		}
-		return out
-	}
 	tables := []auth.TableSchema{
-		{
-			Table: TableOrg,
-			ID:    ColOrgID,
-			Columns: append([]auth.SchemaColumn{
-				col(ColOrgSlug, auth.ColumnKey), col(ColOrgName, auth.ColumnShortText), col(ColOrgCreatedAt, auth.ColumnTimestamp),
-				null(ColOrgLogo, auth.ColumnLong), null(ColOrgMetadata, auth.ColumnDoc),
-			}, fields(TableOrg)...),
-			Uniques: []auth.SchemaUnique{{Columns: []string{ColOrgSlug}}},
-		},
-		{
-			Table:      TableMember,
-			PrimaryKey: []string{ColMemberOrgID, ColMemberUserID},
-			Columns: append([]auth.SchemaColumn{
-				col(ColMemberOrgID, auth.ColumnID), col(ColMemberUserID, auth.ColumnID), col(ColMemberRole, auth.ColumnKey),
-				col(ColMemberJoinedAt, auth.ColumnTimestamp),
-			}, fields(TableMember)...),
-		},
-		{
-			Table: TableInvite,
-			ID:    ColInviteID,
-			Columns: append([]auth.SchemaColumn{
-				col(ColInviteOrgID, auth.ColumnID), col(ColInviteEmail, auth.ColumnText), col(ColInviteRole, auth.ColumnKey),
-				col(ColInviteInvitedBy, auth.ColumnID), col(ColInviteExpiresAt, auth.ColumnTimestamp), null(ColInviteAccepted, auth.ColumnTimestamp),
-				col(ColInviteCreatedAt, auth.ColumnTimestamp),
-				{Name: ColInviteStatus, Type: auth.ColumnKey, Default: "'" + string(StatusPending) + "'"},
-				null(ColInviteTeamID, auth.ColumnID),
-				{Name: ColInviteKind, Type: auth.ColumnKey, Default: "'" + string(email.KindEmail) + "'"},
-				{Name: ColInviteIdentifier, Type: auth.ColumnText, Default: "''"},
-			}, fields(TableInvite)...),
-		},
-		{
-			Table: TableActive,
-			ID:    ColActiveSessionID,
-			Columns: []auth.SchemaColumn{
-				col(ColActiveUserID, auth.ColumnID), null(ColActiveOrgID, auth.ColumnID), null(ColActiveTeamID, auth.ColumnID),
-				col(ColActiveExpiresAt, auth.ColumnTimestamp),
-			},
-			Indexes: []auth.SchemaIndex{{Name: strings.TrimPrefix(indexUserSuffix, "_"), Columns: []string{ColActiveUserID}}},
-		},
+		p.orgTable(),
+		p.memberTable(),
+		p.inviteTable(),
+		activeTable(),
 	}
 	if p.teams != nil {
-		tables = append(tables,
-			auth.TableSchema{
-				Table: TableTeam,
-				ID:    ColTeamID,
-				Columns: append([]auth.SchemaColumn{
-					col(ColTeamOrgID, auth.ColumnID), col(ColTeamName, auth.ColumnShortText),
-					col(ColTeamCreatedAt, auth.ColumnTimestamp), col(ColTeamUpdatedAt, auth.ColumnTimestamp),
-				}, fields(TableTeam)...),
-			},
-			auth.TableSchema{
-				Table:      TableTeamMember,
-				PrimaryKey: []string{ColTeamMemberTeamID, ColTeamMemberUserID},
-				Columns: []auth.SchemaColumn{
-					col(ColTeamMemberTeamID, auth.ColumnID), col(ColTeamMemberUserID, auth.ColumnID), col(ColTeamMemberCreatedAt, auth.ColumnTimestamp),
-				},
-			})
+		tables = append(tables, p.teamTable(), teamMemberTable())
 	}
 	if p.dynamic != nil {
-		tables = append(tables, auth.TableSchema{
-			Table: TableRole,
-			ID:    ColRoleID,
-			Columns: append([]auth.SchemaColumn{
-				col(ColRoleOrgID, auth.ColumnID), col(ColRoleName, auth.ColumnKey), col(ColRolePermission, auth.ColumnDoc),
-				col(ColRoleCreatedAt, auth.ColumnTimestamp), col(ColRoleUpdatedAt, auth.ColumnTimestamp),
-			}, fields(TableRole)...),
-			Uniques: []auth.SchemaUnique{{Columns: []string{ColRoleOrgID, ColRoleName}}},
-		})
+		tables = append(tables, p.roleTable())
 	}
 	if p.domains != nil {
-		tables = append(tables, p.domainTables()...)
+		tables = append(tables, p.domainTable(), p.domainRequestTable())
 	}
 	if p.firstOwners {
-		tables = append(tables, auth.TableSchema{
-			Table:      TableFirstOwner,
-			PrimaryKey: []string{ColFirstOwnerAddress},
-			Columns: []auth.SchemaColumn{
-				col(ColFirstOwnerAddress, auth.ColumnText), col(ColFirstOwnerUserID, auth.ColumnID), col(ColFirstOwnerAt, auth.ColumnTimestamp),
-			},
-		})
+		tables = append(tables, firstOwnerTable())
 	}
 	if p.formerSlugs {
-		tables = append(tables, auth.TableSchema{
-			Table:      TableFormerSlug,
-			PrimaryKey: []string{ColFormerSlugSlug},
-			Columns: []auth.SchemaColumn{
-				col(ColFormerSlugSlug, auth.ColumnKey), col(ColFormerSlugOrgID, auth.ColumnID), col(ColFormerSlugRetiredAt, auth.ColumnTimestamp),
-			},
-			Indexes: []auth.SchemaIndex{{Name: strings.TrimPrefix(formerSlugOrgIndexSuffix, "_"), Columns: []string{ColFormerSlugOrgID}}},
-		})
+		tables = append(tables, formerSlugTable())
 	}
 	d := p.core.Dialect()
 	invite := sqlb.Table{Name: TableNameInvite}

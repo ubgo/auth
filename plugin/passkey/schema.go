@@ -1,11 +1,6 @@
 package passkey
 
-import (
-	"strings"
-
-	"github.com/ubgo/auth"
-	"github.com/ubgo/sqlb"
-)
+import "github.com/ubgo/auth"
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema.
@@ -21,25 +16,12 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 	if err != nil {
 		return auth.PluginSchema{}, err
 	}
-	credentials := func(table sqlb.Table, indexSuffix string) auth.TableSchema {
-		return auth.TableSchema{
-			Table: table,
-			ID:    ColID,
-			Columns: []auth.SchemaColumn{
-				{Name: ColUserID, Type: auth.ColumnID},
-				{Name: ColCredentialID, Type: auth.ColumnBytes},
-				{Name: ColCredential, Type: auth.ColumnDoc},
-				{Name: ColName, Type: auth.ColumnShortText},
-				{Name: ColCreatedAt, Type: auth.ColumnTimestamp},
-				{Name: ColLastUsedAt, Type: auth.ColumnTimestamp, Nullable: true},
-			},
-			Indexes: []auth.SchemaIndex{{Name: strings.TrimPrefix(indexSuffix, "_"), Columns: []string{ColUserID}}},
-			Uniques: []auth.SchemaUnique{{Columns: []string{ColCredentialID}}},
-		}
-	}
 	return auth.PluginSchema{
 		Generation: Generation,
-		Tables:     []auth.TableSchema{credentials(TablePasskey, indexUserSuffix), credentials(TableSecurityKey, indexSecurityKeyUserSuffix)},
-		History:    history,
+		Tables: []auth.TableSchema{
+			passkeyTable(),
+			securityKeyTable(),
+		},
+		History: history,
 	}, nil
 }

@@ -26,7 +26,6 @@ package webhook
 import (
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/ubgo/auth"
@@ -367,54 +366,11 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 	if err != nil {
 		return auth.PluginSchema{}, err
 	}
-	// free is a free-text column of the endpoint. On MySQL it is Doc
-	// (MEDIUMTEXT): five Long columns (VARCHAR(4096), 16 KB each in utf8mb4)
-	// pass MySQL's 65,535-byte row limit, so the numbered release's table
-	// could never be created there. Elsewhere Long and Doc are both TEXT.
-	free := auth.ColumnLong
-	if engine == auth.EngineMySQL {
-		free = auth.ColumnDoc
-	}
 	return auth.PluginSchema{
 		Generation: Generation,
 		Tables: []auth.TableSchema{
-			{
-				Table: TableEndpoint,
-				ID:    ColID,
-				Columns: []auth.SchemaColumn{
-					{Name: ColURL, Type: auth.ColumnLong},
-					{Name: ColSecret, Type: free},
-					{Name: ColPrevSecret, Type: free},
-					{Name: ColPrevUntil, Type: auth.ColumnTimestamp, Nullable: true},
-					{Name: ColEvents, Type: free},
-					{Name: ColDesc, Type: free},
-					{Name: ColEnabled, Type: auth.ColumnBool},
-					{Name: ColDisabledBy, Type: auth.ColumnKey},
-					{Name: ColCreatedAt, Type: auth.ColumnTimestamp},
-					{Name: ColUpdatedAt, Type: auth.ColumnTimestamp},
-				},
-			},
-			{
-				Table: TableDelivery,
-				ID:    ColID,
-				Columns: []auth.SchemaColumn{
-					{Name: ColMessageID, Type: auth.ColumnKey},
-					{Name: ColEndpointID, Type: auth.ColumnID},
-					{Name: ColEventType, Type: auth.ColumnKey},
-					{Name: ColPayload, Type: auth.ColumnDoc},
-					{Name: ColStatus, Type: auth.ColumnKey},
-					{Name: ColAttempts, Type: auth.ColumnInt},
-					{Name: ColNextAttempt, Type: auth.ColumnTimestamp},
-					{Name: ColLastStatus, Type: auth.ColumnInt},
-					{Name: ColLastError, Type: auth.ColumnLong},
-					{Name: ColCreatedAt, Type: auth.ColumnTimestamp},
-					{Name: ColFinishedAt, Type: auth.ColumnTimestamp, Nullable: true},
-				},
-				Indexes: []auth.SchemaIndex{
-					{Name: strings.TrimPrefix(dueIndexSuffix, "_"), Columns: []string{ColStatus, ColNextAttempt}},
-					{Name: strings.TrimPrefix(endpointIndexSuffix, "_"), Columns: []string{ColEndpointID, ColCreatedAt}},
-				},
-			},
+			endpointTable(engine),
+			deliveryTable(),
 		},
 		History: history,
 	}, nil
