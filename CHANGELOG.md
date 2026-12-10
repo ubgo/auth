@@ -2,6 +2,14 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## Plugin modules with tables, requiring core v0.1.25, 2026-12-10
+
+`plugin/agentauth` v0.1.7, `plugin/deviceauth` v0.1.7, `plugin/ldap` v0.1.4, `plugin/oauthprovider` v0.1.19, `plugin/organization` v0.1.18, `plugin/passkey` v0.1.7, `plugin/password` v0.1.7, `plugin/referral` v0.1.7, `plugin/scim` v0.1.7, `plugin/siwe` v0.1.7, `plugin/sso` v0.1.8, `plugin/webhook` v0.1.3, each requiring core v0.1.25 and `github.com/ubgo/sqlb/contrib/migrate` v0.1.25 (with `github.com/ubgo/sqlb` v0.1.11). They ship the ent naming of v0.1.25 for their own tables: plural tables, ent's index and constraint names, renamed in place on the next start, with the same **[breaking]** note as the core (a release before cannot start on a renamed database). They use the core's new `TableSchema.Type` and `Was`, `TableNameAs` and contrib/migrate's `Once.Formerly`, so each needs these versions; every other module is unchanged and keeps its version.
+
+Use case. An app that takes `plugin/organization` (or any of these modules) from the module proxy alone, outside this repository's workspace, gets a build that compiles and the same names the core gives: until the modules require v0.1.25, they still asked for a core without the API their table declarations now use.
+
+- Tests: each module's own suite run outside the workspace (`GOWORK=off`), and the full gate (test.yml) on the release commit.
+
 ## v0.1.25 (core), 2026-12-10
 
 The core (`github.com/ubgo/auth`, with every plugin without a `go.mod` of its own) is tagged v0.1.25. The plugin modules that declare tables follow in their own release, requiring v0.1.25. Requires `github.com/ubgo/sqlb/contrib/migrate` v0.1.25 (and `github.com/ubgo/sqlb` v0.1.11).
