@@ -2,7 +2,7 @@ package oauthprovider
 
 import "github.com/ubgo/auth"
 
-// resourceTable is auth_oauth_resource: one row is one registered resource
+// resourceTable is auth_oauth_resources: one row is one registered resource
 // server, keyed by the hex SHA-256 of its identifier (a URL longer than an
 // indexable key): its token policy (lifetimes, allowed scopes, custom claims,
 // DPoP, signing algorithm and key), whether it is disabled, its metadata, and

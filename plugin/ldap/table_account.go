@@ -6,7 +6,7 @@ import (
 	"github.com/ubgo/auth"
 )
 
-// accountTable is auth_ldap_account: one row is one directory account linked
+// accountTable is auth_ldap_accounts: one row is one directory account linked
 // to a user, by the entry's stable id (the subject), with its DN as last
 // seen and when it was linked and last used.
 func accountTable() auth.TableSchema {

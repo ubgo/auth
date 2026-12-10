@@ -1,6 +1,6 @@
 package auth
 
-// identityTable is auth_identity: one row is one identifier a user signs in
+// identityTable is auth_identities: one row is one identifier a user signs in
 // or is reached with (an email address, a phone number, a username), of one
 // kind, in its normalized and its typed form, with when it was verified,
 // whether it is the user's primary one of its kind, and the tenant scope it

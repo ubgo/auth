@@ -2,7 +2,7 @@ package scim
 
 import "github.com/ubgo/auth"
 
-// groupTable is auth_scim_group: one row is one SCIM group of one connection,
+// groupTable is auth_scim_groups: one row is one SCIM group of one connection,
 // with its displayName and externalId, each with the hash it is compared by.
 func groupTable() auth.TableSchema {
 	return auth.TableSchema{

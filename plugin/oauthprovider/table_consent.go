@@ -2,7 +2,7 @@ package oauthprovider
 
 import "github.com/ubgo/auth"
 
-// consentTable is auth_oauth_consent: one row is one user's consent to one
+// consentTable is auth_oauth_consents: one row is one user's consent to one
 // client, the scopes, userinfo claims and resources granted, its certificate
 // reference, and when it was given and last changed.
 func (p *Plugin) consentTable() auth.TableSchema {

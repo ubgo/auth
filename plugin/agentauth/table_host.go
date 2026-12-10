@@ -6,7 +6,7 @@ import (
 	"github.com/ubgo/auth"
 )
 
-// hostTable is auth_agent_host: one row is one host, a runtime (an MCP
+// hostTable is auth_agent_hosts: one row is one host, a runtime (an MCP
 // client, a CLI, a desktop app) that holds a key and registers agents: its
 // name and the user it belongs to, its capability budget, its public key (or
 // JWKS URL) and key id, its status and lifetime, and its pending enrollment

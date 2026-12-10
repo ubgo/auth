@@ -5,7 +5,7 @@ import (
 	"github.com/ubgo/auth/plugin/email"
 )
 
-// inviteTable is auth_org_invite: one row is one invitation to join an
+// inviteTable is auth_org_invites: one row is one invitation to join an
 // organization, addressed to an identifier (its kind and value; the email
 // column for invitations made before InviteBy), with the role and team it
 // grants, who invited, its status and its expiry.

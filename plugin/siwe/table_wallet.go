@@ -6,7 +6,7 @@ import (
 	"github.com/ubgo/auth"
 )
 
-// walletTable is auth_siwe_wallet: one row is one wallet address on one
+// walletTable is auth_siwe_wallets: one row is one wallet address on one
 // chain linked to a user, whether it is the user's primary wallet, and when
 // it was linked and last used.
 func (p *Plugin) walletTable() auth.TableSchema {

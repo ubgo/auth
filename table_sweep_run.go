@@ -1,6 +1,6 @@
 package auth
 
-// sweepRunTable is auth_sweep_run: one row is the last run of one sweep
+// sweepRunTable is auth_sweep_runs: one row is the last run of one sweep
 // (today only the library's own, sweepRunName) for SweepIfDue: when it ran,
 // how many rows it deleted, and the count per owner and table. Declared
 // whether or not WithSweepSchedule is on (coreTables).

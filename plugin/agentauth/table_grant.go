@@ -6,7 +6,7 @@ import (
 	"github.com/ubgo/auth"
 )
 
-// grantTable is auth_agent_grant: one row is one capability granted to (or
+// grantTable is auth_agent_grants: one row is one capability granted to (or
 // denied for) an agent, with its constraint object, who granted or denied it
 // and why, its status and its expiry.
 func grantTable() auth.TableSchema {

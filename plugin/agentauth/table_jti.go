@@ -2,7 +2,7 @@ package agentauth
 
 import "github.com/ubgo/auth"
 
-// jtiTable is auth_agent_jti: one row is one spent JWT id, kept until the
+// jtiTable is auth_agent_jtis: one row is one spent JWT id, kept until the
 // token expires, so each agent or host JWT authenticates once on every server
 // sharing the database.
 func jtiTable() auth.TableSchema {

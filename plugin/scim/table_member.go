@@ -2,7 +2,7 @@ package scim
 
 import "github.com/ubgo/auth"
 
-// memberTable is auth_scim_member: one row is one SCIM user's membership of
+// memberTable is auth_scim_members: one row is one SCIM user's membership of
 // one group, with its connection and the library user it stands for; the key
 // records each membership once.
 func memberTable() auth.TableSchema {

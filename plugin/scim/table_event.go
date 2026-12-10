@@ -2,7 +2,7 @@ package scim
 
 import "github.com/ubgo/auth"
 
-// eventTable is auth_scim_event: one row is one entry in a managed
+// eventTable is auth_scim_events: one row is one entry in a managed
 // connection's event log, numbered by its sequence within the connection,
 // with its type, the actor and the credential it concerns.
 func eventTable() auth.TableSchema {

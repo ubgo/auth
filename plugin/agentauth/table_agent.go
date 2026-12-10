@@ -6,7 +6,7 @@ import (
 	"github.com/ubgo/auth"
 )
 
-// agentTable is auth_agent: one row is one agent registered by a host, with
+// agentTable is auth_agents: one row is one agent registered by a host, with
 // its own public key (or JWKS URL) and key id, the user it acts for (none for
 // an autonomous agent not yet claimed), its mode and status, its lifetime and
 // last use, and its display metadata.

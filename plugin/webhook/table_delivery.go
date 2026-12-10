@@ -6,7 +6,7 @@ import (
 	"github.com/ubgo/auth"
 )
 
-// deliveryTable is webhook_delivery: one row is one message to one endpoint,
+// deliveryTable is webhook_deliveries: one row is one message to one endpoint,
 // its event type and payload, its status, how many attempts it took, when
 // the next one is due, the last response status and error, and when it
 // finished.
