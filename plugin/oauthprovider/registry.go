@@ -20,10 +20,10 @@ import (
 // for which resource.
 const (
 	//ds:def id=oauthprovider-tableresource-p6w3kq9m owner=@khanakia stability=stable
-	TableNameResource  = "auth_oauth_resource"
+	TableNameResource  = "auth_oauth_resources"
 	TableAliasResource = "oars"
 	//ds:def id=oauthprovider-tableclientresource-z2n7xv4q owner=@khanakia stability=stable
-	TableNameClientResource  = "auth_oauth_client_resource"
+	TableNameClientResource  = "auth_oauth_client_resources"
 	TableAliasClientResource = "oacr"
 
 	ColIdentifier     = "identifier"

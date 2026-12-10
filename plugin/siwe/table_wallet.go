@@ -12,6 +12,8 @@ import (
 func (p *Plugin) walletTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableWallet,
+		Type:  "AuthSiweWallet",
+		Was:   formerTableNameWallet,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColUserID, Type: auth.ColumnID},
@@ -24,7 +26,7 @@ func (p *Plugin) walletTable() auth.TableSchema {
 		Uniques: []auth.SchemaUnique{
 			// One address on one chain belongs to one user (named, as the
 			// numbered release named it, after the table's real name).
-			{Name: p.core.TableName(TableWallet) + uniqueAddrSuffix, Columns: []string{ColAddress, ColChainID}},
+			{Name: p.formerName(TableWallet) + uniqueAddrSuffix, Columns: []string{ColAddress, ColChainID}},
 		},
 		Indexes: []auth.SchemaIndex{
 			// A user's wallets (the list, DeleteUser).

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/sqlb"
 )
 
 // The schema check's pure parts; the database comparison is in the
@@ -67,7 +68,9 @@ func TestMigrations_DefineEveryCoreTableAndColumn(t *testing.T) {
 		auth.TableNameVerification: {auth.ColVerificationID, auth.ColVerificationMeta},
 		auth.TableNameCode:         {"id"},
 	} {
-		got, ok := expected[table]
+		// The frozen history creates each table under the name it had
+		// before ent naming.
+		got, ok := expected[a.FormerTableName(sqlb.Table{Name: table})]
 		if !ok {
 			t.Errorf("%s is not created by any migration", table)
 			continue

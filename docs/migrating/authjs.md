@@ -60,14 +60,14 @@ func readAuthJS(in input) ([]record, error) {
 
 | Auth.js table and column | Here | Note |
 |---|---|---|
-| `users.id` | `auth_user.id` | Kept |
-| `users.name`, `users.image` | `auth_user.name`, `auth_user.image` | |
+| `users.id` | `auth_users.id` | Kept |
+| `users.name`, `users.image` | `auth_users.name`, `auth_users.image` | |
 | `users.email`, `users.emailVerified` (a timestamp or null) | an `email` identity, verified when the timestamp is set | Auth.js sets `emailVerified` when a magic link was used, and some providers set it at sign-in; null stays unverified |
-| `accounts` with `type` `oauth` or `oidc` | an `auth_account` row: `provider`, `providerAccountId` | The provider ids (`google`, `github`) are the names the plugin's providers use by default |
+| `accounts` with `type` `oauth` or `oidc` | an `auth_accounts` row: `provider`, `providerAccountId` | The provider ids (`google`, `github`) are the names the plugin's providers use by default |
 | `accounts.access_token`, `refresh_token`, `expires_at`, `id_token` | not imported | They were issued to the Auth.js client id; the user re-consents at the first sign-in and the plugin stores fresh tokens if `oauth.StoreTokens` is on |
 | `accounts` with `type` `email` or `credentials` | nothing | A magic-link "account" is the user's address, already imported; a credentials account points at your own password table |
-| `sessions` (`sessionToken`, `expires`) | nothing | `auth_session` starts empty; every user signs in again |
-| `verification_tokens` (`identifier`, `token`, `expires`) | nothing | `auth_verification` holds the library's own, hashed |
+| `sessions` (`sessionToken`, `expires`) | nothing | `auth_sessions` starts empty; every user signs in again |
+| `verification_tokens` (`identifier`, `token`, `expires`) | nothing | `auth_verifications` holds the library's own, hashed |
 
 Passwords: Auth.js never stored them. If your Credentials provider checked a `password_hash` column of your own, export `(user_id, password_hash)` beside the users and call `password.ImportHash` for each, with `password.AcceptLegacyHashes` listing the format you used (`password.Bcrypt()` for `bcryptjs`, `password.Scrypt(...)` for a scrypt of your own); the import program's `record.PasswordHash` is where it goes.
 
@@ -79,7 +79,7 @@ Auth.js offered two session strategies. Both have an equivalent here, chosen at 
 
 | Auth.js | Here |
 |---|---|
-| `strategy: "database"` (a `sessions` row per sign-in) | the default: `auth_session` rows, listable and revocable (`GET /auth/sessions`, `POST /auth/sessions/revoke`) |
+| `strategy: "database"` (a `sessions` row per sign-in) | the default: `auth_sessions` rows, listable and revocable (`GET /auth/sessions`, `POST /auth/sessions/revoke`) |
 | `strategy: "jwt"` (a signed cookie, no table) | `auth.WithStatelessSessions(key)`: a sealed token, the user loaded per request, revoked for everyone at once through `sessions_valid_after` ([sessions](../concepts/sessions.md)) |
 
 ## Step 4 — Import

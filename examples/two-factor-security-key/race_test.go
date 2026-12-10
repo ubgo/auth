@@ -98,7 +98,7 @@ func TestFactors_CodeSpentElsewhereIsRefused(t *testing.T) {
 	race := &spendRace{}
 	w := newWorld(t, worldConfig{wrap: func(base driver.Connector) driver.Connector { race.base = base; return race }})
 
-	// The first factor: an authenticator app in auth_two_factor.
+	// The first factor: an authenticator app in auth_two_factors.
 	al := w.signUp(alice)
 	w.enrolTOTP(al)
 	ptok := w.pending(al)
@@ -111,7 +111,7 @@ func TestFactors_CodeSpentElsewhereIsRefused(t *testing.T) {
 	w.must(http.MethodGet, "/auth/twofactor/status", ptok, nil, http.StatusOK)
 	w.must(http.MethodGet, "/me", ptok, nil, http.StatusUnauthorized)
 
-	// An added app: a row of auth_two_factor_method.
+	// An added app: a row of auth_two_factor_methods.
 	bb := w.signUp(bob)
 	w.addKey(bb, nil)
 	var enr twofactor.EnrollResult

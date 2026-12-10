@@ -142,17 +142,17 @@ func TestOptions_RetentionAndSink(t *testing.T) {
 	p = newPlugin(t)
 	for _, engine := range []string{auth.EngineSQLite, auth.EnginePostgres, auth.EngineMySQL} {
 		m, err := p.legacyMigrations(engine, auth.TypesFor(engine))
-		if err != nil || len(m) != 4 || m[0].Owner != PluginName || !strings.Contains(strings.Join(m[1].Statements, " "), TableNameEvent+orgIndexSuffix) {
+		if err != nil || len(m) != 4 || m[0].Owner != PluginName || !strings.Contains(strings.Join(m[1].Statements, " "), formerTableNameEvent+orgIndexSuffix) {
 			t.Fatalf("%s: %v %v", engine, m, err)
 		}
-		if sev := strings.Join(m[2].Statements, " "); m[2].Name != migrationSeverity || !strings.Contains(sev, ColSeverity+" "+auth.TypesFor(engine).Key+" NOT NULL DEFAULT 'info'") || !strings.Contains(sev, TableNameEvent+severityIndexSuffix) {
+		if sev := strings.Join(m[2].Statements, " "); m[2].Name != migrationSeverity || !strings.Contains(sev, ColSeverity+" "+auth.TypesFor(engine).Key+" NOT NULL DEFAULT 'info'") || !strings.Contains(sev, formerTableNameEvent+severityIndexSuffix) {
 			t.Fatalf("%s: severity migration %v", engine, m[2])
 		}
 		if oa := strings.Join(m[3].Statements, " "); m[3].Name != migrationOAuth || !strings.Contains(oa, ColClientID+" "+auth.TypesFor(engine).Key+" NOT NULL DEFAULT ''") || !strings.Contains(oa, ColResources+" "+auth.TypesFor(engine).Long+" NOT NULL DEFAULT ''") {
 			t.Fatalf("%s: oauth migration %v", engine, m[3])
 		}
 		all := strings.Join(m[0].Statements, "\n")
-		if !strings.Contains(all, TableNameEvent) || !strings.Contains(all, TableNameEvent+actorIndexSuffix) || !strings.Contains(all, TableNameEvent+subjectIndexSuffix) {
+		if !strings.Contains(all, formerTableNameEvent) || !strings.Contains(all, formerTableNameEvent+actorIndexSuffix) || !strings.Contains(all, formerTableNameEvent+subjectIndexSuffix) {
 			t.Fatalf("%s: %s", engine, all)
 		}
 	}

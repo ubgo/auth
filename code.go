@@ -23,7 +23,7 @@ import (
 // against one named subject (an identity, a number, an address), with an
 // attempt counter, and spent on success.
 const (
-	TableNameCode = "auth_code"
+	TableNameCode = "auth_codes"
 	// TableAliasCode is reserved by the core.
 	TableAliasCode = "oc"
 

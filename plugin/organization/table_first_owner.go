@@ -8,6 +8,8 @@ import "github.com/ubgo/auth"
 func firstOwnerTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table:      TableFirstOwner,
+		Type:       "AuthOrgFirstOwner",
+		Was:        formerTableNameFirstOwner,
 		PrimaryKey: []string{ColFirstOwnerAddress},
 		Columns: []auth.SchemaColumn{
 			{Name: ColFirstOwnerAddress, Type: auth.ColumnText},

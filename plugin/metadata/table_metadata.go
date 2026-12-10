@@ -8,6 +8,7 @@ import "github.com/ubgo/auth"
 func metadataTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table:      TableMetadata,
+		Type:       "AuthUserMetadata",
 		PrimaryKey: []string{ColUserID},
 		Columns: []auth.SchemaColumn{
 			{Name: ColUserID, Type: auth.ColumnID},

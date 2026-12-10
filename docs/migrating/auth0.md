@@ -57,15 +57,15 @@ func readAuth0(in input) ([]record, error) {
 
 | Auth0 | Here | Note |
 |---|---|---|
-| `user_id` (`auth0\|…`, `google-oauth2\|…`) | `auth_user.id` | Kept as it is: opaque text, unique, so your own rows keep their foreign keys |
+| `user_id` (`auth0\|…`, `google-oauth2\|…`) | `auth_users.id` | Kept as it is: opaque text, unique, so your own rows keep their foreign keys |
 | `email`, `email_verified` | an `email` identity, verified when Auth0 said so, primary | An unverified address is a claim the user proves here before it signs in |
 | `phone_number`, `phone_verified` | a `phone` identity | E.164 as Auth0 stores it |
-| `name`, else `nickname` | `auth_user.name` | |
+| `name`, else `nickname` | `auth_users.name` | |
 | `username` | a `username` identity | Verified: a handle is not something a person proves |
-| `picture` | `auth_user.image` | A URL, served by whoever served it before |
-| `created_at` | `auth_user.created_at` | The original sign-up time |
-| `password_hash` | `auth_password.hash`, unchanged | bcrypt `$2a$`/`$2b$`; verified by `password.Bcrypt()` and replaced with argon2id at the first sign-in |
-| `identities[]` with `isSocial: true` | an `auth_account` row per provider | `google-oauth2` becomes `google`, `windowslive` becomes `microsoft`; the database connection is the user, not an account |
+| `picture` | `auth_users.image` | A URL, served by whoever served it before |
+| `created_at` | `auth_users.created_at` | The original sign-up time |
+| `password_hash` | `auth_passwords.hash`, unchanged | bcrypt `$2a$`/`$2b$`; verified by `password.Bcrypt()` and replaced with argon2id at the first sign-in |
+| `identities[]` with `isSocial: true` | an `auth_accounts` row per provider | `google-oauth2` becomes `google`, `windowslive` becomes `microsoft`; the database connection is the user, not an account |
 | `mfa_factors[].totp.secret` | the user's authenticator factor | Sealed with your twofactor key; recovery codes are not exportable, the user regenerates them from settings |
 | `blocked: true` | a permanent ban (`admin.BanFor`) with the reason `blocked in Auth0` | The user's sign-in is refused with `admin.banned` until an admin unbans them; a blocked user who was also an admin fails the row (`admin.admin_target`), since an admin cannot be banned |
 | tenant roles | the admin plugin's `admin` role for the roles you name | [Step 5](#step-5--organizations-and-roles); every other role is your app's permission model |
@@ -171,7 +171,7 @@ The failed row above is the fixture's duplicate: Auth0 lets one address exist on
 
 Keep the `AUTH_TOTP_KEY` you used: it is the key your app passes to `twofactor.WithEncryptionKey` from now on.
 
-Check: `select count(*) from auth_user` is the imported count; `select count(*) from auth_identity where verified_at is not null` is the number of verified addresses, numbers and handles; your log shows no mail.
+Check: `select count(*) from auth_users` is the imported count; `select count(*) from auth_identities where verified_at is not null` is the number of verified addresses, numbers and handles; your log shows no mail.
 
 ## Step 5 — Organizations and roles
 
@@ -245,7 +245,7 @@ set the admin role on 1 user(s), 0 failed
 
 `globex` names the duplicate user whose import failed in step 4, so the whole organization was rolled back; settle that user, then run again (an organization already imported fails on its slug, `organization.slug_taken`, and is not touched). Add `-dry-run` first to see the plan.
 
-Check: `select count(*) from auth_org` is the imported count, and `GET /auth/admin/users` as an imported administrator answers 200.
+Check: `select count(*) from auth_orgs` is the imported count, and `GET /auth/admin/users` as an imported administrator answers 200.
 
 ## Step 6 — Cut over
 

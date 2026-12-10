@@ -34,17 +34,17 @@ The dry run lists what would be applied and changes nothing:
 ```
 
 ```text
-pending  ubgo/auth                  table "auth_code"
-pending  ubgo/auth                  table "auth_delivery_outbox"
-pending  ubgo/auth                  table "auth_identity"
-pending  ubgo/auth                  table "auth_rate_limit"
-pending  ubgo/auth                  table "auth_session"
-pending  ubgo/auth                  table "auth_sweep_run"
-pending  ubgo/auth                  table "auth_user"
-pending  ubgo/auth                  table "auth_verification"
-pending  ubgo/auth/plugin/email     table "auth_user" column "primary_email"
-pending  ubgo/auth/plugin/email     table "auth_user" column "email_verified_at"
-pending  ubgo/auth/plugin/password  table "auth_password"
+pending  ubgo/auth                  table "auth_codes"
+pending  ubgo/auth                  table "auth_delivery_outboxes"
+pending  ubgo/auth                  table "auth_identities"
+pending  ubgo/auth                  table "auth_rate_limits"
+pending  ubgo/auth                  table "auth_sessions"
+pending  ubgo/auth                  table "auth_sweep_runs"
+pending  ubgo/auth                  table "auth_users"
+pending  ubgo/auth                  table "auth_verifications"
+pending  ubgo/auth/plugin/email     table "auth_users" column "primary_email"
+pending  ubgo/auth/plugin/email     table "auth_users" column "email_verified_at"
+pending  ubgo/auth/plugin/password  table "auth_passwords"
 11 pending, 0 changed, 11 total
 ```
 
@@ -56,17 +56,17 @@ Apply them. A second run has nothing to do, so it is safe in every deploy:
 ```
 
 ```text
-applied ubgo/auth: table "auth_code"
-applied ubgo/auth: table "auth_delivery_outbox"
-applied ubgo/auth: table "auth_identity"
-applied ubgo/auth: table "auth_rate_limit"
-applied ubgo/auth: table "auth_session"
-applied ubgo/auth: table "auth_sweep_run"
-applied ubgo/auth: table "auth_user"
-applied ubgo/auth: table "auth_verification"
-applied ubgo/auth/plugin/email: table "auth_user" column "primary_email"
-applied ubgo/auth/plugin/email: table "auth_user" column "email_verified_at"
-applied ubgo/auth/plugin/password: table "auth_password"
+applied ubgo/auth: table "auth_codes"
+applied ubgo/auth: table "auth_delivery_outboxes"
+applied ubgo/auth: table "auth_identities"
+applied ubgo/auth: table "auth_rate_limits"
+applied ubgo/auth: table "auth_sessions"
+applied ubgo/auth: table "auth_sweep_runs"
+applied ubgo/auth: table "auth_users"
+applied ubgo/auth: table "auth_verifications"
+applied ubgo/auth/plugin/email: table "auth_users" column "primary_email"
+applied ubgo/auth/plugin/email: table "auth_users" column "email_verified_at"
+applied ubgo/auth/plugin/password: table "auth_passwords"
 nothing to apply
 ```
 
@@ -87,9 +87,9 @@ The schema as SQL for this engine, for a review or a DBA, without touching the d
 ```
 
 ```text
-CREATE TABLE "auth_code" ("id" TEXT NOT NULL, "subject" TEXT NOT NULL, "purpose" TEXT NOT NULL, "code_hash" BLOB NOT NULL, "attempts" INTEGER NOT NULL DEFAULT 0, "expires_at" TIMESTAMP NOT NULL, "created_at" TIMESTAMP NOT NULL, "code_sealed" TEXT, PRIMARY KEY ("id"));
-CREATE INDEX "auth_code_subject_idx" ON "auth_code" ("subject", "purpose");
-CREATE TABLE "auth_delivery_outbox" ("id" TEXT NOT NULL, "payload" TEXT NOT NULL, "attempts" INTEGER NOT NULL, "next_attempt_at" TIMESTAMP NOT NULL, "created_at" TIMESTAMP NOT NULL, PRIMARY KEY ("id"));
+CREATE TABLE "auth_codes" ("id" TEXT NOT NULL, "subject" TEXT NOT NULL, "purpose" TEXT NOT NULL, "code_hash" BLOB NOT NULL, "attempts" INTEGER NOT NULL DEFAULT 0, "expires_at" TIMESTAMP NOT NULL, "created_at" TIMESTAMP NOT NULL, "code_sealed" TEXT, PRIMARY KEY ("id"));
+CREATE INDEX "authcode_subject_purpose" ON "auth_codes" ("subject", "purpose");
+CREATE TABLE "auth_delivery_outboxes" ("id" TEXT NOT NULL, "payload" TEXT NOT NULL, "attempts" INTEGER NOT NULL, "next_attempt_at" TIMESTAMP NOT NULL, "created_at" TIMESTAMP NOT NULL, PRIMARY KEY ("id"));
 ```
 
 The sweep deletes expired sessions, spent tokens and finished rate-limit windows, and prints how many rows it deleted per table. The library runs no background workers, so schedule this (cron, a Kubernetes CronJob, your job runner). On a fresh database there is nothing to delete:
@@ -99,9 +99,9 @@ The sweep deletes expired sessions, spent tokens and finished rate-limit windows
 ```
 
 ```text
-core.auth_code	0
-core.auth_session	0
-core.auth_verification	0
+core.auth_codes	0
+core.auth_sessions	0
+core.auth_verifications	0
 ```
 
 A typo is a usage error with exit code 2, so a script can tell it from a real failure (exit 1):

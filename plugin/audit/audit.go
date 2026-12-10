@@ -34,7 +34,7 @@ const PluginName = "audit"
 // Table and column names. Prefixed with the plugin name so no other table can
 // collide with them.
 const (
-	TableNameEvent  = "audit_event"
+	TableNameEvent  = "audit_events"
 	TableAliasEvent = "ae"
 
 	ColID             = "id"
@@ -423,7 +423,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 	if p.sink != nil {
 		return nil, nil
 	}
-	table := p.core.TableName(TableEvent)
+	table := p.formerName(TableEvent)
 	actorIndex, subjectIndex := table+actorIndexSuffix, table+subjectIndexSuffix
 	create := "CREATE TABLE IF NOT EXISTS " + table + " (" +
 		ColID + " " + t.ID + " NOT NULL PRIMARY KEY, " +

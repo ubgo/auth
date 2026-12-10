@@ -63,14 +63,14 @@ func supabaseRecord(get func(string) string) record {
 
 | Supabase | Here | Note |
 |---|---|---|
-| `auth.users.id` | `auth_user.id` | The UUID is kept as text, so `public` tables that reference it keep working |
+| `auth.users.id` | `auth_users.id` | The UUID is kept as text, so `public` tables that reference it keep working |
 | `email`, `email_confirmed_at` | an `email` identity, verified when confirmed, primary | |
 | `phone`, `phone_confirmed_at` | a `phone` identity | Supabase stores numbers without the `+`; the reader adds it |
-| `raw_user_meta_data.full_name` or `.name` | `auth_user.name` | What the OAuth provider or your sign-up form wrote there |
-| `raw_user_meta_data.avatar_url` or `.picture` | `auth_user.image` | |
-| `created_at` | `auth_user.created_at` | |
-| `encrypted_password` | `auth_password.hash`, unchanged | bcrypt `$2a$10$`; verified by `password.Bcrypt()` and replaced with argon2id at the first sign-in |
-| `auth.identities` with `provider` other than `email`/`phone` | an `auth_account` row | `provider_id` is the provider's subject; `identity_data.email` is kept as the account's address. Supabase's provider names (`google`, `github`, `apple`, `azure`) match the plugin's defaults except `azure`, which you configure under the name you choose |
+| `raw_user_meta_data.full_name` or `.name` | `auth_users.name` | What the OAuth provider or your sign-up form wrote there |
+| `raw_user_meta_data.avatar_url` or `.picture` | `auth_users.image` | |
+| `created_at` | `auth_users.created_at` | |
+| `encrypted_password` | `auth_passwords.hash`, unchanged | bcrypt `$2a$10$`; verified by `password.Bcrypt()` and replaced with argon2id at the first sign-in |
+| `auth.identities` with `provider` other than `email`/`phone` | an `auth_accounts` row | `provider_id` is the provider's subject; `identity_data.email` is kept as the account's address. Supabase's provider names (`google`, `github`, `apple`, `azure`) match the plugin's defaults except `azure`, which you configure under the name you choose |
 | `auth.mfa_factors` with `factor_type = 'totp'`, `status = 'verified'` | the user's authenticator factor | Sealed with your key; an unverified factor was never finished and is left behind |
 | `is_super_admin = t` | `admin.Grant` | The admin plugin's flag |
 | `banned_until` in the future | a ban until that moment (`admin.BanFor`) with the reason `banned in Supabase` | Sign-in answers `admin.banned` until then; a `banned_until` already in the past is history and is not imported |
@@ -99,7 +99,7 @@ imported 3 user(s), 0 failed, 2 skipped
   skip   erin@example.com: deleted in Supabase
 ```
 
-Check: `select count(*) from auth_user` is the number of non-anonymous, non-deleted users; a super admin has `admin_granted_at` set, a banned user `admin_banned_at` and `admin_ban_expires_at`.
+Check: `select count(*) from auth_users` is the number of non-anonymous, non-deleted users; a super admin has `admin_granted_at` set, a banned user `admin_banned_at` and `admin_ban_expires_at`.
 
 ## Step 5 — SSO providers
 

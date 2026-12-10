@@ -58,7 +58,8 @@ func TestSwitch_AnIndexNameAtTheEngineLimit(t *testing.T) {
 			if err != nil {
 				t.Fatalf("status before the switch: %v", err)
 			}
-			checkSwitchStatus(t, a, st)
+			renames := entRenames(t, ctx, db, a)
+			checkSwitchStatus(t, a, st, renames)
 			res, err := autoRun(t, ctx, db, a)
 			if err != nil {
 				t.Fatalf("switch: %v", err)
@@ -66,7 +67,7 @@ func TestSwitch_AnIndexNameAtTheEngineLimit(t *testing.T) {
 			if len(res.Adopted) != len(ms) {
 				t.Errorf("adopted %d rows, the old ledger has %d", len(res.Adopted), len(ms))
 			}
-			checkSwitchChanges(t, a, res.Applied)
+			checkSwitchChanges(t, a, res.Applied, renames)
 			if len(res.Findings) != 0 {
 				t.Errorf("the switch reported %d findings:\n%v", len(res.Findings), res.Findings)
 			}

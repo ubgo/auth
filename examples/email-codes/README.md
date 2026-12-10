@@ -94,7 +94,7 @@ One plugin is the whole sign-in story. `SignUpWithCode` is what makes it a sign-
 email.New(email.Login(), email.Recover(), email.SignUpWithCode(), email.Welcome(), email.WithMailer(m))
 ```
 
-The verified primary address is copied to `auth_user`, so the app's user struct reads it flat, with no join:
+The verified primary address is copied to `auth_users`, so the app's user struct reads it flat, with no join:
 
 ```go
 type appUser struct {

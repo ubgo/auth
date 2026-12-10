@@ -51,7 +51,7 @@ const (
 // DeleteUser removes a user's rows through UserTables.
 const (
 	//ds:def id=terms-tablenameacceptance-8wv3kq2n owner=@khanakia stability=stable
-	TableNameAcceptance  = "auth_terms_acceptance"
+	TableNameAcceptance  = "auth_terms_acceptances"
 	TableAliasAcceptance = "tma"
 
 	ColAcceptanceUserID = "user_id"
@@ -170,7 +170,7 @@ func (p *Plugin) UserTables() []auth.UserTable {
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema.
-const Generation = 1
+const Generation = 2
 
 // statementBackfill names the data step that fills the history from the
 // columns on auth_user, the second statement of migrationHistory.
@@ -188,21 +188,30 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 		return auth.PluginSchema{}, err
 	}
 	d := p.core.Dialect()
-	acceptance := sqlb.Table{Name: TableNameAcceptance}
-	users := sqlb.Table{Name: auth.TableNameUser}
-	version, at := sqlb.Col[string](users, ColVersion), sqlb.Col[*time.Time](users, ColAcceptedAt)
-	backfill := sqlb.NewInsert(d).Into(acceptance).
-		Columns(sqlb.Col[string](acceptance, ColAcceptanceUserID), sqlb.Col[string](acceptance, ColAcceptanceVer), sqlb.Col[time.Time](acceptance, ColAcceptanceAt)).
-		Select(sqlb.NewSelect(d).Exprs(sqlb.Col[string](users, auth.ColUserID), version, at).From(users).
-			Where(sqlb.And(sqlb.NotEq(version, ""), sqlb.IsNotNull(at))))
+	// The backfill as it runs now, and as the releases before ent naming
+	// ran it on both tables' former names (Formerly), so a database that ran
+	// it records it as done.
+	backfill := backfillScript(d, sqlb.Table{Name: TableNameAcceptance}, sqlb.Table{Name: auth.TableNameUser})
+	former := backfillScript(d, sqlb.Table{Name: p.formerName(TableAcceptance)}, sqlb.Table{Name: p.core.FormerTableName(auth.TableUser)})
 	return auth.PluginSchema{
 		Generation: Generation,
 		Tables: []auth.TableSchema{
 			acceptanceTable(),
 		},
-		Statements: []migrate.Statement{migrate.Once(statementBackfill, migrate.Write(backfill)).IsMigration(migrationHistory)},
+		Statements: []migrate.Statement{migrate.Once(statementBackfill, backfill).Formerly(former).IsMigration(migrationHistory)},
 		History:    history,
 	}, nil
+}
+
+// backfillScript copies every acceptance recorded on the users table users
+// (its terms_version and terms_accepted_at columns) into acceptance, the
+// history table.
+func backfillScript(d sqlb.Dialect, acceptance, users sqlb.Table) migrate.EngineScript {
+	version, at := sqlb.Col[string](users, ColVersion), sqlb.Col[*time.Time](users, ColAcceptedAt)
+	return migrate.Write(sqlb.NewInsert(d).Into(acceptance).
+		Columns(sqlb.Col[string](acceptance, ColAcceptanceUserID), sqlb.Col[string](acceptance, ColAcceptanceVer), sqlb.Col[time.Time](acceptance, ColAcceptanceAt)).
+		Select(sqlb.NewSelect(d).Exprs(sqlb.Col[string](users, auth.ColUserID), version, at).From(users).
+			Where(sqlb.And(sqlb.NotEq(version, ""), sqlb.IsNotNull(at)))))
 }
 
 // legacyMigrations is the plugin's one numbered migration, FROZEN as the
@@ -212,8 +221,8 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}
-	table := p.core.TableName(TableAcceptance)
-	users := p.core.TableName(auth.TableUser)
+	table := p.formerName(TableAcceptance)
+	users := p.core.FormerTableName(auth.TableUser)
 	st := []string{
 		"CREATE TABLE IF NOT EXISTS " + table + " (" +
 			ColAcceptanceUserID + " " + t.ID + " NOT NULL, " +

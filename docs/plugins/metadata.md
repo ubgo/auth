@@ -7,7 +7,7 @@ You will have an app that keeps three JSON documents per user: a public one the 
 - An app with sign-in, as in [your first app](../start/first-app.md).
 - The example is [`examples/user-metadata`](../../examples/user-metadata): email and password sign-in, the admin plugin for roles, a pretend checkout that sets the plan, and the metadata routes. `go run ./user-metadata` in `examples/` serves it on `localhost:8081`; `go test ./user-metadata` runs every flow below, the refusals included.
 - What the plugin stores: one table, `auth_user_metadata`, one row per user that was ever written, with the three documents as the engine's document type (`TEXT`, `MEDIUMTEXT` on MySQL). A user with no row reads as three empty objects, and deleting a user deletes the row.
-- Why a table and not columns on `auth_user`: every `auth_user` column is loaded with the user on every request, so a private document there would travel with every request's user, one careless encode away from a browser; and a column extension is a short value. Here the documents are read only when something asks for them.
+- Why a table and not columns on `auth_users`: every `auth_users` column is loaded with the user on every request, so a private document there would travel with every request's user, one careless encode away from a browser; and a column extension is a short value. Here the documents are read only when something asks for them.
 
 ## The three documents
 

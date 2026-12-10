@@ -50,8 +50,11 @@ func TestStableColumns_AreAllCreated(t *testing.T) {
 		}
 	}
 	for table, cols := range stableColumns {
+		// The frozen history creates each table under the name it had
+		// before ent naming.
+		former := a.FormerTableName(sqlb.Table{Name: table})
 		for _, c := range cols {
-			if !slices.Contains(created[table], c) {
+			if !slices.Contains(created[former], c) {
 				t.Errorf("stable column %s.%s is not created any more: a breaking change", table, c)
 			}
 		}

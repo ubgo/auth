@@ -172,7 +172,7 @@ type meResponse struct {
 }
 
 // meHandler reports whether the user has two-factor on, from the flat column
-// the plugin adds to auth_user. A pending session never reaches it:
+// the plugin adds to auth_users. A pending session never reaches it:
 // RequireUser sees nobody until the second factor is passed.
 //
 //ds:def id=mehandler-nwaa78nv owner=@khanakia stability=stable

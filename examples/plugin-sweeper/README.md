@@ -62,9 +62,9 @@ go run ./plugin-sweeper auth sweep
 ```
 
 ```text
-core.auth_code	0
-core.auth_session	0
-core.auth_verification	0
+core.auth_codes	0
+core.auth_sessions	0
+core.auth_verifications	0
 tickets	0
 ```
 

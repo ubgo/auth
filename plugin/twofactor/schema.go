@@ -4,7 +4,7 @@ import "github.com/ubgo/auth"
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema.
-const Generation = 1
+const Generation = 2
 
 // Schema declares the plugin's four tables as its six numbered migrations
 // left them (columns added by later ones after the first ones, in migration

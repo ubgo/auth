@@ -428,7 +428,7 @@ var _ auth.SchemaDeclarer = (*Plugin)(nil)
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema.
-const Generation = 1
+const Generation = 2
 
 // sqlEmpty and sqlFalse are the SQL literal defaults the tables' NOT NULL
 // columns were created with.
@@ -462,8 +462,8 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}
-	prov := p.core.TableName(TableProvider)
-	acc := p.core.TableName(TableAccount)
+	prov := p.formerName(TableProvider)
+	acc := p.formerName(TableAccount)
 	provSQL := "CREATE TABLE IF NOT EXISTS " + prov + " (" +
 		ColID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
 		ColProviderID + " " + t.Key + " NOT NULL UNIQUE, " +

@@ -38,7 +38,7 @@ Without them, the phone plugin's own `phone.Normalize` and `phone.Validate` acce
 
 ## Tables and columns
 
-None. The phone plugin stores the E.164 result in `auth_identity` as usual.
+None. The phone plugin stores the E.164 result in `auth_identities` as usual.
 
 ## Errors
 

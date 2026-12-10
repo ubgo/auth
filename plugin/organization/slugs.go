@@ -95,7 +95,7 @@ var (
 // The record of former slugs (KeepFormerSlugs): one row per slug an
 // organization was renamed away from.
 const (
-	TableNameFormerSlug  = "auth_org_former_slug"
+	TableNameFormerSlug  = "auth_org_former_slugs"
 	TableAliasFormerSlug = "ofs"
 
 	// ColFormerSlugSlug is the former slug, the key: one organization holds
@@ -136,7 +136,7 @@ type FormerSlug struct {
 // CREATE INDEX IF NOT EXISTS, so there the index is declared inside the
 // CREATE TABLE.
 func (p *Plugin) formerSlugMigration(engine string, t auth.SQLTypes) auth.Migration {
-	table := p.core.TableName(TableFormerSlug)
+	table := p.formerName(TableFormerSlug)
 	index := table + formerSlugOrgIndexSuffix
 	create := "CREATE TABLE IF NOT EXISTS " + table + " (" +
 		ColFormerSlugSlug + " " + t.Key + " NOT NULL PRIMARY KEY, " +

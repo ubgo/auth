@@ -7,8 +7,9 @@ package auth
 func (a *Auth) verificationTable(t SQLTypes) tableDef {
 	verification := a.realTable(TableVerification)
 	return tableDef{
-		t:  verification,
-		pk: []string{ColVerificationID},
+		t:   verification,
+		was: a.FormerTableName(TableVerification),
+		pk:  []string{ColVerificationID},
 		cols: []columnDef{
 			column(t, ColVerificationID, ColumnID, notNull),
 			column(t, ColVerificationIdentifier, ColumnKey, notNull),
@@ -26,7 +27,7 @@ func (a *Auth) verificationTable(t SQLTypes) tableDef {
 		indexes: []indexDef{
 			// The tokens of one identifier and purpose (resend, spend the
 			// others when one is used).
-			{name: verification.Name + indexSuffixLookup, cols: []string{ColVerificationIdentifier, ColVerificationPurpose}},
+			a.entIndex(TableVerification, typeVerification, ColVerificationIdentifier, ColVerificationPurpose).formerly(a.FormerTableName(TableVerification) + indexSuffixLookup),
 		},
 	}
 }

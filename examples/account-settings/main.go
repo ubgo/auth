@@ -100,7 +100,7 @@ func main() {
 	log.Fatal(srv.ListenAndServe())
 }
 
-// Names of the app's own columns on auth_user.
+// Names of the app's own columns on auth_users.
 const (
 	// colTimezone is the user's display time zone, which they edit
 	// themselves on the settings page.
@@ -115,7 +115,7 @@ const (
 	defaultPlan     = "free"
 )
 
-// appColumns are the app's columns on auth_user, migrated by the library
+// appColumns are the app's columns on auth_users, migrated by the library
 // like a plugin's. Both are NOT NULL with a default, so rows that existed
 // before the column are filled.
 //

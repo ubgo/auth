@@ -127,7 +127,7 @@ var StatusValues = []Status{StatusPending, StatusApproved, StatusDenied}
 
 // Table, alias and column names.
 const (
-	TableNameCode  = "auth_device_code"
+	TableNameCode  = "auth_device_codes"
 	TableAliasCode = "dac"
 
 	ColID              = "id"
@@ -465,7 +465,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 		return nil, err
 	}
 	st := []string{
-		"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableCode) + " (" +
+		"CREATE TABLE IF NOT EXISTS " + p.formerName(TableCode) + " (" +
 			ColID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
 			ColDeviceCodeHash + " " + t.Hash + " NOT NULL UNIQUE, " +
 			ColUserCodeHash + " " + t.Hash + " NOT NULL UNIQUE, " +

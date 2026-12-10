@@ -97,7 +97,7 @@ type storeChoice string
 
 // The stores. Each is a complete wiring an app would copy.
 const (
-	// storeDatabase is the default: the auth_session table, which joins the
+	// storeDatabase is the default: the auth_sessions table, which joins the
 	// app's transactions and needs nothing else.
 	storeDatabase storeChoice = "database"
 	// storeMemory keeps sessions in this process: gone on restart, not shared
@@ -318,7 +318,7 @@ func sessionOptions(cfg config) ([]auth.Option, error) {
 
 	switch cfg.Store {
 	case storeDatabase:
-		// Nothing to add: auth_session is the default.
+		// Nothing to add: auth_sessions is the default.
 	case storeMemory:
 		opts = append(opts, auth.WithSessionStore(auth.NewMemorySessionStore()))
 	case storeRedis:

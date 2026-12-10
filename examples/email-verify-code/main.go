@@ -121,7 +121,7 @@ func newHandler(a *auth.Auth) http.Handler {
 }
 
 // appUser is the app's composite user: the email plugin copies the verified
-// primary address onto auth_user, so it is a flat field, no join needed.
+// primary address onto auth_users, so it is a flat field, no join needed.
 type appUser struct {
 	auth.User
 	email.EmailColumns
@@ -133,7 +133,7 @@ func (u *appUser) Bindings() []sqlb.Binding {
 }
 
 // meResponse is what /me answers. Email is empty until an address is
-// verified, because only a verified primary address is copied to auth_user.
+// verified, because only a verified primary address is copied to auth_users.
 type meResponse struct {
 	ID    string `json:"id"`
 	Email string `json:"email"`

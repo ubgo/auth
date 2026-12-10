@@ -50,15 +50,15 @@ func readClerk(in input) ([]record, error) {
 
 | Clerk | Here | Note |
 |---|---|---|
-| `id` (`user_2abc…`) | `auth_user.id` | Kept, so your rows keep their foreign keys |
-| `first_name` + `last_name` | `auth_user.name` | Joined with a space |
-| `image_url` | `auth_user.image` | |
-| `created_at` | `auth_user.created_at` | Zero (an export without it) means the import time |
+| `id` (`user_2abc…`) | `auth_users.id` | Kept, so your rows keep their foreign keys |
+| `first_name` + `last_name` | `auth_users.name` | Joined with a space |
+| `image_url` | `auth_users.image` | |
+| `created_at` | `auth_users.created_at` | Zero (an export without it) means the import time |
 | `verified_email_addresses`, `unverified_email_addresses` | one `email` identity each | Several per user: wire `email.Multiple()` |
 | `primary_email_address` | the primary `email` identity | Only a verified address can be primary here; an unverified primary stays unverified and the first verified one becomes primary |
 | `verified_phone_numbers`, `unverified_phone_numbers`, `primary_phone_number` | `phone` identities, the same way | |
 | `username` | a `username` identity | |
-| `password_digest` with `password_hasher` | `auth_password.hash`, unchanged | `bcrypt` and `pbkdf2_sha256_django` are verified by the plugin and re-hashed at the first sign-in; `argon2id` is the plugin's own format. Any other hasher (`scrypt_firebase`, `phpass`, `md5`, `sha256`, `scrypt_werkzeug`, `bcrypt_sha256_django`) is reported and the user sets a password through the forgot flow |
+| `password_digest` with `password_hasher` | `auth_passwords.hash`, unchanged | `bcrypt` and `pbkdf2_sha256_django` are verified by the plugin and re-hashed at the first sign-in; `argon2id` is the plugin's own format. Any other hasher (`scrypt_firebase`, `phpass`, `md5`, `sha256`, `scrypt_werkzeug`, `bcrypt_sha256_django`) is reported and the user sets a password through the forgot flow |
 | `totp_secret` | the user's authenticator factor | Sealed with your twofactor key; backup codes are not exported, the user regenerates them |
 | external accounts (Google, GitHub, …) | not in the CSV | See step 5: they re-link at the first sign-in |
 | organizations, memberships, roles | organizations of the [organization plugin](../plugins/organization.md) | Not in the CSV; [step 6](#step-6--organizations) reads them from the Backend API |
@@ -84,7 +84,7 @@ imported 2 user(s), 0 failed, 0 skipped
 
 Keep the `AUTH_TOTP_KEY`: it is your app's `twofactor.WithEncryptionKey` from now on.
 
-Check: a user with a bcrypt digest signs in with the old password (`POST /auth/password/sign-in`), and `select hash from auth_password where user_id = …` then starts with `$argon2id$`.
+Check: a user with a bcrypt digest signs in with the old password (`POST /auth/password/sign-in`), and `select hash from auth_passwords where user_id = …` then starts with `$argon2id$`.
 
 ## Step 5 — Social accounts re-link at the first sign-in
 
@@ -128,7 +128,7 @@ imported 1 organization(s), 0 failed
 
 Clerk's organization id is kept in each organization's metadata as `sourceId`, since the plugin makes its own ids. Custom permissions behind a custom role are your app's: define them with the organization plugin's access control ([organization](../plugins/organization.md)) and set the role with `SetRole`.
 
-Check: `select count(*) from auth_org` is your organization count.
+Check: `select count(*) from auth_orgs` is your organization count.
 
 ## Step 7 — Cut over
 

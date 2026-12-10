@@ -9,7 +9,7 @@ cd examples
 AUTH_SECRET=$(openssl rand -base64 32) go run ./password-lifecycle
 ```
 
-It creates `password-lifecycle.db` (SQLite) in the current directory, creates the tables (with `auth_password_history`), and listens on `http://localhost:8081`. Mail is printed to the log instead of sent. `AUTH_SECRET` (at least 32 bytes) keys the spraying guard's counters; without it the program stops at start. Run the tests with `go test ./password-lifecycle`.
+It creates `password-lifecycle.db` (SQLite) in the current directory, creates the tables (with `auth_password_histories`), and listens on `http://localhost:8081`. Mail is printed to the log instead of sent. `AUTH_SECRET` (at least 32 bytes) keys the spraying guard's counters; without it the program stops at start. Run the tests with `go test ./password-lifecycle`.
 
 ## Walkthrough
 

@@ -59,10 +59,10 @@ func TestHistory_Wiring(t *testing.T) {
 			t.Fatalf("%s history = %+v", engine, ms)
 		}
 		create, backfill := ms[0].Statements[0], ms[0].Statements[1]
-		if !strings.Contains(create, terms.TableNameAcceptance) || !strings.Contains(create, "PRIMARY KEY") {
+		if !strings.Contains(create, "auth_terms_acceptance") /* the frozen history keeps the former name */ || !strings.Contains(create, "PRIMARY KEY") {
 			t.Fatalf("%s create = %s", engine, create)
 		}
-		if !strings.HasPrefix(backfill, "INSERT INTO "+terms.TableNameAcceptance) || !strings.Contains(backfill, "FROM "+auth.TableNameUser) {
+		if !strings.HasPrefix(backfill, "INSERT INTO auth_terms_acceptance") || !strings.Contains(backfill, "FROM auth_user ") /* the frozen history keeps the former names */ {
 			t.Fatalf("%s backfill = %s", engine, backfill)
 		}
 	}

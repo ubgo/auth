@@ -49,7 +49,7 @@ func TestSignOutEndsTheTokenAtOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	if rows != 0 {
-		t.Fatalf("auth_session holds %d rows", rows)
+		t.Fatalf("auth_sessions holds %d rows", rows)
 	}
 }
 

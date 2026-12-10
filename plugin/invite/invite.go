@@ -98,9 +98,9 @@ const (
 
 // The tables: invites, and one row per use. No foreign keys (ADR-0002).
 const (
-	TableNameInvite  = "auth_invite"
+	TableNameInvite  = "auth_invites"
 	TableAliasInvite = "inv"
-	TableNameUse     = "auth_invite_use"
+	TableNameUse     = "auth_invite_uses"
 	TableAliasUse    = "inu"
 
 	ColID        = "id"
@@ -399,7 +399,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 		return nil, err
 	}
 	st := []string{
-		"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableInvite) + " (" +
+		"CREATE TABLE IF NOT EXISTS " + p.formerName(TableInvite) + " (" +
 			ColID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
 			ColTokenHash + " " + t.Hash + " NOT NULL UNIQUE, " +
 			ColCreatedBy + " " + t.ID + " NOT NULL, " +
@@ -410,7 +410,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 			ColStatus + " " + t.Key + " NOT NULL, " +
 			ColExpiresAt + " " + t.Timestamp + " NOT NULL, " +
 			ColCreatedAt + " " + t.Timestamp + " NOT NULL)" + t.TableSuffix,
-		"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableUse) + " (" +
+		"CREATE TABLE IF NOT EXISTS " + p.formerName(TableUse) + " (" +
 			ColUseInvite + " " + t.ID + " NOT NULL, " +
 			ColUseUser + " " + t.ID + " NOT NULL, " +
 			ColUseAt + " " + t.Timestamp + " NOT NULL, " +

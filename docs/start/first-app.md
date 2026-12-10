@@ -189,7 +189,7 @@ If you did not ask for this, ignore this email.
 curl -s -X POST localhost:8081/auth/email/verify -H 'Origin: http://localhost:8081' -d '{"token":"IFMMt4zTNXfGjjZfLNMtYk64nv4KVy0SEwYJrFU_rGg"}'
 ```
 
-Check: the answer is `{"email":"alice@example.com"}`, and `auth_user.email_verified_at` is set. Until the address is verified the user can still sign in here; add `email.RequireVerified()` to refuse that.
+Check: the answer is `{"email":"alice@example.com"}`, and `auth_users.email_verified_at` is set. Until the address is verified the user can still sign in here; add `email.RequireVerified()` to refuse that.
 
 ## Step 7 — Use the session
 

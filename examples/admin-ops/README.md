@@ -164,7 +164,7 @@ curl -s -b alice.txt 'localhost:8081/auth/admin/audit?identifier=bob@example.com
 
 ## The code
 
-`admin.New` takes the banned-user message as its one option here; who is an admin is a column on `auth_user`, and the plugin finds the password, email and audit plugins at `Init` by interface. The grant command resolves a verified address and calls `Grant`:
+`admin.New` takes the banned-user message as its one option here; who is an admin is a column on `auth_users`, and the plugin finds the password, email and audit plugins at `Init` by interface. The grant command resolves a verified address and calls `Grant`:
 
 ```go
 idn, err := a.FindIdentity(ctx, email.KindEmail, address, true)

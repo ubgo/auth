@@ -8,6 +8,8 @@ import "github.com/ubgo/auth"
 func lockTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table:      TableLock,
+		Type:       "AuthOauthLock",
+		Was:        formerTableNameLock,
 		PrimaryKey: []string{ColID},
 		Columns: []auth.SchemaColumn{
 			{Name: ColID, Type: auth.ColumnKey},

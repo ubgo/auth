@@ -8,6 +8,8 @@ import "github.com/ubgo/auth"
 func assertionTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table:      TableAssertion,
+		Type:       "AuthOauthAssertion",
+		Was:        formerTableNameAssertion,
 		PrimaryKey: []string{ColID},
 		Columns: []auth.SchemaColumn{
 			{Name: ColID, Type: auth.ColumnKey},

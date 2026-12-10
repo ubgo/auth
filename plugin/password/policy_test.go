@@ -99,7 +99,7 @@ func TestHistory_DeclaresItsTableOnlyWhenOn(t *testing.T) {
 		if err != nil || len(m) != 2 || m[1].Name != migrationHistory {
 			t.Fatalf("%s: %+v, %v", engine, m, err)
 		}
-		if !strings.Contains(strings.Join(m[1].Statements, ";"), TableNamePasswordHistory+historyIndexSuffix) {
+		if !strings.Contains(strings.Join(m[1].Statements, ";"), formerTableNamePasswordHistory+historyIndexSuffix) {
 			t.Fatalf("%s: no user_id index in %v", engine, m[1].Statements)
 		}
 	}

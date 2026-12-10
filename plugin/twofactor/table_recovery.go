@@ -9,6 +9,8 @@ import "github.com/ubgo/auth"
 func recoveryTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableRecovery,
+		Type:  "AuthTwoFactorRecovery",
+		Was:   formerTableNameRecovery,
 		ID:    ColRecoveryID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColRecoveryUser, Type: auth.ColumnID},

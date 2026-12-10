@@ -44,7 +44,7 @@ func TestAuditRedaction(t *testing.T) {
 	send(t, h, "/auth/password/sign-in", `{"identifier":"`+aliceAddress+`","password":"wrong"}`, http.StatusUnauthorized)
 	send(t, h, "/auth/password/sign-in", `{"identifier":"`+monitorAddress+`","password":"wrong"}`, http.StatusUnauthorized)
 
-	rows, err := db.Query("SELECT op, ok, identifier, ip, severity FROM audit_event ORDER BY op, severity, identifier")
+	rows, err := db.Query("SELECT op, ok, identifier, ip, severity FROM audit_events ORDER BY op, severity, identifier")
 	if err != nil {
 		t.Fatal(err)
 	}

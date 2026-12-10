@@ -287,6 +287,10 @@ type Auth struct {
 	// tablePrefix is the WithTablePrefix value, which Orphans needs to know
 	// what a removed plugin's table would have been called.
 	tablePrefix string
+	// renamedTables is every label RenameTable gave a name of the app's own;
+	// such a table keeps that name under any label (TableNameAs) and bases
+	// its index names on it (indexBase).
+	renamedTables map[string]bool
 
 	// sessions is where sessions live: the SQL store on auth_session unless
 	// WithSessionStore replaced it. nil in stateless mode (see stateless).

@@ -1,5 +1,5 @@
 // Package nickname is the app's own plugin, written outside the library: a
-// nickname per user, stored in a column the plugin adds to auth_user, with
+// nickname per user, stored in a column the plugin adds to auth_users, with
 // one operation to set it and one to read it, and an error code of its own.
 // The app's TypeScript client (`auth client ts`) types both operations and
 // the code exactly, because it is generated from the app's operation list.
@@ -36,7 +36,7 @@ const (
 //ds:def id=nickname-errtoolong-3vq8kd2m
 var ErrTooLong = auth.NewError("nickname.too_long", http.StatusBadRequest, fmt.Sprintf("A nickname is at most %d characters.", MaxLength))
 
-// Nickname is the column this plugin adds to auth_user. Nullable, so a
+// Nickname is the column this plugin adds to auth_users. Nullable, so a
 // pointer: a user who never set one has none.
 var Nickname = sqlb.Col[*string](auth.TableUser, ColNickname)
 
@@ -88,7 +88,7 @@ func (p *Plugin) Init(a *auth.Auth) error {
 	return nil
 }
 
-// Columns adds nickname to auth_user; the core writes its migration.
+// Columns adds nickname to auth_users; the core writes its migration.
 func (p *Plugin) Columns() []auth.ColumnExtension {
 	return []auth.ColumnExtension{{Table: auth.TableNameUser, Name: ColNickname, Type: auth.ColumnText, Nullable: true}}
 }

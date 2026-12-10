@@ -1,6 +1,6 @@
 # Write a plugin: a column and an endpoint
 
-Every user gets a referral code at sign-up. The code is a column the plugin adds to `auth_user`, a data hook fills it inside the sign-up's transaction, and `GET /auth/referral/code` returns it. The plugin lives in [`referral/`](referral/referral.go) and uses only exported API, so a plugin in your own repository can do everything it does.
+Every user gets a referral code at sign-up. The code is a column the plugin adds to `auth_users`, a data hook fills it inside the sign-up's transaction, and `GET /auth/referral/code` returns it. The plugin lives in [`referral/`](referral/referral.go) and uses only exported API, so a plugin in your own repository can do everything it does.
 
 ## Run it
 
@@ -16,19 +16,19 @@ It creates `custom-plugin.db` (SQLite), migrates it, and listens on `http://loca
 At start-up the core writes the plugin's column migration next to its own; the plugin wrote no SQL:
 
 ```text
-2026/12/06 08:29:30 migrated ubgo/auth: table "auth_code"
-2026/12/06 08:29:30 migrated ubgo/auth: table "auth_delivery_outbox"
-2026/12/06 08:29:30 migrated ubgo/auth: table "auth_identity"
-2026/12/06 08:29:30 migrated ubgo/auth: table "auth_rate_limit"
-2026/12/06 08:29:30 migrated ubgo/auth: table "auth_session"
-2026/12/06 08:29:30 migrated ubgo/auth: table "auth_sweep_run"
-2026/12/06 08:29:30 migrated ubgo/auth: table "auth_user"
-2026/12/06 08:29:30 migrated ubgo/auth: table "auth_verification"
-2026/12/06 08:29:30 migrated ubgo/auth/plugin/email: table "auth_user" column "primary_email"
-2026/12/06 08:29:30 migrated ubgo/auth/plugin/email: table "auth_user" column "email_verified_at"
-2026/12/06 08:29:30 migrated ubgo/auth/plugin/password: table "auth_password"
-2026/12/06 08:29:30 migrated ubgo/auth/plugin/referral: table "auth_user" column "referral_code"
-2026/12/06 08:29:30 migrated ubgo/auth/plugin/referral: table "auth_user" index "auth_user_referral_code_key"
+2026/12/06 08:29:30 migrated ubgo/auth: table "auth_codes"
+2026/12/06 08:29:30 migrated ubgo/auth: table "auth_delivery_outboxes"
+2026/12/06 08:29:30 migrated ubgo/auth: table "auth_identities"
+2026/12/06 08:29:30 migrated ubgo/auth: table "auth_rate_limits"
+2026/12/06 08:29:30 migrated ubgo/auth: table "auth_sessions"
+2026/12/06 08:29:30 migrated ubgo/auth: table "auth_sweep_runs"
+2026/12/06 08:29:30 migrated ubgo/auth: table "auth_users"
+2026/12/06 08:29:30 migrated ubgo/auth: table "auth_verifications"
+2026/12/06 08:29:30 migrated ubgo/auth/plugin/email: table "auth_users" column "primary_email"
+2026/12/06 08:29:30 migrated ubgo/auth/plugin/email: table "auth_users" column "email_verified_at"
+2026/12/06 08:29:30 migrated ubgo/auth/plugin/password: table "auth_passwords"
+2026/12/06 08:29:30 migrated ubgo/auth/plugin/referral: table "auth_users" column "referral_code"
+2026/12/06 08:29:30 migrated ubgo/auth/plugin/referral: table "auth_users" index "auth_users_referral_code_key"
 2026/09/29 13:46:09 listening on http://localhost:8081
 ```
 
@@ -68,11 +68,11 @@ curl -s -b cookies.txt localhost:8081/me
 In the database:
 
 ```sh
-sqlite3 custom-plugin.db "select sql from sqlite_master where name in ('auth_user_referral_code_key'); select id, referral_code from auth_user; select owner, name from sqlb_migrations where owner='ubgo/auth/plugin/referral';"
+sqlite3 custom-plugin.db "select sql from sqlite_master where name in ('auth_users_referral_code_key'); select id, referral_code from auth_users; select owner, name from sqlb_migrations where owner='ubgo/auth/plugin/referral';"
 ```
 
 ```text
-CREATE UNIQUE INDEX "auth_user_referral_code_key" ON "auth_user" ("referral_code")
+CREATE UNIQUE INDEX "auth_users_referral_code_key" ON "auth_users" ("referral_code")
 usr_bosorbghsvrn3s44dmohlamy|HVJ5H6HU
 ubgo/auth/plugin/referral|change/15
 ubgo/auth/plugin/referral|change/16
@@ -135,7 +135,7 @@ type appUser struct {
 A second plugin that claims the same column is refused by `auth.New`, instead of appearing later as an ambiguous query. From `go test -v -run TwoOwners ./custom-plugin/`:
 
 ```text
-auth.New: auth: two owners for one column: column "auth_user"."referral_code" is added by "referral" and by plugin "growth"
+auth.New: auth: two owners for one column: column "auth_users"."referral_code" is added by "referral" and by plugin "growth"
 ```
 
 `main_test.go` also proves the transaction: a test plugin refuses Bob's identity row after the user row and its code were written, and afterwards the table holds one user with one code, Alice's.

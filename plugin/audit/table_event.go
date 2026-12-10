@@ -14,6 +14,8 @@ import (
 func eventTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableEvent,
+		Type:  "AuditEvent",
+		Was:   formerTableNameEvent,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColAt, Type: auth.ColumnTimestamp},

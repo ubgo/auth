@@ -31,7 +31,7 @@ Change the workspace. The inline value is replaced in the session row, so the ne
 ```sh
 curl -s -b cookies.txt -X POST localhost:8081/workspace -H "$O" -d '{"workspace":"acme"}'
 curl -s -b cookies.txt localhost:8081/me
-sqlite3 session-data.db 'select data from auth_session; select count(*) from auth_session_data'
+sqlite3 session-data.db 'select data from auth_sessions; select count(*) from auth_session_data'
 ```
 
 ```text
@@ -45,7 +45,7 @@ Sign out. The session row goes, and the plugin's row goes with it in the same tr
 
 ```sh
 curl -s -b cookies.txt -X POST localhost:8081/auth/sign-out -H "$O"
-sqlite3 session-data.db 'select count(*) from auth_session; select count(*) from auth_session_data'
+sqlite3 session-data.db 'select count(*) from auth_sessions; select count(*) from auth_session_data'
 ```
 
 ```text

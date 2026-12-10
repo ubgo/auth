@@ -1,12 +1,12 @@
 # Audit history: your own events, by type, from the table or a sink
 
-A security log that each user can read for themselves. Alice signs up, mistypes her password once, signs in, and asks for a data export (an operation of the app's own). Her history at `/auth/audit/my-events` lists each event under its type, the export under a type name the app chose with `audit.Types`; the app's own security page lists her sign-ins with a Go query. Run with `-memory` and the same reads are served by a sink that implements `audit.Querier` instead of the `audit_event` table.
+A security log that each user can read for themselves. Alice signs up, mistypes her password once, signs in, and asks for a data export (an operation of the app's own). Her history at `/auth/audit/my-events` lists each event under its type, the export under a type name the app chose with `audit.Types`; the app's own security page lists her sign-ins with a Go query. Run with `-memory` and the same reads are served by a sink that implements `audit.Querier` instead of the `audit_events` table.
 
 ## Run it
 
 ```sh
 cd examples
-go run ./audit-history            # events in the audit_event table
+go run ./audit-history            # events in the audit_events table
 go run ./audit-history -memory    # events kept in the process by memoryLog
 ```
 

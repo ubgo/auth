@@ -84,7 +84,7 @@ Under `DryRun` nothing is sent, marked or deleted. A dry run cannot know who has
 
 ## Tables and columns
 
-Two nullable columns on `auth_user`, owned by this plugin and created by `a.Migrate`:
+Two nullable columns on `auth_users`, owned by this plugin and created by `a.Migrate`:
 
 | Column | Typed column | Meaning |
 |---|---|---|

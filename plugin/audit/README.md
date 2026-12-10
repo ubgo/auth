@@ -19,7 +19,7 @@ a, err := auth.New(
 	auth.WithBaseURL(baseURL),
 	auth.WithPlugins(email.New(email.Login(), email.Recover(), email.WithMailer(m)), password.New(), admin.New(), au),
 )
-// then a.Migrate(ctx), which creates audit_event
+// then a.Migrate(ctx), which creates audit_events
 ```
 
 The plugin depends on no other plugin. With the [admin plugin](../admin/README.md) registered, admins read the log at `GET /auth/admin/audit`; from Go, `au.Events(ctx, audit.Query{...})` reads it with no authorization of its own.
@@ -110,7 +110,7 @@ The plugin serves no route of its own. The admin plugin's `GET /auth/admin/audit
 
 ## Table
 
-`audit_event`, alias `ae`, owned by this plugin. No foreign key to `auth_user`: an event about a deleted user is exactly what an investigation needs to keep, and a ban's row must outlive the account it ended. Indexed on `(actor_id, at)` and `(subject_id, at)`.
+`audit_events`, alias `ae`, owned by this plugin. No foreign key to `auth_users`: an event about a deleted user is exactly what an investigation needs to keep, and a ban's row must outlive the account it ended. Indexed on `(actor_id, at)` and `(subject_id, at)`.
 
 | Column | Type | Meaning |
 |---|---|---|

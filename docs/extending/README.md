@@ -11,7 +11,7 @@ Every code block in these guides is copied by [docsync](https://github.com/ubgo/
 | [1. Plugin anatomy](01-plugin-anatomy.md) | A plugin of your own that `auth.New` wires, checks and refuses like the built-in ones |
 | [2. Operations](02-operations.md) | A feature defined once and served as an HTTP route, a GraphQL field and a Go method, behind the rate limits and checks, handing back headers and redirects as effects |
 | [3. Hooks](03-hooks.md) | A plugin that refuses, counts or follows up other plugins' operations and the core's writes |
-| [4. User columns](04-user-columns.md) | A column on `auth_user`, filled at sign-up and read as a field of the app's own user struct |
+| [4. User columns](04-user-columns.md) | A column on `auth_users`, filled at sign-up and read as a field of the app's own user struct |
 | [5. Tables and migrations](05-tables-and-migrations.md) | A table of your own, created by a migration for each engine, queried with typed columns, and cleaned of expired rows by the sweep |
 | [6. Identifiers and delivery](06-identifiers-and-delivery.md) | A new kind of identifier (a chat handle) that users verify with a code and that receives messages |
 

@@ -2,7 +2,7 @@
 
 You will have phone numbers on your users' accounts, verified by an SMS code, and, if you want it, sign-in and sign-up with a code alone. You will also have the three limits that keep an SMS endpoint from costing you money.
 
-Use this plugin when your users have phones more reliably than inboxes (a consumer app, a delivery app, a marketplace), or when you need a verified number to text. A number is an identifier like an address: it lives in `auth_identity`, follows the same uniqueness rules, and is verified by the core's one-time codes.
+Use this plugin when your users have phones more reliably than inboxes (a consumer app, a delivery app, a marketplace), or when you need a verified number to text. A number is an identifier like an address: it lives in `auth_identities`, follows the same uniqueness rules, and is verified by the core's one-time codes.
 
 ## Before you start
 
@@ -160,7 +160,7 @@ Check: `verify` made the number verified and primary. A resend for a verified nu
 curl -s -b alice.txt -X POST localhost:8081/auth/phone/resend -H "$O" -d '{"phone":"+15550100100"}'
 curl -s -b alice.txt -X POST localhost:8081/auth/phone/remove -H "$O" -d '{"phone":"+15550100100"}'
 curl -s -b alice.txt localhost:8081/me
-sqlite3 phone-account.db "select kind, value, value_raw, verified_at is not null as verified, is_primary from auth_identity order by created_at;"
+sqlite3 phone-account.db "select kind, value, value_raw, verified_at is not null as verified, is_primary from auth_identities order by created_at;"
 ```
 
 ```json
@@ -455,7 +455,7 @@ type SignInResult struct {
 
 `SecondFactorRequired` is true when the session is pending a second factor. The two-factor plugin's default policy does not ask after an SMS code, so it is false unless the app passes `twofactor.WithPolicy(twofactor.AskEverySignIn)` (or a policy of its own that asks); then a user with two-factor on gets a pending session until the second factor is passed; see [two-factor](twofactor.md).
 
-A sign-in that creates the account may also fill columns your app added to `auth_user` through the phone verify body: send them beside `phone` and `code`, as top-level keys (`"plan":"pro"`) or in a `fields` object (`ph.SignInWith(ctx, phone.SignInRequest{…, Fields: …})` from Go); a column sent both ways is `auth.field_invalid`. Only the columns listed in `auth.WithSignUpFields` are accepted, each of its declared type; anything else is `400 auth.field_invalid` before the code is checked, and the fields are ignored when the number already has an owner. The [password guide](password.md#extra-fields-at-sign-up) shows the declaration.
+A sign-in that creates the account may also fill columns your app added to `auth_users` through the phone verify body: send them beside `phone` and `code`, as top-level keys (`"plan":"pro"`) or in a `fields` object (`ph.SignInWith(ctx, phone.SignInRequest{…, Fields: …})` from Go); a column sent both ways is `auth.field_invalid`. Only the columns listed in `auth.WithSignUpFields` are accepted, each of its declared type; anything else is `400 auth.field_invalid` before the code is checked, and the fields are ignored when the number already has an owner. The [password guide](password.md#extra-fields-at-sign-up) shows the declaration.
 
 Check: a code is single-use. `sign-in` with a spent code is `auth.code_invalid`, and a number with an unverified row (somebody added it to their account and never verified it) is treated as having no owner: the code creates a new account rather than signing in to a stranger's claim.
 
@@ -513,7 +513,7 @@ Check: the per-process warning in the log, `WARN auth: rate limits are counted p
 
 ## Step 5 — Read the number in your own queries
 
-There is no phone column on `auth_user`: a number is a row of `auth_identity`, so your user struct has it as a nested field, filled by a join in the same statement. The join is on kind and primary, so a user with no verified number gets an empty `Data`, not a missing row.
+There is no phone column on `auth_users`: a number is a row of `auth_identities`, so your user struct has it as a nested field, filled by a join in the same statement. The join is on kind and primary, so a user with no verified number gets an empty `Data`, not a missing row.
 
 <!-- ds:block id=appuser-29xtgc36 -->
 **appUser** · [`examples/phone-account/main.go:124-127`](../../examples/phone-account/main.go#L124-L127)
