@@ -11,7 +11,7 @@ import (
 	"github.com/ubgo/sqlb"
 )
 
-// groupRow is one auth_scim_group row.
+// groupRow is one auth_scim_groups row.
 type groupRow struct {
 	id, connectionID, displayName string
 	externalID                    *string

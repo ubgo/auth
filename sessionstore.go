@@ -56,10 +56,10 @@ type SessionStore interface {
 
 // SessionUserFinder is a SessionStore that can also load the session's user,
 // with every plugin's SessionChecker predicates applied, in its own query.
-// The SQL store implements it: one statement joins auth_session to auth_user,
+// The SQL store implements it: one statement joins auth_sessions to auth_users,
 // which is what a request costs. A store without it costs two: Find, then
-// the user by primary key with the predicates on auth_user alone — so such a
-// store cannot serve a SessionChecker that names auth_session columns, and
+// the user by primary key with the predicates on auth_users alone — so such a
+// store cannot serve a SessionChecker that names auth_sessions columns, and
 // New refuses one.
 //
 //ds:def id=core-sessionuserfinder-mpexgk37 owner=@khanakia stability=stable
@@ -90,7 +90,7 @@ func WithSessionStore(s SessionStore) Option {
 	}
 }
 
-// sqlSessionStore is the default store: the auth_session table, through the
+// sqlSessionStore is the default store: the auth_sessions table, through the
 // core's own statements, so it joins the transaction in ctx. archive is
 // WithSessionArchive: Delete and DeleteUser then mark rows revoked instead
 // of removing them, and every lookup leaves revoked rows out.

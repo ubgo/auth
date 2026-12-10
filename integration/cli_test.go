@@ -33,7 +33,7 @@ func TestCLI_StatusDryRunMigrate(t *testing.T) {
 			t.Fatalf("dry run: %d\n%s", code, out)
 		}
 		if n := countTable(t, e, auth.TableNameUser); n != -1 {
-			t.Fatalf("the dry run created auth_user")
+			t.Fatalf("the dry run created auth_users")
 		}
 		code, out = run(a, "migrate")
 		if code != authcli.ExitOK || !strings.Contains(out, "applied "+a.CoreOwnerName()+`: table "`+tbl(auth.TableNameUser)+`"`) {

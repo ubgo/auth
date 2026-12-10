@@ -2,7 +2,7 @@ package scim
 
 import "github.com/ubgo/auth"
 
-// tombstoneTable is auth_scim_tombstone: one row is one deleted SCIM user
+// tombstoneTable is auth_scim_tombstones: one row is one deleted SCIM user
 // that had an externalId, naming the library user (and identity) it was
 // linked to, so an identity provider that re-creates the same person (same
 // connection, same externalId) gets the same account back.

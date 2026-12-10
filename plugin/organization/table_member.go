@@ -2,7 +2,7 @@ package organization
 
 import "github.com/ubgo/auth"
 
-// memberTable is auth_org_member: one row is one user's membership of one
+// memberTable is auth_org_members: one row is one user's membership of one
 // organization, with the role they hold there and when they joined; the key
 // records each membership once.
 func (p *Plugin) memberTable() auth.TableSchema {

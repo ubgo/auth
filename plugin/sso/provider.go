@@ -29,7 +29,7 @@ const (
 // ProtocolValues is every Protocol.
 var ProtocolValues = []Protocol{ProtocolOIDC, ProtocolSAML}
 
-// Provider is one registered identity provider: a row of auth_sso_provider,
+// Provider is one registered identity provider: a row of auth_sso_providers,
 // or a WithDefaultProviders entry. A provider may offer OIDC, SAML or both.
 //
 // Multi-shape fields: OIDC and SAML are each nil when the provider does not

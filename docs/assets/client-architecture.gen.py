@@ -92,7 +92,7 @@ down = [
     "③ client.password.signIn({ … })",
     "④ fetch POST /auth/password/sign-in",
     "⑤ JSON body, cookie or Bearer header",
-    "⑥ read the hash, INSERT auth_session",
+    "⑥ read the hash, INSERT auth_sessions",
 ]
 up = [
     "⑫ navigate: the page is signed in",
@@ -149,8 +149,8 @@ box(x3[0], 768, w3, 54, "orange", "authhttp.Handler", "routes under /auth")
 box(x3[1], 768, w3, 54, "orange", "Operation pipeline", "rate limit · hooks · effects")
 box(x3[2], 768, w3, 54, "purple", "password plugin", "verify hash, create session")
 
-box(x3[0], 903, w3, 54, "green", "auth_identity", "password hash")
-box(x3[1], 903, w3, 54, "green", "auth_session", "the new session row")
+box(x3[0], 903, w3, 54, "green", "auth_identities", "password hash")
+box(x3[1], 903, w3, 54, "green", "auth_sessions", "the new session row")
 box(x3[2], 903, w3, 54, "green", "SQL database", "SQLite · Postgres · MySQL")
 
 box(701, 498, 160, 54, "purple", "Four .ts files", "client.ts, runtime.ts, …")

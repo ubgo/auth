@@ -121,7 +121,7 @@ func TestWithProfileFields_OnlyAppColumns(t *testing.T) {
 	}
 }
 
-// WithUserLocale names a text column added to auth_user, or New refuses it.
+// WithUserLocale names a text column added to auth_users, or New refuses it.
 func TestWithUserLocale_NeedsATextColumn(t *testing.T) {
 	cols := auth.WithUserColumns(auth.ColumnExtension{Name: "p2_locale", Type: auth.ColumnText, Nullable: true}, auth.ColumnExtension{Name: "p2_n", Type: auth.ColumnInt, Nullable: true})
 	for _, bad := range []string{"p2_nope", "p2_n"} {

@@ -110,7 +110,7 @@ func (a *Auth) Locale(ctx context.Context) string {
 	return a.defaultLocale
 }
 
-// WithUserLocale names a text column of auth_user (one WithUserColumns
+// WithUserLocale names a text column of auth_users (one WithUserColumns
 // declared) holding the user's chosen locale: for a signed-in request it wins
 // over the client's Accept-Language and locale cookie, so a user who picked
 // German in settings gets German mails and errors on any device. It is read
@@ -123,14 +123,14 @@ func (a *Auth) Locale(ctx context.Context) string {
 func WithUserLocale(column string) Option { return func(s *settings) { s.userLocale = column } }
 
 // resolveUserLocale checks WithUserLocale's column against the declared
-// columns: it must be a text column on auth_user.
+// columns: it must be a text column on auth_users.
 func (a *Auth) resolveUserLocale(name string) error {
 	if name == "" {
 		return nil
 	}
 	i := slices.IndexFunc(a.columns, func(c ColumnExtension) bool { return c.Name == name })
 	if i < 0 || a.columns[i].Type != ColumnText {
-		return fmt.Errorf("%w: WithUserLocale names %q, which is not a text column added to auth_user", ErrBadOperation, name)
+		return fmt.Errorf("%w: WithUserLocale names %q, which is not a text column added to auth_users", ErrBadOperation, name)
 	}
 	a.localeColumn = name
 	return nil

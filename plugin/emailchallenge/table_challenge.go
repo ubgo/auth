@@ -2,7 +2,7 @@ package emailchallenge
 
 import "github.com/ubgo/auth"
 
-// challengeTable is auth_email_challenge: one row is one open sign-in
+// challengeTable is auth_email_challenges: one row is one open sign-in
 // challenge for an identifier (kind:value), with the hashes of its approval
 // link and of the asking browser's poll token, its status, the context shown
 // on the approval page and its expiry; deleted when completed, swept when

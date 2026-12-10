@@ -2,7 +2,7 @@ package terms
 
 import "github.com/ubgo/auth"
 
-// acceptanceTable is auth_terms_acceptance: one row is one acceptance of one
+// acceptanceTable is auth_terms_acceptances: one row is one acceptance of one
 // terms version by a user, at one time; the whole row is the key, so the
 // history keeps every acceptance, a version accepted again included.
 func acceptanceTable() auth.TableSchema {

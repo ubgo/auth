@@ -55,7 +55,7 @@ const (
 	EndpointAudit             auth.EndpointID = "admin.audit"
 )
 
-// Columns this plugin adds to auth_user, prefixed with the plugin name so no
+// Columns this plugin adds to auth_users, prefixed with the plugin name so no
 // other plugin's column can collide with them.
 const (
 	ColGrantedAt    = "admin_granted_at"
@@ -64,7 +64,7 @@ const (
 	ColBanExpiresAt = "admin_ban_expires_at"
 )
 
-// Typed columns on auth_user, for an app that filters or shows users by
+// Typed columns on auth_users, for an app that filters or shows users by
 // admin or ban state in its own queries.
 var (
 	GrantedAt    = sqlb.Col[*time.Time](auth.TableUser, ColGrantedAt)
@@ -74,7 +74,7 @@ var (
 )
 
 // AdminColumns is this plugin's flat part of a composite user. Flat rather
-// than nested because the columns live on auth_user itself (ADR-0001); nil
+// than nested because the columns live on auth_users itself (ADR-0001); nil
 // times mean "never granted" and "not banned".
 type AdminColumns struct {
 	AdminGrantedAt *time.Time
@@ -170,7 +170,7 @@ var (
 // Search bounds and its rate rule.
 const (
 	// MaxSearchLength is the longest search value, in characters: the widest
-	// text column the search reads (an address in auth_identity.value) holds
+	// text column the search reads (an address in auth_identities.value) holds
 	// 320 characters on MySQL, so a longer fragment can match nothing.
 	//ds:def id=maxsearchlength-r7d4kq2n owner=@khanakia stability=stable
 	MaxSearchLength = 320
@@ -640,7 +640,7 @@ func (p *Plugin) refuseBanned(ctx context.Context, _ sqlb.DBTX, row *auth.Sessio
 // the migration.
 const sqlEmptyString = "''"
 
-// Columns adds the admin and ban columns to auth_user.
+// Columns adds the admin and ban columns to auth_users.
 func (p *Plugin) Columns() []auth.ColumnExtension {
 	return []auth.ColumnExtension{
 		{Table: auth.TableNameUser, Name: ColGrantedAt, Type: auth.ColumnTimestamp, Nullable: true},

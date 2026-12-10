@@ -311,7 +311,7 @@ func (p *Plugin) SignsIn() bool { return true }
 // Tables declares both tables, so auth.New refuses a second owner.
 func (p *Plugin) Tables() []sqlb.Table { return []sqlb.Table{TableProvider, TableAccount} }
 
-// UserTables declares that auth_sso_account rows belong to their user, so
+// UserTables declares that auth_sso_accounts rows belong to their user, so
 // DeleteUser removes them. Providers are not listed: an organization's
 // provider must survive the admin who registered it.
 func (p *Plugin) UserTables() []auth.UserTable {

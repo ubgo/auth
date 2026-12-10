@@ -4,7 +4,7 @@
 // workspace is not a way of naming a user — it is a separate entity with its
 // own lifecycle. It is also the plugin that demonstrates the join a plugin
 // makes back INTO the core: a member list is meaningless without the email
-// address that lives on auth_user.
+// address that lives on auth_users.
 //
 // # Why the invite lookup is the important code here
 //
@@ -50,7 +50,7 @@ const (
 	// created only with the DynamicRoles option.
 	TableNameRole = "auth_org_roles"
 	// TableNameActive holds each session's active organization and team.
-	// Keyed by session id rather than a column on auth_session, so it works
+	// Keyed by session id rather than a column on auth_sessions, so it works
 	// with every session store, as plugin/sessiondata does.
 	TableNameActive = "auth_org_actives"
 )
@@ -69,7 +69,7 @@ const (
 	TableAliasActive     = "oa"
 )
 
-// Column names on auth_org.
+// Column names on auth_orgs.
 const (
 	ColOrgID        = "id"
 	ColOrgSlug      = "slug"
@@ -79,7 +79,7 @@ const (
 	ColOrgMetadata  = "metadata"
 )
 
-// Column names on auth_org_member.
+// Column names on auth_org_members.
 const (
 	ColMemberOrgID    = "org_id"
 	ColMemberUserID   = "user_id"
@@ -87,7 +87,7 @@ const (
 	ColMemberJoinedAt = "joined_at"
 )
 
-// Column names on auth_org_invite.
+// Column names on auth_org_invites.
 const (
 	ColInviteID    = "id"
 	ColInviteOrgID = "org_id"
@@ -110,7 +110,7 @@ const (
 	ColInviteTeamID     = "team_id"
 )
 
-// Column names on auth_org_team.
+// Column names on auth_org_teams.
 const (
 	ColTeamID        = "id"
 	ColTeamOrgID     = "org_id"
@@ -119,14 +119,14 @@ const (
 	ColTeamUpdatedAt = "updated_at"
 )
 
-// Column names on auth_org_team_member.
+// Column names on auth_org_team_members.
 const (
 	ColTeamMemberTeamID    = "team_id"
 	ColTeamMemberUserID    = "user_id"
 	ColTeamMemberCreatedAt = "created_at"
 )
 
-// Column names on auth_org_role.
+// Column names on auth_org_roles.
 const (
 	ColRoleID         = "id"
 	ColRoleOrgID      = "org_id"
@@ -136,7 +136,7 @@ const (
 	ColRoleUpdatedAt  = "updated_at"
 )
 
-// Column names on auth_org_active.
+// Column names on auth_org_actives.
 const (
 	ColActiveSessionID = "session_id"
 	ColActiveUserID    = "user_id"
@@ -340,7 +340,7 @@ var (
 )
 
 // Member is a user plus their membership, as MembersQuery scans it. The user
-// is embedded because its columns live on auth_user itself (ADR-0001).
+// is embedded because its columns live on auth_users itself (ADR-0001).
 type Member struct {
 	auth.User
 	Role     Role
@@ -367,7 +367,7 @@ type Org struct {
 // tables keyed by the organization id.
 const MaxMetadataSize = 16 << 10
 
-// orgBindings binds every auth_org column to o, the one list every read of
+// orgBindings binds every auth_orgs column to o, the one list every read of
 // an organization scans, so a column added later cannot be forgotten in one
 // of them.
 func orgBindings(o *Org) []sqlb.Binding {
@@ -412,7 +412,7 @@ type Invitation struct {
 	Fields auth.Fields `json:"fields,omitempty"`
 }
 
-// invitationBindings binds every auth_org_invite column the Invitation view
+// invitationBindings binds every auth_org_invites column the Invitation view
 // carries.
 func invitationBindings(i *Invitation) []sqlb.Binding {
 	return []sqlb.Binding{
@@ -1026,7 +1026,7 @@ func WithHooksFrom(build func(a *auth.Auth) Hooks) Option {
 func Teams(cfg TeamsConfig) Option { return func(p *Plugin) { p.teams = &cfg } }
 
 // DynamicRoles lets organizations create roles at run time, each a
-// permission map stored in auth_org_role.
+// permission map stored in auth_org_roles.
 func DynamicRoles(cfg DynamicRolesConfig) Option { return func(p *Plugin) { p.dynamic = &cfg } }
 
 // InviteMail is what InviteMessage receives.
@@ -1115,7 +1115,7 @@ func (p *Plugin) Name() string { return PluginName }
 
 // Tables declares every table this plugin can bring into a statement. The
 // team and role tables are declared only when their option is on, so an app
-// without teams has no auth_org_team to rename or migrate.
+// without teams has no auth_org_teams to rename or migrate.
 func (p *Plugin) Tables() []sqlb.Table {
 	t := []sqlb.Table{TableOrg, TableMember, TableInvite, TableIdentity, TableActive}
 	if p.teams != nil {
@@ -2809,7 +2809,7 @@ func membersSelect(a *auth.Auth, dst *Member, extra ...sqlb.Binding) *sqlb.AnySe
 // Every predicate here is load-bearing and one of them is the whole reason this
 // function exists rather than being written inline at the call site:
 //
-// The join to auth_identity requires verified_at IS NOT NULL. Without it, a
+// The join to auth_identities requires verified_at IS NOT NULL. Without it, a
 // user who has merely TYPED the victim's address into their account settings —
 // and never clicked anything in the victim's inbox — sees and can accept the
 // victim's invitation. That is one missing clause and it is a full workspace
@@ -2818,7 +2818,7 @@ func membersSelect(a *auth.Auth, dst *Member, extra ...sqlb.Binding) *sqlb.AnySe
 // than at each call site.
 //
 // It is the same rule as auth.VerifiedIdentity, written out rather than called:
-// that predicate is bound to the core's alias for auth_identity, and this
+// that predicate is bound to the core's alias for auth_identities, and this
 // statement joins the table under the plugin's own alias (TableIdentity, "oid")
 // so it cannot collide with a core join in a composite query. Calling the core
 // predicate here would reference an alias the statement does not have.
@@ -2899,7 +2899,7 @@ func MembershipQuery(a *auth.Auth, orgID, userID string, dst *Role) (sqlb.Query,
 // own business.
 //
 // Nested rather than flattened into the user struct, following the same rule as
-// every other plugin here: the columns live in auth_org_member, a table of this
+// every other plugin here: the columns live in auth_org_members, a table of this
 // plugin's own, so they read as u.Membership.Role rather than u.OrgRole.
 //
 //ds:def id=usermembership-2dd9ujgq owner=@khanakia stability=stable

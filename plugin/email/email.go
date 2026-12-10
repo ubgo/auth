@@ -2,9 +2,9 @@
 // uniqueness policy, verification links, primary-address bookkeeping, change
 // with undo, and delivery through an app-supplied Mailer.
 //
-// It has no table of its own. Addresses are rows of the core auth_identity
+// It has no table of its own. Addresses are rows of the core auth_identities
 // table, so the core's one uniqueness rule and one verified check cover them;
-// the plugin adds two columns to auth_user so the primary verified address is
+// the plugin adds two columns to auth_users so the primary verified address is
 // readable without a join.
 package email
 
@@ -28,7 +28,7 @@ import (
 const PluginName = "email"
 
 // KindEmail is the identifier kind this plugin registers. It is stored in
-// every auth_identity row this plugin owns, so it never changes.
+// every auth_identities row this plugin owns, so it never changes.
 const KindEmail auth.IdentifierKindName = "email"
 
 // Verification purposes this plugin owns. What each row's Identifier holds:
@@ -140,7 +140,7 @@ const (
 	codeTryWindow = 15 * time.Minute
 )
 
-// Column names this plugin adds to auth_user.
+// Column names this plugin adds to auth_users.
 const (
 	//ds:def id=colprimaryemail-wk287c2b owner=@khanakia stability=stable
 	ColPrimaryEmail = "primary_email"
@@ -148,7 +148,7 @@ const (
 	ColEmailVerifiedAt = "email_verified_at"
 )
 
-// Typed columns on auth_user. Both are null until the user has a verified
+// Typed columns on auth_users. Both are null until the user has a verified
 // primary address, which is the only kind that is copied here.
 var (
 	PrimaryEmail    = sqlb.Col[*string](auth.TableUser, ColPrimaryEmail)
@@ -156,7 +156,7 @@ var (
 )
 
 // EmailColumns is this plugin's part of a composite user. Embed it: the
-// columns are on auth_user, so the fields are flat.
+// columns are on auth_users, so the fields are flat.
 //
 // Why the name stutters: Go names an embedded field after its type, so if two
 // plugins both exported a type called Columns, an app could not embed both.
@@ -168,7 +168,7 @@ type EmailColumns struct {
 	EmailVerifiedAt *time.Time
 }
 
-// Bindings binds EmailColumns for a query on auth_user, so an app reads the
+// Bindings binds EmailColumns for a query on auth_users, so an app reads the
 // primary address in the same SELECT as the user without a join.
 func Bindings(c *EmailColumns) []sqlb.Binding {
 	return []sqlb.Binding{sqlb.Bind(PrimaryEmail, &c.PrimaryEmail), sqlb.Bind(EmailVerifiedAt, &c.EmailVerifiedAt)}
@@ -475,7 +475,7 @@ func WithMailer(m Mailer) Option {
 // NoMail declares that the app sends this plugin no mail: it only stores
 // addresses it verified itself, such as an OAuth provider's verified email
 // or one given to SetFor with verified true, and reads them back (list,
-// make-primary, remove, the auth_user copy of the primary address). No
+// make-primary, remove, the auth_users copy of the primary address). No
 // mailer is needed, and nothing is ever mailed: the routes that mail (verify,
 // resend, add, change and its confirm and undo links) are not served, an
 // unverified address is stored without a verify link and stays unverified
@@ -878,8 +878,8 @@ func DefaultLink(base string, purpose auth.Purpose, t auth.Token) string {
 	return base + defaultPages[purpose] + "?token=" + url.QueryEscape(t.Reveal())
 }
 
-// Columns adds the primary address to auth_user. The data hooks keep it in
-// step with auth_identity; nothing else may write it.
+// Columns adds the primary address to auth_users. The data hooks keep it in
+// step with auth_identities; nothing else may write it.
 func (p *Plugin) Columns() []auth.ColumnExtension {
 	return []auth.ColumnExtension{
 		{Table: auth.TableNameUser, Name: ColPrimaryEmail, Type: auth.ColumnText, Nullable: true},
@@ -1043,7 +1043,7 @@ func DefaultTemplates(m auth.Message) (subject, text string) {
 	}
 }
 
-// DataHooks keep auth_user's copy of the primary address, and send a verify
+// DataHooks keep auth_users's copy of the primary address, and send a verify
 // link for every unverified address however it was created.
 func (p *Plugin) DataHooks() auth.DataHooks {
 	return auth.DataHooks{Identity: auth.TableHooks[auth.Identity]{
@@ -1076,7 +1076,7 @@ func (p *Plugin) DataHooks() auth.DataHooks {
 		},
 		AfterUpdate: func(ctx context.Context, _ sqlb.DBTX, old, row *auth.Identity) error {
 			// Two updates matter: an address becoming primary, copied to
-			// auth_user, and an address becoming verified, which may be the
+			// auth_users, and an address becoming verified, which may be the
 			// user's first. Anything else changes nothing this plugin keeps.
 			if row.Kind != KindEmail || !row.Verified() || (!row.IsPrimary && old.Verified()) {
 				return nil
@@ -1293,7 +1293,7 @@ func (p *Plugin) ConfirmChangeCode(ctx context.Context, address, code string) (V
 // primary when verified is set, and left alone otherwise; without Multiple
 // the user's other addresses are replaced, with it the address is added.
 // verified creates the address verified and primary at once (the data hooks
-// copy it to auth_user); otherwise it is created unverified and the data
+// copy it to auth_users); otherwise it is created unverified and the data
 // hooks mail the verify link as for any new address (under NoMail, nothing
 // is mailed and it stays unverified). An unknown user is
 // auth.ErrUserNotFound. Everything runs in one transaction, or joins the one
@@ -2101,7 +2101,7 @@ type CodeRequest struct {
 	// owner. They are the two profile columns every user has.
 	Name  string `json:"name,omitempty"`
 	Image string `json:"image,omitempty"`
-	// Fields sets other auth_user columns of the account a code creates, only
+	// Fields sets other auth_users columns of the account a code creates, only
 	// the columns auth.WithSignUpFields names, each of its declared type,
 	// else auth.ErrFieldInvalid before the code is checked. The same columns
 	// may also be sent as top-level keys; one sent both ways is

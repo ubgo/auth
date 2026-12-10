@@ -67,7 +67,7 @@ func SlugRule(fn func(slug string) bool) Option {
 }
 
 // KeepFormerSlugs keeps a renamed organization's old slugs for it: a rename
-// records the old slug in auth_org_former_slug, and from then on no other
+// records the old slug in auth_org_former_slugs, and from then on no other
 // organization may take it (create, a rename and check-slug refuse it with
 // ErrSlugTaken, as for a slug in use), so a link to the old address can
 // never be captured by a stranger. The organization itself may take a
@@ -118,7 +118,7 @@ const (
 // KeepFormerSlugs.
 var TableFormerSlug = sqlb.Table{Name: TableNameFormerSlug, Alias: TableAliasFormerSlug}
 
-// Typed columns of auth_org_former_slug.
+// Typed columns of auth_org_former_slugs.
 var (
 	FormerSlugSlug      = sqlb.Col[string](TableFormerSlug, ColFormerSlugSlug)
 	FormerSlugOrgID     = sqlb.Col[string](TableFormerSlug, ColFormerSlugOrgID)

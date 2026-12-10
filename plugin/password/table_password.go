@@ -2,7 +2,7 @@ package password
 
 import "github.com/ubgo/auth"
 
-// passwordTable is auth_password: one row is one user's current password,
+// passwordTable is auth_passwords: one row is one user's current password,
 // as its encoded hash, keyed by the user, with when it was last set.
 func passwordTable() auth.TableSchema {
 	return auth.TableSchema{

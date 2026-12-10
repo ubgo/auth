@@ -17,7 +17,7 @@ import (
 )
 
 // Sign-up fields: the extra columns a sign-up body may set on the new
-// account. A field is an auth_user column the app declared with
+// account. A field is an auth_users column the app declared with
 // WithUserColumns and listed with WithSignUpFields; nothing else can be
 // named, so a request can never set a core column (the name, a verification
 // flag) or a plugin's (a ban, two-factor), whatever it sends.
@@ -165,7 +165,7 @@ func (a *Auth) CheckFields(f Fields) error {
 	return err
 }
 
-// SetFields writes f to userID's auth_user row in one UPDATE, inside the
+// SetFields writes f to userID's auth_users row in one UPDATE, inside the
 // transaction in ctx, after the same checks as CheckFields. Empty writes
 // nothing. It is the sign-up path's one exception to "only the owner writes
 // a column", and only for columns the app listed in WithSignUpFields.
@@ -179,7 +179,7 @@ func (a *Auth) SetFields(ctx context.Context, userID string, f Fields) error {
 	return a.writeFields(ctx, userID, sets)
 }
 
-// writeFields writes decoded fields to userID's auth_user row.
+// writeFields writes decoded fields to userID's auth_users row.
 func (a *Auth) writeFields(ctx context.Context, userID string, sets []fieldValue) error {
 	q := sqlb.NewUpdate(a.cfg.Dialect).Table(TableUser).
 		Set(append(sets, sqlb.Set(UserUpdatedAt, a.now()))...).Where(sqlb.Eq(UserID, userID))

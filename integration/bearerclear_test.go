@@ -121,7 +121,7 @@ func TestBearerClear_SessionsValidAfterIsForgotten(t *testing.T) {
 		other := must[password.SignInResult](t)(pw.SignIn(anon(a), password.SignInRequest{Identifier: aliceRaw, Password: secret})).Token
 		e.clock.Advance(time.Second)
 		// Sign out everywhere from the other device: in stateless mode that
-		// moves auth_user.sessions_valid_after, the only thing that ends
+		// moves auth_users.sessions_valid_after, the only thing that ends
 		// up.Token.
 		if res, body := bearerCall(t, web, http.MethodPost, "/auth/sign-out-all", other, nil); res.StatusCode != http.StatusOK || !tokenCleared(res) {
 			t.Fatalf("sign-out-all: %d %s header=%q", res.StatusCode, body, res.Header.Values(authhttp.SetTokenHeader))

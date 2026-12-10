@@ -134,7 +134,7 @@ func TestEmailVerifyByCode_ChangeByCode(t *testing.T) {
 			t.Fatalf("addresses = %q", got)
 		}
 		if identPrimaryColumn(t, a, uid) != identNext {
-			t.Fatal("auth_user's primary copy must follow")
+			t.Fatal("auth_users's primary copy must follow")
 		}
 		// The old owner still gets an undo link, and it still works.
 		undo := identLink(t, e, a, alice, email.DefaultUndoPage)
@@ -358,7 +358,7 @@ func TestEmail_SetFor(t *testing.T) {
 			t.Fatalf("another user's verified address = %v", err)
 		}
 		// Replace, unverified: the verify link goes out, the old address is
-		// gone, the primary copy on auth_user is cleared.
+		// gone, the primary copy on auth_users is cleared.
 		if err := em.SetFor(ctx, uid, identWork, false); err != nil {
 			t.Fatal(err)
 		}

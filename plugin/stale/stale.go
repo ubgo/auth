@@ -46,7 +46,7 @@ import (
 // PluginName is the plugin's permanent identity: the owner of its columns.
 const PluginName = "stale"
 
-// Columns this plugin adds to auth_user.
+// Columns this plugin adds to auth_users.
 const (
 	// ColActiveAt is the time of the user's last recorded sign-in; NULL for a
 	// user who has not signed in since the plugin was installed.
@@ -57,7 +57,7 @@ const (
 	ColWarnedAt = "stale_warned_at"
 )
 
-// Typed columns on auth_user, for an app that reports on dormant accounts in
+// Typed columns on auth_users, for an app that reports on dormant accounts in
 // its own queries.
 var (
 	ActiveAt = sqlb.Col[*time.Time](auth.TableUser, ColActiveAt)
@@ -293,7 +293,7 @@ func (p *Plugin) Init(a *auth.Auth) error {
 	return nil
 }
 
-// Columns adds the last-activity and warned timestamps to auth_user.
+// Columns adds the last-activity and warned timestamps to auth_users.
 func (p *Plugin) Columns() []auth.ColumnExtension {
 	return []auth.ColumnExtension{
 		{Table: auth.TableNameUser, Name: ColActiveAt, Type: auth.ColumnTimestamp, Nullable: true},

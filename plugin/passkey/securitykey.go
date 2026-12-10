@@ -24,14 +24,14 @@ import (
 // that SecurityKeys returns; the rules (which factors a user has, the
 // lockout, recovery codes, promoting the session) stay in twofactor.
 
-// The security-key table: one row per key, the same shape as auth_passkey.
+// The security-key table: one row per key, the same shape as auth_passkeys.
 const (
 	//ds:def id=tablenamesecuritykey-4kt9wm2q owner=@khanakia stability=stable
 	TableNameSecurityKey  = "auth_passkey_security_keys"
 	TableAliasSecurityKey = "pksk"
 )
 
-// Typed columns of auth_passkey_security_key, for an app that reads it.
+// Typed columns of auth_passkey_security_keys, for an app that reads it.
 var (
 	TableSecurityKey        = sqlb.Table{Name: TableNameSecurityKey, Alias: TableAliasSecurityKey}
 	SecurityKeyID           = sqlb.Col[string](TableSecurityKey, ColID)

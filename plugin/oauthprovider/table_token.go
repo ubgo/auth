@@ -6,7 +6,7 @@ import (
 	"github.com/ubgo/auth"
 )
 
-// tokenTable is auth_oauth_token: one row is one issued token pair, stored
+// tokenTable is auth_oauth_tokens: one row is one issued token pair, stored
 // as the hashes of its access and refresh tokens, in a family of rotated
 // pairs: its client, user and session, scopes and lifetimes, when it was
 // rotated or revoked (the access token on its own too), its resource, the

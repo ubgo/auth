@@ -1,7 +1,7 @@
 // Package phone registers the phone identifier kind (E.164 numbers), verifies
 // numbers with SMS codes, and can sign users in — and up — with a code alone.
 //
-// A number is a row of the core auth_identity table, so one uniqueness policy
+// A number is a row of the core auth_identities table, so one uniqueness policy
 // and one verified check cover it with every other kind. The codes are the
 // core's one-time codes (auth.IssueCode, auth.CheckCode), shared with the
 // email plugin, so the attempt counter and single use live in one place.
@@ -25,7 +25,7 @@ import (
 const PluginName = "phone"
 
 // KindPhone is the identifier kind this plugin registers. It is stored in
-// every auth_identity row this plugin owns, so it never changes.
+// every auth_identities row this plugin owns, so it never changes.
 const KindPhone auth.IdentifierKindName = "phone"
 
 // Operation ids, exported so a hook or a rate rule can name them. They are
@@ -78,7 +78,7 @@ var (
 )
 
 // Data is the phone plugin's contribution to a user, shaped as a nested edge:
-// a number lives in auth_identity, not auth_user, so it reads as
+// a number lives in auth_identities, not auth_users, so it reads as
 // u.Phone.Number (ADR-0001). Every field is empty when the user has no number.
 //
 //ds:def id=data-crzjpnsx
@@ -716,7 +716,7 @@ func (r CodeRequest) RateIdentifier() string { n, _ := Normalize(r.Phone); retur
 func (r CodeRequest) RateIdentifierOf() (auth.IdentifierKindName, string) { return KindPhone, r.Phone }
 
 // SignInRequest is the input of sign-in: a number, its code, and the
-// auth_user columns of the account the code creates.
+// auth_users columns of the account the code creates.
 //
 //ds:def id=phone-signinrequest-6vn3qk8w owner=@khanakia stability=stable
 type SignInRequest struct {

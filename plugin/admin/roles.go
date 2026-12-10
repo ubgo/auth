@@ -18,7 +18,7 @@ import (
 // Roles and permissions (the admin access control). Every admin
 // operation asks the Authorizer (authorizer.go) for a permission from
 // DefaultStatements, passing the caller's roles. A user's roles are stored in
-// auth_user.admin_role (comma-joined); the staff flag of before,
+// auth_users.admin_role (comma-joined); the staff flag of before,
 // admin_granted_at, and configuration (AdminIDs, AdminEmails) still make a
 // user an admin: each counts as holding the first of AdminRoles. With no
 // role and no flag, a user holds DefaultRole, which grants nothing by

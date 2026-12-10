@@ -115,7 +115,7 @@ Check: before its first start, `myapp auth migrate --dry-run` with the new binar
 ```go
 type MigrationState struct {
 	Owner string
-	// Name is the object a pending change makes ("table \"auth_user\" column
+	// Name is the object a pending change makes ("table \"auth_users\" column
 	// \"x\""), or the name of a recorded migration.
 	Name string
 	// Applied is false for a pending change and true for a recorded

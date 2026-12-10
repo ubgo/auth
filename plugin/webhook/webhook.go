@@ -82,7 +82,7 @@ var (
 	TableDelivery = sqlb.Table{Name: TableNameDelivery, Alias: "whd"}
 )
 
-// Typed columns of webhook_endpoint. Secrets are sealed (auth.Sealer).
+// Typed columns of webhook_endpoints. Secrets are sealed (auth.Sealer).
 var (
 	endpointID         = sqlb.Col[string](TableEndpoint, ColID)
 	endpointURL        = sqlb.Col[string](TableEndpoint, ColURL)
@@ -97,7 +97,7 @@ var (
 	endpointUpdatedAt  = sqlb.Col[time.Time](TableEndpoint, ColUpdatedAt)
 )
 
-// Typed columns of webhook_delivery.
+// Typed columns of webhook_deliveries.
 var (
 	deliveryID          = sqlb.Col[string](TableDelivery, ColID)
 	deliveryMessageID   = sqlb.Col[string](TableDelivery, ColMessageID)

@@ -222,7 +222,7 @@ type Auth struct {
 	noCSRFCheck   bool
 	noOriginCheck bool
 	// verifications is where verification tokens live: the SQL store on
-	// auth_verification unless WithVerificationStore replaced it.
+	// auth_verifications unless WithVerificationStore replaced it.
 	verifications VerificationStore
 	// signUpFields are the app columns a sign-up body may set, by name; see
 	// WithSignUpFields.
@@ -292,7 +292,7 @@ type Auth struct {
 	// its index names on it (indexBase).
 	renamedTables map[string]bool
 
-	// sessions is where sessions live: the SQL store on auth_session unless
+	// sessions is where sessions live: the SQL store on auth_sessions unless
 	// WithSessionStore replaced it. nil in stateless mode (see stateless).
 	sessions SessionStore
 	// finder is sessions narrowed to SessionUserFinder when it has the
@@ -413,7 +413,7 @@ type settings struct {
 	// tokenRotation is WithTokenRotation's setting; nil without it.
 	tokenRotation *TokenRotation
 	allowedHosts  []string
-	// userColumns are the app's auth_user columns; see WithUserColumns.
+	// userColumns are the app's auth_users columns; see WithUserColumns.
 	userColumns []ColumnExtension
 	// fetchMetadata turns on the Sec-Fetch-Site check; see WithFetchMetadata.
 	fetchMetadata bool
@@ -1044,7 +1044,7 @@ func NewID(prefix string) (string, error) {
 // wireSessions settles where sessions live and how they are cached: the SQL
 // store unless WithSessionStore replaced it, or no store at all in stateless
 // mode. It runs before the plugin checks because checkSessionPredicates
-// depends on whether the store joins auth_user.
+// depends on whether the store joins auth_users.
 func (a *Auth) wireSessions(s *settings) error {
 	switch {
 	case s.stateless && s.sessions != nil:

@@ -74,7 +74,7 @@ const (
 	// newer one, and meta.version (W/"n") lets an IdP send If-Match.
 	ColRevision = "revision"
 
-	// ColDeactivatedAt is the column this plugin adds to auth_user: set while
+	// ColDeactivatedAt is the column this plugin adds to auth_users: set while
 	// every SCIM user linked to the user is inactive or deleted.
 	ColDeactivatedAt = "scim_deactivated_at"
 
@@ -121,7 +121,7 @@ var (
 	MemberUserID       = sqlb.Col[string](TableMember, ColUserID)
 	MemberCreatedAt    = sqlb.Col[time.Time](TableMember, ColCreatedAt)
 
-	// DeactivatedAt is the auth_user column this plugin owns.
+	// DeactivatedAt is the auth_users column this plugin owns.
 	DeactivatedAt = sqlb.Col[*time.Time](auth.TableUser, ColDeactivatedAt)
 )
 
@@ -493,7 +493,7 @@ func (p *Plugin) UserTables() []auth.UserTable {
 	return []auth.UserTable{{Table: TableMember, Column: ColUserID}, {Table: TableUser, Column: ColUserID}, {Table: TableTombstone, Column: ColUserID}, {Table: TableGrant, Column: ColUserID}}
 }
 
-// Columns adds scim_deactivated_at to auth_user.
+// Columns adds scim_deactivated_at to auth_users.
 func (p *Plugin) Columns() []auth.ColumnExtension {
 	return []auth.ColumnExtension{{Table: auth.TableNameUser, Name: ColDeactivatedAt, Type: auth.ColumnTimestamp, Nullable: true}}
 }

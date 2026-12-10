@@ -42,7 +42,7 @@ import (
 //
 // A mirror does not implement SessionUserFinder, so a request costs a Find
 // and the user by primary key, and New refuses a SessionChecker that names
-// auth_session columns. WithSessionArchive applies to an SQLSessionStore on
+// auth_sessions columns. WithSessionArchive applies to an SQLSessionStore on
 // either side. The mirror logs through the Auth's logger; New binds it.
 //
 //ds:def id=core-mirrorsessionstore-4tq9xk2w owner=@khanakia stability=stable
@@ -180,7 +180,7 @@ func (m mirrorSessionStore) bindStore(a *Auth, archive bool) (SessionStore, erro
 		return nil, err
 	}
 	if storeUsesSQL(p) && storeUsesSQL(s) {
-		// Both sides would write the same auth_session row twice.
+		// Both sides would write the same auth_sessions row twice.
 		return nil, fmt.Errorf("%w: MirrorSessionStore has the SQL store on both sides", ErrBadOperation)
 	}
 	return mirrorSessionStore{primary: p, secondary: s, logger: a.logger}, nil
@@ -218,7 +218,7 @@ func storeUsesSQL(s SessionStore) bool {
 	}
 }
 
-// SQLSessionStore names the default SQL store (the auth_session table)
+// SQLSessionStore names the default SQL store (the auth_sessions table)
 // before New exists, so it can be one side of a MirrorSessionStore: New
 // binds it to the Auth it is passed to, with that Auth's transaction and
 // WithSessionArchive. Passed to WithSessionStore alone it is the default.

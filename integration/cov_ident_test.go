@@ -91,7 +91,7 @@ func identSignedIn(t *testing.T, a *auth.Auth, tok auth.Token) bool {
 	return ok
 }
 
-// identPrimaryColumn reads the auth_user copy of the primary address.
+// identPrimaryColumn reads the auth_users copy of the primary address.
 func identPrimaryColumn(t *testing.T, a *auth.Auth, userID string) string {
 	t.Helper()
 	var cols email.EmailColumns
@@ -256,7 +256,7 @@ func TestIdentEmail_NotTheUsersAddress(t *testing.T) {
 }
 
 // TestIdentEmail_RemovePrimaryPromotesTheNext: removing the primary address
-// hands primary to the next verified one, and auth_user's copy follows.
+// hands primary to the next verified one, and auth_users's copy follows.
 func TestIdentEmail_RemovePrimaryPromotesTheNext(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		em := e.emailPlugin(email.Multiple())
@@ -278,7 +278,7 @@ func TestIdentEmail_RemovePrimaryPromotesTheNext(t *testing.T) {
 			t.Fatalf("after = %q", got)
 		}
 		if got := identPrimaryColumn(t, a, uid); got != identWork {
-			t.Fatalf("auth_user primary_email = %q", got)
+			t.Fatalf("auth_users primary_email = %q", got)
 		}
 	})
 }
@@ -305,7 +305,7 @@ func TestIdentEmail_ConfirmChangeToOwnUnverifiedAddress(t *testing.T) {
 			t.Fatalf("addresses = %q", got)
 		}
 		if got := identPrimaryColumn(t, a, uid); got != identWork {
-			t.Fatalf("auth_user primary_email = %q", got)
+			t.Fatalf("auth_users primary_email = %q", got)
 		}
 		// Undo: alice exists (Multiple kept her), so she is made primary
 		// again rather than re-created, and the replacing address goes.
@@ -425,7 +425,7 @@ func TestIdentEmail_CodeEdgeCases(t *testing.T) {
 }
 
 // TestIdentEmail_MakePrimarySendsNoWelcome: moving primary between verified
-// addresses moves auth_user's copy and is not a first verification, so no
+// addresses moves auth_users's copy and is not a first verification, so no
 // welcome follows.
 func TestIdentEmail_MakePrimarySendsNoWelcome(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
@@ -458,7 +458,7 @@ func TestIdentEmail_MakePrimarySendsNoWelcome(t *testing.T) {
 			t.Fatalf("make-primary sent %d welcome mails", n-before)
 		}
 		if got := identPrimaryColumn(t, a, uid); got != identWork {
-			t.Fatalf("auth_user primary_email = %q", got)
+			t.Fatalf("auth_users primary_email = %q", got)
 		}
 	})
 }
@@ -473,7 +473,7 @@ func TestIdentEmail_VerifiedNonPrimaryCreateIsPromoted(t *testing.T) {
 		uid, _ := identUser(t, a, "")
 		must[auth.Identity](t)(a.CreateIdentity(context.Background(), auth.NewIdentity{UserID: uid, Kind: email.KindEmail, Raw: alice, Verified: true}))
 		if got := identPrimaryColumn(t, a, uid); got != alice {
-			t.Fatalf("auth_user primary_email = %q, want the promoted address", got)
+			t.Fatalf("auth_users primary_email = %q, want the promoted address", got)
 		}
 		mails := e.mail.To(a, alice)
 		if len(mails) != 1 || mails[0].Subject != "Welcome" {

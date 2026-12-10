@@ -35,7 +35,7 @@ const sessionTaskSep = ","
 
 // SessionTasks is the list of tasks a session still has to complete, in the
 // order they were required. Empty for an ordinary session. It is stored in
-// auth_session.pending_tasks as the ids joined by commas ("" for none), which
+// auth_sessions.pending_tasks as the ids joined by commas ("" for none), which
 // is what Value and Scan convert.
 type SessionTasks []SessionTaskID
 

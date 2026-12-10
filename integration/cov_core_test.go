@@ -389,7 +389,7 @@ func callsOf(t *testing.T, setup func(t *testing.T, e *faultEnv) func(context.Co
 	return lo - 1
 }
 
-// coreFlagColumn is the stub's column on auth_user.
+// coreFlagColumn is the stub's column on auth_users.
 var coreFlagColumn = auth.ColumnExtension{Table: auth.TableNameUser, Name: "corestub_flag", Type: auth.ColumnBool, Default: "false"}
 
 var coreFlag = sqlb.Col[bool](auth.TableUser, coreFlagColumn.Name)

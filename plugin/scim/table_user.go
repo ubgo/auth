@@ -2,7 +2,7 @@ package scim
 
 import "github.com/ubgo/auth"
 
-// userTable is auth_scim_user: one row is one SCIM user of one connection
+// userTable is auth_scim_users: one row is one SCIM user of one connection
 // (an identity provider) and the library user and identity it provisions,
 // with its userName and externalId (each with the hash it is compared by),
 // whether it is active, its primary email, the SCIM resource as last written,

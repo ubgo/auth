@@ -15,7 +15,7 @@ import (
 
 // TestAuditAnonymousRefusals_BogusCallbacksAndRealSignIns: with AllSignIns
 // on, 200 forged OAuth callbacks from one address leave at most the default
-// bound (plus one) rows in audit_event, where each used to write one; a
+// bound (plus one) rows in audit_events, where each used to write one; a
 // forged callback from another address is still recorded, and so are a real
 // person's OAuth sign-in and a wrong password at her address.
 func TestAuditAnonymousRefusals_BogusCallbacksAndRealSignIns(t *testing.T) {

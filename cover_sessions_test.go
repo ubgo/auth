@@ -212,7 +212,7 @@ func TestMemorySessionStore_TouchOfAnUnknownIDMovesNothing(t *testing.T) {
 func TestSessionCheck_UserOnlyLookupNamesTheAllowedAlias(t *testing.T) {
 	msg := allowedAliases(map[string]bool{TableAliasUser: true})
 	if !strings.Contains(msg, "does not join") {
-		t.Fatalf("message %q must say why auth_session is missing", msg)
+		t.Fatalf("message %q must say why auth_sessions is missing", msg)
 	}
 	_, err := New(WithPlugins(scriptSignIn{}, checkerPlugin{sqlb.Eq(SessionTransient, false)}), WithSessionStore(NewMemorySessionStore()))
 	if !errors.Is(err, ErrBadSessionCheck) || !strings.Contains(err.Error(), "does not join") {

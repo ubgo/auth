@@ -3,7 +3,7 @@
 // method the person used last in front, and so an app can see which methods
 // its users actually use.
 //
-// It is one column on auth_user, written by a data hook on session creation,
+// It is one column on auth_users, written by a data hook on session creation,
 // which every sign-in method ends with. The method's name is the plugin that
 // ran the operation, so a method added later is recorded without knowing
 // this plugin exists; WithResolver names it differently when the app wants
@@ -23,7 +23,7 @@ import (
 // PluginName is the plugin's permanent identity: migration owner.
 const PluginName = "lastlogin"
 
-// Columns this plugin adds to auth_user.
+// Columns this plugin adds to auth_users.
 const (
 	// ColMethod is the method of the last sign-in: a plugin name such as
 	// "password", "oauth", "magiclink", "phone", "passkey", "anonymous", or
@@ -35,7 +35,7 @@ const (
 	ColAt = "last_login_at"
 )
 
-// Typed columns on auth_user, for an app that reports on sign-in methods in
+// Typed columns on auth_users, for an app that reports on sign-in methods in
 // its own queries.
 var (
 	Method = sqlb.Col[string](auth.TableUser, ColMethod)
@@ -43,7 +43,7 @@ var (
 )
 
 // LastLoginColumns is this plugin's flat part of a composite user (the
-// columns are on auth_user, ADR-0001). The name stutters on purpose: Go names
+// columns are on auth_users, ADR-0001). The name stutters on purpose: Go names
 // an embedded field after its type, and two plugins exporting Columns could
 // not be embedded together.
 type LastLoginColumns struct {
@@ -51,7 +51,7 @@ type LastLoginColumns struct {
 	LastLoginAt     *time.Time
 }
 
-// Bindings binds LastLoginColumns for a query on auth_user.
+// Bindings binds LastLoginColumns for a query on auth_users.
 func Bindings(c *LastLoginColumns) []sqlb.Binding {
 	return []sqlb.Binding{sqlb.Bind(Method, &c.LastLoginMethod), sqlb.Bind(At, &c.LastLoginAt)}
 }
@@ -312,7 +312,7 @@ func (p *Plugin) Init(a *auth.Auth) error {
 	return nil
 }
 
-// Columns adds the method and its time to auth_user.
+// Columns adds the method and its time to auth_users.
 func (p *Plugin) Columns() []auth.ColumnExtension {
 	return []auth.ColumnExtension{
 		{Table: auth.TableNameUser, Name: ColMethod, Type: auth.ColumnText, Default: sqlEmptyString},

@@ -82,7 +82,7 @@ func (p *Plugin) oauthProvider(ctx context.Context, pr Provider, scopes []string
 }
 
 // oauthProviderName names every flow's oauth.OAuth2. It is never a route
-// or a stored name here (auth_sso_account keys on the provider id), and a
+// or a stored name here (auth_sso_accounts keys on the provider id), and a
 // provider id may hold characters plugin/oauth's names may not.
 const oauthProviderName = PluginName
 

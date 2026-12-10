@@ -2,7 +2,7 @@ package oauthprovider
 
 import "github.com/ubgo/auth"
 
-// lockTable is auth_oauth_lock: one row is one lock the plugin takes inside
+// lockTable is auth_oauth_locks: one row is one lock the plugin takes inside
 // a request's transaction (today the registration budget's), with when it was
 // last taken.
 func lockTable() auth.TableSchema {

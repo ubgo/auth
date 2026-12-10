@@ -445,7 +445,7 @@ func TestSwitch_AThirdPartyMigratorIsAdopted(t *testing.T) {
 
 // TestSwitch_AnOlderNumberedReleaseGetsWhatLaterReleasesAdded is a database
 // an older numbered release migrated: without the core's last migration
-// (the rotated-token columns and their index on auth_session) and the audit
+// (the rotated-token columns and their index on auth_sessions) and the audit
 // plugin's later indexes. Its rows are adopted, auto mode adds the missing
 // columns and indexes on every engine, and a second start writes nothing.
 func TestSwitch_AnOlderNumberedReleaseGetsWhatLaterReleasesAdded(t *testing.T) {

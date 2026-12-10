@@ -311,7 +311,7 @@ A hook often needs a flag of its own on the user: when something happened, a set
 
 ```go
 type ColumnExtension struct {
-	// Table is the core table to extend. Only auth_user is extendable: it is
+	// Table is the core table to extend. Only auth_users is extendable: it is
 	// the one row every request loads.
 	Table string
 	// Name must match KindNamePattern and should carry the plugin's name, as

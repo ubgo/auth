@@ -1,6 +1,6 @@
 package auth
 
-// verificationTable is auth_verification: one row is one single-use token
+// verificationTable is auth_verifications: one row is one single-use token
 // sent to an identifier for one purpose (a verification link, a password
 // reset), stored as its hash, with its expiry, when it was spent, and the
 // free text the purpose's plugin keeps with it (Verification.Meta).

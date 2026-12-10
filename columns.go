@@ -14,7 +14,7 @@ import (
 // engine's spelling in the generated migration.
 type ColumnType string
 
-// Portable column types. The first four are what a column on auth_user is:
+// Portable column types. The first four are what a column on auth_users is:
 // a flag, a timestamp, a short string or a number. The rest name the other
 // SQLTypes fields one for one, so a plugin's own table (TableSchema) is
 // declared in the same types the core's are and keeps them under
@@ -52,7 +52,7 @@ var ColumnTypeValues = []ColumnType{ColumnText, ColumnTimestamp, ColumnBool, Col
 //
 //ds:def id=core-columnextension-awxhnyvt owner=@khanakia stability=stable
 type ColumnExtension struct {
-	// Table is the core table to extend. Only auth_user is extendable: it is
+	// Table is the core table to extend. Only auth_users is extendable: it is
 	// the one row every request loads.
 	Table string
 	// Name must match KindNamePattern and should carry the plugin's name, as
@@ -81,12 +81,12 @@ type ColumnExtender interface {
 //ds:def id=core-appname-3kq8vz2m owner=@khanakia stability=stable
 const AppName = "app"
 
-// WithUserColumns adds columns to auth_user that the app owns, with no plugin
+// WithUserColumns adds columns to auth_users that the app owns, with no plugin
 // to write: a plan, a locale, a flag. Each column is declared, migrated and
 // loaded exactly as a plugin's (ColumnExtension, LoadUser), and written
 // through SetUserColumn with AppName as the owner, so the one rule "writes
 // are closed" holds for the app's columns too. Table may be left empty and
-// is auth_user. New refuses a column a plugin also adds.
+// is auth_users. New refuses a column a plugin also adds.
 //
 //ds:def id=opt-withusercolumns-7mt4wq9k owner=@khanakia stability=stable
 func WithUserColumns(cols ...ColumnExtension) Option {
@@ -153,7 +153,7 @@ func (a *Auth) addColumns(owner map[string]string, name string, cols []ColumnExt
 	return nil
 }
 
-// SetUserColumn writes a column that plugin added to auth_user, for userID.
+// SetUserColumn writes a column that plugin added to auth_users, for userID.
 //
 // It refuses a column the plugin did not add. That check is the enforcement
 // point for "writes are closed": a plugin also holds the transaction and could
@@ -215,7 +215,7 @@ func (a *Auth) LoadUserColumns(ctx context.Context, id string, bs ...sqlb.Bindin
 }
 
 // loadUser is the one read of a user row behind User, LoadUser and
-// LoadUserColumns: bs scanned from auth_user joined with joins, and "no row"
+// LoadUserColumns: bs scanned from auth_users joined with joins, and "no row"
 // reported as ErrUserNotFound.
 func (a *Auth) loadUser(ctx context.Context, id string, bs []sqlb.Binding, joins ...sqlb.Join) error {
 	q := a.Select().Columns(bs...).From(TableUser)

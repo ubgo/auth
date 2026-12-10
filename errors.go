@@ -22,7 +22,7 @@ var (
 	ErrBadOperation       = errors.New("auth: operation description is not valid")
 	ErrUnknownHookTarget  = errors.New("auth: hook names an operation that is not registered")
 	ErrBadOrigin          = errors.New("auth: origin is not an absolute URL")
-	ErrBadSessionCheck    = errors.New("auth: a session check can use only auth_session and auth_user")
+	ErrBadSessionCheck    = errors.New("auth: a session check can use only auth_sessions and auth_users")
 
 	// ErrNilOption: an option that takes a func or an interface was given
 	// nil, which would otherwise panic at the first request that calls it.

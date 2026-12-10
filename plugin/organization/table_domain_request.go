@@ -2,7 +2,7 @@ package organization
 
 import "github.com/ubgo/auth"
 
-// domainRequestTable is auth_org_domain_request, declared under Domains: one
+// domainRequestTable is auth_org_domain_requests, declared under Domains: one
 // row is one user's request to join an organization through a verified
 // domain, its status, and when and by whom it was decided.
 func (p *Plugin) domainRequestTable() auth.TableSchema {

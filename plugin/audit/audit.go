@@ -9,7 +9,7 @@
 // "admin.ban"): one vocabulary, the one every transport and rate rule already
 // uses, rather than a second list that drifts from it.
 //
-// Events go to the plugin's own table (audit_event) or, with To, to a Sink
+// Events go to the plugin's own table (audit_events) or, with To, to a Sink
 // the app provides, such as a SIEM or a message queue. A success is recorded
 // inside the operation's transaction, so there is no sign-in without its row
 // and no row for a sign-in that rolled back; a failure is recorded after the
@@ -78,7 +78,7 @@ var TableEvent = sqlb.Table{Name: TableNameEvent, Alias: TableAliasEvent}
 
 var _ auth.RateEventListener = (*Plugin)(nil)
 
-// Typed columns of audit_event.
+// Typed columns of audit_events.
 var (
 	EventID             = sqlb.Col[string](TableEvent, ColID)
 	EventAt             = sqlb.Col[time.Time](TableEvent, ColAt)
@@ -414,7 +414,7 @@ func (p *Plugin) Tables() []sqlb.Table {
 // Generation instead.
 //
 // It creates the events table for engine. No foreign key to
-// auth_user: an event about a deleted user is exactly what an investigation
+// auth_users: an event about a deleted user is exactly what an investigation
 // needs to keep, and a ban's row must outlive the account it ended.
 func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migration, error) {
 	if err := auth.CheckEngine(engine); err != nil {

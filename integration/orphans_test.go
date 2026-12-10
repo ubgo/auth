@@ -37,7 +37,7 @@ func TestOrphans_ReportsWhatARemovedPluginLeft(t *testing.T) {
 		if code := authcli.Main(ctx, later, []string{"migrate", "orphans"}, &out, &errb); code != authcli.ExitOK || !strings.Contains(out.String(), "table\t"+tbl(oauth.TableNameAccount)) {
 			t.Fatalf("cli orphans: %d %q %q", code, out.String(), errb.String())
 		}
-		// Removing the email plugin too orphans its columns on auth_user.
+		// Removing the email plugin too orphans its columns on auth_users.
 		bare, err := auth.New(e.withDB(), auth.WithRateStore(auth.NewMemoryRateStore(e.clock.Now)),
 			auth.WithPlugins(username.New(username.Login()), e.passwordPlugin(password.WithoutRecovery())))
 		if err != nil {

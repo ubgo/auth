@@ -1,6 +1,6 @@
 package auth
 
-// rateLimitTable is auth_rate_limit: one row is one rate-limit counter of
+// rateLimitTable is auth_rate_limits: one row is one rate-limit counter of
 // the database rate store (WithDBRateStore), the hits one key (hashed) made
 // in its current window and when that window ends. Declared whether or not
 // the option is on (coreTables).

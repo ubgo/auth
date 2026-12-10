@@ -2,7 +2,7 @@ package twofactor
 
 import "github.com/ubgo/auth"
 
-// recoveryTable is auth_two_factor_recovery: one row is one single-use
+// recoveryTable is auth_two_factor_recoveries: one row is one single-use
 // recovery code of a user, stored as its hash (and, under
 // RecoveryCodeStorage(StoreEncrypted), sealed), with when it was used and
 // its place in the set as it was handed out.

@@ -106,7 +106,7 @@ func PreciseRefusals() Option { return func(p *Plugin) { p.preciseRefusals = tru
 //ds:def id=organization-usersneedmembership-6k2mw8vx owner=@khanakia stability=stable
 func UsersNeedMembership() Option { return func(p *Plugin) { p.usersNeedMembership = true } }
 
-// FirstOwners turns EnsureOwners on: Migrate creates auth_org_first_owner,
+// FirstOwners turns EnsureOwners on: Migrate creates auth_org_first_owners,
 // the record of every address EnsureOwners brought in, which is what keeps a
 // person removed later from being put back by the next start. Off by
 // default: no table, and EnsureOwners answers ErrFirstOwnersOff. It needs
@@ -592,7 +592,7 @@ const (
 // FirstOwners.
 var TableFirstOwner = sqlb.Table{Name: TableNameFirstOwner, Alias: TableAliasFirstOwner}
 
-// Typed columns of auth_org_first_owner.
+// Typed columns of auth_org_first_owners.
 var (
 	FirstOwnerAddress = sqlb.Col[string](TableFirstOwner, ColFirstOwnerAddress)
 	FirstOwnerUserID  = sqlb.Col[string](TableFirstOwner, ColFirstOwnerUserID)

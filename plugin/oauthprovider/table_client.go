@@ -6,7 +6,7 @@ import (
 	"github.com/ubgo/auth"
 )
 
-// clientTable is auth_oauth_client: one row is one OAuth client of the
+// clientTable is auth_oauth_clients: one row is one OAuth client of the
 // provider, keyed by its client_id: its secret (hashed, and sealed when
 // encrypted storage is on), its name, redirect URIs, scopes, grant types and
 // authentication method, its consent, PKCE and introspection rules, the user

@@ -2,7 +2,7 @@ package deviceauth
 
 import "github.com/ubgo/auth"
 
-// codeTable is auth_device_code: one row is one device authorization (RFC
+// codeTable is auth_device_codes: one row is one device authorization (RFC
 // 8628): the hashes of its device code and user code, the client and scope
 // that asked, its status and the user who approved it, its expiry and
 // polling pace, and the Grant and RFC 8707 resource it was issued through.

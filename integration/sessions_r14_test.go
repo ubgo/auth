@@ -18,7 +18,7 @@ import (
 
 // TestSessionStore_MirrorOfSQLConforms runs the shared suite over the SQL
 // store mirrored to a memory copy, on every engine; each case gets a fresh
-// copy and an empty auth_session.
+// copy and an empty auth_sessions.
 func TestSessionStore_MirrorOfSQLConforms(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		sessiontest.Run(t, func(t *testing.T) auth.SessionStore {

@@ -25,11 +25,11 @@ import (
 var sessKey = bytes.Repeat([]byte{42}, auth.SealKeySize)
 
 // sessUsers are the users the conformance suite refers to, so the single-query
-// lookup, which joins auth_user, finds them.
+// lookup, which joins auth_users, finds them.
 var sessUsers = []string{"u1", "u2"}
 
 // TestSessionStore_SQLConforms runs the shared suite over the SQL store on
-// every engine. Each case starts from an empty auth_session and the users
+// every engine. Each case starts from an empty auth_sessions and the users
 // the suite names; the sessions are deleted explicitly, since no foreign key
 // removes them with their users (ADR-0002).
 func TestSessionStore_SQLConforms(t *testing.T) {
@@ -57,7 +57,7 @@ func TestSessionStore_SQLConforms(t *testing.T) {
 }
 
 // sessBanned is a plugin that bans users named "banned" through the session
-// lookup, with a condition on auth_user only, so it works in every mode.
+// lookup, with a condition on auth_users only, so it works in every mode.
 type sessBanned struct{}
 
 func (sessBanned) Name() string { return "sessbanned" }
@@ -65,7 +65,7 @@ func (sessBanned) SessionPredicates() []sqlb.Predicate {
 	return []sqlb.Predicate{sqlb.NotEq(auth.UserName, "banned")}
 }
 
-// sessRowCheck is a plugin whose condition names auth_session, which only the
+// sessRowCheck is a plugin whose condition names auth_sessions, which only the
 // SQL store can serve.
 type sessRowCheck struct{}
 
@@ -241,7 +241,7 @@ func TestSessions_StatelessAnswersOnlyForTheCurrentSession(t *testing.T) {
 	u, tok := sessSignIn(t, a, bg)
 	var n int
 	if err := e.db.QueryRow("SELECT COUNT(*) FROM " + tbl(auth.TableNameSession)).Scan(&n); err != nil || n != 0 {
-		t.Fatalf("auth_session rows = %d, %v; a stateless session must write none", n, err)
+		t.Fatalf("auth_sessions rows = %d, %v; a stateless session must write none", n, err)
 	}
 	list := must[auth.SessionsResult](t)(a.ListSessions(request(a, tok)))
 	if len(list.Sessions) != 1 || !list.Sessions[0].Current {
@@ -308,7 +308,7 @@ func TestSessions_NonJoiningStoreRefusesASessionRowCheck(t *testing.T) {
 		}
 	}
 	if _, err := auth.New(e.withDB(), auth.WithPlugins(&coreStub{name: coreStubName}, sessRowCheck{})); err != nil {
-		t.Fatalf("the SQL store joins auth_session, so the same check is fine: %v", err)
+		t.Fatalf("the SQL store joins auth_sessions, so the same check is fine: %v", err)
 	}
 }
 

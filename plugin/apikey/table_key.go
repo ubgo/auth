@@ -6,7 +6,7 @@ import (
 	"github.com/ubgo/auth"
 )
 
-// keyTable is auth_api_key: one row is one API key of a user (or of an
+// keyTable is auth_api_keys: one row is one API key of a user (or of an
 // organization), stored as its hash with a short hint and prefix, with its
 // name, scopes, permissions and metadata, its lifetime and last use, its
 // per-key rate limit and usage budget with their refill, and the key

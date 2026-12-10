@@ -6,7 +6,7 @@ import "github.com/ubgo/auth"
 // Raise it with every change to Schema.
 const Generation = 2
 
-// Schema declares auth_account as its four numbered migrations left it (the
+// Schema declares auth_accounts as its four numbered migrations left it (the
 // columns of 0002 to 0004 added after the first ones, in that order), for
 // contrib/migrate's auto mode; History is the frozen legacyMigrations, so a
 // database those releases migrated is adopted as it is. (provider, subject)

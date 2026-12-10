@@ -39,10 +39,10 @@ const (
 	maxNonce = 512
 	// maxState bounds a state, which is echoed into a URL.
 	maxState = 1024
-	// codeIDPrefix starts every auth_oauth_code id, which is also the token
+	// codeIDPrefix starts every auth_oauth_codes id, which is also the token
 	// family of the tokens the code is exchanged for.
 	codeIDPrefix = "oaco"
-	// consentIDPrefix starts every auth_oauth_consent id.
+	// consentIDPrefix starts every auth_oauth_consents id.
 	consentIDPrefix = "oacn"
 	// unreserved is RFC 3986's unreserved set, the PKCE alphabet.
 	unreserved = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"

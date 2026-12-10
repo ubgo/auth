@@ -12,12 +12,12 @@ import (
 	"github.com/ubgo/auth/plugin/password"
 )
 
-// storedRow is one audit_event row read straight from the database, bypassing
+// storedRow is one audit_events row read straight from the database, bypassing
 // the plugin, so a test sees what is on disk and not what Events returns.
 type storedRow struct{ severity, ip, identifier, userAgent string }
 
 // rawRows reads the stored severity, ip, identifier and user agent of every
-// audit_event row of op with the given outcome.
+// audit_events row of op with the given outcome.
 func rawRows(t *testing.T, e *env, op auth.EndpointID, ok bool) []storedRow {
 	t.Helper()
 	q := "SELECT severity, ip, identifier, user_agent FROM " + tbl(audit.TableNameEvent) + " WHERE op = " + placeholder(e, 1) + " AND ok = " + placeholder(e, 2)

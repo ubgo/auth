@@ -6,7 +6,7 @@ import (
 	"github.com/ubgo/auth"
 )
 
-// deviceTable is auth_two_factor_device: one row is one trusted device of a
+// deviceTable is auth_two_factor_devices: one row is one trusted device of a
 // user, which skips the second factor until it expires, stored as its token
 // hash, with the User-Agent it was trusted from (bounded) and its last use.
 func deviceTable() auth.TableSchema {

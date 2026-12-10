@@ -1,7 +1,7 @@
 // Package username adds handle-based identity to the auth core.
 //
 // Like the phone plugin it stores nothing of its own: a username is an
-// identifier and lives in the core's shared auth_identity table. What this
+// identifier and lives in the core's shared auth_identities table. What this
 // package adds is the policy a handle needs and an email address does not —
 // reserved names, and the rule about what happens to a handle after a rename.
 package username
@@ -23,7 +23,7 @@ import (
 const PluginName = "username"
 
 // KindUsername is the identifier kind this plugin registers. It is stored in
-// every auth_identity row this plugin owns, so it never changes.
+// every auth_identities row this plugin owns, so it never changes.
 const KindUsername auth.IdentifierKindName = "username"
 
 // Operation ids, exported so a hook or a rate rule can name them. They are
@@ -115,7 +115,7 @@ var (
 // original casing. Both are empty when the user has no handle.
 //
 // Nested rather than flattened for the same reason as the phone plugin's: a
-// handle lives in auth_identity, not in auth_user, and the Go shape follows the
+// handle lives in auth_identities, not in auth_users, and the Go shape follows the
 // schema so a reader can see the join boundary.
 //
 //ds:def id=data-te6h9jmx

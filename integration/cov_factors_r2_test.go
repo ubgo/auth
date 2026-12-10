@@ -28,7 +28,7 @@ import (
 // registration.
 
 // factorsOverwriteHash puts a hash the plugin did not make into
-// auth_password, standing in for a row imported from another stack. Tests may
+// auth_passwords, standing in for a row imported from another stack. Tests may
 // write what plugins may not.
 func factorsOverwriteHash(t *testing.T, e *env, userID, hash string) {
 	t.Helper()

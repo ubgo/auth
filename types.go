@@ -7,7 +7,7 @@ import "time"
 // Why it is this thin: every column here is a column every consuming app
 // carries forever, whether it uses email, phones, handles or only Google.
 // An email address is not here, because an app that signs in with a phone has
-// none; the email plugin adds its own columns to auth_user. The test for adding
+// none; the email plugin adds its own columns to auth_users. The test for adding
 // a field is whether an app with no plugins but one sign-in method would be
 // wrong without it.
 //

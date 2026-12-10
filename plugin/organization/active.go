@@ -10,8 +10,8 @@ import (
 )
 
 // Active organization and team (activeOrganizationId and activeTeamId).
-// They are kept in auth_org_active, one row per session,
-// rather than as columns of auth_session, because sessions are pluggable
+// They are kept in auth_org_actives, one row per session,
+// rather than as columns of auth_sessions, because sessions are pluggable
 // (SQL, Redis, memory, stateless) and a plugin's table works beside every
 // store, as plugin/sessiondata does. Reading the selection is one query by
 // primary key, and only the operations that need it run it.

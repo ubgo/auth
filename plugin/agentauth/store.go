@@ -17,7 +17,7 @@ const (
 	prefixApproval = "aga"
 )
 
-// hostRow is one auth_agent_host row.
+// hostRow is one auth_agent_hosts row.
 type hostRow struct {
 	ID          string
 	Name        *string
@@ -52,7 +52,7 @@ func (r *hostRow) bindings() []sqlb.Binding {
 // budget is the host's default capabilities.
 func (r *hostRow) budget() []string { return decodeNames(r.DefaultCaps) }
 
-// agentRow is one auth_agent row.
+// agentRow is one auth_agents row.
 type agentRow struct {
 	ID          string
 	Name        string
@@ -83,7 +83,7 @@ func (r *agentRow) bindings() []sqlb.Binding {
 	}
 }
 
-// grantRow is one auth_agent_grant row.
+// grantRow is one auth_agent_grants row.
 type grantRow struct {
 	ID          string
 	AgentID     string
@@ -126,7 +126,7 @@ func (r *grantRow) liveAt(now time.Time) bool {
 	return r.Status == string(GrantActive) && (r.ExpiresAt == nil || r.ExpiresAt.After(now))
 }
 
-// approvalRow is one auth_agent_approval row.
+// approvalRow is one auth_agent_approvals row.
 type approvalRow struct {
 	ID           string
 	Method       string

@@ -1,6 +1,6 @@
 package auth
 
-// sessionTable is auth_session: one row is one signed-in session of a user
+// sessionTable is auth_sessions: one row is one signed-in session of a user
 // (one browser or device), with its token hash, its lifetimes, and the
 // factor, impersonation, task and token-rotation state of that sign-in.
 func (a *Auth) sessionTable(t SQLTypes) tableDef {

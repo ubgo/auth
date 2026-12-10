@@ -395,7 +395,7 @@ func (p *Plugin) SignsIn() bool { return true }
 // claiming the same name or alias.
 func (p *Plugin) Tables() []sqlb.Table { return []sqlb.Table{TablePasskey, TableSecurityKey} }
 
-// UserTables declares that auth_passkey and auth_passkey_security_key rows
+// UserTables declares that auth_passkeys and auth_passkey_security_keys rows
 // belong to the user in user_id, so DeleteUser removes them (no foreign key
 // does, ADR-0002).
 func (p *Plugin) UserTables() []auth.UserTable {

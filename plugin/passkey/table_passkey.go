@@ -6,7 +6,7 @@ import (
 	"github.com/ubgo/auth"
 )
 
-// passkeyTable is auth_passkey: one row is one passkey (a WebAuthn
+// passkeyTable is auth_passkeys: one row is one passkey (a WebAuthn
 // credential that signs a user in), its credential id and the stored
 // credential, the name the user gave it, and when it was made and last used.
 func passkeyTable() auth.TableSchema {

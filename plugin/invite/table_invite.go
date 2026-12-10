@@ -2,7 +2,7 @@ package invite
 
 import "github.com/ubgo/auth"
 
-// inviteTable is auth_invite: one row is one invitation link, stored as its
+// inviteTable is auth_invites: one row is one invitation link, stored as its
 // token hash, made by a user, optionally for one email address, with the
 // role it grants, how many uses it allows and has had, its status and its
 // expiry.

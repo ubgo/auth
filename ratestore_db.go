@@ -26,7 +26,7 @@ const (
 const rateSweepEvery = 1000
 
 // WithDBRateStore counts rate limits in the auth database, in the table
-// auth_rate_limit, which Migrate creates. It is the store to pick when an app
+// auth_rate_limits, which Migrate creates. It is the store to pick when an app
 // runs more than one instance and has no shared cache: every instance sees the
 // same counters.
 //

@@ -59,9 +59,9 @@ func (p *Plugin) AllSessions(ctx context.Context, in AllSessionsRequest) (AllSes
 	return p.allSessions.Call(ctx, in)
 }
 
-// sessionsInSQL reports whether sessions are rows of auth_session. Only the
+// sessionsInSQL reports whether sessions are rows of auth_sessions. Only the
 // SQL store implements auth.SessionUserFinder (its single-query lookup joins
-// auth_session to auth_user), so that is the test; a mirror whose primary is
+// auth_sessions to auth_users), so that is the test; a mirror whose primary is
 // the SQL store is refused too, which is safe: the caller is told, never
 // shown an incomplete page.
 func (p *Plugin) sessionsInSQL() bool {

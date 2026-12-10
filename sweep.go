@@ -25,7 +25,7 @@ type Sweeper interface {
 }
 
 // SweepResult counts what one Sweep deleted, by owner and table, as
-// "core.auth_session" or "phone". The table part is the table's label, not
+// "core.auth_sessions" or "phone". The table part is the table's label, not
 // its real name under RenameTable or WithTablePrefix, so an app that reads
 // the result keys sees the same keys in every deployment.
 type SweepResult map[string]int64

@@ -6,7 +6,7 @@ import (
 	"github.com/ubgo/auth"
 )
 
-// passwordHistoryTable is auth_password_history, declared under History(n):
+// passwordHistoryTable is auth_password_histories, declared under History(n):
 // one row is one password a user replaced, as its hash, numbered by seq so
 // the n most recent are the ones a new password may not repeat.
 func passwordHistoryTable() auth.TableSchema {

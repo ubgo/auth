@@ -6,7 +6,7 @@ import (
 	"github.com/ubgo/auth"
 )
 
-// codeTable is auth_oauth_code: one row is one authorization code, stored
+// codeTable is auth_oauth_codes: one row is one authorization code, stored
 // as its hash, issued to a client for a user and session: its redirect URI,
 // scopes, PKCE challenge and nonce, when the user authenticated, its expiry
 // and when it was spent, its resource, the claims userinfo returns, its DPoP

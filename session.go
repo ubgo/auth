@@ -107,7 +107,7 @@ func (c *SessionConfig) resolve() error {
 // The token exists only in the return value and, through the IssueSession
 // effect, in the client; the database stores its hash.
 //
-// Sign-in plugins call this and never write auth_session themselves, so the
+// Sign-in plugins call this and never write auth_sessions themselves, so the
 // session rules live in one place.
 //
 // When a SecondFactor plugin requires a second factor for the user, the
@@ -612,7 +612,7 @@ func (a *Auth) lookupSession(ctx context.Context, t Token, refresh, fullRead, ro
 }
 
 // checkedUser loads the user of a session with every SessionChecker condition
-// applied, for the modes whose lookup does not join auth_user. A user the
+// applied, for the modes whose lookup does not join auth_users. A user the
 // conditions refuse is ErrSessionNotFound: the same answer as no session, so
 // a banned user learns nothing from the difference.
 func (a *Auth) checkedUser(ctx context.Context, userID string) (User, error) {

@@ -2,7 +2,7 @@ package scim
 
 import "github.com/ubgo/auth"
 
-// connectionTable is auth_scim_connection: one row is one connection that
+// connectionTable is auth_scim_connections: one row is one connection that
 // ever authenticated (static, verified and managed alike), so it can be
 // decommissioned and its provisioning domain cannot change under it: whether
 // it is managed, its status, the request that created it, who made it, and
