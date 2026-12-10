@@ -14,6 +14,8 @@ import (
 func hostTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableHost,
+		Type:  "AuthAgentHost",
+		Was:   formerTableNameHost,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColName, Type: auth.ColumnShortText, Nullable: true},

@@ -90,7 +90,7 @@ curl -s -b cookies.txt localhost:8081/me
 {"id":"usr_fywmdzbrm35uf46lg5biymrj","twoFactorEnabled":true}
 ```
 
-The example's `/me` reads whether the factor is on from a column the plugin adds to `auth_user`, so a settings page learns it with the user row and no join:
+The example's `/me` reads whether the factor is on from a column the plugin adds to `auth_users`, so a settings page learns it with the user row and no join:
 
 <!-- ds:block id=mehandler-nwaa78nv -->
 **meHandler** · [`examples/two-factor/main.go:179-190`](../../examples/two-factor/main.go#L179-L190)
@@ -501,7 +501,7 @@ The challenge refuses, and the example's test proves each refusal by breaking th
 
 From Go: `tf.SecurityKeyRegisterBegin`, `tf.SecurityKeyRegisterFinish`, `tf.SecurityKeyChallengeFor`, `tf.VerifyWith(ctx, twofactor.CodeRequest{Method: twofactor.MethodSecurityKey, SecurityKey: &resp})` and `tf.RemoveFactor`.
 
-Where the rows live: the first factor stays in `auth_two_factor`, which also holds the lockout every factor shares; each further code factor is a row of [`auth_two_factor_method`](ds:block?id=tablenamemethod-8vq3kd7w), keyed by user and method; security keys are rows of the passkey plugin's [`auth_passkey_security_key`](ds:block?id=tablenamesecuritykey-4kt9wm2q). When the first factor is removed, the oldest further factor takes its place in `auth_two_factor`; a user whose factors are all security keys has a row there with `method` [`security_key`](ds:block?id=twofactor-methodsecuritykey-5mw8rq2k) and no secret. Users enrolled before this existed have the one row they always had, which is their one factor, so nothing is migrated.
+Where the rows live: the first factor stays in `auth_two_factors`, which also holds the lockout every factor shares; each further code factor is a row of [`auth_two_factor_methods`](ds:block?id=tablenamemethod-8vq3kd7w), keyed by user and method; security keys are rows of the passkey plugin's [`auth_passkey_security_keys`](ds:block?id=tablenamesecuritykey-4kt9wm2q). When the first factor is removed, the oldest further factor takes its place in `auth_two_factors`; a user whose factors are all security keys has a row there with `method` [`security_key`](ds:block?id=twofactor-methodsecuritykey-5mw8rq2k) and no secret. Users enrolled before this existed have the one row they always had, which is their one factor, so nothing is migrated.
 
 ## Requiring users to enrol
 
@@ -642,7 +642,7 @@ Skipping after SSO is reasonable when the identity provider enforces its own sec
 | The password asked for on enroll, disable and new recovery codes | `twofactor.RequirePassword()`: a user with a password sends `"password"` with the request; a user without one (passkey or social sign-in) passes on the fresh session. |
 | A gentler or harsher lockout | `twofactor.Lockout(maxFailures, d)`. A six-digit code accepts 3 of a million values per step; raise `maxFailures` with care. |
 | A second factor for users who will not install an authenticator app | `twofactor.DeliveredCodes()`: they enrol with `{"method":"delivered"}` and get a one-time code by email or SMS at each sign-in. See [Codes by email or SMS](#codes-by-email-or-sms). `twofactor.WithoutTOTP()` makes it the only method; `twofactor.CodeTTL(d)` sets how long a code works (default [5 minutes](ds:block?id=defaultcodettl-2wq9hz5r)). |
-| "Is it on" in your own user struct | Embed `twofactor.TwoFactorColumns` and bind it with `Bindings`, or select the `two_factor_enabled` column of `auth_user`. See [Databases](../concepts/databases.md). |
+| "Is it on" in your own user struct | Embed `twofactor.TwoFactorColumns` and bind it with `Bindings`, or select the `two_factor_enabled` column of `auth_users`. See [Databases](../concepts/databases.md). |
 
 <!-- ds:block id=labelfunc-tkkszqw2 -->
 **LabelFunc** · [`plugin/twofactor/twofactor.go:505`](../../plugin/twofactor/twofactor.go#L505-L505)

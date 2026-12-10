@@ -73,8 +73,8 @@ func TestPortability_SQLiteSearchesAnIndexByValue(t *testing.T) {
 		plan = append(plan, detail)
 	}
 	joined := strings.Join(plan, " | ")
-	byValue := strings.Contains(joined, "auth_identity_email_verified_uniq (value=?)") ||
-		strings.Contains(joined, "auth_identity_lookup_idx (kind=? AND value=?)")
+	byValue := strings.Contains(joined, tablePrefix()+"authidentity_email_verified_value (value=?)") ||
+		strings.Contains(joined, tablePrefix()+"authidentity_kind_value (kind=? AND value=?)")
 	if !strings.HasPrefix(joined, "SEARCH") || !byValue {
 		t.Fatalf("plan = %q, want an index search on the value", joined)
 	}

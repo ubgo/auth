@@ -82,7 +82,7 @@ func main() {
 	log.Fatal(srv.ListenAndServe())
 }
 
-// Names of the app's own columns on auth_user. The app_ prefix keeps them
+// Names of the app's own columns on auth_users. The app_ prefix keeps them
 // apart from every plugin's column.
 const (
 	// colCompany is the company the person signs up for.

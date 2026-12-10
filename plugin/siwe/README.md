@@ -13,7 +13,7 @@ A separate module: it depends on a secp256k1 library (decred's), never go-ethere
 ## What it does
 
 - `POST /auth/siwe/nonce {walletAddress, chainId}` gives a single-use, expiring nonce bound to the wallet and chain; `POST /auth/siwe/verify {message, signature}` checks the message (site, chain, time window, nonce) and the signature, then signs in the wallet's user or creates one.
-- `POST /auth/siwe/link`, `GET /auth/siwe/wallets` and `POST /auth/siwe/unlink` manage the several wallets of a signed-in user, in `auth_siwe_wallet`.
+- `POST /auth/siwe/link`, `GET /auth/siwe/wallets` and `POST /auth/siwe/unlink` manage the several wallets of a signed-in user, in `auth_siwe_wallets`.
 - Signature checking is a `Verifier`; the default, `PersonalSign`, recovers an EIP-191 signature. A smart-contract wallet (EIP-1271, EIP-6492) needs your RPC client behind `WithVerifier`.
 - ENS lookup is the optional `NameResolver`; the module ships no RPC client and no vendor connector.
 - `siwe/siwetest` signs messages with a fixed test key, for tests.

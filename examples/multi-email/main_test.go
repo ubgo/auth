@@ -56,13 +56,13 @@ func TestMultiEmail(t *testing.T) {
 		t.Fatalf("list = %+v, want %+v", list.Addresses, want)
 	}
 
-	// auth_user keeps a copy of the primary address, for the app's queries.
+	// auth_users keeps a copy of the primary address, for the app's queries.
 	var cols email.EmailColumns
 	if err := a.LoadUserColumns(context.Background(), up.User.ID, email.Bindings(&cols)...); err != nil {
 		t.Fatal(err)
 	}
 	if cols.PrimaryEmail == nil || *cols.PrimaryEmail != workEmail || cols.EmailVerifiedAt == nil {
-		t.Fatalf("auth_user primary = %v verified %v", cols.PrimaryEmail, cols.EmailVerifiedAt)
+		t.Fatalf("auth_users primary = %v verified %v", cols.PrimaryEmail, cols.EmailVerifiedAt)
 	}
 
 	last := post[errorAnswer](t, alice, "/auth/email/remove", fields{"email": workEmail}, http.StatusConflict)

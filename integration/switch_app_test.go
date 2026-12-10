@@ -85,6 +85,7 @@ func TestSwitch_OneAutoForTheWholeApplication(t *testing.T) {
 			}
 			a := switchApp(t, db, d, "")
 			ms := legacyInstall(t, ctx, db, a)
+			renames := entRenames(t, ctx, db, a)
 
 			res, err := appAuto(t, ctx, db, d, a, eng.name)
 			if err != nil {
@@ -93,7 +94,7 @@ func TestSwitch_OneAutoForTheWholeApplication(t *testing.T) {
 			if len(res.Adopted) != len(ms) {
 				t.Errorf("adopted %d rows, the old ledger has %d", len(res.Adopted), len(ms))
 			}
-			checkSwitchChanges(t, a, res.Applied)
+			checkSwitchChanges(t, a, res.Applied, renames)
 			if len(res.Findings) != 0 {
 				t.Errorf("the switch reported %d findings:\n%v", len(res.Findings), res.Findings)
 			}

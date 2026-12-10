@@ -37,7 +37,7 @@ curl -s -b c.txt -X POST localhost:18432/auth/twofactor/enroll -H 'Origin: http:
 What the database holds is the key service's text, which nobody with read access to the database can turn back into the secret:
 
 ```sh
-sqlite3 kms-sealer.db 'select secret_sealed from auth_two_factor'
+sqlite3 kms-sealer.db 'select secret_sealed from auth_two_factors'
 ```
 
 ```text

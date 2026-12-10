@@ -94,12 +94,12 @@ Codes have `auth.DefaultCodeLength` (6) digits unless the app sets `auth.WithCod
 
 ## Tables and columns
 
-The plugin owns no table and ships no migration: codes are the core's one-time codes, in the core `auth_code` table.
+The plugin owns no table and ships no migration: codes are the core's one-time codes, in the core `auth_codes` table.
 
-- **Numbers:** each number is a row of the core `auth_identity` table with `kind = 'phone'`, plus one unique index in the core's `0000_identity_unique_phone_<mode>` migration when the kind is unique.
-- **Composite user queries:** the plugin reads `auth_identity` under the alias `phi` ([`TableAliasIdentity`](ds:block?id=tablealiasidentity-gkbddkfy)). Add `phone.UserJoin()` and `phone.UserBindings(&u.Phone)` to your user query to fill a nested `phone.Data` (`Number`, `NumberRaw`, `VerifiedAt`, `IsPrimary`). `phone.Of(a, userID, &d)` builds the standalone lookup.
+- **Numbers:** each number is a row of the core `auth_identities` table with `kind = 'phone'`, plus one unique index in the core's `0000_identity_unique_phone_<mode>` migration when the kind is unique.
+- **Composite user queries:** the plugin reads `auth_identities` under the alias `phi` ([`TableAliasIdentity`](ds:block?id=tablealiasidentity-gkbddkfy)). Add `phone.UserJoin()` and `phone.UserBindings(&u.Phone)` to your user query to fill a nested `phone.Data` (`Number`, `NumberRaw`, `VerifiedAt`, `IsPrimary`). `phone.Of(a, userID, &d)` builds the standalone lookup.
 
-`stability_test.go` lists every `auth_identity` column these read (`user_id`, `kind`, `value`, `value_raw`, `verified_at`, `is_primary`) as stable.
+`stability_test.go` lists every `auth_identities` column these read (`user_id`, `kind`, `value`, `value_raw`, `verified_at`, `is_primary`) as stable.
 
 ## Errors
 

@@ -12,6 +12,8 @@ import (
 func deviceTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableDevice,
+		Type:  "AuthTwoFactorDevice",
+		Was:   formerTableNameDevice,
 		ID:    ColDeviceID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColDeviceUser, Type: auth.ColumnID},

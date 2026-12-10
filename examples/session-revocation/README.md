@@ -1,6 +1,6 @@
 # Session revocation: end a stateless session at once
 
-Stateless sessions keep nothing on the server: the token is the session, sealed with a key, and `auth_session` stays empty. The price is that a sign-out can only clear the cookie, so a copy of the token taken before (a stolen cookie, a phone that was lost) keeps working until it expires. A revocation list closes that gap: `auth.WithSessionRevocations` makes sign-out, revoking a session and the second-factor promotion put the session's id on the list, and every stateless lookup refuses an id on it. This example uses the in-memory list; several instances share `contrib/redis`'s.
+Stateless sessions keep nothing on the server: the token is the session, sealed with a key, and `auth_sessions` stays empty. The price is that a sign-out can only clear the cookie, so a copy of the token taken before (a stolen cookie, a phone that was lost) keeps working until it expires. A revocation list closes that gap: `auth.WithSessionRevocations` makes sign-out, revoking a session and the second-factor promotion put the session's id on the list, and every stateless lookup refuses an id on it. This example uses the in-memory list; several instances share `contrib/redis`'s.
 
 ## Run it
 
@@ -38,7 +38,7 @@ The token works, sign-out answers ok, and the same token is refused afterwards, 
 curl -s localhost:18431/me -H "Authorization: Bearer $TOKEN"
 curl -s -X POST localhost:18431/auth/sign-out -H "Authorization: Bearer $TOKEN"
 curl -s localhost:18431/me -H "Authorization: Bearer $TOKEN"
-sqlite3 session-revocation.db 'select count(*) from auth_session'
+sqlite3 session-revocation.db 'select count(*) from auth_sessions'
 ```
 
 ```text
@@ -70,7 +70,7 @@ func sessionOptions(key []byte, list auth.SessionRevocations) []auth.Option {
 
 The list stores the session id, never the token, until the latest instant any token of that session could still be valid, so it stays small. A failure to read it fails the request rather than let a possibly revoked session in. A list of your own implements `auth.SessionRevocations` (`Revoke`, `Revoked`) and runs `sessiontest.RunRevocations` in its tests.
 
-`main_test.go` runs the same wiring on `httptest` in bearer mode: a token copied before sign-out is `auth.signed_out` after it, another session of the same user keeps working, `auth_session` stays empty, the same flow without the list leaves the token working, and a malformed `AUTH_SESSION_KEY` is refused.
+`main_test.go` runs the same wiring on `httptest` in bearer mode: a token copied before sign-out is `auth.signed_out` after it, another session of the same user keeps working, `auth_sessions` stays empty, the same flow without the list leaves the token working, and a malformed `AUTH_SESSION_KEY` is refused.
 
 ## What this used
 

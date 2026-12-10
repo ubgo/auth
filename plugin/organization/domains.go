@@ -35,8 +35,8 @@ import (
 
 // Tables of verified domains, declared only when Domains is on.
 const (
-	TableNameDomain        = "auth_org_domain"
-	TableNameDomainRequest = "auth_org_domain_request"
+	TableNameDomain        = "auth_org_domains"
+	TableNameDomainRequest = "auth_org_domain_requests"
 
 	TableAliasDomain        = "odm"
 	TableAliasDomainRequest = "odr"
@@ -613,8 +613,8 @@ func (p *Plugin) maxDomains() int {
 // so many organizations may claim a domain and only the first to prove it
 // gets it.
 func (p *Plugin) domainMigration(t auth.SQLTypes) auth.Migration {
-	dom := p.core.TableName(TableDomain)
-	req := p.core.TableName(TableDomainRequest)
+	dom := p.formerName(TableDomain)
+	req := p.formerName(TableDomainRequest)
 	return auth.Migration{Owner: PluginName, Name: migrationDomains, Statements: []string{
 		"CREATE TABLE IF NOT EXISTS " + dom + " (" +
 			ColDomainID + " " + t.ID + " NOT NULL PRIMARY KEY, " +

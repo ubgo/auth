@@ -566,7 +566,7 @@ func (p *Plugin) onlyMembers(ctx context.Context, orgID string) ([]string, error
 // The record of first owners (FirstOwners): one row per address EnsureOwners
 // brought in, kept when the person's user is deleted, which is the point.
 const (
-	TableNameFirstOwner  = "auth_org_first_owner"
+	TableNameFirstOwner  = "auth_org_first_owners"
 	TableAliasFirstOwner = "ofo"
 
 	// ColFirstOwnerAddress is the normalized email address, the key.
@@ -603,7 +603,7 @@ var (
 // record of first owners.
 func (p *Plugin) firstOwnerMigration(t auth.SQLTypes) auth.Migration {
 	return auth.Migration{Owner: PluginName, Name: migrationFirstOwners, Statements: []string{
-		"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableFirstOwner) + " (" +
+		"CREATE TABLE IF NOT EXISTS " + p.formerName(TableFirstOwner) + " (" +
 			ColFirstOwnerAddress + " " + t.Value + " NOT NULL PRIMARY KEY, " +
 			ColFirstOwnerUserID + " " + t.ID + " NOT NULL, " +
 			ColFirstOwnerAt + " " + t.Timestamp + " NOT NULL)" + t.TableSuffix,

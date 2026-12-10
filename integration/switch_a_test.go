@@ -52,10 +52,14 @@ func TestSwitchA_AnInstallOfTheLastNumberedReleaseIsAdoptedUnchanged(t *testing.
 				db, d := eng.open(t)
 				a := switchAppA(t, db, d, prefix)
 				ms := legacyInstall(t, ctx, db, a)
-				// Nothing pending before the first start (the status gate).
-				if st, err := a.MigrationStatus(ctx); err != nil || len(st) != 0 {
-					t.Fatalf("status before the switch: %v, %v", st, err)
+				// Nothing pending before the first start (the status gate) but
+				// the renames to ent's names.
+				renames := entRenames(t, ctx, db, a)
+				st, err := a.MigrationStatus(ctx)
+				if err != nil {
+					t.Fatalf("status before the switch: %v", err)
 				}
+				statusIsRenames(t, st, renames)
 
 				res, err := autoRun(t, ctx, db, a)
 				if err != nil {
@@ -65,7 +69,7 @@ func TestSwitchA_AnInstallOfTheLastNumberedReleaseIsAdoptedUnchanged(t *testing.
 					t.Errorf("adopted %d rows, the old ledger has %d", len(res.Adopted), len(ms))
 				}
 				for _, c := range res.Applied {
-					if c.Script != nil || !strings.HasPrefix(c.Object, "state") {
+					if !isRename(c, renames) && (c.Script != nil || !strings.HasPrefix(c.Object, "state")) {
 						t.Errorf("the switch changed the schema: %s: %s", c.Owner, c.Object)
 					}
 				}

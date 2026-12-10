@@ -7,8 +7,9 @@ package auth
 func (a *Auth) codeTable(t SQLTypes) tableDef {
 	code := a.realTable(TableCode)
 	return tableDef{
-		t:  code,
-		pk: []string{colCodeID},
+		t:   code,
+		was: a.FormerTableName(TableCode),
+		pk:  []string{colCodeID},
 		cols: []columnDef{
 			column(t, colCodeID, ColumnID, notNull),
 			column(t, colCodeSubject, ColumnText, notNull),
@@ -21,7 +22,7 @@ func (a *Auth) codeTable(t SQLTypes) tableDef {
 		},
 		indexes: []indexDef{
 			// The live code of one subject and purpose (check, replace).
-			{name: code.Name + indexSuffixSubject, cols: []string{colCodeSubject, colCodePurpose}},
+			a.entIndex(TableCode, typeCode, colCodeSubject, colCodePurpose).formerly(a.FormerTableName(TableCode) + indexSuffixSubject),
 		},
 	}
 }

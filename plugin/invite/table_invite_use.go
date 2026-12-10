@@ -8,6 +8,8 @@ import "github.com/ubgo/auth"
 func inviteUseTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table:      TableUse,
+		Type:       "AuthInviteUse",
+		Was:        formerTableNameUse,
 		PrimaryKey: []string{ColUseInvite, ColUseUser},
 		Columns: []auth.SchemaColumn{
 			{Name: ColUseInvite, Type: auth.ColumnID},

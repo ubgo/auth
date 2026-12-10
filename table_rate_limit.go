@@ -6,8 +6,9 @@ package auth
 // the option is on (coreTables).
 func (a *Auth) rateLimitTable(t SQLTypes) tableDef {
 	return tableDef{
-		t:  a.realTable(TableRateLimit),
-		pk: []string{colRateKeyHash},
+		t:   a.realTable(TableRateLimit),
+		was: a.FormerTableName(TableRateLimit),
+		pk:  []string{colRateKeyHash},
 		cols: []columnDef{
 			column(t, colRateKeyHash, ColumnHash, notNull),
 			column(t, colRateHits, ColumnInt, notNull),

@@ -102,11 +102,11 @@ func TestMigrations_LimitsColumnsAreASecondMigration(t *testing.T) {
 		// Each round's columns are a migration of their own: the earlier
 		// ones' checksums are in every deployed ledger.
 		for _, st := range append(slices.Clone(ms[1].Statements), ms[2].Statements[:3]...) {
-			if !strings.HasPrefix(st, "ALTER TABLE "+TableNameKey+" ADD COLUMN ") {
+			if !strings.HasPrefix(st, "ALTER TABLE "+formerTableNameKey+" ADD COLUMN ") {
 				t.Fatalf("%s: %q", engine, st)
 			}
 		}
-		if want := "CREATE INDEX " + TableNameKey + keyConfigIndexSuffix + " ON " + TableNameKey + " (" + ColConfigID + ")"; ms[2].Statements[3] != want {
+		if want := "CREATE INDEX " + formerTableNameKey + keyConfigIndexSuffix + " ON " + formerTableNameKey + " (" + ColConfigID + ")"; ms[2].Statements[3] != want {
 			t.Fatalf("%s: index = %q", engine, ms[2].Statements[3])
 		}
 	}

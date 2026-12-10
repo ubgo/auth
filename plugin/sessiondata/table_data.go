@@ -12,6 +12,7 @@ import (
 func dataTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table:      TableData,
+		Type:       "AuthSessionData",
 		PrimaryKey: []string{ColSessionID},
 		Columns: []auth.SchemaColumn{
 			{Name: ColSessionID, Type: auth.ColumnID},

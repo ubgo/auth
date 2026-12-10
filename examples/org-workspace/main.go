@@ -75,8 +75,8 @@ func sqliteDSN(path string) string {
 	return "file:" + (&url.URL{Path: path}).EscapedPath() + "?" + sqlitePragmas
 }
 
-// appSchema is the app's own table. org_id holds auth_org.id the way a
-// user's rows hold auth_user.id, with no foreign key: the library creates
+// appSchema is the app's own table. org_id holds auth_orgs.id the way a
+// user's rows hold auth_users.id, with no foreign key: the library creates
 // none (its tables are plain storage), so the delete hook removes the rows.
 // A project name is unique within its organization, which is the failure
 // the import demonstrates.
@@ -266,7 +266,7 @@ type listResponse struct {
 }
 
 // listProjects reads an organization's projects. Reading is open to the app;
-// it could join auth_org (organization.OrgID) the same way.
+// it could join auth_orgs (organization.OrgID) the same way.
 func listProjects(ctx context.Context, a *auth.Auth, orgID string) ([]Project, error) {
 	rows, err := a.DB().QueryContext(ctx, selectProjects, orgID)
 	if err != nil {

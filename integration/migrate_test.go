@@ -82,7 +82,7 @@ func TestMigrate_PluginAddedLater(t *testing.T) {
 		if e.engine == auth.EngineMySQL {
 			want = append(want, later.CoreOwnerName()+`: table "`+tbl(auth.TableNameIdentity)+`" column "username_all_uniq_value"`)
 		}
-		want = append(want, later.CoreOwnerName()+`: table "`+tbl(auth.TableNameIdentity)+`" index "`+tbl(auth.TableNameIdentity)+`_username_all_uniq"`)
+		want = append(want, later.CoreOwnerName()+`: table "`+tbl(auth.TableNameIdentity)+`" index "`+tablePrefix()+`authidentity_username_all_value"`)
 		if !slices.Equal(applied, want) {
 			t.Fatalf("applied %v, want only %v", applied, want)
 		}

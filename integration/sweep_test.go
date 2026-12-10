@@ -34,7 +34,7 @@ func TestSweep_DeletesOnlyWhatCanNoLongerWork(t *testing.T) {
 		if code := authcli.Main(ctx, a, []string{"sweep", "--retention", "1h"}, &out, &errb); code != authcli.ExitOK {
 			t.Fatalf("sweep: %d %s", code, errb.String())
 		}
-		for _, want := range []string{"core.auth_session\t1", "core.auth_verification\t1", "core.auth_code\t1"} {
+		for _, want := range []string{"core.auth_sessions\t1", "core.auth_verifications\t1", "core.auth_codes\t1"} {
 			if !strings.Contains(out.String(), want) {
 				t.Fatalf("sweep output lacks %q:\n%s", want, out.String())
 			}
@@ -50,7 +50,7 @@ func TestSweep_DeletesOnlyWhatCanNoLongerWork(t *testing.T) {
 		}
 		// Twice is harmless.
 		res, err := a.Sweep(ctx, time.Hour)
-		if err != nil || res["core.auth_session"] != 0 {
+		if err != nil || res["core.auth_sessions"] != 0 {
 			t.Fatalf("second sweep = %v %v", res, err)
 		}
 	})

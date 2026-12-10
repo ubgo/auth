@@ -41,9 +41,9 @@ const PluginName = "scim"
 
 // Table, alias and column names. Every table is scoped by connection_id.
 const (
-	TableNameUser   = "auth_scim_user"
-	TableNameGroup  = "auth_scim_group"
-	TableNameMember = "auth_scim_member"
+	TableNameUser   = "auth_scim_users"
+	TableNameGroup  = "auth_scim_groups"
+	TableNameMember = "auth_scim_members"
 
 	TableAliasUser   = "scu"
 	TableAliasGroup  = "scg"
@@ -534,7 +534,7 @@ func (p *Plugin) SessionPredicates() []sqlb.Predicate {
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema.
-const Generation = 1
+const Generation = 2
 
 // Schema declares the plugin's eight tables as migrationName left them: the
 // provisioned users, groups and memberships, the managed connections, their
@@ -569,7 +569,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}
-	user, group, member := p.core.TableName(TableUser), p.core.TableName(TableGroup), p.core.TableName(TableMember)
+	user, group, member := p.formerName(TableUser), p.formerName(TableGroup), p.formerName(TableMember)
 	st := []string{
 		"CREATE TABLE IF NOT EXISTS " + user + " (" +
 			ColID + " " + t.ID + " NOT NULL PRIMARY KEY, " +

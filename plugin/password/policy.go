@@ -36,7 +36,7 @@ const MaxHistory = 24
 // AcceptLegacyHashes.
 const (
 	//ds:def id=tablenamepasswordhistory-r25pwh02 owner=@khanakia stability=stable
-	TableNamePasswordHistory  = "auth_password_history"
+	TableNamePasswordHistory  = "auth_password_histories"
 	TableAliasPasswordHistory = "pwh"
 	ColHistoryID              = "id"
 	ColHistoryUserID          = "user_id"
@@ -174,7 +174,7 @@ func (p *Plugin) expired(setAt time.Time) bool {
 
 // historyMigration creates auth_password_history for engine.
 func (p *Plugin) historyMigration(engine string, t auth.SQLTypes) auth.Migration {
-	table := p.core.TableName(TablePasswordHistory)
+	table := p.formerName(TablePasswordHistory)
 	index := table + historyIndexSuffix
 	create := "CREATE TABLE IF NOT EXISTS " + table + " (" +
 		ColHistoryID + " " + t.ID + " NOT NULL PRIMARY KEY, " +

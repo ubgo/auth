@@ -21,7 +21,7 @@ import (
 // flight, or the backoff after a failure) and created_at (Sweep deletes the
 // rows older than its retention).
 const (
-	TableNameDeliveryOutbox = "auth_delivery_outbox"
+	TableNameDeliveryOutbox = "auth_delivery_outboxes"
 	colOutboxID             = "id"
 	colOutboxPayload        = "payload"
 	colOutboxAttempts       = "attempts"

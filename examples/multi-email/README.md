@@ -80,10 +80,10 @@ curl -s -b bob.txt -X POST localhost:8081/auth/email/add -H "$O" -d '{"email":"a
 {"ok":true}
 ```
 
-The tables afterwards. Every address is a row of `auth_identity`, and `auth_user.primary_email` keeps a copy of the verified primary one for the app's own queries:
+The tables afterwards. Every address is a row of `auth_identities`, and `auth_users.primary_email` keeps a copy of the verified primary one for the app's own queries:
 
 ```sh
-sqlite3 multi-email.db "select kind, value, verified_at is not null as verified, is_primary from auth_identity order by user_id, value; select primary_email from auth_user;"
+sqlite3 multi-email.db "select kind, value, verified_at is not null as verified, is_primary from auth_identities order by user_id, value; select primary_email from auth_users;"
 ```
 
 ```text
@@ -203,7 +203,7 @@ _, err = em.ConfirmChange(ctx, confirmToken)   // from that link; mails the old 
 err = em.UndoChange(ctx, undoToken)            // from the undo link; ends every session
 ```
 
-`main_test.go` runs this walkthrough end to end, checks `auth_user.primary_email` through `email.Bindings`, and checks that the removed address can no longer sign in while the new one can. `TestMultiEmail_ChangeWithUndo` runs the change and undo above: nothing changes before the confirm link is used, the list after confirming, both sessions ended by the undo, the thief's address unable to sign in, the restored list, and the spent undo link refused.
+`main_test.go` runs this walkthrough end to end, checks `auth_users.primary_email` through `email.Bindings`, and checks that the removed address can no longer sign in while the new one can. `TestMultiEmail_ChangeWithUndo` runs the change and undo above: nothing changes before the confirm link is used, the list after confirming, both sessions ended by the undo, the thief's address unable to sign in, the restored list, and the spent undo link refused.
 
 ## Limits
 

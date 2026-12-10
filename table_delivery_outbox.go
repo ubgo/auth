@@ -6,8 +6,9 @@ package auth
 // option is on (coreTables).
 func (a *Auth) deliveryOutboxTable(t SQLTypes) tableDef {
 	return tableDef{
-		t:  a.realTable(TableDeliveryOutbox),
-		pk: []string{colOutboxID},
+		t:   a.realTable(TableDeliveryOutbox),
+		was: a.FormerTableName(TableDeliveryOutbox),
+		pk:  []string{colOutboxID},
 		cols: []columnDef{
 			column(t, colOutboxID, ColumnID, notNull),
 			column(t, colOutboxPayload, ColumnDoc, notNull),

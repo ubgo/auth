@@ -20,7 +20,7 @@ Postgres, MySQL and SQLite are supported the same way; the library's own tests r
 The core module depends on sqlb and the standard library only, so the driver is yours to choose and import; the dialect tells the library how to render placeholders and quoting.
 
 <!-- ds:block id=opt-withdb-6nvjnp2w -->
-**WithDB** · [`auth.go:509-516`](../../auth.go#L509-L516)
+**WithDB** · [`auth.go:513-520`](../../auth.go#L513-L520)
 
 ```go
 func WithDB(db *sql.DB, d sqlb.Dialect) Option {
@@ -88,7 +88,7 @@ db, err := sql.Open("mysql", "user:pass@tcp(127.0.0.1:3306)/app?parseTime=true&l
 
 The library creates its MySQL tables with `utf8mb4_bin`, so values compare byte for byte: MySQL's default collation would make `josé` equal `jose` and merge two identities into one.
 
-**Postgres** needs nothing special. Timestamps are `TIMESTAMPTZ`; the library writes UTC everywhere. To keep the auth tables in a schema of their own, set `search_path` on the connection (`?search_path=auth` in the DSN, or `options=-c search_path=auth`) and create the schema first: every statement and the migration ledger name their tables unqualified on purpose, so one binary serves whatever schema the connection points at and your own queries join `auth_user` without a prefix. There is no schema-name option, because a qualified name would have to appear in every statement the app writes against the tables too.
+**Postgres** needs nothing special. Timestamps are `TIMESTAMPTZ`; the library writes UTC everywhere. To keep the auth tables in a schema of their own, set `search_path` on the connection (`?search_path=auth` in the DSN, or `options=-c search_path=auth`) and create the schema first: every statement and the migration ledger name their tables unqualified on purpose, so one binary serves whatever schema the connection points at and your own queries join `auth_users` without a prefix. There is no schema-name option, because a qualified name would have to appear in every statement the app writes against the tables too.
 
 Check: on SQLite, two concurrent sign-ups succeed instead of one failing with `database is locked`; on MySQL, a verify link works exactly once.
 
@@ -96,21 +96,33 @@ Check: on SQLite, two concurrent sign-ups succeed instead of one failing with `d
 
 | Table | Holds | Rows per user |
 | --- | --- | --- |
-| `auth_user` | the user: id, name, image, timestamps, `sessions_valid_after`, plus every column a plugin added | one |
-| `auth_identity` | every identifier of every kind: value, verified_at, is_primary, scope_id | several |
-| `auth_session` | live sessions by token hash, with expiry, device, lifetime | several |
-| `auth_verification` | single-use tokens: links, OAuth states (empty under `auth.WithVerificationStore`, which keeps them in Redis or another key-value store; see [Configuration](configuration.md)) | many, swept |
-| `auth_code` | one-time codes with attempt counts; `code_sealed` holds a reusable generated code, sealed (`CodeOptions.Reuse`) | few, swept |
-| `auth_rate_limit` | counters, with `WithDBRateStore` | not per user |
+| `auth_users` | the user: id, name, image, timestamps, `sessions_valid_after`, plus every column a plugin added | one |
+| `auth_identities` | every identifier of every kind: value, verified_at, is_primary, scope_id | several |
+| `auth_sessions` | live sessions by token hash, with expiry, device, lifetime | several |
+| `auth_verifications` | single-use tokens: links, OAuth states (empty under `auth.WithVerificationStore`, which keeps them in Redis or another key-value store; see [Configuration](configuration.md)) | many, swept |
+| `auth_codes` | one-time codes with attempt counts; `code_sealed` holds a reusable generated code, sealed (`CodeOptions.Reuse`) | few, swept |
+| `auth_rate_limits` | counters, with `WithDBRateStore` | not per user |
 | `sqlb_migrations` | the ledger `sqlb/contrib/migrate`'s auto mode keeps: one row per change, per owner (`auth.WithMigrationLedger` names another table) | none |
 | `auth_migrations` | the ledger of the numbered releases up to v0.1.15, adopted at the first start of a later release and never written again; absent on a database those releases never migrated | none |
 | `ubgo_auth_migrate_lock` | SQLite only: the one-row lock two starts take turns on | none |
 
-Plugins add tables with the same prefix (`auth_password`, `auth_two_factor`, `auth_api_key`, …); each plugin's README documents them.
+Plugins add tables with the same prefix (`auth_passwords`, `auth_two_factors`, `auth_api_keys`, …); each plugin's README documents them.
+
+### Names as ent gives them
+
+Every table, index and unique constraint the library and its plugins declare is named the way [ent](https://entgo.io) names them, so an app that later describes these tables with ent keeps the database it has. Each table is the table of an ent type named after its words, `auth_session` being `AuthSession`:
+
+- **Tables** are snake_case of the plural of the type, by the inflection rules ent uses: `auth_users`, `auth_sessions`, `auth_identities`, `auth_password_histories`. `metadata` and `data` have no plural, so `auth_user_metadata` and `auth_session_data` keep their names.
+- **Indexes**, and unique constraints over several columns, are the type in lower case and the columns: `authsession_user_id`, `authaccount_provider_subject`. An identifier kind's uniqueness index keeps its kind and mode, which ent would ask for as a storage key since every kind indexes `value`: `authidentity_email_verified_value`.
+- **A unique column** is named as ent names a unique field: `<table>_<column>_key` on Postgres and SQLite (`auth_sessions_token_hash_key`), the column's own name on MySQL.
+- **Under `WithTablePrefix`** every index name starts with the prefix too (`billing_authsession_user_id`), since Postgres keeps index names per schema and two prefixed instances must not share one. **A table `RenameTable` names** bases its index names on that name without underscores (`acme_sessions` gives `acmesessions_user_id`), so renaming a table still renames its indexes.
+- The library creates no foreign keys (ADR-0002), so ent's foreign key names do not arise.
+
+A database a release before v0.1.25 made has the singular names; the next start renames every table, index and constraint in place, rows and all ([Migrations and maintenance, Step 9](migrations-and-maintenance.md#step-9--upgrade-the-library)).
 
 ### No foreign keys: tables are plain storage
 
-The library creates no foreign keys and no `ON DELETE CASCADE`, on any engine, in the core or any plugin (ADR-0002, 2026-10-03). A table can therefore live on another database, shard or schema without a constraint tying it to `auth_user`, SQLite needs no pragma for deletions to be complete, and what is removed when a user goes is written in Go, where tests see it. Every table whose rows belong to a user declares its user column to the core (`auth.UserTableOwner`; the core's own tables are registered the same way), and `a.DeleteUser` deletes those rows itself, in one transaction: the app's `BeforeDelete` hooks first, then every registered table in plugin order, the identities, the verification tokens and codes filed under the user or its identities, the sessions (through the session store, so Redis and memory stores end them too, then the SQL table), and last the user row. `a.UserTables()` lists what it clears. Check: [`TestGuard_NoForeignKeys`](ds:block?id=testguard-noforeignkeys-2v4neb3f&assert=true) reads every string literal in the core and plugin sources and fails on one that spells a foreign key or a cascade, naming the file.
+The library creates no foreign keys and no `ON DELETE CASCADE`, on any engine, in the core or any plugin (ADR-0002, 2026-10-03). A table can therefore live on another database, shard or schema without a constraint tying it to `auth_users`, SQLite needs no pragma for deletions to be complete, and what is removed when a user goes is written in Go, where tests see it. Every table whose rows belong to a user declares its user column to the core (`auth.UserTableOwner`; the core's own tables are registered the same way), and `a.DeleteUser` deletes those rows itself, in one transaction: the app's `BeforeDelete` hooks first, then every registered table in plugin order, the identities, the verification tokens and codes filed under the user or its identities, the sessions (through the session store, so Redis and memory stores end them too, then the SQL table), and last the user row. `a.UserTables()` lists what it clears. Check: [`TestGuard_NoForeignKeys`](ds:block?id=testguard-noforeignkeys-2v4neb3f&assert=true) reads every string literal in the core and plugin sources and fails on one that spells a foreign key or a cascade, naming the file.
 
 <!-- ds:block id=core-deleteuser-6tq4nw8k -->
 **Auth.DeleteUser** · [`store.go:137-159`](../../store.go#L137-L159)
@@ -163,7 +175,7 @@ The names above are the tables' *labels*: what the Go constants hold (`auth.Tabl
 ```go
 a, err := auth.New(
 	auth.WithDB(db, sqlb.PostgresDialect{}),
-	auth.WithTablePrefix("billing_"),                 // every table: billing_auth_user, billing_auth_session, billing_auth_api_key, …
+	auth.WithTablePrefix("billing_"),                 // every table: billing_auth_users, billing_auth_sessions, billing_auth_api_keys, …
 	auth.RenameTable(auth.TableUser, "members"),     // except this one, named exactly as given
 	auth.RenameTable(apikey.TableKey, "api_keys"),   // a plugin's table, through its exported Table value
 	auth.WithPlugins(email.New(email.Login(), email.Recover()), password.New(), apikey.New(apikey.Scopes("read"))),
@@ -192,7 +204,7 @@ func RenameTable(t sqlb.Table, realName string) Option {
 
 `WithTablePrefix` prepends to every table the core and the registered plugins declare, the ledgers and the rate-limit table included; `RenameTable` names one table and takes it out of the prefix. The table argument is a declared table value, never a string: a hand-built `sqlb.Table{Name: "x"}`, or a plugin's table whose plugin is not in `WithPlugins`, fails `auth.New` with `auth.ErrUnknownTable`, so a rename cannot sit in the configuration doing nothing. `auth.New` also refuses two tables mapped to one real name or a name another table already has (`auth.ErrTableNameConflict`), a name or prefix that is not a plain identifier or that makes a derived index name longer than 63 bytes (`auth.ErrBadTableName`), and, under renaming, a column named exactly like a table label, because the renderer could not tell them apart.
 
-Everything that names a table follows: every statement the library renders, every `CREATE TABLE`, `ALTER TABLE` and index (`billing_auth_identity_user_idx`), the ledger, `a.CheckSchema`, `a.Orphans` and the `auth migrate` commands. Only the names change: columns keep theirs, the ledger's owners end in `@billing_` (`ubgo/auth@billing_`) so two instances in one database never share rows, and the `Sweep` result keys (`core.auth_session`) keep the labels, so an app that reads them sees the same keys in every deployment.
+Everything that names a table follows: every statement the library renders, every `CREATE TABLE`, `ALTER TABLE` and index (`billing_authidentity_user_id`), the ledger, `a.CheckSchema`, `a.Orphans` and the `auth migrate` commands. Only the names change: columns keep theirs, the ledger's owners end in `@billing_` (`ubgo/auth@billing_`) so two instances in one database never share rows, and the `Sweep` result keys (`core.auth_sessions`) keep the labels, so an app that reads them sees the same keys in every deployment.
 
 **Decide before the first deploy.** `Migrate` compares the database with the names configured now, so changing a prefix or a rename on a database that exists makes `a.CheckSchema` report every renamed table as missing and `Migrate` create a second set. Renaming later is an `ALTER TABLE old RENAME TO new` per table (and per index on Postgres), run by you, before the new configuration starts.
 
@@ -212,7 +224,7 @@ row := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+a.TableName(auth.TableUse
 
 A statement built with `a.Select()`, `a.Exec`, `a.One` or `a.Each` needs nothing: the dialect those render through writes the real names. The Go API, the HTTP routes and the JSON they return are the same whatever the tables are called.
 
-Check: `a.TableName(auth.TableUser)` returns `members` in the example above, `a.MigrationSQL()` names no `auth_user`, and `auth migrate orphans` lists nothing once migrated.
+Check: `a.TableName(auth.TableUser)` returns `members` in the example above, `a.MigrationSQL()` names no `auth_users`, and `auth migrate orphans` lists nothing once migrated.
 
 The types are the same few on every engine, spelled per engine by `auth.TypesFor`:
 
@@ -302,8 +314,8 @@ go run ./core-options sql | grep -E 'CREATE TABLE "auth_(user|password)"'
 ```
 
 ```sql
-CREATE TABLE "auth_password" ("user_id" UUID NOT NULL, "hash" TEXT NOT NULL, "updated_at" TIMESTAMPTZ NOT NULL, PRIMARY KEY ("user_id"));
-CREATE TABLE "auth_user" ("id" UUID NOT NULL, "name" TEXT NOT NULL DEFAULT '', "image" TEXT NOT NULL DEFAULT '', "created_at" TIMESTAMPTZ NOT NULL, "updated_at" TIMESTAMPTZ NOT NULL, "sessions_valid_after" TIMESTAMPTZ, PRIMARY KEY ("id"));
+CREATE TABLE "auth_passwords" ("user_id" UUID NOT NULL, "hash" TEXT NOT NULL, "updated_at" TIMESTAMPTZ NOT NULL, PRIMARY KEY ("user_id"));
+CREATE TABLE "auth_users" ("id" UUID NOT NULL, "name" TEXT NOT NULL DEFAULT '', "image" TEXT NOT NULL DEFAULT '', "created_at" TIMESTAMPTZ NOT NULL, "updated_at" TIMESTAMPTZ NOT NULL, "sessions_valid_after" TIMESTAMPTZ, PRIMARY KEY ("id"));
 ```
 
 Without the override the same column is `id TEXT`. The password plugin's table follows because it declares its user id `ColumnID` ([`auth.SchemaDeclarer`](ds:block?id=core-schemadeclarer-q7m2kd5w)), and so does a plugin still on [`auth.TypedMigrator`](ds:block?id=core-typedmigrator-5rk8wd3n) that writes `t.ID`; a plugin that writes a literal type keeps it. The override must still store what the core writes, so an id column typed `UUID` needs `WithIDs` to generate UUIDs. Set the types before the first migration: on a database that exists, a changed type is a change of column type, which auto mode makes only where `contrib/migrate` judges it safe and refuses otherwise, and a database the numbered releases migrated with other types refuses adoption with [`auth.ErrChecksumMismatch`](ds:block?id=core-errchecksum-brj9fryp); altering the column is then a change of your own. Check: `TestSQLTypes` in `examples/core-options` finds `UUID` with the override, `TEXT` without, and `auth.ErrEngineNotSupported` for `"sqlserver"`.
@@ -312,7 +324,7 @@ Check: `select owner, name from sqlb_migrations` lists who created what.
 
 ## Step 4 — Load the composite user in one statement
 
-Your app has one user struct: the core's columns and each plugin's columns on `auth_user`, all flat, loaded in one statement. Embed `auth.User` and the plugins' column structs, make it an `auth.Scannable` with a `Bindings` method, and `a.LoadUser` fills it:
+Your app has one user struct: the core's columns and each plugin's columns on `auth_users`, all flat, loaded in one statement. Embed `auth.User` and the plugins' column structs, make it an `auth.Scannable` with a `Bindings` method, and `a.LoadUser` fills it:
 
 <!-- ds:block id=appuser-yeztggtk -->
 **appUser** · [`examples/custom-plugin/main.go:121-125`](../../examples/custom-plugin/main.go#L121-L125)
@@ -337,7 +349,7 @@ func (u *appUser) Bindings() []sqlb.Binding {
 <!-- /ds:block hash=e65fd4 -->
 
 <!-- ds:block id=core-scannable-ub3d9d7d -->
-**Scannable** · [`columns.go:183-185`](../../columns.go#L183-L185)
+**Scannable** · [`columns.go:187-189`](../../columns.go#L187-L189)
 
 ```go
 type Scannable interface {
@@ -347,7 +359,7 @@ type Scannable interface {
 <!-- /ds:block hash=c250bc -->
 
 <!-- ds:block id=core-joiner-27twn9va -->
-**Joiner** · [`columns.go:191-193`](../../columns.go#L191-L193)
+**Joiner** · [`columns.go:195-197`](../../columns.go#L195-L197)
 
 ```go
 type Joiner interface {
@@ -357,7 +369,7 @@ type Joiner interface {
 <!-- /ds:block hash=73e369 -->
 
 <!-- ds:block id=core-loaduser-j69m8w4a -->
-**Auth.LoadUser** · [`columns.go:199-205`](../../columns.go#L199-L205)
+**Auth.LoadUser** · [`columns.go:203-209`](../../columns.go#L203-L209)
 
 ```go
 func (a *Auth) LoadUser(ctx context.Context, id string, dst Scannable) error {
@@ -415,13 +427,13 @@ func (u *appUser) Joins() []sqlb.Join { return []sqlb.Join{phone.UserJoin()} }
 ```
 <!-- /ds:block hash=e37f18 -->
 
-The shape follows the schema: a column on `auth_user` is a flat field, anything reached by a join is a nested struct. That is a decision, not an accident: the struct tells you what one statement costs.
+The shape follows the schema: a column on `auth_users` is a flat field, anything reached by a join is a nested struct. That is a decision, not an accident: the struct tells you what one statement costs.
 
 Check: `/me` in `examples/custom-plugin` answers the user with the plugin's `referralCode` and no second query.
 
 ## Step 5 — Query and join the auth tables yourself
 
-The typed columns are exported — `auth.UserID`, `auth.UserCreatedAt`, `auth.IdentityValue`, `auth.SessionExpiresAt` — and `a.Select()` starts a statement in the configured dialect. A column carries the Go type it holds, so `sqlb.Eq(auth.UserCreatedAt, "yesterday")` does not compile. Join your own tables to `auth_user` on `auth.UserID`; `examples/admin-plan` lists users joined to the app's plan and project tables.
+The typed columns are exported — `auth.UserID`, `auth.UserCreatedAt`, `auth.IdentityValue`, `auth.SessionExpiresAt` — and `a.Select()` starts a statement in the configured dialect. A column carries the Go type it holds, so `sqlb.Eq(auth.UserCreatedAt, "yesterday")` does not compile. Join your own tables to `auth_users` on `auth.UserID`; `examples/admin-plan` lists users joined to the app's plan and project tables.
 
 ```go
 var u auth.User
@@ -444,9 +456,9 @@ These columns are a contract within a major version; a test in the library reads
 
 | Table | Stable columns |
 | --- | --- |
-| `auth_user` | `id`, `name`, `image`, `created_at`, `updated_at` |
-| `auth_identity` | `id`, `user_id`, `kind`, `value`, `value_raw`, `verified_at`, `is_primary`, `scope_id`, `created_at` |
-| `auth_session` | `id`, `user_id`, `expires_at`, `last_seen_at`, `ip`, `user_agent`, `created_at`, `second_factor_pending`, `impersonated_by` |
+| `auth_users` | `id`, `name`, `image`, `created_at`, `updated_at` |
+| `auth_identities` | `id`, `user_id`, `kind`, `value`, `value_raw`, `verified_at`, `is_primary`, `scope_id`, `created_at` |
+| `auth_sessions` | `id`, `user_id`, `expires_at`, `last_seen_at`, `ip`, `user_agent`, `created_at`, `second_factor_pending`, `impersonated_by` |
 
 Query a plugin's tables through that plugin's exported sqlb column handles (for example `apikey.KeyName`), not through raw SQL strings: a renamed column then keeps working, and a removed one is a compile error at upgrade instead of a failure in production. Raw SQL against auth tables is the app's own risk across versions. The stable-column list above stays limited to the three core tables.
 
@@ -493,9 +505,9 @@ Check: `auth.UserBindings` binds exactly the stable user columns plus `sessions_
 - `database is locked` on SQLite — `_pragma=busy_timeout` is missing from the DSN, two processes share the file without WAL, or two concurrent transactions read before they write without `_txlock=immediate` (step 2).
 - `sql: Scan error … unsupported Scan, storing driver.Value type []uint8 into type *time.Time` on MySQL — `parseTime=true` is missing.
 - A refused call on MySQL where the row was in fact matched — `clientFoundRows=true` is missing, so `RowsAffected` counts changed rows rather than matched ones. Set it.
-- `auth: engine not supported: "…"` — the dialect is not one of the three. There is no adapter layer to add a fourth: the invariants (one uniqueness policy over `auth_identity`, a verification token spent by the database, `RowsAffected` meaning "matched") are SQL and Go together, and a document store or an ORM could not carry them unchanged. Column types can be overridden for the three engines (`auth.WithSQLTypes`, step 3). What is pluggable is where the short-lived records live: `auth.SessionStore`, `auth.SessionCache` and `auth.RateStore`, each with a Redis implementation in `contrib/redis`. A Postgres-, MySQL- or SQLite-compatible service (Neon, Supabase, PlanetScale, Turso, TiDB) works through its dialect.
+- `auth: engine not supported: "…"` — the dialect is not one of the three. There is no adapter layer to add a fourth: the invariants (one uniqueness policy over `auth_identities`, a verification token spent by the database, `RowsAffected` meaning "matched") are SQL and Go together, and a document store or an ORM could not carry them unchanged. Column types can be overridden for the three engines (`auth.WithSQLTypes`, step 3). What is pluggable is where the short-lived records live: `auth.SessionStore`, `auth.SessionCache` and `auth.RateStore`, each with a Redis implementation in `contrib/redis`. A Postgres-, MySQL- or SQLite-compatible service (Neon, Supabase, PlanetScale, Turso, TiDB) works through its dialect.
 - Two identities that should be one on MySQL — the table was created without `utf8mb4_bin`, by hand rather than by `Migrate`.
-- A plugin table without its user — your app deleted the user with `DELETE FROM auth_user`; use `a.DeleteUser`, which runs the data hooks and deletes every registered user table, the core rows and the user in one transaction. There is no cascade to catch a direct delete.
+- A plugin table without its user — your app deleted the user with `DELETE FROM auth_users`; use `a.DeleteUser`, which runs the data hooks and deletes every registered user table, the core rows and the user in one transaction. There is no cascade to catch a direct delete.
 
 ## Next
 

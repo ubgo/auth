@@ -15,22 +15,22 @@ It creates `plugin-hooks.db` (SQLite), migrates it, and listens on `http://local
 
 ## Walkthrough
 
-The plugin's two columns on `auth_user` are migrated by the core, after the plugins it depends on:
+The plugin's two columns on `auth_users` are migrated by the core, after the plugins it depends on:
 
 ```text
-2026/12/06 08:29:35 migrated ubgo/auth: table "auth_code"
-2026/12/06 08:29:35 migrated ubgo/auth: table "auth_delivery_outbox"
-2026/12/06 08:29:35 migrated ubgo/auth: table "auth_identity"
-2026/12/06 08:29:35 migrated ubgo/auth: table "auth_rate_limit"
-2026/12/06 08:29:35 migrated ubgo/auth: table "auth_session"
-2026/12/06 08:29:35 migrated ubgo/auth: table "auth_sweep_run"
-2026/12/06 08:29:35 migrated ubgo/auth: table "auth_user"
-2026/12/06 08:29:35 migrated ubgo/auth: table "auth_verification"
-2026/12/06 08:29:35 migrated ubgo/auth/plugin/email: table "auth_user" column "primary_email"
-2026/12/06 08:29:35 migrated ubgo/auth/plugin/email: table "auth_user" column "email_verified_at"
-2026/12/06 08:29:35 migrated ubgo/auth/plugin/guard: table "auth_user" column "guard_suspended_at"
-2026/12/06 08:29:35 migrated ubgo/auth/plugin/guard: table "auth_user" column "guard_pin_hash"
-2026/12/06 08:29:35 migrated ubgo/auth/plugin/password: table "auth_password"
+2026/12/06 08:29:35 migrated ubgo/auth: table "auth_codes"
+2026/12/06 08:29:35 migrated ubgo/auth: table "auth_delivery_outboxes"
+2026/12/06 08:29:35 migrated ubgo/auth: table "auth_identities"
+2026/12/06 08:29:35 migrated ubgo/auth: table "auth_rate_limits"
+2026/12/06 08:29:35 migrated ubgo/auth: table "auth_sessions"
+2026/12/06 08:29:35 migrated ubgo/auth: table "auth_sweep_runs"
+2026/12/06 08:29:35 migrated ubgo/auth: table "auth_users"
+2026/12/06 08:29:35 migrated ubgo/auth: table "auth_verifications"
+2026/12/06 08:29:35 migrated ubgo/auth/plugin/email: table "auth_users" column "primary_email"
+2026/12/06 08:29:35 migrated ubgo/auth/plugin/email: table "auth_users" column "email_verified_at"
+2026/12/06 08:29:35 migrated ubgo/auth/plugin/guard: table "auth_users" column "guard_suspended_at"
+2026/12/06 08:29:35 migrated ubgo/auth/plugin/guard: table "auth_users" column "guard_pin_hash"
+2026/12/06 08:29:35 migrated ubgo/auth/plugin/password: table "auth_passwords"
 2026/10/01 09:51:17 listening on http://localhost:8081
 ```
 
@@ -101,7 +101,7 @@ curl -s -b cookies.txt localhost:8081/me
 In the database:
 
 ```sh
-sqlite3 plugin-hooks.db "select name from pragma_table_info('auth_user') where name like 'guard_%'; select owner, name from sqlb_migrations where owner='ubgo/auth/plugin/guard';"
+sqlite3 plugin-hooks.db "select name from pragma_table_info('auth_users') where name like 'guard_%'; select owner, name from sqlb_migrations where owner='ubgo/auth/plugin/guard';"
 ```
 
 ```text

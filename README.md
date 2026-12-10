@@ -135,8 +135,8 @@ Every recipe in [examples/](examples) is a complete program with a README that w
 | [saas-workspace](examples/saas-workspace) | Sign up and create the user's workspace in one transaction |
 | [phone-only](examples/phone-only) | SMS-code sign-up and sign-in, no email and no password |
 | [multi-email](examples/multi-email) | Many addresses per account; change an address and undo a change you did not make |
-| [custom-plugin](examples/custom-plugin) | Your own plugin: a column on `auth_user`, a data hook and an endpoint |
-| [admin-plan](examples/admin-plan) | An admin list joining `auth_user` to your plan tables with typed columns; ban and unban |
+| [custom-plugin](examples/custom-plugin) | Your own plugin: a column on `auth_users`, a data hook and an endpoint |
+| [admin-plan](examples/admin-plan) | An admin list joining `auth_users` to your plan tables with typed columns; ban and unban |
 | [magic-link](examples/magic-link) | Passwordless sign-in with a single-use link |
 | [two-factor](examples/two-factor) | TOTP enrolment, the second-factor step, recovery codes |
 | [passkeys](examples/passkeys) | Register a passkey and sign in with it alone |
@@ -175,7 +175,7 @@ Postgres, MySQL 8 and SQLite, through any `database/sql` driver. The library wri
 
 ## Sessions
 
-By default a session is an opaque random token whose hash sits in `auth_session`, looked up once per request: sign-out, "sign out everywhere" and bans take effect at once. Every part of that can be swapped, and each piece is an interface you can implement yourself:
+By default a session is an opaque random token whose hash sits in `auth_sessions`, looked up once per request: sign-out, "sign out everywhere" and bans take effect at once. Every part of that can be swapped, and each piece is an interface you can implement yourself:
 
 | You want | Option | What it costs |
 |---|---|---|
@@ -262,13 +262,13 @@ A package that needs a third-party module is its own module, so an app downloads
 
 ## Your user struct
 
-Read the auth tables freely; write them only through the library. A composite user loads in one statement: columns on `auth_user` are flat fields, anything from a join is a nested struct.
+Read the auth tables freely; write them only through the library. A composite user loads in one statement: columns on `auth_users` are flat fields, anything from a join is a nested struct.
 
 ```go
 type User struct {
 	auth.User          // ID, Name, Image, CreatedAt
 	email.EmailColumns // PrimaryEmail, EmailVerifiedAt
-	Phone phone.Data   // joined from auth_identity
+	Phone phone.Data   // joined from auth_identities
 }
 
 func (u *User) Bindings() []sqlb.Binding {
@@ -309,7 +309,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the rules a change is reviewed agains
 
 **How is this different from writing auth myself on a session library?** You get the parts that are easy to get wrong already done and tested: enumeration-safe responses, constant-time comparison, rate limits per IP and per account, single-use tokens, verified-only identity matching, email change with undo, two-factor with recovery codes, and passkeys.
 
-**Can I add my own sign-in method or fields?** Yes. A plugin can add operations, hooks, columns on `auth_user`, its own tables and migrations, and identifier kinds. The [extension guides](docs/extending/README.md) walk through each step, starting with [plugin anatomy](docs/extending/01-plugin-anatomy.md).
+**Can I add my own sign-in method or fields?** Yes. A plugin can add operations, hooks, columns on `auth_users`, its own tables and migrations, and identifier kinds. The [extension guides](docs/extending/README.md) walk through each step, starting with [plugin anatomy](docs/extending/01-plugin-anatomy.md).
 
 **Can I rename the tables?** Yes, per `auth.New` and before the first deploy: `auth.WithTablePrefix("billing_")` prefixes every table, `auth.RenameTable(auth.TableUser, "members")` names one exactly. The argument is a declared table value, never a string, so a rename of a table nothing declares fails at start-up; every statement, migration, index, foreign key and maintenance command follows, and `a.TableName(auth.TableUser)` gives the real name for SQL you write yourself. Columns keep their names. See [databases](docs/concepts/databases.md).
 

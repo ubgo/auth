@@ -7,6 +7,8 @@ import "github.com/ubgo/auth"
 func (p *Plugin) teamTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableTeam,
+		Type:  "AuthOrgTeam",
+		Was:   formerTableNameTeam,
 		ID:    ColTeamID,
 		// The WithFields columns of this table follow its own.
 		Columns: append([]auth.SchemaColumn{

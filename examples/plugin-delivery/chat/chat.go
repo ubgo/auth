@@ -23,7 +23,7 @@ import (
 )
 
 // Names the plugin registers. PluginName is the route prefix; KindChat is
-// written to auth_identity.kind, so both are fixed once deployed.
+// written to auth_identities.kind, so both are fixed once deployed.
 const (
 	PluginName                         = "chat"
 	KindChat   auth.IdentifierKindName = "chat"

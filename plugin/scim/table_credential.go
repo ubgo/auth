@@ -8,6 +8,8 @@ import "github.com/ubgo/auth"
 func credentialTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table:      TableCredential,
+		Type:       "AuthScimCredential",
+		Was:        formerTableNameCredential,
 		PrimaryKey: []string{ColID},
 		Columns: []auth.SchemaColumn{
 			{Name: ColID, Type: auth.ColumnKey},

@@ -35,7 +35,7 @@ func TestMigrations_PerEngine(t *testing.T) {
 	if _, err := auth.New(auth.WithBaseURL("https://app.example.com"), auth.WithPlugins(p)); err != nil {
 		t.Fatal(err)
 	}
-	indexUser := TableNamePasskey + indexUserSuffix
+	indexUser := formerTableNamePasskey + indexUserSuffix // the frozen history keeps the former name
 	if _, err := p.legacyMigrations("oracle", auth.TypesFor("oracle")); err == nil {
 		t.Fatal("an unknown engine must be refused")
 	}

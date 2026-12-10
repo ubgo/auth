@@ -112,7 +112,7 @@ func newHandler(a *auth.Auth) http.Handler {
 }
 
 // appUser is the app's composite user: the email plugin keeps the verified
-// primary address on auth_user, so it is a flat field, no join needed.
+// primary address on auth_users, so it is a flat field, no join needed.
 //
 //ds:def id=appuser-fy65vt24
 type appUser struct {

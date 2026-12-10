@@ -13,6 +13,8 @@ import (
 func deliveryTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableDelivery,
+		Type:  "WebhookDelivery",
+		Was:   formerTableNameDelivery,
 		ID:    ColID,
 		Columns: []auth.SchemaColumn{
 			{Name: ColMessageID, Type: auth.ColumnKey},

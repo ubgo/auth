@@ -9,7 +9,7 @@ An identifier is how a user is found: an email address, a phone number, a handle
 
 ## Step 1 — One table for every kind
 
-Every identifier of every kind is a row of `auth_identity`: the user it belongs to, the kind, the normalized value, the value as typed, when it was verified, whether it is the primary one of its kind, and the tenant for scoped kinds. One table, so one uniqueness policy and one "is it verified" rule cover email, phone and handle alike; a per-plugin table would mean reimplementing that rule per plugin, and the forgotten one would be the breach.
+Every identifier of every kind is a row of `auth_identities`: the user it belongs to, the kind, the normalized value, the value as typed, when it was verified, whether it is the primary one of its kind, and the tenant for scoped kinds. One table, so one uniqueness policy and one "is it verified" rule cover email, phone and handle alike; a per-plugin table would mean reimplementing that rule per plugin, and the forgotten one would be the breach.
 
 <!-- ds:block id=core-identity-r63skmf9 -->
 **Identity** · [`types.go:40-75`](../../types.go#L40-L75)
@@ -113,7 +113,7 @@ func (a *Auth) FindIdentity(ctx context.Context, kind IdentifierKindName, raw st
 
 Values are normalized in Go and compared exactly: an address is lower-cased and trimmed by the email plugin, a number is put in E.164 form by the phone plugin, and the database compares bytes (MySQL tables are `utf8mb4_bin`), so `Ada@Example.com` and `ada@example.com` are one address and `josé` and `jose` are two.
 
-Check: `select kind, value, value_raw, verified_at, is_primary from auth_identity` after a sign-up shows the normalized value next to what the user typed.
+Check: `select kind, value, value_raw, verified_at, is_primary from auth_identities` after a sign-up shows the normalized value next to what the user typed.
 
 ## Step 2 — Uniqueness is configuration
 
@@ -137,7 +137,7 @@ Check: sign up twice with the same address without verifying; the second sign-up
 
 ## Step 3 — Prove control with a token
 
-A verify link, a reset link and an OAuth state are single-use tokens: 32 random bytes whose hash is stored in `auth_verification` with a purpose, an expiry and what the token is about. Consuming one is a single `UPDATE` that matches only an unspent row, so of two requests with the same token exactly one continues. `auth.WithVerificationStore` moves them to Redis or another key-value store, where an atomic get-and-delete gives the same once-only rule (see [Configuration](configuration.md)). A wrong, spent, expired or wrong-purpose token is `auth.token_invalid`, all alike.
+A verify link, a reset link and an OAuth state are single-use tokens: 32 random bytes whose hash is stored in `auth_verifications` with a purpose, an expiry and what the token is about. Consuming one is a single `UPDATE` that matches only an unspent row, so of two requests with the same token exactly one continues. `auth.WithVerificationStore` moves them to Redis or another key-value store, where an atomic get-and-delete gives the same once-only rule (see [Configuration](configuration.md)). A wrong, spent, expired or wrong-purpose token is `auth.token_invalid`, all alike.
 
 <!-- ds:block id=core-verification-rxkcq64t -->
 **Verification** · [`types.go:163-181`](../../types.go#L163-L181)
@@ -229,13 +229,13 @@ func (a *Auth) CheckCode(ctx context.Context, purpose Purpose, subject, code str
 ```
 <!-- /ds:block hash=a752f2 -->
 
-`a.IssueCodeWith` takes `auth.CodeOptions`: `Generate` supplies the code from a function of yours, and `Reuse` sends the open code again with its expiry extended instead of replacing it. Reuse needs `auth.WithSecret`: the core's digits are derived from the row id with a key from the secret, and a generated code is stored sealed in `auth_code.code_sealed` (migration `0006_code_sealed`) under keys from every listed secret, so a rotated secret still opens it. Anyone with the database and the secret can read open codes; a resend never refills the attempt budget.
+`a.IssueCodeWith` takes `auth.CodeOptions`: `Generate` supplies the code from a function of yours, and `Reuse` sends the open code again with its expiry extended instead of replacing it. Reuse needs `auth.WithSecret`: the core's digits are derived from the row id with a key from the secret, and a generated code is stored sealed in `auth_codes.code_sealed` (migration `0006_code_sealed`) under keys from every listed secret, so a rotated secret still opens it. Anyone with the database and the secret can read open codes; a resend never refills the attempt budget.
 
 Check: five wrong codes, and the right one is refused too; a new code must be sent.
 
 ## Step 5 — Messages and where they go
 
-A plugin that owns a kind delivers messages to it: the email plugin through its `Mailer`, the phone plugin through its `SMSSender`. Delivery runs after the commit and in the background (a goroutine by default; `auth.WithBackground` hands it to your own runner, such as a serverless `waitUntil`), so a request's duration does not say whether an account exists, and a slow provider does not slow sign-up; a failure is logged and the user can ask again. A message whose process dies between the commit and the send is lost by default. [`auth.WithDeliveryOutbox(keys...)`](ds:block?id=opt-withdeliveryoutbox-6hx4tm9w) closes that gap: `Deliver` also writes the message, sealed (a link or a code in it is a credential), to `auth_delivery_outbox` in the same transaction, the post-commit send deletes the row once the deliverer accepted it, and [`a.SendOutbox(ctx)`](ds:block?id=core-sendoutbox-9tm4qw2n) (run by `myapp auth sweep`, or by your own scheduler every minute) sends what a crash or a failed send left, with a [doubling backoff from a minute](ds:block?id=core-deliveryretrybase-2vq7mh4x), [100 rows a call](ds:block?id=core-defaultoutboxbatch-5pd2zr8m) counted in an [`auth.OutboxResult`](ds:block?id=core-outboxresult-3kc8vn2q), up to [five attempts](ds:block?id=core-maxdeliveryattempts-8nf3kw6t). Rows are claimed before each send, so several instances never send one twice; delivery is at least once, since a process that dies after the send and before the delete sends again. The key is derived from `auth.WithSecret` when none is passed, and `Migrate` creates the table. Recovery messages (a reset link) go to the user's best recovery kind, preferring the primary identity. A message whose request carried no language gets the locale set with `auth.WithDefaultLocale`.
+A plugin that owns a kind delivers messages to it: the email plugin through its `Mailer`, the phone plugin through its `SMSSender`. Delivery runs after the commit and in the background (a goroutine by default; `auth.WithBackground` hands it to your own runner, such as a serverless `waitUntil`), so a request's duration does not say whether an account exists, and a slow provider does not slow sign-up; a failure is logged and the user can ask again. A message whose process dies between the commit and the send is lost by default. [`auth.WithDeliveryOutbox(keys...)`](ds:block?id=opt-withdeliveryoutbox-6hx4tm9w) closes that gap: `Deliver` also writes the message, sealed (a link or a code in it is a credential), to `auth_delivery_outboxes` in the same transaction, the post-commit send deletes the row once the deliverer accepted it, and [`a.SendOutbox(ctx)`](ds:block?id=core-sendoutbox-9tm4qw2n) (run by `myapp auth sweep`, or by your own scheduler every minute) sends what a crash or a failed send left, with a [doubling backoff from a minute](ds:block?id=core-deliveryretrybase-2vq7mh4x), [100 rows a call](ds:block?id=core-defaultoutboxbatch-5pd2zr8m) counted in an [`auth.OutboxResult`](ds:block?id=core-outboxresult-3kc8vn2q), up to [five attempts](ds:block?id=core-maxdeliveryattempts-8nf3kw6t). Rows are claimed before each send, so several instances never send one twice; delivery is at least once, since a process that dies after the send and before the delete sends again. The key is derived from `auth.WithSecret` when none is passed, and `Migrate` creates the table. Recovery messages (a reset link) go to the user's best recovery kind, preferring the primary identity. A message whose request carried no language gets the locale set with `auth.WithDefaultLocale`.
 
 <!-- ds:block id=core-purposes-wkjp4y8h -->
 **PurposeVerify** · [`identifier.go:195`](../../identifier.go#L195-L195)
@@ -367,7 +367,7 @@ The sign-up still answers 200, the failure is logged, and the message waits in t
 ```
 
 ```sh
-sqlite3 delivery-outbox.db "select id, substr(payload,1,60), attempts, next_attempt_at from auth_delivery_outbox"
+sqlite3 delivery-outbox.db "select id, substr(payload,1,60), attempts, next_attempt_at from auth_delivery_outboxes"
 ```
 
 ```text
@@ -381,7 +381,7 @@ The first `SendOutbox` after the backoff sends it and deletes the row:
 2026/10/09 08:39:11 outbox: sent=1 failed=0
 ```
 
-`SendOutbox` without the option returns `auth.ErrBadOperation`, and `auth.New` refuses the option with neither a key nor `auth.WithSecret`. A row that used all its attempts stays in the table until `Sweep`'s retention removes it, so a query on `auth_delivery_outbox` is where an operator finds messages that never went out. Check: `TestOutbox_FailedMailIsRetriedOnce` in `examples/delivery-outbox` moves the clock with `auth.WithClock` instead of waiting, and checks the payload holds neither the address nor the link, nothing is sent before the backoff, and exactly one mail goes out.
+`SendOutbox` without the option returns `auth.ErrBadOperation`, and `auth.New` refuses the option with neither a key nor `auth.WithSecret`. A row that used all its attempts stays in the table until `Sweep`'s retention removes it, so a query on `auth_delivery_outboxes` is where an operator finds messages that never went out. Check: `TestOutbox_FailedMailIsRetriedOnce` in `examples/delivery-outbox` moves the clock with `auth.WithClock` instead of waiting, and checks the payload holds neither the address nor the link, nothing is sent before the backoff, and exactly one mail goes out.
 
 ### Run deliveries on your own workers: WithBackground
 
@@ -421,7 +421,7 @@ When the queue is full this runner gives the task its own goroutine rather than 
 - `auth.no_recovery_channel` (409) — the user has no verified identity of a recovery kind; nowhere to send a reset.
 - `auth: identifier kind is not valid` at start — a kind requires verification but has no verification flow, or recovers but is not verifiable; check the plugin's options.
 - `auth: delivery failed` in the log and no mail — the deliverer returned an error; without `WithDeliveryOutbox` the message is gone and the user asks again, with it the next `SendOutbox` retries.
-- Messages stuck in `auth_delivery_outbox` — nothing calls `a.SendOutbox`; schedule it, or `myapp auth sweep`.
+- Messages stuck in `auth_delivery_outboxes` — nothing calls `a.SendOutbox`; schedule it, or `myapp auth sweep`.
 - `a.WaitDeliveries()` or `a.Close()` never returns — the `WithBackground` runner dropped a task; it must run every task it is given.
 
 ## Next

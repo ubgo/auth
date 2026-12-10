@@ -10,7 +10,7 @@ You will have a plugin that adds a condition every session must meet on every re
 
 ## Step 1 — Add a condition with SessionChecker
 
-A `SessionChecker` returns predicates that join the session lookup. A user who fails one is signed out on their next request, with the same answer as no session, and nothing is cached between requests unless the app adds a cache. The predicates may name only `auth_user` and `auth_session` columns, because those are the tables in the lookup.
+A `SessionChecker` returns predicates that join the session lookup. A user who fails one is signed out on their next request, with the same answer as no session, and nothing is cached between requests unless the app adds a cache. The predicates may name only `auth_users` and `auth_sessions` columns, because those are the tables in the lookup.
 
 <!-- ds:block id=core-sessionchecker-kuv234ty -->
 **SessionChecker** · [`plugin.go:67-69`](../../plugin.go#L67-L69)
@@ -34,7 +34,7 @@ func (p *Plugin) SessionPredicates() []sqlb.Predicate {
 ```
 <!-- /ds:block hash=0072da -->
 
-The alias rule, exactly: `auth.New` renders every plugin's predicates once and reads the table aliases they qualify columns with. With the default SQL store both `u` (`auth_user`) and `s` (`auth_session`) are allowed. With a session store that does not join the user (`auth.NewMemorySessionStore`, a Redis store) or in stateless mode, the user is loaded on its own, so only `u` is allowed, and `auth.New` refuses a predicate on `auth_session` with the plugin's name. A condition on the user alone, like this one, works in every mode.
+The alias rule, exactly: `auth.New` renders every plugin's predicates once and reads the table aliases they qualify columns with. With the default SQL store both `u` (`auth_users`) and `s` (`auth_sessions`) are allowed. With a session store that does not join the user (`auth.NewMemorySessionStore`, a Redis store) or in stateless mode, the user is loaded on its own, so only `u` is allowed, and `auth.New` refuses a predicate on `auth_sessions` with the plugin's name. A condition on the user alone, like this one, works in every mode.
 
 Check: with the plugin registered, suspend an account and request `/me`: `401` with `auth.signed_out`. `plugin/admin` bans users the same way, with `banned_at`.
 
@@ -164,9 +164,9 @@ Check: a wrong PIN answers `400` with `guard.pin_wrong` and the session stays pe
 
 ## What can go wrong
 
-- `auth: a session check can use only auth_session and auth_user: plugin "guard" names table alias "x"; the session lookup has only auth_session (s) and auth_user (u)` — a predicate names a plugin table. Put the flag on `auth_user` as a column extension.
-- `auth: a session check can use only auth_session and auth_user: plugin "x" names table alias "s"; the session lookup has only auth_user (u): the session store does not join it` — with a non-SQL store or stateless sessions, only `auth_user` conditions can run.
-- `auth: a session check can use only auth_session and auth_user: plugin "x" session check does not build: …` — a predicate does not render; a zero `sqlb.Expr` is the usual cause.
+- `auth: a session check can use only auth_sessions and auth_users: plugin "guard" names table alias "x"; the session lookup has only auth_sessions (s) and auth_users (u)` — a predicate names a plugin table. Put the flag on `auth_users` as a column extension.
+- `auth: a session check can use only auth_sessions and auth_users: plugin "x" names table alias "s"; the session lookup has only auth_users (u): the session store does not join it` — with a non-SQL store or stateless sessions, only `auth_users` conditions can run.
+- `auth: a session check can use only auth_sessions and auth_users: plugin "x" session check does not build: …` — a predicate does not render; a zero `sqlb.Expr` is the usual cause.
 - `auth.signed_out` (401) from a `PendingSecondFactor` operation — the request's session is not pending: it was promoted already, expired after ten minutes, or the client sent no token.
 - `auth.signed_out` (401) from `PromoteSession` — called with a session that is not pending; only the verify operation should call it.
 - `auth.fresh_session_required` (403) — the session is older than the fresh window; the client signs in again.

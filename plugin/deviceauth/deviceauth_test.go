@@ -90,7 +90,7 @@ func TestMigrations_EveryEngineAndNoForeignKey(t *testing.T) {
 			t.Fatalf("%s: %v %v", eng, m, err)
 		}
 		sql := strings.Join(m[0].Statements, ";")
-		if !strings.Contains(sql, TableNameCode) || strings.Contains(strings.ToUpper(sql), "REFERENCES") {
+		if !strings.Contains(sql, formerTableNameCode) || strings.Contains(strings.ToUpper(sql), "REFERENCES") {
 			t.Fatalf("%s: %s", eng, sql)
 		}
 	}

@@ -130,8 +130,8 @@ Behaviour worth knowing:
 
 The plugin has no table of its own.
 
-- **Addresses:** each address is a row of the core `auth_identity` table with `kind = 'email'`. When the kind is unique, the core adds one unique index for it, in migration `0000_identity_unique_email_<mode>`. The mode is `verified` by default, or `all`, with a `_scoped` suffix under `ScopedByTenant()`.
-- **Columns on `auth_user`** (owned by this plugin, kept in step by its data hooks):
+- **Addresses:** each address is a row of the core `auth_identities` table with `kind = 'email'`. When the kind is unique, the core adds one unique index for it, in migration `0000_identity_unique_email_<mode>`. The mode is `verified` by default, or `all`, with a `_scoped` suffix under `ScopedByTenant()`.
+- **Columns on `auth_users`** (owned by this plugin, kept in step by its data hooks):
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -140,7 +140,7 @@ The plugin has no table of its own.
 
 Read them with the typed columns `email.PrimaryEmail` and `email.EmailVerifiedAt`, or embed `email.EmailColumns` in your user struct and bind it with `email.Bindings`.
 
-`stability_test.go` lists the `auth_identity` columns (`id`, `user_id`, `kind`, `value`, `value_raw`, `verified_at`, `is_primary`, `scope_id`, `created_at`) as stable. The two `auth_user` columns above are not on that list.
+`stability_test.go` lists the `auth_identities` columns (`id`, `user_id`, `kind`, `value`, `value_raw`, `verified_at`, `is_primary`, `scope_id`, `created_at`) as stable. The two `auth_users` columns above are not on that list.
 
 ## Errors
 

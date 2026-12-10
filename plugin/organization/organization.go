@@ -39,20 +39,20 @@ const PluginName = "organization"
 
 // Table names owned by this plugin.
 const (
-	TableNameOrg    = "auth_org"
-	TableNameMember = "auth_org_member"
-	TableNameInvite = "auth_org_invite"
+	TableNameOrg    = "auth_orgs"
+	TableNameMember = "auth_org_members"
+	TableNameInvite = "auth_org_invites"
 	// TableNameTeam and TableNameTeamMember hold teams, created only with
 	// the Teams option.
-	TableNameTeam       = "auth_org_team"
-	TableNameTeamMember = "auth_org_team_member"
+	TableNameTeam       = "auth_org_teams"
+	TableNameTeamMember = "auth_org_team_members"
 	// TableNameRole holds roles created at run time per organization,
 	// created only with the DynamicRoles option.
-	TableNameRole = "auth_org_role"
+	TableNameRole = "auth_org_roles"
 	// TableNameActive holds each session's active organization and team.
 	// Keyed by session id rather than a column on auth_session, so it works
 	// with every session store, as plugin/sessiondata does.
-	TableNameActive = "auth_org_active"
+	TableNameActive = "auth_org_actives"
 )
 
 // Table aliases owned by this plugin. None may collide with the core's
@@ -1307,7 +1307,7 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema.
-const Generation = 1
+const Generation = 2
 
 // Names of the plugin's data steps (migrate.Once), each the data work of the
 // numbered migration it is recorded as (IsMigration).
@@ -1354,21 +1354,33 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 	if p.formerSlugs {
 		tables = append(tables, formerSlugTable())
 	}
-	d := p.core.Dialect()
-	invite := sqlb.Table{Name: TableNameInvite}
-	status, identifier := sqlb.Col[string](invite, ColInviteStatus), sqlb.Col[string](invite, ColInviteIdentifier)
-	accepted := sqlb.NewUpdate(d).Table(invite).Set(sqlb.Set(status, string(StatusAccepted))).
-		Where(sqlb.IsNotNull(sqlb.Col[*time.Time](invite, ColInviteAccepted)))
-	fill := sqlb.NewUpdate(d).Table(invite).Set(sqlb.SetExpr(identifier, sqlb.Col[string](invite, ColInviteEmail))).All()
+	// Each data step as it runs now, and as the releases before ent naming
+	// ran it on the invitation table's former name (Formerly), so a database
+	// that ran it records it as done.
+	accepted, fill := p.inviteDataSteps(sqlb.Table{Name: TableNameInvite})
+	formerAccepted, formerFill := p.inviteDataSteps(sqlb.Table{Name: p.formerName(TableInvite)})
 	return auth.PluginSchema{
 		Generation: Generation,
 		Tables:     tables,
 		Statements: []migrate.Statement{
-			migrate.Once(statementAcceptedStatus, migrate.Write(accepted)).IsMigration(migrationFields),
-			migrate.Once(statementIdentifier, migrate.Write(fill)).IsMigration(migrationIdentifier),
+			migrate.Once(statementAcceptedStatus, accepted).Formerly(formerAccepted).IsMigration(migrationFields),
+			migrate.Once(statementIdentifier, fill).Formerly(formerFill).IsMigration(migrationIdentifier),
 		},
 		History: history,
 	}, nil
+}
+
+// inviteDataSteps are the plugin's two data steps on the invitation table
+// invite: the UPDATE of migrationFields, marking invitations accepted before
+// the status existed as accepted, and the UPDATE of migrationIdentifier,
+// filling the identifier of invitations made before InviteBy from their
+// email.
+func (p *Plugin) inviteDataSteps(invite sqlb.Table) (accepted, fill migrate.EngineScript) {
+	d := p.core.Dialect()
+	status, identifier := sqlb.Col[string](invite, ColInviteStatus), sqlb.Col[string](invite, ColInviteIdentifier)
+	return migrate.Write(sqlb.NewUpdate(d).Table(invite).Set(sqlb.Set(status, string(StatusAccepted))).
+			Where(sqlb.IsNotNull(sqlb.Col[*time.Time](invite, ColInviteAccepted)))),
+		migrate.Write(sqlb.NewUpdate(d).Table(invite).Set(sqlb.SetExpr(identifier, sqlb.Col[string](invite, ColInviteEmail))).All())
 }
 
 // legacyMigrations is the plugin's numbered migrations for this
@@ -1388,15 +1400,15 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 	if err := auth.CheckEngine(engine); err != nil {
 		return nil, err
 	}
-	org := p.core.TableName(TableOrg)
-	invite := p.core.TableName(TableInvite)
+	org := p.formerName(TableOrg)
+	invite := p.formerName(TableInvite)
 	st := []string{
 		"CREATE TABLE IF NOT EXISTS " + org + " (" +
 			ColOrgID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
 			ColOrgSlug + " " + t.Key + " NOT NULL UNIQUE, " +
 			ColOrgName + " " + t.Text + " NOT NULL, " +
 			ColOrgCreatedAt + " " + t.Timestamp + " NOT NULL)" + t.TableSuffix,
-		"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableMember) + " (" +
+		"CREATE TABLE IF NOT EXISTS " + p.formerName(TableMember) + " (" +
 			ColMemberOrgID + " " + t.ID + " NOT NULL, " +
 			ColMemberUserID + " " + t.ID + " NOT NULL, " +
 			ColMemberRole + " " + t.Key + " NOT NULL, " +
@@ -1420,7 +1432,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 		// Invitations accepted before the status existed say so.
 		"UPDATE " + invite + " SET " + ColInviteStatus + " = '" + string(StatusAccepted) + "' WHERE " + ColInviteAccepted + " IS NOT NULL",
 	}
-	active := p.core.TableName(TableActive)
+	active := p.formerName(TableActive)
 	index := active + indexUserSuffix
 	createActive := "CREATE TABLE IF NOT EXISTS " + active + " (" +
 		ColActiveSessionID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
@@ -1443,13 +1455,13 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 	}
 	if p.teams != nil {
 		out = append(out, auth.Migration{Owner: PluginName, Name: migrationTeams, Statements: []string{
-			"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableTeam) + " (" +
+			"CREATE TABLE IF NOT EXISTS " + p.formerName(TableTeam) + " (" +
 				ColTeamID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
 				ColTeamOrgID + " " + t.ID + " NOT NULL, " +
 				ColTeamName + " " + t.Text + " NOT NULL, " +
 				ColTeamCreatedAt + " " + t.Timestamp + " NOT NULL, " +
 				ColTeamUpdatedAt + " " + t.Timestamp + " NOT NULL)" + t.TableSuffix,
-			"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableTeamMember) + " (" +
+			"CREATE TABLE IF NOT EXISTS " + p.formerName(TableTeamMember) + " (" +
 				ColTeamMemberTeamID + " " + t.ID + " NOT NULL, " +
 				ColTeamMemberUserID + " " + t.ID + " NOT NULL, " +
 				ColTeamMemberCreatedAt + " " + t.Timestamp + " NOT NULL, " +
@@ -1458,7 +1470,7 @@ func (p *Plugin) legacyMigrations(engine string, t auth.SQLTypes) ([]auth.Migrat
 	}
 	if p.dynamic != nil {
 		out = append(out, auth.Migration{Owner: PluginName, Name: migrationRoles, Statements: []string{
-			"CREATE TABLE IF NOT EXISTS " + p.core.TableName(TableRole) + " (" +
+			"CREATE TABLE IF NOT EXISTS " + p.formerName(TableRole) + " (" +
 				ColRoleID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
 				ColRoleOrgID + " " + t.ID + " NOT NULL, " +
 				ColRoleName + " " + t.Key + " NOT NULL, " +

@@ -59,7 +59,7 @@ var ErrTooLong = auth.NewError("nickname.too_long", http.StatusBadRequest, fmt.S
 ```
 <!-- /ds:block hash=8d27cb -->
 
-The code must be `<plugin>.<name>`, and the message is written for an end user. The rest of the plugin (the column it adds to `auth_user`, the two functions that read and write it) is in [`nickname/nickname.go`](../../examples/ts-client-custom/nickname/nickname.go) and follows [Plugin anatomy](../extending/01-plugin-anatomy.md); nothing in it is specific to the client.
+The code must be `<plugin>.<name>`, and the message is written for an end user. The rest of the plugin (the column it adds to `auth_users`, the two functions that read and write it) is in [`nickname/nickname.go`](../../examples/ts-client-custom/nickname/nickname.go) and follows [Plugin anatomy](../extending/01-plugin-anatomy.md); nothing in it is specific to the client.
 
 ## Step 2 — Wire it, and give the binary the `auth` command
 

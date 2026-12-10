@@ -1,6 +1,6 @@
 # Session tuning: lifetimes, extras, addresses, a KV store and stateless switches
 
-One email-and-password app that turns the session knobs the defaults leave alone. Every wiring shares a tighter lifetime than the default (30 minutes idle, 12 hours at most, the expiry written at most every 5 minutes) and app data returned with every session. Flags then turn on the rest: no IP addresses kept, sessions in a key-value store instead of the `auth_session` table, reads that never slide the expiry, and the stateless-token switches.
+One email-and-password app that turns the session knobs the defaults leave alone. Every wiring shares a tighter lifetime than the default (30 minutes idle, 12 hours at most, the expiry written at most every 5 minutes) and app data returned with every session. Flags then turn on the rest: no IP addresses kept, sessions in a key-value store instead of the `auth_sessions` table, reads that never slide the expiry, and the stateless-token switches.
 
 | Option | What it changes | Default without it |
 |---|---|---|
@@ -8,7 +8,7 @@ One email-and-password app that turns the session knobs the defaults leave alone
 | `auth.WithSessionExtras(fn)` | adds `extras` to `GET /auth/session` | no `extras` field |
 | `auth.WithDeviceSessionExtras()` | runs the same function for every account in `GET /auth/device-sessions` (needs `WithMultiSession`) | no `extras` in the device list |
 | `auth.WithoutIPTracking()` | sessions keep no client address; the user agent is still kept | the address is stored and listed |
-| `auth.WithSecondaryStorage(kv)` | sessions and rate-limit counters live in your key-value store | sessions in `auth_session`, counters in process memory |
+| `auth.WithSecondaryStorage(kv)` | sessions and rate-limit counters live in your key-value store | sessions in `auth_sessions`, counters in process memory |
 | `auth.WithDeferredSessionRefresh()` | a read reports `needsRefresh` instead of sliding; `POST /auth/session/refresh` slides | every lookup slides when due |
 | `auth.WithStatelessVersion(n)` | stateless tokens carry `n`; raising it signs everyone out without a new key | version 0 |
 | `auth.WithStatelessRefreshWithoutRead(d)` | a stateless request uses the token's copy of the user for `d` after the last read | every request loads the user |
@@ -117,7 +117,7 @@ curl -s -b cookies.txt localhost:8097/auth/session
 - `TestSlidingLifetime`: a session used after `RefreshAfter` slides to `IdleTimeout` from now; one left idle past `IdleTimeout` is signed out; one used every 15 minutes still ends at `MaxLifetime`.
 - `TestExtras`: `GET /auth/session` and `GET /auth/device-sessions` both carry `{"plan":"free","signedInAt":...}`.
 - `TestIPTracking`: the stored session and the list hold `127.0.0.1` by default and an empty address under `WithoutIPTracking`; the user agent is kept in both.
-- `TestSecondaryStorage`: after sign-up the key-value store holds one `auth:session:` key and a rate counter, `auth_session` holds no row, and sign-out removes the key.
+- `TestSecondaryStorage`: after sign-up the key-value store holds one `auth:session:` key and a rate counter, `auth_sessions` holds no row, and sign-out removes the key.
 - `TestDeferredRefresh`: after `RefreshAfter` a read answers `"needsRefresh":true` with the old expiry; `POST /auth/session/refresh` slides it.
 - `TestStatelessVersion`: a redeploy with a higher version refuses the old token; a new sign-in works.
 - `TestStatelessReadEvery`: a "sign out everywhere" ends a stateless token on its next request by default; under `WithStatelessRefreshWithoutRead(2m)` the token keeps working until the interval since its last read has passed.

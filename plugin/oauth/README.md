@@ -205,7 +205,7 @@ Start answers 302 to the provider and sets the flow cookie. Callback answers 302
 
 ## Tables and columns
 
-The plugin owns `auth_account` ([`TableNameAccount`](ds:block?id=tablenameaccount-wkmv8x3c), alias `acc`), created by migration `0001_account` (owner `oauth`):
+The plugin owns `auth_accounts` ([`TableNameAccount`](ds:block?id=tablenameaccount-wkmv8x3c), alias `acc`), created by migration `0001_account` (owner `oauth`):
 
 | Column | Constant | Meaning |
 |---|---|---|
@@ -222,7 +222,7 @@ The plugin owns `auth_account` ([`TableNameAccount`](ds:block?id=tablenameaccoun
 | `refresh_token_expires_at` | [`ColAccountRefreshExpires`](ds:block?id=colaccountrefreshexpires-b4nw8ztp) | When the refresh token expires, for providers that say (`refresh_token_expires_in`, `refresh_expires_in`); NULL when unknown (migration `0003`) |
 | `id_token_sealed` | [`ColAccountIDToken`](ds:block?id=colaccountidtoken-5w2kjn8p) | Sealed ID token for `id_token_hint`; NULL unless `StoreTokens` and the provider returned one. Added by migration `0002_account_id_token` |
 
-Constraints: `UNIQUE (provider, subject)`, one provider account belongs to one user. Index `auth_account_user_idx` on `user_id`. Typed columns for queries are exported as `AccountID`, `AccountUserID`, and so on. These columns are not in the core's stable-column contract (`stability_test.go` covers `auth_user`, `auth_identity` and `auth_session` only), so treat them as readable but not frozen across minor versions.
+Constraints: `UNIQUE (provider, subject)`, one provider account belongs to one user. Index `authaccount_user_id` on `user_id`. Typed columns for queries are exported as `AccountID`, `AccountUserID`, and so on. These columns are not in the core's stable-column contract (`stability_test.go` covers `auth_users`, `auth_identities` and `auth_sessions` only), so treat them as readable but not frozen across minor versions.
 
 Under `StoreTokens`, a sign-in through the plugin also records which account the new session signed in with, for logout's `id_token_hint`: a row in the core's verification store of purpose [`oauth.session_account`](ds:block?id=oauth-purposesessionaccount-7kw3nq9d), keyed by the session id, holding the provider and the account id, no table of its own. The plugin implements `auth.SessionLifecycle` for it: the record moves to the full session at a second-factor promotion or a completed session task, goes at sign-out or revoke, and otherwise expires with the session's hard stop.
 

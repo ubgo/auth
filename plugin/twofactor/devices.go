@@ -37,7 +37,7 @@ const (
 // sign-in and by user for the list.
 const (
 	//ds:def id=tablenamedevice-x4m9kq7v owner=@khanakia stability=stable
-	TableNameDevice  = "auth_two_factor_device"
+	TableNameDevice  = "auth_two_factor_devices"
 	TableAliasDevice = "tfd"
 
 	ColDeviceID        = "id"
@@ -153,7 +153,7 @@ func (p *Plugin) ForgetDevice(ctx context.Context, in ForgetDeviceRequest) error
 // deviceMigration creates the device table. MySQL has no CREATE INDEX IF NOT
 // EXISTS, so there the index is declared inside the CREATE TABLE.
 func (p *Plugin) deviceMigration(engine string, t auth.SQLTypes) auth.Migration {
-	table := p.core.TableName(TableDevice)
+	table := p.formerName(TableDevice)
 	indexDeviceUser := table + indexDeviceUserSuffix
 	create := "CREATE TABLE IF NOT EXISTS " + table + " (" +
 		ColDeviceID + " " + t.ID + " NOT NULL PRIMARY KEY, " +
