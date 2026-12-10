@@ -332,3 +332,13 @@ func (s fieldSet) merge(nested, top auth.Fields) (auth.Fields, error) {
 	}
 	return out, nil
 }
+
+// columns is the set's fields as the columns its table declares after its
+// own, in WithFields order.
+func (s fieldSet) columns() []auth.SchemaColumn {
+	var out []auth.SchemaColumn
+	for _, f := range s.fields {
+		out = append(out, auth.SchemaColumn{Name: f.Name, Type: f.Type, Nullable: f.Nullable, Default: f.Default})
+	}
+	return out
+}

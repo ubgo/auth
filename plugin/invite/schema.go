@@ -17,30 +17,10 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 	}
 	return auth.PluginSchema{
 		Generation: Generation,
-		Tables: []auth.TableSchema{{
-			Table: TableInvite,
-			ID:    ColID,
-			Columns: []auth.SchemaColumn{
-				{Name: ColTokenHash, Type: auth.ColumnHash},
-				{Name: ColCreatedBy, Type: auth.ColumnID},
-				{Name: ColEmail, Type: auth.ColumnText, Nullable: true},
-				{Name: ColRole, Type: auth.ColumnShortText},
-				{Name: ColMaxUses, Type: auth.ColumnInt},
-				{Name: ColUses, Type: auth.ColumnInt},
-				{Name: ColStatus, Type: auth.ColumnKey},
-				{Name: ColExpiresAt, Type: auth.ColumnTimestamp},
-				{Name: ColCreatedAt, Type: auth.ColumnTimestamp},
-			},
-			Uniques: []auth.SchemaUnique{{Columns: []string{ColTokenHash}}},
-		}, {
-			Table:      TableUse,
-			PrimaryKey: []string{ColUseInvite, ColUseUser},
-			Columns: []auth.SchemaColumn{
-				{Name: ColUseInvite, Type: auth.ColumnID},
-				{Name: ColUseUser, Type: auth.ColumnID},
-				{Name: ColUseAt, Type: auth.ColumnTimestamp},
-			},
-		}},
+		Tables: []auth.TableSchema{
+			inviteTable(),
+			inviteUseTable(),
+		},
 		History: history,
 	}, nil
 }

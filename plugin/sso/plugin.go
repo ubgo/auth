@@ -448,40 +448,8 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 	return auth.PluginSchema{
 		Generation: Generation,
 		Tables: []auth.TableSchema{
-			{
-				Table: TableProvider,
-				ID:    ColID,
-				Columns: []auth.SchemaColumn{
-					{Name: ColProviderID, Type: auth.ColumnKey},
-					{Name: ColIssuer, Type: auth.ColumnLong},
-					{Name: ColDomain, Type: auth.ColumnLong},
-					{Name: ColOrganizationID, Type: auth.ColumnKey, Default: sqlEmpty},
-					{Name: ColUserID, Type: auth.ColumnKey, Default: sqlEmpty},
-					{Name: ColOIDCConfig, Type: auth.ColumnDoc},
-					{Name: ColSAMLConfig, Type: auth.ColumnDoc},
-					{Name: ColDomainVerified, Type: auth.ColumnBool, Default: sqlFalse},
-					{Name: ColCreatedAt, Type: auth.ColumnTimestamp},
-					{Name: ColUpdatedAt, Type: auth.ColumnTimestamp},
-					{Name: ColDomainToken, Type: auth.ColumnText, Default: sqlEmpty},
-					{Name: ColDomainTokenExpires, Type: auth.ColumnTimestamp, Nullable: true},
-					{Name: ColFields, Type: auth.ColumnDoc, Nullable: true},
-				},
-				Uniques: []auth.SchemaUnique{{Columns: []string{ColProviderID}}},
-			},
-			{
-				Table: TableAccount,
-				ID:    ColID,
-				Columns: []auth.SchemaColumn{
-					{Name: ColUserID, Type: auth.ColumnID},
-					{Name: ColProviderID, Type: auth.ColumnKey},
-					{Name: ColIssuer, Type: auth.ColumnLong},
-					{Name: ColSubject, Type: auth.ColumnKey},
-					{Name: ColEmail, Type: auth.ColumnText, Default: sqlEmpty},
-					{Name: ColCreatedAt, Type: auth.ColumnTimestamp},
-				},
-				Indexes: []auth.SchemaIndex{{Name: strings.TrimPrefix(accountUserIndex, "_"), Columns: []string{ColUserID}}},
-				Uniques: []auth.SchemaUnique{{Columns: []string{ColProviderID, ColSubject}}},
-			},
+			providerTable(),
+			accountTable(),
 		},
 		History: history,
 	}, nil

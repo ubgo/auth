@@ -1,10 +1,6 @@
 package audit
 
-import (
-	"strings"
-
-	"github.com/ubgo/auth"
-)
+import "github.com/ubgo/auth"
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema.
@@ -25,35 +21,9 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 	}
 	return auth.PluginSchema{
 		Generation: Generation,
-		Tables: []auth.TableSchema{{
-			Table: TableEvent,
-			ID:    ColID,
-			Columns: []auth.SchemaColumn{
-				{Name: ColAt, Type: auth.ColumnTimestamp},
-				{Name: ColOp, Type: auth.ColumnKey},
-				{Name: ColPlugin, Type: auth.ColumnKey},
-				{Name: ColTransport, Type: auth.ColumnKey},
-				{Name: ColOK, Type: auth.ColumnBool},
-				{Name: ColCode, Type: auth.ColumnKey},
-				{Name: ColActorID, Type: auth.ColumnKey},
-				{Name: ColSessionID, Type: auth.ColumnKey},
-				{Name: ColSubjectID, Type: auth.ColumnKey},
-				{Name: ColImpersonatorID, Type: auth.ColumnKey},
-				{Name: ColIdentifier, Type: auth.ColumnText},
-				{Name: ColIP, Type: auth.ColumnKey},
-				{Name: ColUserAgent, Type: auth.ColumnLong},
-				{Name: ColOrgID, Type: auth.ColumnKey, Default: "''"},
-				{Name: ColSeverity, Type: auth.ColumnKey, Default: "'info'"},
-				{Name: ColClientID, Type: auth.ColumnKey, Default: "''"},
-				{Name: ColResources, Type: auth.ColumnLong, Default: "''"},
-			},
-			Indexes: []auth.SchemaIndex{
-				{Name: strings.TrimPrefix(actorIndexSuffix, "_"), Columns: []string{ColActorID, ColAt}},
-				{Name: strings.TrimPrefix(subjectIndexSuffix, "_"), Columns: []string{ColSubjectID, ColAt}},
-				{Name: strings.TrimPrefix(orgIndexSuffix, "_"), Columns: []string{ColOrgID, ColAt}},
-				{Name: strings.TrimPrefix(severityIndexSuffix, "_"), Columns: []string{ColSeverity, ColAt}},
-			},
-		}},
+		Tables: []auth.TableSchema{
+			eventTable(),
+		},
 		History: history,
 	}, nil
 }

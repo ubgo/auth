@@ -1,10 +1,6 @@
 package password
 
-import (
-	"strings"
-
-	"github.com/ubgo/auth"
-)
+import "github.com/ubgo/auth"
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema.
@@ -19,27 +15,9 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 	if err != nil {
 		return auth.PluginSchema{}, err
 	}
-	tables := []auth.TableSchema{{
-		Table:      TablePassword,
-		PrimaryKey: []string{ColUserID},
-		Columns: []auth.SchemaColumn{
-			{Name: ColUserID, Type: auth.ColumnID},
-			{Name: ColHash, Type: auth.ColumnShortText},
-			{Name: ColUpdatedAt, Type: auth.ColumnTimestamp},
-		},
-	}}
+	tables := []auth.TableSchema{passwordTable()}
 	if p.history > 0 {
-		tables = append(tables, auth.TableSchema{
-			Table: TablePasswordHistory,
-			ID:    ColHistoryID,
-			Columns: []auth.SchemaColumn{
-				{Name: ColHistoryUserID, Type: auth.ColumnID},
-				{Name: ColHistoryHash, Type: auth.ColumnShortText},
-				{Name: ColHistorySeq, Type: auth.ColumnInt},
-				{Name: ColHistoryCreatedAt, Type: auth.ColumnTimestamp},
-			},
-			Indexes: []auth.SchemaIndex{{Name: strings.TrimPrefix(historyIndexSuffix, "_"), Columns: []string{ColHistoryUserID}}},
-		})
+		tables = append(tables, passwordHistoryTable())
 	}
 	return auth.PluginSchema{Generation: Generation, Tables: tables, History: history}, nil
 }

@@ -17,24 +17,9 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 	}
 	return auth.PluginSchema{
 		Generation: Generation,
-		Tables: []auth.TableSchema{{
-			Table: TableChallenge,
-			ID:    ColID,
-			Columns: []auth.SchemaColumn{
-				{Name: ColIdentifier, Type: auth.ColumnLong},
-				{Name: ColApprovalHash, Type: auth.ColumnHash},
-				{Name: ColBindingHash, Type: auth.ColumnHash},
-				{Name: ColStatus, Type: auth.ColumnKey},
-				{Name: ColName, Type: auth.ColumnShortText},
-				{Name: ColScope, Type: auth.ColumnShortText},
-				{Name: ColIP, Type: auth.ColumnShortText},
-				{Name: ColUserAgent, Type: auth.ColumnLong},
-				{Name: ColExpiresAt, Type: auth.ColumnTimestamp},
-				{Name: ColApprovedAt, Type: auth.ColumnTimestamp, Nullable: true},
-				{Name: ColCreatedAt, Type: auth.ColumnTimestamp},
-			},
-			Uniques: []auth.SchemaUnique{{Columns: []string{ColApprovalHash}}, {Columns: []string{ColBindingHash}}},
-		}},
+		Tables: []auth.TableSchema{
+			challengeTable(),
+		},
 		History: history,
 	}, nil
 }

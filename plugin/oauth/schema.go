@@ -1,10 +1,6 @@
 package oauth
 
-import (
-	"strings"
-
-	"github.com/ubgo/auth"
-)
+import "github.com/ubgo/auth"
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema.
@@ -23,26 +19,9 @@ func (p *Plugin) Schema(engine string, t auth.SQLTypes) (auth.PluginSchema, erro
 	}
 	return auth.PluginSchema{
 		Generation: Generation,
-		Tables: []auth.TableSchema{{
-			Table: TableAccount,
-			ID:    ColAccountID,
-			Columns: []auth.SchemaColumn{
-				{Name: ColAccountUserID, Type: auth.ColumnID},
-				{Name: ColAccountProvider, Type: auth.ColumnKey},
-				{Name: ColAccountSubject, Type: auth.ColumnKey},
-				{Name: ColAccountEmail, Type: auth.ColumnText, Default: "''"},
-				{Name: ColAccountCreated, Type: auth.ColumnTimestamp},
-				{Name: ColAccountAccess, Type: auth.ColumnLong, Default: "''"},
-				{Name: ColAccountRefresh, Type: auth.ColumnLong, Default: "''"},
-				{Name: ColAccountExpires, Type: auth.ColumnTimestamp, Nullable: true},
-				{Name: ColAccountIDToken, Type: auth.ColumnDoc, Nullable: true},
-				{Name: ColAccountScope, Type: auth.ColumnLong, Default: "''"},
-				{Name: ColAccountRefreshExpires, Type: auth.ColumnTimestamp, Nullable: true},
-				{Name: ColAccountRefreshParams, Type: auth.ColumnDoc, Nullable: true},
-			},
-			Indexes: []auth.SchemaIndex{{Name: strings.TrimPrefix(accountUserIndexSuffix, "_"), Columns: []string{ColAccountUserID}}},
-			Uniques: []auth.SchemaUnique{{Columns: []string{ColAccountProvider, ColAccountSubject}}},
-		}},
+		Tables: []auth.TableSchema{
+			accountTable(),
+		},
 		History: history,
 	}, nil
 }

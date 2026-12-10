@@ -2,6 +2,19 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## v0.1.24 (core) and every plugin module that declares tables, 2026-12-10
+
+The core (`github.com/ubgo/auth`, with every plugin without a `go.mod` of its own) is tagged v0.1.24, and `plugin/agentauth` v0.1.6, `plugin/deviceauth` v0.1.6, `plugin/ldap` v0.1.3, `plugin/oauthprovider` v0.1.18, `plugin/organization` v0.1.17, `plugin/passkey` v0.1.6, `plugin/password` v0.1.6, `plugin/referral` v0.1.6, `plugin/scim` v0.1.6, `plugin/siwe` v0.1.6, `plugin/sso` v0.1.7 and `plugin/webhook` v0.1.2, each still requiring the core version it required. Source layout only: no table, column, index or ledger changes, no migration, nothing breaking, no generation raised.
+
+### Changed (core, every plugin with tables): one file per table
+
+Use case. A contributor (or an app developer reading the library to see what lands in their database) wants to know what `auth_session` holds, or why `auth_oauth_token` has two unique constraints. Until now the core's eight tables were built in one function, several columns per line through helper closures (`str(name, t.Text, "", false)`), and several plugins declared every table in one `Schema` body the same way, so the answer meant decoding closures across a long function.
+
+- Every table the core or a plugin declares lives in its own `table_<name>.go`, in the core's folder or the plugin's: a comment saying what one row of the table is, then its columns one per line in their real order, each with its kind, nullability and default on that line, its key, and its unique constraints and indexes, each with a one-line comment naming the query or rule it serves. `coreTables` and each plugin's `Schema` are now a short list, one line per table (a conditional table is appended under its option, as before).
+- core: the closures are replaced by one helper, `column(t, name, ColumnKind, rule)`, which spells the column through the same portable `ColumnType` mapping a plugin's `SchemaColumn` uses, with the rules `notNull`, `nullable`, `defaultEmpty`, `defaultZero` and `defaultFalse`. The multi-engine column layer, renamed and prefixed tables, the app's user columns, the identity uniqueness rules and the adoption of numbered-release databases are unchanged.
+- Proof that nothing in a database changed: `integration/testdata/ddl/auto/*.sql`, the frozen history and `testdata/generations.txt` are untouched and their tests pass; a fresh database migrated with every table-owning plugin and every table-adding option (organization domains, first owners, former slugs and fields, app user columns), plain and with a table prefix plus a renamed table, dumps byte-identical before and after on Postgres 17 and 18 (`pg_dump --schema-only`), MySQL 8.4 (`mysqldump --no-data`) and SQLite (`sqlite_master`).
+- Docs: CONTRIBUTING and AGENTS.md (one file per table), [Tables and migrations](docs/extending/05-tables-and-migrations.md).
+
 ## v0.1.23 (core) and plugin/organization v0.1.16, 2026-12-09
 
 The core (`github.com/ubgo/auth`, with every plugin without a `go.mod` of its own) is tagged v0.1.23 and `plugin/organization` v0.1.16, requiring core v0.1.23. No migration, nothing breaking: both additions are opt-in. Every other module is unchanged and keeps its version.
