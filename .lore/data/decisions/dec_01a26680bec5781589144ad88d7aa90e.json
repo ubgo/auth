@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-11T19:07:23.384Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "main",
+      "commit": "34368f5609958d7743b702221738552267f01f06",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.89"
+  },
+  "body": "PhoneSignIn and PhoneNumbers use a plain type=tel input (the plugin normalizes); UsernameField saves with a post and shows the plugin's error, with username_available offered for apps that want a live check; the admin user page leaves out user metadata editing (free-form JSON, no safe generic form). Decided 2026-12-11.",
+  "created_at": "2026-12-11T19:07:23.384000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a26680bec5781589144ad88d7aa90e",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "brick batch 4: phone is a plain tel input; UsernameField has no live check; admin metadata skipped",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-11T19:07:23.384000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

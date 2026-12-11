@@ -1,0 +1,202 @@
+---
+state: {}
+props:
+  id: {type: string, default: "", doc: "The user to show; empty reads the page's ?id=, where AdminUsersTable links."}
+  roles: {type: list, default: [user, admin], doc: "The roles the role select offers, as the admin plugin names them; its two built-in roles by default."}
+---
+{{/*
+AdminUserDetail: one user as an admin sees them (the admin plugin's
+user), with every admin action on them: their details and role, their
+sign-in identifiers, their sessions (each revocable, or all at once),
+their second factor (pause, switch back on, reset), ban (with a reason and
+how many hours) or unban, set a password, impersonate, and delete after a
+confirming tick. Each part shows only to a caller the plugin lets take
+it (has-permission, whatever roles or authorizer the app runs); the
+plugin checks again on every call, and the changing actions need a
+fresh sign-in (the plugin's coded message says so). Plain forms: it works
+without JavaScript. The new password is a plain form field, never state.
+Renders nothing without the admin plugin.
+
+  <AdminUserDetail />
+  <AdminUserDetail :id=".Params.id" :roles="list `user` `support` `admin`" />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("adminUser")
+
+def locale():
+    return ubauth.locale()
+
+def paths():
+    return ubauth.paths()
+
+def can():
+    return ubauth.admin_can()
+
+def detail(id):
+    return ubauth.admin_user(id = id)
+
+def notice():
+    return ubauth.admin_notice()
+
+def fill(text, key, value):
+    return text.replace("{" + key + "}", value)
+
+def done(state, r):
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+
+def set_role(state, props, fields = {}):
+    return done(state, ubauth.admin_set_role(id = fields.get("id", ""), role = fields.get("role", "")))
+
+def ban(state, props, fields = {}):
+    return done(state, ubauth.admin_ban(id = fields.get("id", ""), reason = fields.get("reason", ""), hours = fields.get("hours", "")))
+
+def unban(state, props, fields = {}):
+    return done(state, ubauth.admin_unban(id = fields.get("id", "")))
+
+def revoke(state, props, fields = {}):
+    return done(state, ubauth.admin_revoke_session(id = fields.get("id", ""), session = fields.get("session", "")))
+
+def revoke_all(state, props, fields = {}):
+    return done(state, ubauth.admin_revoke_sessions(id = fields.get("id", "")))
+
+def two_factor(state, props, fields = {}):
+    return done(state, ubauth.admin_two_factor(id = fields.get("id", ""), do = fields.get("do", "")))
+
+def set_password(state, props, fields = {}):
+    return done(state, ubauth.admin_set_password(id = fields.get("id", ""), password = fields.get("password", "")))
+
+def impersonate(state, props, fields = {}):
+    return done(state, ubauth.admin_impersonate(id = fields.get("id", "")))
+
+def remove(state, props, fields = {}):
+    if not fields.get("confirm", ""):
+        return [state, {"form": ubauth.texts("adminUser")["deleteUnconfirmed"]}]
+    return done(state, ubauth.admin_remove(id = fields.get("id", "")))
+</brick:script>
+<section class="{{ cx `ab-admin-user` .Attrs.class }}" data-slot="admin-user" {{ attrs `class` }}>
+{{- if plugin "admin" }}{{ $t := texts }}{{ $p := paths }}{{ $can := can }}
+<p class="ab-inline"><a class="ab-link" href="{{ $p.adminUsers }}">← {{ $t.back }}</a></p>
+{{- if not $can.get }}
+  <AuthMessage tone="error">{{ $t.forbidden }}</AuthMessage>
+{{- else }}{{ $d := detail .Props.id }}{{ if not $d.ok }}
+  <AuthMessage tone="error">{{ $d.error }}</AuthMessage>
+{{- else }}{{ $u := $d.user }}{{ $loc := locale }}{{ $id := $u.id }}
+<div class="ab-account">
+  <div class="ab-admin-head" data-slot="admin-user-head">
+    <Avatar size="lg" :name="$u.name" :fallback="$u.initials" tint />
+    <div>
+      <h2 class="ab-title ab-admin-head__name">{{ or $u.name $t.unnamed }}{{ if $u.you }} <Badge size="sm">{{ $t.you }}</Badge>{{ end }}{{ if $u.admin }} <Badge size="sm" tone="info">{{ $t.admin }}</Badge>{{ end }}{{ if $u.banned }} <Badge size="sm" tone="danger">{{ $t.banned }}</Badge>{{ end }}</h2>
+      {{ with $u.email }}<p class="ab-muted">{{ . }}</p>{{ end }}
+    </div>
+  </div>
+  {{ with notice }}<AuthMessage tone="success">{{ . }}</AuthMessage>{{ end }}
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  {{ if $u.banned }}<AuthMessage tone="error" data-slot="admin-user-banned">{{ if $d.banReason }}{{ fill $t.bannedReason "reason" $d.banReason }}{{ else }}{{ $t.bannedNoReason }}{{ end }}</AuthMessage>{{ end }}
+
+  <SettingsSection title="{{ $t.details }}">
+    <dl class="ab-dl" data-slot="admin-user-details">
+      <div><dt>{{ $t.id }}</dt><dd><code>{{ $u.id }}</code></dd></div>
+      <div><dt>{{ $t.created }}</dt><dd><RelativeTime :offset="$u.createdSeconds" :locale="$loc" :live="false" /></dd></div>
+      <div><dt>{{ $t.lastActive }}</dt><dd>{{ if ne $u.lastActiveSeconds nil }}<RelativeTime :offset="$u.lastActiveSeconds" :locale="$loc" :live="false" />{{ else }}{{ $t.never }}{{ end }}</dd></div>
+      <div><dt>{{ $t.sessionCount }}</dt><dd>{{ $d.sessionCount }}</dd></div>
+      <div><dt>{{ $t.role }}</dt><dd>
+      {{- if and $can.setRole (not $u.you) }}
+        <form brick:submit="set_role" class="ab-key__rename">
+          <input type="hidden" name="id" value="{{ $id }}">
+          <Select name="role" size="sm" :label="$t.role">{{ range .Props.roles }}<option value="{{ . }}"{{ if eq . $u.role }} selected{{ end }}>{{ . }}</option>{{ end }}</Select>
+          <Button type="submit" size="sm" variant="outline">{{ $t.setRole }}</Button>
+        </form>
+      {{- else }}{{ range $u.roles }}<Badge size="sm">{{ . }}</Badge> {{ end }}{{ end }}
+      </dd></div>
+    </dl>
+  </SettingsSection>
+
+  <SettingsSection title="{{ $t.identities }}">
+    {{ if $d.identities }}<ul class="ab-keys" data-slot="admin-user-identities">
+      {{- range $d.identities }}
+      <li class="ab-key"><span class="ab-key__main"><span class="ab-key__name">{{ .value }}</span><span class="ab-key__meta">{{ .kind }}</span></span>{{ if .primary }}<Badge size="sm">{{ $t.primary }}</Badge>{{ end }}{{ if .verified }}<Badge size="sm" tone="success">{{ $t.verified }}</Badge>{{ else }}<Badge size="sm" tone="warning">{{ $t.unverified }}</Badge>{{ end }}</li>
+      {{- end }}
+    </ul>{{ else }}<p class="ab-muted">{{ $t.noIdentities }}</p>{{ end }}
+  </SettingsSection>
+
+  {{ if and $can.sessions (ne $d.sessions nil) }}
+  <SettingsSection title="{{ $t.sessions }}">
+    {{ if $d.sessions }}<ul class="ab-keys" data-slot="admin-user-sessions">
+      {{- range $d.sessions }}
+      <li class="ab-key" data-session="{{ .id }}" brick:key="{{ .id }}">
+        <span class="ab-key__main"><span class="ab-key__name">{{ .browser }} · {{ .os }}{{ if .impersonated }} <Badge size="sm" tone="warning">{{ $t.impersonated }}</Badge>{{ end }}</span><span class="ab-key__meta">{{ with .ip }}{{ . }} · {{ end }}<RelativeTime :offset=".lastSeconds" :locale="$loc" :live="false" /></span></span>
+        {{ if $can.revoke }}<form brick:submit="revoke"><input type="hidden" name="id" value="{{ $id }}"><input type="hidden" name="session" value="{{ .id }}"><Button type="submit" size="sm" variant="ghost">{{ $t.revoke }}</Button></form>{{ end }}
+      </li>
+      {{- end }}
+    </ul>
+    {{ if $can.revoke }}<form brick:submit="revoke_all" class="ab-inline"><input type="hidden" name="id" value="{{ $id }}"><Button type="submit" size="sm" variant="outline">{{ $t.revokeAll }}</Button></form>{{ end }}
+    {{ else }}<p class="ab-muted">{{ $t.noSessions }}</p>{{ end }}
+  </SettingsSection>
+  {{ end }}
+
+  {{ with $d.twoFactor }}{{ if $can.twoFactor }}
+  <SettingsSection title="{{ $t.twoFactor }}">
+    <p class="ab-muted" data-slot="admin-user-two-factor">{{ if not .enrolled }}{{ $t.twoFactorNone }}{{ else if .enabled }}{{ fill $t.twoFactorOn "method" .method }}{{ else }}{{ fill $t.twoFactorPaused "method" .method }}{{ end }}</p>
+    {{ if .enrolled }}<div class="ab-invite">
+      {{ if and .enabled $can.twoFactorDisable }}<form brick:submit="two_factor"><input type="hidden" name="id" value="{{ $id }}"><input type="hidden" name="do" value="pause"><Button type="submit" size="sm" variant="outline">{{ $t.twoFactorPause }}</Button></form>{{ end }}
+      {{ if and (not .enabled) $can.twoFactorEnable }}<form brick:submit="two_factor"><input type="hidden" name="id" value="{{ $id }}"><input type="hidden" name="do" value="resume"><Button type="submit" size="sm" variant="outline">{{ $t.twoFactorResume }}</Button></form>{{ end }}
+      {{ if $can.twoFactorReset }}<form brick:submit="two_factor"><input type="hidden" name="id" value="{{ $id }}"><input type="hidden" name="do" value="reset"><Button type="submit" size="sm" variant="ghost">{{ $t.twoFactorReset }}</Button></form>{{ end }}
+    </div>{{ end }}
+  </SettingsSection>
+  {{ end }}{{ end }}
+
+  {{ if not $u.you }}
+  <SettingsSection title="{{ $t.actions }}">
+    {{ if and $can.impersonate (not $u.banned) }}
+    <div class="ab-admin-action" data-slot="admin-user-impersonate">
+      <p class="ab-muted">{{ $t.impersonateHint }}</p>
+      <form brick:submit="impersonate"><input type="hidden" name="id" value="{{ $id }}"><Button type="submit" variant="outline">{{ $t.impersonate }}</Button></form>
+    </div>
+    {{ end }}
+    {{ if $can.ban }}
+    <div class="ab-admin-action" data-slot="admin-user-ban">
+    {{ if $u.banned }}
+      <form brick:submit="unban"><input type="hidden" name="id" value="{{ $id }}"><Button type="submit" variant="outline">{{ $t.unban }}</Button></form>
+    {{ else }}
+      <form brick:submit="ban" class="ab-invite" brick:key="ban-{{ $u.banned }}">
+        <input type="hidden" name="id" value="{{ $id }}">
+        <Field label="{{ $t.banReason }}" for="ab-admin-ban-reason"><Input id="ab-admin-ban-reason" name="reason" maxlength="200" /></Field>
+        <Field label="{{ $t.banHours }}" for="ab-admin-ban-hours"><Input id="ab-admin-ban-hours" name="hours" type="number" min="1" inputmode="numeric" aria-describedby="ab-admin-ban-hint" /></Field>
+        <Button type="submit" variant="danger">{{ $t.ban }}</Button>
+      </form>
+      <p class="ab-muted" id="ab-admin-ban-hint">{{ $t.banHoursHint }}</p>
+    {{ end }}
+    </div>
+    {{ end }}
+    {{ if $can.setPassword }}
+    <div class="ab-admin-action" data-slot="admin-user-password">
+      <p class="ab-muted">{{ $t.setPasswordHint }}</p>
+      <form brick:submit="set_password" class="ab-invite">
+        <input type="hidden" name="id" value="{{ $id }}">
+        <Field label="{{ $t.newPassword }}" for="ab-admin-password"><PasswordInput id="ab-admin-password" name="password" autocomplete="new-password" required /></Field>
+        <Button type="submit" variant="outline">{{ $t.savePassword }}</Button>
+      </form>
+    </div>
+    {{ end }}
+    {{ if $can.delete }}
+    <div class="ab-admin-action" data-slot="admin-user-delete">
+      <p class="ab-muted">{{ $t.deleteHint }}</p>
+      <form brick:submit="remove" class="ab-form">
+        <input type="hidden" name="id" value="{{ $id }}">
+        <Checkbox name="confirm" :label="$t.deleteConfirm" required />
+        <div><Button type="submit" variant="danger">{{ $t.delete }}</Button></div>
+      </form>
+    </div>
+    {{ end }}
+  </SettingsSection>
+  {{ end }}
+</div>
+{{- end }}{{ end }}
+{{- end }}
+</section>

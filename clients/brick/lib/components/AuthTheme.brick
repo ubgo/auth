@@ -1,6 +1,7 @@
 {{/*
 AuthTheme: the few layout rules the auth components share (form spacing,
-the row under the password, links, muted text). Listed under global: in the
+the row under the password, links, muted text, the sign-in method list
+and its "Last used" badge, the key lists). Listed under global: in the
 library manifest, so every page that uses the library links it; colours and
 sizes come only from the kit's tokens, so light and dark follow the app.
 */}}
@@ -13,4 +14,61 @@ sizes come only from the kit's tokens, so light and dark follow the app.
   .ab-muted { color: var(--bk-muted-fg); font-size: 12.5px; margin: 0; }
   .ab-title { font-size: 20px; font-weight: 600; margin: 0 0 16px; color: var(--bk-fg); }
   .ab-account { display: grid; gap: 16px; max-width: 640px; }
+  .ab-methods { display: grid; gap: 8px; }
+  .ab-social { display: grid; gap: 8px; }
+  .ab-method { position: relative; }
+  /* Inside the button's right end, above it, and not in the way of a click;
+     opaque, so it reads on a filled button as well as an outline one. */
+  .ab-method .ab-last-used { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); z-index: 1; pointer-events: none; background: var(--bk-bg); box-shadow: 0 0 0 1px var(--bk-border); }
+  .ab-webauthn { display: grid; gap: 6px; }
+  .ab-webauthn__alert { margin: 0; color: var(--bk-danger-text, var(--bk-danger)); font-size: 12.5px; }
+  .ab-keys { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+  .ab-key { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; }
+  .ab-key + .ab-key { border-top: 1px solid var(--bk-border); }
+  .ab-subtitle { font-size: 13px; font-weight: 600; margin: 16px 0 4px; color: var(--bk-fg); }
+  .ab-invite { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin-top: 8px; }
+  .ab-invite > .bk-field { flex: 1 1 180px; margin: 0; }
+  .ab-record, .ab-hint { font-family: var(--bk-font-mono, ui-monospace, monospace); font-size: 12px; overflow-wrap: anywhere; }
+  .ab-domain > .ab-key__main { flex-basis: 100%; }
+.ab-domain__settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 9rem) auto; align-items: center; gap: 6px; flex: 1 1 420px; }
+.ab-record { display: block; padding: 6px 8px; margin-top: 4px; border-radius: 6px; background: var(--bk-muted); }
+  .ab-new-key { display: grid; gap: 8px; margin-bottom: 12px; }
+  .ab-orgs__trigger { display: inline-flex; align-items: center; gap: 8px; }
+  .ab-key__main { flex: 1 1 200px; min-width: 0; display: grid; gap: 2px; }
+  .ab-key__name { font-weight: 500; color: var(--bk-fg); }
+  .ab-key__meta { color: var(--bk-muted-fg); font-size: 12px; }
+  .ab-key__rename, .ab-key__remove { display: flex; align-items: center; gap: 6px; }
+  .ab-key-add { margin-top: 12px; }
+  .ab-admin-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin-bottom: 12px; }
+  .ab-admin-filters > .bk-field { margin: 0; flex: 0 1 9rem; }
+  .ab-admin-filters > .ab-admin-filters__q { flex: 1 1 14rem; }
+  .ab-admin-filters__go { display: flex; align-items: center; gap: 12px; }
+  .ab-table-wrap { overflow-x: auto; }
+  .ab-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .ab-table th { text-align: left; font-weight: 500; color: var(--bk-muted-fg); font-size: 12px; padding: 8px; border-bottom: 1px solid var(--bk-border); white-space: nowrap; }
+  .ab-table td { padding: 8px; border-bottom: 1px solid var(--bk-border); vertical-align: middle; }
+  .ab-admin-users__user { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+  .ab-admin-users__user:hover .ab-key__name { text-decoration: underline; }
+  .ab-admin-users__text { display: grid; gap: 2px; min-width: 0; }
+  .ab-admin-user { display: grid; gap: 4px; width: min(640px, 100%); }
+  .ab-admin-pager { margin-top: 12px; flex-wrap: wrap; }
+  .ab-admin-head { display: flex; align-items: center; gap: 12px; }
+  .ab-admin-head__name { margin: 0; }
+  .ab-dl { display: grid; gap: 0; margin: 0; }
+  .ab-dl > div { display: grid; grid-template-columns: minmax(0, 10rem) minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 0; }
+  .ab-dl > div + div { border-top: 1px solid var(--bk-border); }
+  .ab-dl dt { color: var(--bk-muted-fg); font-size: 12.5px; }
+  .ab-dl dd { margin: 0; color: var(--bk-fg); overflow-wrap: anywhere; }
+  .ab-admin-action { display: grid; gap: 6px; padding: 12px 0; }
+  .ab-admin-action + .ab-admin-action { border-top: 1px solid var(--bk-border); }
+  .ab-impersonation__stop { display: inline; }
+  .ab-continue { display: grid; gap: 10px; margin-bottom: 12px; }
+  .ab-continue__text, .ab-device__code { margin: 0; font-size: 14px; }
+  .ab-scopes { margin: 0 0 4px; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
+  .ab-consent__client { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .ab-consent__logo { border-radius: 8px; object-fit: cover; }
+  .ab-consent__actions { justify-content: flex-end; gap: 8px; }
+  .ab-consent__links { display: flex; gap: 12px; margin: 0; font-size: 12.5px; }
+  .ab-challenge__match strong { font-size: 22px; letter-spacing: 0.08em; }
+  .ab-siwe { display: grid; gap: 6px; }
 </brick:style>

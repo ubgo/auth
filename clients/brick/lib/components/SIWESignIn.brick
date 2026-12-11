@@ -1,0 +1,84 @@
+---
+state: {}
+props:
+  label: {type: string, default: ""}
+  variant: {type: string, default: outline}
+  block: {type: bool, default: true}
+---
+{{/*
+SIWESignIn: Sign-In with Ethereum (ERC-4361) through the siwe plugin. A
+click asks the browser's wallet (window.ethereum, EIP-1193) for its
+account and chain, the begin action answers the exact message to sign
+(this site's domain and URI and a single-use nonce, written on the
+server), the wallet signs it (personal_sign), and the finish action
+checks it and signs in, creating the user for a new wallet (the plugin's
+rule). A wallet needs JavaScript: the button stays hidden until the
+script finds one, so a page without either never shows a control that
+cannot work. Renders nothing without the siwe plugin.
+
+  <SIWESignIn />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("siwe")
+
+def begin(state, props, wallet = {}):
+    r = ubauth.siwe_begin(address = wallet.get("address", ""), chainId = str(wallet.get("chainId", "")))
+    brick.reply(r)
+    brick.skip_render()
+    return state
+
+def finish(state, props, signed = {}):
+    r = ubauth.siwe_verify(message = signed.get("message", ""), signature = signed.get("signature", ""))
+    brick.reply(r)
+    brick.skip_render()
+    return state
+</brick:script>
+<brick:client>
+brick.mount("SIWESignIn", (el) => {
+  const button = el.querySelector("[data-ab-siwe]");
+  const alert = el.querySelector("[data-ab-siwe-alert]");
+  const wallet = window.ethereum;
+  if (!button || !wallet || typeof wallet.request !== "function") return;
+  button.hidden = false;
+  const show = (text) => { alert.textContent = text || ""; alert.hidden = !text; };
+  const hex = (text) => "0x" + Array.from(new TextEncoder().encode(text), (b) => b.toString(16).padStart(2, "0")).join("");
+  const onClick = async (e) => {
+    e.preventDefault();
+    if (button.getAttribute("aria-disabled") === "true") return;
+    show("");
+    button.setAttribute("aria-disabled", "true");
+    try {
+      let address, chainId;
+      try {
+        [address] = await wallet.request({ method: "eth_requestAccounts" });
+        chainId = parseInt(await wallet.request({ method: "eth_chainId" }), 16);
+      } catch (err) { show(el.dataset.cancelled); return; }
+      const begun = await brick.action(el, "begin", [{ address, chainId }]);
+      if (!begun || !begun.ok) { show(begun && begun.error); return; }
+      let signature;
+      try {
+        signature = await wallet.request({ method: "personal_sign", params: [hex(begun.message), address] });
+      } catch (err) { show(el.dataset.cancelled); return; }
+      const done = await brick.action(el, "finish", [{ message: begun.message, signature }]);
+      if (done && !done.ok) show(done.error);
+    } catch (err) {
+      show(el.dataset.failed);
+      brick.report(el, "siwe")(err);
+    } finally {
+      button.removeAttribute("aria-disabled");
+    }
+  };
+  button.addEventListener("click", onClick);
+  return () => button.removeEventListener("click", onClick);
+});
+</brick:client>
+{{- if plugin "siwe" }}{{ $t := texts }}
+<div class="{{ cx `ab-siwe` .Attrs.class }}" data-slot="siwe-sign-in" data-cancelled="{{ $t.cancelled }}" data-failed="{{ $t.failed }}" {{ attrs `class` }}>
+  <Button type="button" :variant=".Props.variant" :block=".Props.block" icon="wallet" data-ab-siwe hidden>{{ or .Props.label $t.button }}</Button>
+  <p class="ab-webauthn__alert" role="alert" data-ab-siwe-alert hidden></p>
+</div>
+{{- end }}

@@ -1,0 +1,61 @@
+---
+state: {}
+props:
+  domains: {type: bool, default: true, doc: "Shows OrganizationDomains."}
+---
+{{/*
+OrganizationSettings: the active organization's page: its name, then
+OrganizationMembers, OrganizationInvitations and OrganizationDomains, each
+also usable alone. A session starts with no active organization: then it
+lists the caller's organizations to choose one (a form post, the plugin's
+SetActive), or, for someone in none, says so and links to the create page. Renders nothing when signed out or without the
+organization plugin.
+
+  <OrganizationSettings />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("organization")
+
+def paths():
+    return ubauth.paths()
+
+def current():
+    r = ubauth.orgs()
+    return {"ok": r["ok"], "active": r.get("active"), "orgs": r.get("orgs", [])}
+
+def choose(state, props, fields = {}):
+    r = ubauth.org_set_active(id = fields.get("id", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<div class="{{ cx `ab-account ab-organization` .Attrs.class }}" data-slot="organization-settings" {{ attrs `class` }}>
+{{- if plugin "organization" }}{{ $c := current }}{{ if $c.ok }}{{ $t := texts }}
+  {{- with $c.active }}
+  <h1 class="ab-title">{{ .name }}</h1>
+  <OrganizationMembers />
+  <OrganizationInvitations />
+  {{ if $.Props.domains }}<OrganizationDomains />{{ end }}
+  {{- else }}
+  <h1 class="ab-title">{{ $t.title }}</h1>
+  {{ with $.Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  {{- if $c.orgs }}
+  <p class="ab-muted">{{ $t.choose }}</p>
+  <ul class="ab-keys" data-slot="choose-organization">
+    {{- range $c.orgs }}
+    <li class="ab-key" brick:key="{{ .id }}"><Avatar size="sm" :name=".name" tint /><div class="ab-key__main"><span class="ab-key__name">{{ .name }}</span></div>
+      <form brick:submit="choose"><input type="hidden" name="id" value="{{ .id }}"><Button type="submit" size="sm" variant="outline">{{ $t.open }}</Button></form></li>
+    {{- end }}
+  </ul>
+  <Button href="{{ (paths).createOrganization }}" variant="ghost">{{ $t.create }}</Button>
+  {{- else }}
+  <p class="ab-muted">{{ $t.none }}</p>
+  <Button href="{{ (paths).createOrganization }}">{{ $t.create }}</Button>
+  {{- end }}
+  {{- end }}
+{{- end }}{{ end }}
+</div>

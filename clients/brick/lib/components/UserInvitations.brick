@@ -1,0 +1,105 @@
+---
+state: {}
+props: {}
+---
+{{/*
+UserInvitations: the page an invitation mail links to (Paths.Invitations,
+the organization plugin's DefaultInvitePage): the invitations waiting for
+the signed-in user, each with the organization, the role and when it
+expires, Accept (which joins, makes it the active organization and goes
+to Paths.Organization) and Decline. Then the organizations that verified
+the user's email domain, with Join (or a request, by the domain's
+enrollment mode). Plain forms: it works without JavaScript. Signed out, it
+links to the sign-in page. Renders nothing without the organization
+plugin.
+
+  <UserInvitations />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("myInvitations")
+
+def role_names():
+    return ubauth.texts("roles")
+
+def locale():
+    return ubauth.locale()
+
+def session():
+    return ubauth.session()
+
+def signin():
+    return ubauth.texts("signIn")["submit"]
+
+def paths():
+    return ubauth.paths()
+
+def invitations():
+    r = ubauth.my_invitations()
+    if r["ok"]:
+        return r["invitations"]
+    return []
+
+def suggestions():
+    r = ubauth.domain_suggestions()
+    if r["ok"]:
+        return r["suggestions"]
+    return []
+
+def accept(state, props, fields = {}):
+    r = ubauth.invitation_accept(id = fields.get("id", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+
+def decline(state, props, fields = {}):
+    r = ubauth.invitation_reject(id = fields.get("id", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+
+def join_org(state, props, fields = {}):
+    r = ubauth.accept_suggestion(id = fields.get("id", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<section class="{{ cx `ab-my-invitations` .Attrs.class }}" data-slot="user-invitations" {{ attrs `class` }}>
+{{- if plugin "organization" }}{{ $t := texts }}
+{{- $s := session }}{{ if $s.signedIn }}{{ $rows := invitations }}{{ $rn := role_names }}{{ $loc := locale }}{{ $sug := suggestions }}
+<SettingsSection title="{{ $t.title }}" description="{{ $t.description }}">
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  {{ if $rows }}
+  <ul class="ab-keys">
+    {{- range $rows }}
+    <li class="ab-key" data-slot="my-invitation" brick:key="{{ .id }}">
+      <div class="ab-key__main">
+        <span class="ab-key__name">{{ .org }}</span>
+        <span class="ab-key__meta">{{ $t.as }} {{ or (index $rn .role) .role }} · <RelativeTime :offset=".expiresSeconds" :locale="$loc" :live="false" /></span>
+      </div>
+      <form brick:submit="accept"><input type="hidden" name="id" value="{{ .id }}"><Button type="submit" size="sm">{{ $t.accept }}</Button></form>
+      <form brick:submit="decline"><input type="hidden" name="id" value="{{ .id }}"><Button type="submit" size="sm" variant="ghost">{{ $t.decline }}</Button></form>
+    </li>
+    {{- end }}
+  </ul>
+  {{ else }}<p class="ab-muted">{{ $t.empty }}</p>{{ end }}
+  {{ if $sug }}
+  <h3 class="ab-subtitle">{{ $t.suggested }}</h3>
+  <ul class="ab-keys">
+    {{- range $sug }}
+    <li class="ab-key" data-slot="domain-suggestion" brick:key="{{ .id }}">
+      <div class="ab-key__main"><span class="ab-key__name">{{ .org }}</span><span class="ab-key__meta">{{ .domain }}</span></div>
+      {{ if .requested }}<Badge size="sm">{{ $t.requested }}</Badge>{{ else }}<form brick:submit="join_org"><input type="hidden" name="id" value="{{ .id }}"><Button type="submit" size="sm" variant="outline">{{ $t.join }}</Button></form>{{ end }}
+    </li>
+    {{- end }}
+  </ul>
+  {{ end }}
+</SettingsSection>
+{{- else }}
+  <Button href="{{ (paths).signIn }}" variant="outline">{{ signin }}</Button>
+{{- end }}
+{{- end }}
+</section>

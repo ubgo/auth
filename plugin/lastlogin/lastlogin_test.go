@@ -7,6 +7,7 @@ import (
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/lastlogin"
+	"github.com/ubgo/auth/plugin/oauth"
 )
 
 var noMail = email.MailerFunc(func(context.Context, email.Mail) error { return nil })
@@ -42,6 +43,29 @@ func TestWiring(t *testing.T) {
 	}
 	if owned != 2 {
 		t.Fatalf("%d migrations owned by the plugin, want 2", owned)
+	}
+}
+
+// TestProviderResolver names an OAuth sign-in after its provider (callback
+// and native id-token, a provider whose name has a dash included) and
+// leaves every other operation, the provider's other steps included, to
+// DefaultResolver.
+func TestProviderResolver(t *testing.T) {
+	for id, want := range map[auth.EndpointID]string{
+		oauth.CallbackEndpoint("github"):   "oauth.github",
+		oauth.IDTokenEndpoint("google"):    "oauth.google",
+		oauth.CallbackEndpoint("azure-ad"): "oauth.azure-ad",
+		oauth.StartEndpoint("github"):      "oauth",
+		oauth.FormPostEndpoint("apple"):    "oauth",
+		oauth.EndpointUnlink:               "oauth",
+		"oauth.-callback":                  "oauth",
+		"password.sign-in":                 "password",
+		"passkey.login-finish":             "passkey",
+		"magiclink.callback":               "magiclink",
+	} {
+		if got := lastlogin.ProviderResolver(context.Background(), auth.OpInfo{ID: id}, auth.Session{}); got != want {
+			t.Fatalf("%s = %q, want %q", id, got, want)
+		}
 	}
 }
 

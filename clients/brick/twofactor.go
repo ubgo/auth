@@ -2,8 +2,11 @@ package authbrick
 
 import (
 	"context"
+	"slices"
 
 	kitauth "github.com/ubgo/brick/kit/auth"
+
+	"github.com/ubgo/auth/plugin/twofactor"
 )
 
 // Scratch keys of what a two-factor action shows once.
@@ -119,4 +122,79 @@ func stringsAny(xs []string) []any {
 		out[i] = x
 	}
 	return out
+}
+
+// fnSecurityKeys is the signed-in user's security keys (second factors):
+// {ok, enabled, keys: [{id, name, createdSeconds, lastUsedSeconds}]}.
+// enabled says whether two-step sign-in is on, which is when adding or
+// removing a key needs a current code.
+func (c *Client) fnSecurityKeys(ctx context.Context, _ []any, _ map[string]any) (any, error) {
+	if c.tf == nil {
+		return c.missing(ctx), nil
+	}
+	st, err := c.tf.Status(ctx)
+	if err != nil {
+		return c.fail(ctx, err), nil
+	}
+	now := c.a.Now()
+	keys := []any{}
+	for _, f := range st.Factors {
+		if f.Method != twofactor.MethodSecurityKey {
+			continue
+		}
+		row := map[string]any{"id": f.ID, "name": f.Name, "createdSeconds": int64(f.CreatedAt.Sub(now).Seconds()), "lastUsedSeconds": nil}
+		if f.LastUsedAt != nil {
+			row["lastUsedSeconds"] = int64(f.LastUsedAt.Sub(now).Seconds())
+		}
+		keys = append(keys, row)
+	}
+	return ok(map[string]any{"enabled": st.Enabled, "keys": keys, "available": slices.Contains(st.Methods, twofactor.MethodSecurityKey)}), nil
+}
+
+func (c *Client) fnSecurityKeyBegin(ctx context.Context, _ []any, _ map[string]any) (any, error) {
+	if c.tf == nil {
+		return c.missing(ctx), nil
+	}
+	res, err := c.tf.SecurityKeyRegisterBegin(ctx, twofactor.SecurityKeyRegisterBeginRequest{})
+	if err != nil {
+		return c.fail(ctx, err), nil
+	}
+	return ceremony(res.Ceremony, res.Options), nil
+}
+
+// fnSecurityKeyFinish adds the key. With two-step sign-in already on, code
+// (a current authenticator or recovery code) proves the user; the first
+// key turns two-step sign-in on, and its recovery codes are shown once.
+func (c *Client) fnSecurityKeyFinish(ctx context.Context, args []any, kw map[string]any) (any, error) {
+	if c.tf == nil {
+		return c.missing(ctx), nil
+	}
+	cred, valid := credentialOf(args, kw)
+	if !valid {
+		return c.fail(ctx, twofactor.ErrSecurityKeyInvalid), nil
+	}
+	in := twofactor.SecurityKeyRegisterFinishRequest{Ceremony: str(nil, kw, "ceremony"), Credential: cred, Name: str(nil, kw, "name")}
+	if code := str(nil, kw, "code"); code != "" {
+		in.Proof = &twofactor.FactorProof{Code: code}
+	}
+	res, err := c.tf.SecurityKeyRegisterFinish(ctx, in)
+	if err != nil {
+		return c.fail(ctx, err), nil
+	}
+	if len(res.RecoveryCodes) > 0 {
+		scratchOf(ctx).set(scratchRecovery, stringsAny(res.RecoveryCodes))
+	}
+	return ok(map[string]any{"id": res.Key.ID}), nil
+}
+
+// fnSecurityKeyRemove removes a key; code is a current code of any of the
+// user's factors.
+func (c *Client) fnSecurityKeyRemove(ctx context.Context, args []any, kw map[string]any) (any, error) {
+	if c.tf == nil {
+		return c.missing(ctx), nil
+	}
+	if _, err := c.tf.RemoveFactor(ctx, twofactor.RemoveFactorRequest{Method: twofactor.MethodSecurityKey, ID: str(args, kw, "id"), Proof: twofactor.FactorProof{Code: str(nil, kw, "code")}}); err != nil {
+		return c.fail(ctx, err), nil
+	}
+	return ok(nil), nil
 }

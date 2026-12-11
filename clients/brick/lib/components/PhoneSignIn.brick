@@ -1,0 +1,68 @@
+---
+state: {}
+props:
+  title: {type: string, default: ""}
+  description: {type: string, default: ""}
+  width: {type: string, default: "380px"}
+  bare: {type: bool, default: false}
+---
+{{/*
+PhoneSignIn: sign in with a code texted to a phone number (the phone
+plugin with SignInWithCode and Login). The first step asks for the number
+and texts a code (SendCode, which answers the same whether the number has
+an account); the second asks for the code (SignIn, which creates the
+account when the number has none, the plugin's rule) and goes on like a
+password sign-in. The code is a plain form field, never state; the number
+rides in the code form. Plain forms: it works without JavaScript. Renders
+nothing unless the phone plugin signs in with codes.
+
+  <PhoneSignIn />
+*/}}
+<brick:script>
+def signs_in():
+    return ubauth.phone_signs_in()
+
+def texts():
+    return ubauth.texts("phoneSignIn")
+
+def sent():
+    return ubauth.phone_sent()
+
+def send(state, props, fields = {}):
+    r = ubauth.phone_send_code(phone = fields.get("phone", "").strip(), captcha = fields.get("captcha", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+
+def verify(state, props, fields = {}):
+    r = ubauth.phone_sign_in(phone = fields.get("phone", "").strip(), code = fields.get("code", "").strip())
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<div class="{{ cx `ab-phone-sign-in` .Attrs.class }}" data-slot="phone-sign-in" {{ attrs `class` }}>
+{{- if signs_in }}{{ $t := texts }}{{ $sent := sent }}
+<AuthCard title="{{ or .Props.title $t.title }}" description="{{ or .Props.description $t.description }}" width="{{ .Props.width }}" bare="{{ .Props.bare }}">
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  {{ if $sent }}
+  <form brick:submit="verify" class="ab-form" data-slot="phone-code-step">
+    <AuthMessage tone="info">{{ $t.sent }} {{ $sent }}</AuthMessage>
+    <input type="hidden" name="phone" value="{{ $sent }}">
+    <Field label="{{ $t.code }}" for="ab-phone-code" required>
+      <Input id="ab-phone-code" name="code" autocomplete="one-time-code" inputmode="numeric" required />
+    </Field>
+    <Button type="submit" block>{{ $t.verify }}</Button>
+  </form>
+  <form brick:submit="send" class="ab-inline"><input type="hidden" name="phone" value="{{ $sent }}"><Captcha op="phone.send-code" /><Button type="submit" variant="ghost" size="sm">{{ $t.resend }}</Button></form>
+  {{ else }}
+  <form brick:submit="send" class="ab-form" data-slot="phone-number-step">
+    <Field label="{{ $t.phone }}" for="ab-phone-number" hint="{{ $t.phoneHint }}" required>
+      <Input id="ab-phone-number" type="tel" name="phone" autocomplete="tel" required />
+    </Field>
+    <Captcha op="phone.send-code" />
+    <Button type="submit" block>{{ $t.send }}</Button>
+  </form>
+  {{ end }}
+</AuthCard>
+{{- end }}
+</div>

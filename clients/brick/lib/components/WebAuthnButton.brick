@@ -1,0 +1,119 @@
+---
+props:
+  begin: {type: string, required: true, doc: "The action of the stateful component around it that starts the ceremony and replies {ok, ceremony, options} (or {ok: False, error})."}
+  finish: {type: string, required: true, doc: "The action that finishes it: it gets one dict, {ceremony, credential (the PublicKeyCredential as JSON text)} plus every named field inside the element around it marked data-ab-fields. A finish that calls brick.reply({\"ok\": True}) as it succeeds has those fields emptied."}
+  mode: {type: string, default: get, oneof: [get, create], doc: "get signs in or proves a key (navigator.credentials.get); create registers one."}
+  label: {type: string, required: true}
+  variant: {type: string, default: outline}
+  block: {type: bool, default: false}
+  icon: {type: string, default: key-round}
+---
+{{/*
+WebAuthnButton: the browser half of a passkey or security-key ceremony,
+the one place this library runs its own JavaScript. A click calls the
+begin action (renderless: it replies with the ceremony and its options),
+asks the browser (navigator.credentials), and sends the credential to the
+finish action, which runs the plugin's finish through the pipeline. The
+button is hidden until the script finds WebAuthn in the browser, so a
+page without JavaScript never shows a control that cannot work. A
+cancelled or refused prompt shows the matching text from the
+"authbrick.webauthn" group under the button.
+
+  <WebAuthnButton begin="begin" finish="finish" label="Sign in with a passkey" />
+*/}}
+<brick:script>
+def texts():
+    return ubauth.texts("webauthn")
+</brick:script>
+<brick:client>
+brick.mount("WebAuthnButton", (el) => {
+  const button = el.querySelector("[data-ab-webauthn]");
+  const alert = el.querySelector("[data-ab-webauthn-alert]");
+  if (!button || typeof window.PublicKeyCredential !== "function" || !navigator.credentials) return;
+  button.hidden = false;
+  const b64 = (s) => {
+    const t = s.replace(/-/g, "+").replace(/_/g, "/");
+    const bin = atob(t + "===".slice((t.length + 3) % 4));
+    return Uint8Array.from(bin, (c) => c.charCodeAt(0)).buffer;
+  };
+  const str = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  // The server sends the WebAuthn JSON form under publicKey; newer
+  // browsers parse it themselves, older ones get the binary fields here.
+  const parse = (pk, create) => {
+    const P = window.PublicKeyCredential;
+    if (create && typeof P.parseCreationOptionsFromJSON === "function") return P.parseCreationOptionsFromJSON(pk);
+    if (!create && typeof P.parseRequestOptionsFromJSON === "function") return P.parseRequestOptionsFromJSON(pk);
+    const out = Object.assign({}, pk, { challenge: b64(pk.challenge) });
+    const ids = (list) => (list || []).map((c) => Object.assign({}, c, { id: b64(c.id) }));
+    if (create) {
+      out.user = Object.assign({}, pk.user, { id: b64(pk.user.id) });
+      out.excludeCredentials = ids(pk.excludeCredentials);
+    } else {
+      out.allowCredentials = ids(pk.allowCredentials);
+    }
+    return out;
+  };
+  const toJSON = (cred) => {
+    if (typeof cred.toJSON === "function") return cred.toJSON();
+    const r = cred.response;
+    const response = { clientDataJSON: str(r.clientDataJSON) };
+    if (r.attestationObject) {
+      response.attestationObject = str(r.attestationObject);
+      if (typeof r.getTransports === "function") response.transports = r.getTransports();
+    } else {
+      response.authenticatorData = str(r.authenticatorData);
+      response.signature = str(r.signature);
+      response.userHandle = r.userHandle ? str(r.userHandle) : null;
+    }
+    return { id: cred.id, rawId: str(cred.rawId), type: cred.type, authenticatorAttachment: cred.authenticatorAttachment, clientExtensionResults: cred.getClientExtensionResults(), response };
+  };
+  const show = (text) => { alert.textContent = text || ""; alert.hidden = !text; };
+  const fields = () => {
+    const out = {};
+    const scope = el.closest("[data-ab-fields]");
+    if (scope) for (const f of scope.querySelectorAll("input[name], select[name], textarea[name]")) if (!f.name.startsWith("brick:")) out[f.name] = f.value;
+    return out;
+  };
+  const clear = () => {
+    const scope = el.closest("[data-ab-fields]");
+    if (scope) for (const f of scope.querySelectorAll("input[name]:not([type=hidden]), textarea[name]")) if (!f.name.startsWith("brick:")) f.value = "";
+  };
+  const onClick = async (e) => {
+    e.preventDefault();
+    if (button.getAttribute("aria-disabled") === "true") return;
+    show("");
+    button.setAttribute("aria-disabled", "true");
+    try {
+      const begun = await brick.action(el, el.dataset.begin);
+      if (!begun || !begun.ok) { show(begun && begun.error); return; }
+      const create = el.dataset.mode === "create";
+      let cred;
+      try {
+        const pk = parse(JSON.parse(begun.options).publicKey, create);
+        cred = create ? await navigator.credentials.create({ publicKey: pk }) : await navigator.credentials.get({ publicKey: pk });
+      } catch (err) {
+        show(err && err.name === "InvalidStateError" ? el.dataset.exists : el.dataset.cancelled);
+        return;
+      }
+      if (!cred) { show(el.dataset.cancelled); return; }
+      const done = await brick.action(el, el.dataset.finish, [Object.assign(fields(), { ceremony: begun.ceremony, credential: JSON.stringify(toJSON(cred)) })]);
+      // A finish that replies ok has added the key: its name and code
+      // fields empty, so the next one starts fresh (the re-render keeps
+      // what was typed, as it does for every field).
+      if (done && done.ok) clear();
+    } catch (err) {
+      show(el.dataset.unsupported);
+      brick.report(el, "webauthn")(err);
+    } finally {
+      button.removeAttribute("aria-disabled");
+    }
+  };
+  button.addEventListener("click", onClick);
+  return () => button.removeEventListener("click", onClick);
+});
+</brick:client>
+{{- $t := texts }}
+<div class="{{ cx `ab-webauthn` .Attrs.class }}" data-slot="webauthn" data-begin="{{ .Props.begin }}" data-finish="{{ .Props.finish }}" data-mode="{{ .Props.mode }}" data-cancelled="{{ $t.cancelled }}" data-unsupported="{{ $t.unsupported }}" data-exists="{{ $t.exists }}" {{ attrs `class` }}>
+  <Button type="button" :variant=".Props.variant" :block=".Props.block" :icon=".Props.icon" data-ab-webauthn hidden>{{ .Props.label }}</Button>
+  <p class="ab-webauthn__alert" role="alert" data-ab-webauthn-alert hidden></p>
+</div>

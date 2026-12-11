@@ -118,11 +118,22 @@ func TestGuard_SecretsAreComparedInConstantTime(t *testing.T) {
 }
 
 // isKindConstant allows comparing a status such as res.StatusCode with a named
-// constant (http.StatusOK): neither side is secret.
+// constant (http.StatusOK), or a lifecycle state with one of its named states
+// (res.State != emailchallenge.StateCompleted): neither side is secret. A
+// state constant is State followed by its name, so a bare .State on the other
+// side (an OAuth state against another) is still a secret comparison, and a
+// field such as .StateToken is caught from its own side.
 func isKindConstant(e ast.Expr) bool {
 	sel, ok := e.(*ast.SelectorExpr)
-	return ok && (strings.HasPrefix(sel.Sel.Name, "Status") || strings.HasPrefix(sel.Sel.Name, "Code"))
+	if !ok {
+		return false
+	}
+	name := sel.Sel.Name
+	return strings.HasPrefix(name, "Status") || strings.HasPrefix(name, "Code") || stateConstant.MatchString(name)
 }
+
+// stateConstant is a named state: State, then a capitalised name.
+var stateConstant = regexp.MustCompile(`^State[A-Z][A-Za-z0-9]*$`)
 
 // coreTables are the tables only the core writes.
 var coreTables = map[string]bool{"TableUser": true, "TableIdentity": true, "TableSession": true, "TableVerification": true}

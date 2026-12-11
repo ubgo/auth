@@ -155,7 +155,7 @@ func (m *Mailbox) LastLink(addr string) *url.URL {
 <!-- /ds:block hash=23b93f -->
 
 <!-- ds:block id=authtest-smslastcode-6yx2wq8h -->
-**SMSBox.LastCode** · [`authtest/capture.go:176-186`](../../authtest/capture.go#L176-L186)
+**SMSBox.LastCode** · [`authtest/capture.go:184-194`](../../authtest/capture.go#L184-L194)
 
 ```go
 func (s *SMSBox) LastCode(number string) string {

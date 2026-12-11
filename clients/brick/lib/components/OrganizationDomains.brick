@@ -1,0 +1,122 @@
+---
+state: {}
+props:
+  modes: {type: list, default: [manual_invitation, automatic_invitation, automatic_suggestion, automatic_join], doc: "The enrollment modes offered (organization.EnrollmentMode values)."}
+  roles: {type: list, default: [member, admin], doc: "The roles a domain may give."}
+---
+{{/*
+OrganizationDomains: the active organization's email domains (the
+plugin's ListDomains): each verified one marked, an unverified one with
+the DNS TXT record that proves it and Verify; Remove; a form that adds
+one. Then the pending requests to join from people at a verified domain,
+with Approve and Reject. Each domain has an enrollment mode (what happens
+when someone at it signs up: nothing, an invitation, a suggestion they can
+accept and an admin approves, or membership) and the role it gives, set
+when adding it and changed per row. Plain forms: it works without JavaScript. Renders
+nothing when signed out, without the organization plugin, without an
+active organization, or for a member the plugin does not let manage
+domains.
+
+  <OrganizationDomains />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("domains")
+
+def role_names():
+    return ubauth.texts("roles")
+
+def update(state, props, fields = {}):
+    r = ubauth.org_update_domain(id = fields.get("id", ""), enrollment = fields.get("enrollment", ""), role = fields.get("role", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+
+def domains():
+    r = ubauth.org_domains()
+    if r["ok"]:
+        return r
+    return None
+
+def add_domain(state, props, fields = {}):
+    r = ubauth.org_add_domain(domain = fields.get("domain", "").strip(), enrollment = fields.get("enrollment", ""), role = fields.get("role", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+
+def verify(state, props, fields = {}):
+    r = ubauth.org_verify_domain(id = fields.get("id", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+
+def remove(state, props, fields = {}):
+    r = ubauth.org_remove_domain(id = fields.get("id", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+
+def decide(state, props, fields = {}):
+    r = ubauth.org_decide_request(id = fields.get("id", ""), approve = fields.get("approve", "") == "1")
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<section class="{{ cx `ab-domains` .Attrs.class }}" data-slot="organization-domains" {{ attrs `class` }}>
+{{- if plugin "organization" }}{{ $d := domains }}{{ if ne $d nil }}{{ $t := texts }}{{ $rn := role_names }}{{ $modes := .Props.modes }}{{ $roles := .Props.roles }}
+<SettingsSection title="{{ $t.title }}" description="{{ $t.description }}">
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  {{ if $d.domains }}
+  <ul class="ab-keys">
+    {{- range $d.domains }}
+    <li class="ab-key ab-domain" data-slot="domain" brick:key="{{ .id }}">
+      <div class="ab-key__main">
+        <span class="ab-key__name">{{ .domain }} {{ if .verified }}<Badge size="sm" tone="success">{{ $t.verified }}</Badge>{{ else }}<Badge size="sm">{{ $t.unverified }}</Badge>{{ end }}</span>
+        {{- if not .verified }}
+        <span class="ab-key__meta">{{ $t.record }}</span>
+        <code class="ab-record">{{ .recordName }} TXT "{{ .recordValue }}"</code>
+        {{- end }}
+      </div>
+      {{- $dom := . }}
+      <form brick:submit="update" class="ab-domain__settings">
+        <input type="hidden" name="id" value="{{ .id }}">
+        <Select name="enrollment" size="sm" :label="print $t.enrollment `: ` .domain">{{ range $modes }}<option value="{{ . }}"{{ if eq . $dom.enrollment }} selected{{ end }}>{{ index $t . }}</option>{{ end }}</Select>
+        <Select name="role" size="sm" :label="print $t.role `: ` .domain">{{ range $roles }}<option value="{{ . }}"{{ if eq . $dom.role }} selected{{ end }}>{{ or (index $rn .) . }}</option>{{ end }}</Select>
+        <Button type="submit" size="sm" variant="outline">{{ $t.save }}</Button>
+      </form>
+      {{- if not .verified }}<form brick:submit="verify"><input type="hidden" name="id" value="{{ .id }}"><Button type="submit" size="sm" variant="outline">{{ $t.verify }}</Button></form>{{ end }}
+      <form brick:submit="remove"><input type="hidden" name="id" value="{{ .id }}"><Button type="submit" size="sm" variant="ghost">{{ $t.remove }}</Button></form>
+    </li>
+    {{- end }}
+  </ul>
+  {{ else }}<p class="ab-muted">{{ $t.empty }}</p>{{ end }}
+  <form brick:submit.reset="add_domain" class="ab-form ab-invite">
+    <Field label="{{ $t.domain }}" for="ab-domain">
+      <Input id="ab-domain" name="domain" required placeholder="example.com" autocapitalize="none" spellcheck="false" />
+    </Field>
+    <Field label="{{ $t.enrollment }}" for="ab-domain-enrollment">
+      <Select id="ab-domain-enrollment" name="enrollment">{{ range $modes }}<option value="{{ . }}">{{ index $t . }}</option>{{ end }}</Select>
+    </Field>
+    <Field label="{{ $t.role }}" for="ab-domain-role">
+      <Select id="ab-domain-role" name="role">{{ range $roles }}<option value="{{ . }}">{{ or (index $rn .) . }}</option>{{ end }}</Select>
+    </Field>
+    <Button type="submit" variant="outline">{{ $t.add }}</Button>
+  </form>
+  {{ if $d.requests }}
+  <h3 class="ab-subtitle">{{ $t.requests }}</h3>
+  <ul class="ab-keys">
+    {{- range $d.requests }}
+    <li class="ab-key" data-slot="membership-request" brick:key="{{ .id }}">
+      <div class="ab-key__main"><span class="ab-key__name">{{ .name }}</span><span class="ab-key__meta">{{ .domain }}</span></div>
+      <form brick:submit="decide"><input type="hidden" name="id" value="{{ .id }}"><input type="hidden" name="approve" value="1"><Button type="submit" size="sm" variant="outline">{{ $t.approve }}</Button></form>
+      <form brick:submit="decide"><input type="hidden" name="id" value="{{ .id }}"><Button type="submit" size="sm" variant="ghost">{{ $t.reject }}</Button></form>
+    </li>
+    {{- end }}
+  </ul>
+  {{ end }}
+</SettingsSection>
+{{- end }}{{ end }}
+</section>

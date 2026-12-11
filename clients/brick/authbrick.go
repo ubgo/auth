@@ -28,11 +28,24 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/plugin/admin"
+	"github.com/ubgo/auth/plugin/apikey"
+	"github.com/ubgo/auth/plugin/audit"
+	"github.com/ubgo/auth/plugin/captcha"
+	"github.com/ubgo/auth/plugin/deviceauth"
 	"github.com/ubgo/auth/plugin/email"
+	"github.com/ubgo/auth/plugin/emailchallenge"
 	"github.com/ubgo/auth/plugin/magiclink"
+	"github.com/ubgo/auth/plugin/oauth"
+	"github.com/ubgo/auth/plugin/oauthprovider"
+	"github.com/ubgo/auth/plugin/organization"
+	"github.com/ubgo/auth/plugin/passkey"
 	"github.com/ubgo/auth/plugin/password"
+	"github.com/ubgo/auth/plugin/phone"
+	"github.com/ubgo/auth/plugin/siwe"
 	"github.com/ubgo/auth/plugin/terms"
 	"github.com/ubgo/auth/plugin/twofactor"
+	"github.com/ubgo/auth/plugin/username"
 	"github.com/ubgo/brick"
 	"github.com/ubgo/brick/kit"
 )
@@ -58,6 +71,12 @@ const (
 	defaultTwoFactor     = "/two-factor"
 	defaultAccount       = "/account"
 	defaultConfirmChange = "/confirm-email-change"
+	defaultSetupMFA      = "/setup-two-factor"
+	defaultOrganization  = "/organization"
+	defaultCreateOrg     = "/create-organization"
+	defaultInvitations   = "/invitations"
+	defaultAdminUsers    = "/admin/users"
+	defaultAdminUser     = "/admin/user"
 	defaultAfterSignIn   = "/"
 	defaultAppName       = "Account"
 )
@@ -75,6 +94,12 @@ type Paths struct {
 	TwoFactor          string // default /two-factor (the second step of a sign-in)
 	Account            string // default /account
 	ConfirmEmailChange string // default /confirm-email-change
+	SetupMFA           string // default /setup-two-factor (a sign-in whose session must set up a second factor first, auth.TaskSetupMFA)
+	Organization       string // default /organization (the active organization's members, invitations and domains)
+	CreateOrganization string // default /create-organization
+	Invitations        string // default /invitations (organization.DefaultInvitePage, where invitation mails link)
+	AdminUsers         string // default /admin/users (AdminUsersTable; where stopping an impersonation lands)
+	AdminUser          string // default /admin/user (AdminUserDetail; a row links to it with ?id=<user id>)
 }
 
 // Options configure the client. The zero value is complete.
@@ -95,6 +120,15 @@ type Options struct {
 	// English. One auth.Messages map can hold the error codes and these
 	// keys, and be passed to both auth.WithMessages and here.
 	Texts auth.MessageCatalog
+	// APIPrefix is where the app mounted authhttp.Handler, such as "/auth"
+	// (the authhttp.Prefix given to it). The routes a browser must visit
+	// itself link under it: an OAuth provider's start. Default "", authhttp's
+	// own default, as authui's APIPrefix.
+	APIPrefix string
+	// Captcha is the public half of the captcha widget (provider, site
+	// key) the Captcha component draws in a form whose operation the
+	// captcha plugin guards. Without the captcha plugin it is unused.
+	Captcha CaptchaOptions
 	// HTTPOptions are authhttp options (authhttp.CookieDomain, …). They
 	// must match those given to authhttp.Handler.
 	HTTPOptions []authhttp.Option
@@ -110,6 +144,19 @@ type Client struct {
 	em    *email.Plugin
 	ml    *magiclink.Plugin
 	tf    *twofactor.Plugin
+	oa    *oauth.Plugin
+	pk    *passkey.Plugin
+	org   *organization.Plugin
+	ak    *apikey.Plugin
+	adm   *admin.Plugin
+	au    *audit.Plugin
+	ph    *phone.Plugin
+	un    *username.Plugin
+	cp    *captcha.Plugin
+	sw    *siwe.Plugin
+	dv    *deviceauth.Plugin
+	op    *oauthprovider.Plugin
+	ec    *emailchallenge.Plugin
 	tm    *terms.Plugin
 	mw    func(http.Handler) http.Handler
 }
@@ -135,6 +182,27 @@ func New(a *auth.Auth, opts Options) *Client {
 	c.ml, _ = auth.PluginOf[*magiclink.Plugin](a)
 	c.tf, _ = auth.PluginOf[*twofactor.Plugin](a)
 	c.tm, _ = auth.PluginOf[*terms.Plugin](a)
+	c.oa, _ = auth.PluginOf[*oauth.Plugin](a)
+	c.pk, _ = auth.PluginOf[*passkey.Plugin](a)
+	c.org, _ = auth.PluginOf[*organization.Plugin](a)
+	c.ak, _ = auth.PluginOf[*apikey.Plugin](a)
+	c.adm, _ = auth.PluginOf[*admin.Plugin](a)
+	c.au, _ = auth.PluginOf[*audit.Plugin](a)
+	c.ph, _ = auth.PluginOf[*phone.Plugin](a)
+	c.un, _ = auth.PluginOf[*username.Plugin](a)
+	c.cp, _ = auth.PluginOf[*captcha.Plugin](a)
+	c.sw, _ = auth.PluginOf[*siwe.Plugin](a)
+	c.dv, _ = auth.PluginOf[*deviceauth.Plugin](a)
+	c.op, _ = auth.PluginOf[*oauthprovider.Plugin](a)
+	c.ec, _ = auth.PluginOf[*emailchallenge.Plugin](a)
+	if c.opts.Captcha.Provider == "" {
+		c.opts.Captcha.Provider = "turnstile"
+	}
+	c.opts.APIPrefix = strings.TrimSuffix(c.opts.APIPrefix, "/")
+	if c.opts.APIPrefix != "" && !auth.IsSameSitePath(c.opts.APIPrefix) {
+		// Not one path on this site: the links would leave it.
+		c.opts.APIPrefix = ""
+	}
 	c.mw = authhttp.Middleware(a, opts.HTTPOptions...)
 	return c
 }
@@ -159,6 +227,12 @@ func withDefaults(p Paths) Paths {
 		TwoFactor:          pick(p.TwoFactor, defaultTwoFactor),
 		Account:            pick(p.Account, defaultAccount),
 		ConfirmEmailChange: pick(p.ConfirmEmailChange, defaultConfirmChange),
+		SetupMFA:           pick(p.SetupMFA, defaultSetupMFA),
+		Organization:       pick(p.Organization, defaultOrganization),
+		CreateOrganization: pick(p.CreateOrganization, defaultCreateOrg),
+		Invitations:        pick(p.Invitations, defaultInvitations),
+		AdminUsers:         pick(p.AdminUsers, defaultAdminUsers),
+		AdminUser:          pick(p.AdminUser, defaultAdminUser),
 	}
 }
 
@@ -341,6 +415,10 @@ func (c *Client) has(name string) bool {
 		return c.tf != nil
 	case terms.PluginName:
 		return c.tm != nil
+	case organization.PluginName:
+		return c.org != nil
+	case apikey.PluginName:
+		return c.ak != nil
 	}
 	for _, p := range c.a.Plugins() {
 		if p.Name() == name {
