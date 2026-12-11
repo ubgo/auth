@@ -1357,6 +1357,11 @@ func applyEffects(w http.ResponseWriter, r *http.Request, effects []auth.Effect,
 	}
 	multi := multiSession(r)
 	staleCache := lastCacheClear(effects)
+	// The redirect is written after the loop: WriteHeader sends the headers,
+	// so a cookie or header an effect after it adds (an after-hook's, such
+	// as lastlogin's cookie behind an OAuth callback's redirect) would be
+	// dropped. The first redirect wins, as when it was written in place.
+	redirect := ""
 	for i, e := range effects {
 		switch e.Kind {
 		case auth.EffectIssueSession:
@@ -1454,10 +1459,14 @@ func applyEffects(w http.ResponseWriter, r *http.Request, effects []auth.Effect,
 			}
 			http.SetCookie(w, c)
 		case auth.EffectRedirect:
-			w.Header().Set(headerLocation, e.URL)
-			w.WriteHeader(http.StatusFound)
-			redirected = true
+			if !redirected {
+				redirect, redirected = e.URL, true
+			}
 		}
+	}
+	if redirected {
+		w.Header().Set(headerLocation, redirect)
+		w.WriteHeader(http.StatusFound)
 	}
 	return redirected
 }

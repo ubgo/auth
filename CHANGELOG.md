@@ -2,12 +2,13 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
-## lastlogin: the provider of an OAuth sign-in, 2026-12-11
+## lastlogin: the provider of an OAuth sign-in; authhttp keeps the cookies after a redirect, 2026-12-11
 
 Use case. A sign-in page with several provider buttons wants "Last used" on the one the person chose last time, as the big hosted sign-in pages do. lastlogin recorded every OAuth sign-in as `oauth`, so a page could not tell GitHub from Google without writing its own resolver around oauth's operation ids.
 
 - lastlogin: `ProviderResolver`, for `WithResolver`: an OAuth sign-in is recorded as `oauth.<provider>` (the ID of that provider's sign-in button), everything else as `DefaultResolver` does. The default stays `oauth`.
 - oauth: `SignInProvider(id)` reports the provider of a callback or id-token operation.
+- authhttp (fix): a response that redirects keeps every cookie and header recorded after the redirect. The redirect was written where it was recorded, which sent the headers, so an after-hook's cookie behind an operation that redirects in its body was dropped: an OAuth sign-in never updated lastlogin's cookie (`WithCookie`), and the sign-in page kept showing the method used before. The redirect is now written after the other effects; the first one recorded still wins. Pinned by `authhttp/TestRedirect_KeepsTheEffectsRecordedAfterIt`.
 
 ## clients/brick, batch 1 follow-ups (not released: needs brick), 2026-12-11
 
