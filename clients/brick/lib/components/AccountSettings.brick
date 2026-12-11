@@ -37,6 +37,7 @@ def signin():
   <SecurityKeys />
   <PasskeyList />
   <AccountConnections />
+  <ApiKeys />
   <AccountSessions />
 {{- else }}
   <Button href="{{ (paths).signIn }}" variant="outline">{{ signin }}</Button>

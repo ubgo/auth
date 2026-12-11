@@ -32,6 +32,8 @@ require (
 	github.com/philhofer/fwd v1.2.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/tinylib/msgp v1.6.4 // indirect
+	github.com/ubgo/auth/plugin/access v0.1.5 // indirect
+	github.com/ubgo/auth/plugin/organization v0.1.18 // indirect
 	github.com/ubgo/sqlb v0.1.11 // indirect
 	github.com/ubgo/sqlb/contrib/migrate v0.1.25 // indirect
 	github.com/x448/float16 v0.8.4 // indirect

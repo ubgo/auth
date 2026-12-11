@@ -1,0 +1,54 @@
+---
+state: {}
+props:
+  align: {type: string, default: start, oneof: [start, end]}
+  create: {type: bool, default: true, doc: "Shows the link to the create page (Paths.CreateOrganization)."}
+---
+{{/*
+OrganizationSwitcher: the active organization's name on a menu button for
+a header; the menu lists the caller's other organizations (choosing one
+makes it the active one, a form post through the plugin's SetActive, so it
+works without JavaScript), then links to the organization page and the
+create page. Renders nothing when signed out or without the organization
+plugin.
+
+  <OrganizationSwitcher />
+  <OrganizationSwitcher align="end" :create="false" />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("orgSwitcher")
+
+def paths():
+    return ubauth.paths()
+
+def orgs():
+    r = ubauth.orgs()
+    if r["ok"]:
+        return r
+    return None
+
+def switch(state, props, fields = {}):
+    r = ubauth.org_set_active(id = fields.get("id", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<div class="{{ cx `ab-orgs` .Attrs.class }}" data-slot="organization-switcher" {{ attrs `class` }}>
+{{- if plugin "organization" }}{{ $o := orgs }}{{ if ne $o nil }}{{ $t := texts }}{{ $p := paths }}
+{{- $name := $t.none }}{{ with $o.active }}{{ $name = .name }}{{ end }}
+<DropdownMenu :label="print $name `, ` $t.label" variant="ghost" :align=".Props.align">
+  <brick:prop name="trigger"><span class="ab-orgs__trigger"><Avatar size="sm" :name="$name" tint /><span>{{ $name }}</span></span></brick:prop>
+  {{- range $o.orgs }}{{ if not .active }}
+  <form brick:submit="switch"><input type="hidden" name="id" value="{{ .id }}"><MenuItem type="submit">{{ .name }}</MenuItem></form>
+  {{- end }}{{ end }}
+  {{- if gt (len $o.orgs) 1 }}<MenuSeparator />{{ end }}
+  {{- if $o.active }}<MenuItem href="{{ $p.organization }}" icon="settings">{{ $t.settings }}</MenuItem>{{ end }}
+  {{- if .Props.create }}<MenuItem href="{{ $p.createOrganization }}" icon="plus">{{ $t.create }}</MenuItem>{{ end }}
+</DropdownMenu>
+{{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+{{- end }}{{ end }}
+</div>

@@ -28,9 +28,11 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/plugin/apikey"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/magiclink"
 	"github.com/ubgo/auth/plugin/oauth"
+	"github.com/ubgo/auth/plugin/organization"
 	"github.com/ubgo/auth/plugin/passkey"
 	"github.com/ubgo/auth/plugin/password"
 	"github.com/ubgo/auth/plugin/terms"
@@ -61,6 +63,9 @@ const (
 	defaultAccount       = "/account"
 	defaultConfirmChange = "/confirm-email-change"
 	defaultSetupMFA      = "/setup-two-factor"
+	defaultOrganization  = "/organization"
+	defaultCreateOrg     = "/create-organization"
+	defaultInvitations   = "/invitations"
 	defaultAfterSignIn   = "/"
 	defaultAppName       = "Account"
 )
@@ -79,6 +84,9 @@ type Paths struct {
 	Account            string // default /account
 	ConfirmEmailChange string // default /confirm-email-change
 	SetupMFA           string // default /setup-two-factor (a sign-in whose session must set up a second factor first, auth.TaskSetupMFA)
+	Organization       string // default /organization (the active organization's members, invitations and domains)
+	CreateOrganization string // default /create-organization
+	Invitations        string // default /invitations (organization.DefaultInvitePage, where invitation mails link)
 }
 
 // Options configure the client. The zero value is complete.
@@ -121,6 +129,8 @@ type Client struct {
 	tf    *twofactor.Plugin
 	oa    *oauth.Plugin
 	pk    *passkey.Plugin
+	org   *organization.Plugin
+	ak    *apikey.Plugin
 	tm    *terms.Plugin
 	mw    func(http.Handler) http.Handler
 }
@@ -148,6 +158,8 @@ func New(a *auth.Auth, opts Options) *Client {
 	c.tm, _ = auth.PluginOf[*terms.Plugin](a)
 	c.oa, _ = auth.PluginOf[*oauth.Plugin](a)
 	c.pk, _ = auth.PluginOf[*passkey.Plugin](a)
+	c.org, _ = auth.PluginOf[*organization.Plugin](a)
+	c.ak, _ = auth.PluginOf[*apikey.Plugin](a)
 	c.opts.APIPrefix = strings.TrimSuffix(c.opts.APIPrefix, "/")
 	if c.opts.APIPrefix != "" && !auth.IsSameSitePath(c.opts.APIPrefix) {
 		// Not one path on this site: the links would leave it.
@@ -178,6 +190,9 @@ func withDefaults(p Paths) Paths {
 		Account:            pick(p.Account, defaultAccount),
 		ConfirmEmailChange: pick(p.ConfirmEmailChange, defaultConfirmChange),
 		SetupMFA:           pick(p.SetupMFA, defaultSetupMFA),
+		Organization:       pick(p.Organization, defaultOrganization),
+		CreateOrganization: pick(p.CreateOrganization, defaultCreateOrg),
+		Invitations:        pick(p.Invitations, defaultInvitations),
 	}
 }
 
@@ -360,6 +375,10 @@ func (c *Client) has(name string) bool {
 		return c.tf != nil
 	case terms.PluginName:
 		return c.tm != nil
+	case organization.PluginName:
+		return c.org != nil
+	case apikey.PluginName:
+		return c.ak != nil
 	}
 	for _, p := range c.a.Plugins() {
 		if p.Name() == name {

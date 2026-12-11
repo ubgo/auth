@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/ubgo/auth/plugin/organization"
 )
 
 // Every text a component reads ($t.<key> after texts() of its group) has an
@@ -34,6 +36,15 @@ func TestTexts_EveryKeyHasADefault(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	// Read by value (index $t .): the plugin's role names and domain
+	// enrollment modes, taken from its own constants, so a value the plugin
+	// renames fails here instead of showing raw.
+	for _, r := range builtInRoles {
+		used[textPrefix+"roles."+string(r)] = true
+	}
+	for _, m := range []organization.EnrollmentMode{organization.EnrollManual, organization.EnrollInvitation, organization.EnrollSuggestion, organization.EnrollJoin} {
+		used[textPrefix+"domains."+string(m)] = true
 	}
 	for k := range english {
 		if !used[k] && !strings.HasPrefix(k, textPrefix+"notice.") && !otherUse[k] {

@@ -94,6 +94,31 @@ func (c *Client) funcs() map[string]fn {
 		"security_key_begin":      c.fnSecurityKeyBegin,
 		"security_key_finish":     c.fnSecurityKeyFinish,
 		"security_key_remove":     c.fnSecurityKeyRemove,
+		"orgs":                    c.fnOrgs,
+		"org_set_active":          c.fnOrgSetActive,
+		"org_create":              c.fnOrgCreate,
+		"org_members":             c.fnOrgMembers,
+		"org_set_role":            c.fnOrgSetRole,
+		"org_remove_member":       c.fnOrgRemoveMember,
+		"org_invite":              c.fnOrgInvite,
+		"org_invitations":         c.fnOrgInvitations,
+		"org_resend_invitation":   c.fnOrgResendInvitation,
+		"org_cancel_invitation":   c.fnOrgCancelInvitation,
+		"my_invitations":          c.fnMyInvitations,
+		"invitation_accept":       c.fnInvitationAccept,
+		"invitation_reject":       c.fnInvitationReject,
+		"org_domains":             c.fnOrgDomains,
+		"org_add_domain":          c.fnOrgAddDomain,
+		"org_verify_domain":       c.fnOrgVerifyDomain,
+		"org_update_domain":       c.fnOrgUpdateDomain,
+		"org_remove_domain":       c.fnOrgRemoveDomain,
+		"org_decide_request":      c.fnOrgDecideRequest,
+		"domain_suggestions":      c.fnDomainSuggestions,
+		"accept_suggestion":       c.fnAcceptSuggestion,
+		"api_keys":                c.fnAPIKeys,
+		"api_key_create":          c.fnAPIKeyCreate,
+		"api_key_secret":          c.fnAPIKeySecret,
+		"api_key_revoke":          c.fnAPIKeyRevoke,
 		"two_factor_status":       c.fnTwoFactorStatus,
 		"two_factor_enroll":       c.fnTwoFactorEnroll,
 		"two_factor_pending":      c.fnTwoFactorPending,
@@ -144,6 +169,12 @@ func ok(extra map[string]any) map[string]any {
 // fail is a refused call: its code, its message in the request's locale
 // (the server's catalogue, never a string in a template) and its status.
 func (c *Client) fail(ctx context.Context, err error) map[string]any {
+	if errors.Is(err, auth.ErrOperationNotWired) {
+		// A part of a plugin the app did not turn on (organization's
+		// Domains, say): not available, which hides the component, rather
+		// than an internal error.
+		err = auth.ErrUnknownOperation
+	}
 	info := c.a.ErrorInfo(ctx, err)
 	scratchOf(ctx).refused(err, info.Status)
 	if info.Code == auth.ErrInternal.Code {
@@ -214,7 +245,7 @@ func (c *Client) fnPaths(context.Context, []any, map[string]any) (any, error) {
 	return map[string]any{
 		"signIn": p.SignIn, "signUp": p.SignUp, "forgotPassword": p.ForgotPassword, "resetPassword": p.ResetPassword,
 		"verifyEmail": p.VerifyEmail, "magicLink": p.MagicLink, "magicLinkSend": p.MagicLinkSend, "twoFactor": p.TwoFactor, "account": p.Account,
-		"confirmEmailChange": p.ConfirmEmailChange, "setupMFA": p.SetupMFA, "afterSignIn": c.opts.AfterSignIn, "afterSignOut": c.opts.AfterSignOut,
+		"confirmEmailChange": p.ConfirmEmailChange, "setupMFA": p.SetupMFA, "organization": p.Organization, "createOrganization": p.CreateOrganization, "invitations": p.Invitations, "afterSignIn": c.opts.AfterSignIn, "afterSignOut": c.opts.AfterSignOut,
 	}, nil
 }
 
@@ -449,7 +480,8 @@ func describeAgent(ua string) (browser, os string) {
 }
 
 // scratch holds what an action shows once and never stores: a new
-// authenticator's secret and QR address, fresh recovery codes. The re-render
+// authenticator's secret and QR address, fresh recovery codes, a new API
+// key's secret. The re-render
 // of the same request reads it; a reload or a redirect does not find it.
 type scratch struct {
 	mu      sync.Mutex

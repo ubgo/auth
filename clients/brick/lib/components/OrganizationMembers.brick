@@ -1,0 +1,83 @@
+---
+state: {}
+props: {}
+---
+{{/*
+OrganizationMembers: the active organization's members (the plugin's
+Members): each with an avatar, a "You" chip, their address (with the
+plugin's MemberEmails), when they joined, and their role; a role the
+caller may change is a select with a Change button, and a member the
+caller may remove has Remove (Leave on the caller's own row, which then
+goes to the account page). What the caller may do comes from the plugin
+(MemberActions) when it says, else from their role; the plugin checks
+every change either way. Plain forms: it works without JavaScript.
+Renders nothing when signed out, without the organization plugin or
+without an active organization.
+
+  <OrganizationMembers />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("members")
+
+def role_names():
+    return ubauth.texts("roles")
+
+def locale():
+    return ubauth.locale()
+
+def members():
+    r = ubauth.org_members()
+    if r["ok"]:
+        return r
+    return None
+
+def change(state, props, fields = {}):
+    r = ubauth.org_set_role(user = fields.get("user", ""), role = fields.get("role", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+
+def remove(state, props, fields = {}):
+    r = ubauth.org_remove_member(user = fields.get("user", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<section class="{{ cx `ab-members` .Attrs.class }}" data-slot="organization-members" {{ attrs `class` }}>
+{{- if plugin "organization" }}{{ $m := members }}{{ if ne $m nil }}{{ $t := texts }}{{ $rn := role_names }}{{ $loc := locale }}
+<SettingsSection title="{{ $t.title }}" description="{{ $t.description }}">
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  <ul class="ab-keys">
+    {{- range $m.members }}
+    <li class="ab-key ab-member" data-slot="member" data-member="{{ .id }}" brick:key="{{ .id }}">
+      <Avatar size="sm" :name=".name" :fallback=".initials" tint />
+      <div class="ab-key__main">
+        <span class="ab-key__name">{{ or .name .email }}{{ if .you }} <Badge size="sm">{{ $t.you }}</Badge>{{ end }}</span>
+        <span class="ab-key__meta">{{ with .email }}{{ . }} · {{ end }}{{ $t.joined }} <RelativeTime :offset=".joinedSeconds" :locale="$loc" :live="false" /></span>
+      </div>
+      {{- $row := . }}
+      {{- if .roles }}
+      <form brick:submit="change" class="ab-key__rename">
+        <input type="hidden" name="user" value="{{ .id }}">
+        <Select name="role" size="sm" :label="print $t.role `: ` (or .name .email)">{{ range .roles }}<option value="{{ . }}"{{ if eq . $row.role }} selected{{ end }}>{{ or (index $rn .) . }}</option>{{ end }}</Select>
+        <Button type="submit" size="sm" variant="outline">{{ $t.change }}</Button>
+      </form>
+      {{- else }}
+      <Badge size="sm" data-role="{{ .role }}">{{ or (index $rn .role) .role }}</Badge>
+      {{- end }}
+      {{- if .removable }}
+      <form brick:submit="remove" class="ab-key__remove">
+        <input type="hidden" name="user" value="{{ .id }}">
+        <Button type="submit" size="sm" variant="ghost">{{ if .you }}{{ $t.leave }}{{ else }}{{ $t.remove }}{{ end }}</Button>
+      </form>
+      {{- end }}
+    </li>
+    {{- end }}
+  </ul>
+</SettingsSection>
+{{- end }}{{ end }}
+</section>

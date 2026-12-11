@@ -45,6 +45,9 @@ var pages = map[string]string{
 	defaultAccount:       "<!doctype html><html><body><UserButton /><AccountSettings />{{ assets }}</body></html>",
 	defaultConfirmChange: "<!doctype html><html><body><ConfirmEmailChange />{{ assets }}</body></html>",
 	defaultSetupMFA:      "<!doctype html><html><body><TaskSetupMFA />{{ assets }}</body></html>",
+	defaultOrganization:  "<!doctype html><html><body><OrganizationSwitcher /><OrganizationSettings />{{ assets }}</body></html>",
+	defaultCreateOrg:     "<!doctype html><html><body><CreateOrganizationForm />{{ assets }}</body></html>",
+	defaultInvitations:   "<!doctype html><html><body><UserInvitations />{{ assets }}</body></html>",
 	"/":                  "<!doctype html><html><body><UserButton /><p>home</p>{{ assets }}</body></html>",
 }
 
