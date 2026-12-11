@@ -75,7 +75,7 @@ def range_text(t, u):
     <tbody>
     {{- range $u.users }}
       <tr data-slot="admin-user-row" data-user="{{ .id }}">
-        <td><a class="ab-admin-user" href="{{ .href }}"><Avatar size="sm" :name=".name" :fallback=".initials" tint /><span class="ab-admin-user__text"><span class="ab-key__name">{{ or .name $t.unnamed }}{{ if .you }} <Badge size="sm">{{ $t.you }}</Badge>{{ end }}</span>{{ with .email }}<span class="ab-key__meta">{{ . }}</span>{{ end }}</span></a></td>
+        <td><a class="ab-admin-users__user" href="{{ .href }}"><Avatar size="sm" :name=".name" :fallback=".initials" tint /><span class="ab-admin-users__text"><span class="ab-key__name">{{ or .name $t.unnamed }}{{ if .you }} <Badge size="sm">{{ $t.you }}</Badge>{{ end }}</span>{{ with .email }}<span class="ab-key__meta">{{ . }}</span>{{ end }}</span></a></td>
         <td>{{ if .banned }}<Badge size="sm" tone="danger">{{ $t.banned }}</Badge>{{ else }}<Badge size="sm" tone="success">{{ $t.active }}</Badge>{{ end }}{{ if .admin }} <Badge size="sm" tone="info">{{ $t.admin }}</Badge>{{ end }}</td>
         <td><RelativeTime :offset=".createdSeconds" :locale="$loc" :live="false" /></td>
         <td>{{ if ne .lastActiveSeconds nil }}<RelativeTime :offset=".lastActiveSeconds" :locale="$loc" :live="false" />{{ else }}<span class="ab-muted">{{ $t.never }}</span>{{ end }}</td>

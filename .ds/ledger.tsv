@@ -1,4 +1,4 @@
-# docsync ledger format=2 extract=6 repo=auth commit=636c0c4 scanned_at=2026-12-11T18:33:33Z
+# docsync ledger format=2 extract=6 repo=auth commit=8abf0df scanned_at=2026-12-11T19:02:20Z
 id	repo	kind	file	symbol	lines	hash	owner	stability	env	args
 accesstokeniplimit-x4wn8kqt	auth	const	plugin/oauth/clientaccess.go	accessTokenIPLimit	98	624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4	@khanakia	stable		id=accesstokeniplimit-x4wn8kqt owner=@khanakia stability=stable
 accesstokenipwindow-m7qk2xwn	auth	const	plugin/oauth/clientaccess.go	accessTokenIPWindow	100	9a24c52b7c6f8eb74643956369aba5ed0c892980a341c700ccb98ca61a12c23e	@khanakia	stable		id=accesstokenipwindow-m7qk2xwn owner=@khanakia stability=stable
@@ -200,8 +200,8 @@ authtest-response-3xk7mw2n	auth	type	authtest/browser.go	Response	132-139	6122a4
 authtest-session-9fn3qk7t	auth	type	authtest/session.go	Session	17-23	3e1aae52c97a2ccbd190cb8b395380198bd6f3851e327eac9048ef78a97ebae1	@khanakia	stable		id=authtest-session-9fn3qk7t owner=@khanakia stability=stable
 authtest-sessioncontext-7hq4rv2x	auth	func	authtest/session.go	Session.Context	74-76	bd5f846fcad2a9bbb3b045af1af56e5795ad5c1b1ac770c1a06f8da65bf554f6	@khanakia	stable		id=authtest-sessioncontext-7hq4rv2x owner=@khanakia stability=stable
 authtest-signin-5tw8mn2c	auth	func	authtest/session.go	Env.SignIn	35-42	77b3eab8c27d72a4f8414a8231d4724464fccadd7900e6e2a4b7ea15d2dbad9e	@khanakia	stable		id=authtest-signin-5tw8mn2c owner=@khanakia stability=stable
-authtest-smsbox-4vk9tn3m	auth	type	authtest/capture.go	SMSBox	145-149	c28b00934493e3e18bf1c596e9d60cb72139eced2ccc1a2721af8893a787b77d	@khanakia	stable		id=authtest-smsbox-4vk9tn3m owner=@khanakia stability=stable
-authtest-smslastcode-6yx2wq8h	auth	func	authtest/capture.go	SMSBox.LastCode	176-186	a6ae4973cd1cb51139fa33f551591685d09ed26a1379a91900dddbd0e5bf4ba4	@khanakia	stable		id=authtest-smslastcode-6yx2wq8h owner=@khanakia stability=stable
+authtest-smsbox-4vk9tn3m	auth	type	authtest/capture.go	SMSBox	153-157	c28b00934493e3e18bf1c596e9d60cb72139eced2ccc1a2721af8893a787b77d	@khanakia	stable		id=authtest-smsbox-4vk9tn3m owner=@khanakia stability=stable
+authtest-smslastcode-6yx2wq8h	auth	func	authtest/capture.go	SMSBox.LastCode	184-194	a6ae4973cd1cb51139fa33f551591685d09ed26a1379a91900dddbd0e5bf4ba4	@khanakia	stable		id=authtest-smslastcode-6yx2wq8h owner=@khanakia stability=stable
 authtest-sqlitedriver-2xn9pw4e	auth	const	authtest/authtest.go	SQLiteDriver	43	8d52f1b6c789bf660109e29a2036ba4a52615222a8b1ac6f3b94bfdcdc9d93cc	@khanakia	stable		id=authtest-sqlitedriver-2xn9pw4e owner=@khanakia stability=stable
 authtest-sweepfaults-2pz7wk4d	auth	func	authtest/faults.go	SweepFaults	246-274	158c30b57277a27103c3f1cd1faff1790f2c127ba0c98cf9218a25f983ba0d21	@khanakia	stable		id=authtest-sweepfaults-2pz7wk4d owner=@khanakia stability=stable
 authtest-userfixture-9kd2wq7m	auth	type	authtest/authtest.go	UserFixture	323-329	fbf1ddbe7d71439c0eaf34ff4a76e5518903e4a22171a31fb0b34b286dfa1c38	@khanakia	stable		id=authtest-userfixture-9kd2wq7m owner=@khanakia stability=stable

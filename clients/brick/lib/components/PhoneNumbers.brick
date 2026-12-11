@@ -72,9 +72,10 @@ def primary(state, props, fields = {}):
   </ul>
   {{ else }}<p class="ab-muted">{{ $t.empty }}</p>{{ end }}
   <form brick:submit="add_number" class="ab-invite" brick:key="add-{{ $n }}">
-    <Field label="{{ $t.add }}" for="ab-phone-add" hint="{{ $t.addHint }}"><Input id="ab-phone-add" type="tel" name="phone" autocomplete="tel" required /></Field>
+    <Field label="{{ $t.add }}" for="ab-phone-add"><Input id="ab-phone-add" type="tel" name="phone" autocomplete="tel" required aria-describedby="ab-phone-add-hint" /></Field>
     <Button type="submit" variant="outline">{{ $t.addButton }}</Button>
   </form>
+  <p class="ab-muted" id="ab-phone-add-hint">{{ $t.addHint }}</p>
 </SettingsSection>
 {{- end }}{{ end }}
 </section>

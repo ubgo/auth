@@ -7,11 +7,13 @@ module github.com/ubgo/auth/examples/brick-demo
 go 1.25.0
 
 require (
-	github.com/ubgo/auth v0.1.26-0.20261211140838-dc47a1d0fd70
+	github.com/ubgo/auth v0.1.26-0.20261211184823-c5fb692377e2
 	github.com/ubgo/auth/clients/brick v0.0.0
+	github.com/ubgo/auth/plugin/deviceauth v0.1.7
 	github.com/ubgo/auth/plugin/organization v0.1.18
 	github.com/ubgo/auth/plugin/passkey v0.1.7
 	github.com/ubgo/auth/plugin/password v0.1.7
+	github.com/ubgo/auth/plugin/siwe v0.1.7
 	github.com/ubgo/brick v0.1.0
 	github.com/ubgo/brick/contrib/assets-http v0.0.0-20261211134912-b3aa0e3c7494
 	github.com/ubgo/brick/contrib/kit-starlark v0.0.0-20261211134912-b3aa0e3c7494
@@ -21,6 +23,7 @@ require (
 )
 
 require (
+	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/fxamacker/cbor/v2 v2.9.1 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
@@ -35,6 +38,7 @@ require (
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/tinylib/msgp v1.6.4 // indirect
 	github.com/ubgo/auth/plugin/access v0.1.5 // indirect
+	github.com/ubgo/auth/plugin/oauthprovider v0.1.19 // indirect
 	github.com/ubgo/sqlb/contrib/migrate v0.1.25 // indirect
 	github.com/x448/float16 v0.8.4 // indirect
 	go.starlark.net v0.0.0-20260908191801-89a6a09411d5 // indirect

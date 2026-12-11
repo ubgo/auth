@@ -88,13 +88,13 @@ def remove(state, props, fields = {}):
   <AuthMessage tone="error">{{ $d.error }}</AuthMessage>
 {{- else }}{{ $u := $d.user }}{{ $loc := locale }}{{ $id := $u.id }}
 <div class="ab-account">
-  <header class="ab-admin-head" data-slot="admin-user-head">
+  <div class="ab-admin-head" data-slot="admin-user-head">
     <Avatar size="lg" :name="$u.name" :fallback="$u.initials" tint />
     <div>
       <h2 class="ab-title ab-admin-head__name">{{ or $u.name $t.unnamed }}{{ if $u.you }} <Badge size="sm">{{ $t.you }}</Badge>{{ end }}{{ if $u.admin }} <Badge size="sm" tone="info">{{ $t.admin }}</Badge>{{ end }}{{ if $u.banned }} <Badge size="sm" tone="danger">{{ $t.banned }}</Badge>{{ end }}</h2>
       {{ with $u.email }}<p class="ab-muted">{{ . }}</p>{{ end }}
     </div>
-  </header>
+  </div>
   {{ with notice }}<AuthMessage tone="success">{{ . }}</AuthMessage>{{ end }}
   {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
   {{ if $u.banned }}<AuthMessage tone="error" data-slot="admin-user-banned">{{ if $d.banReason }}{{ fill $t.bannedReason "reason" $d.banReason }}{{ else }}{{ $t.bannedNoReason }}{{ end }}</AuthMessage>{{ end }}
@@ -167,9 +167,10 @@ def remove(state, props, fields = {}):
       <form brick:submit="ban" class="ab-invite" brick:key="ban-{{ $u.banned }}">
         <input type="hidden" name="id" value="{{ $id }}">
         <Field label="{{ $t.banReason }}" for="ab-admin-ban-reason"><Input id="ab-admin-ban-reason" name="reason" maxlength="200" /></Field>
-        <Field label="{{ $t.banHours }}" for="ab-admin-ban-hours" hint="{{ $t.banHoursHint }}"><Input id="ab-admin-ban-hours" name="hours" type="number" min="1" inputmode="numeric" /></Field>
+        <Field label="{{ $t.banHours }}" for="ab-admin-ban-hours"><Input id="ab-admin-ban-hours" name="hours" type="number" min="1" inputmode="numeric" aria-describedby="ab-admin-ban-hint" /></Field>
         <Button type="submit" variant="danger">{{ $t.ban }}</Button>
       </form>
+      <p class="ab-muted" id="ab-admin-ban-hint">{{ $t.banHoursHint }}</p>
     {{ end }}
     </div>
     {{ end }}

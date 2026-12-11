@@ -1,8 +1,11 @@
 // Command brick-demo is a small brick app whose sign-in, sign-up, password
-// reset, magic link, email verification, two-step verification and account
-// pages are ubgo/auth's brick components (clients/brick). Mail is not sent:
-// it is printed to the log and listed at /outbox, so every link can be
-// followed by hand. Passkeys and security keys work in a browser on
+// reset, magic link, email verification, two-step verification, account,
+// organization, admin, activity, phone, username, terms, email-challenge,
+// device and wallet pages are ubgo/auth's brick components (clients/brick).
+// Mail and text messages are not sent: they are printed to the log and
+// listed at /outbox, so every link and code can be followed by hand. The
+// first account with ADMIN_EMAIL (alice@example.com by default), once its
+// address is verified, is an admin and sees /admin/users. Passkeys and security keys work in a browser on
 // localhost; DEV_SIGNIN=1 adds the OAuth development provider (oauthdev,
 // development only), so the provider buttons and connected accounts can
 // be tried with no client registered anywhere.
@@ -29,8 +32,12 @@ import (
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
 	authbrick "github.com/ubgo/auth/clients/brick"
+	"github.com/ubgo/auth/plugin/admin"
 	"github.com/ubgo/auth/plugin/apikey"
+	"github.com/ubgo/auth/plugin/audit"
+	"github.com/ubgo/auth/plugin/deviceauth"
 	"github.com/ubgo/auth/plugin/email"
+	"github.com/ubgo/auth/plugin/emailchallenge"
 	"github.com/ubgo/auth/plugin/lastlogin"
 	"github.com/ubgo/auth/plugin/magiclink"
 	"github.com/ubgo/auth/plugin/oauth"
@@ -38,7 +45,11 @@ import (
 	"github.com/ubgo/auth/plugin/organization"
 	"github.com/ubgo/auth/plugin/passkey"
 	"github.com/ubgo/auth/plugin/password"
+	"github.com/ubgo/auth/plugin/phone"
+	"github.com/ubgo/auth/plugin/siwe"
+	"github.com/ubgo/auth/plugin/terms"
 	"github.com/ubgo/auth/plugin/twofactor"
+	"github.com/ubgo/auth/plugin/username"
 	"github.com/ubgo/brick"
 	assetshttp "github.com/ubgo/brick/contrib/assets-http"
 	kitstarlark "github.com/ubgo/brick/contrib/kit-starlark"
@@ -62,6 +73,12 @@ const (
 var port = cmp.Or(os.Getenv("PORT"), "8081")
 
 var baseURL = cmp.Or(os.Getenv("BASE_URL"), "http://localhost:"+port)
+
+// adminEmail is the address whose verified holder is an admin.
+var adminEmail = cmp.Or(os.Getenv("ADMIN_EMAIL"), "alice@example.com")
+
+// termsVersion is the version of the demo's terms a sign-up accepts.
+const termsVersion = "2026-12"
 
 func main() {
 	db, err := sql.Open("sqlite", "file:"+dbFile+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)")
@@ -103,8 +120,8 @@ func demoSecret() string {
 
 // newAuth wires the plugins the components use; pw tunes the password
 // plugin (the test lowers the hashing cost), and iss, when set, is the
-// OAuth development provider.
-func newAuth(db *sql.DB, base string, m email.Mailer, pw []password.Option, iss *oauthdev.Issuer, opts ...auth.Option) (*auth.Auth, error) {
+// OAuth development provider. m takes mail and text messages both.
+func newAuth(db *sql.DB, base string, m *outbox, pw []password.Option, iss *oauthdev.Issuer, opts ...auth.Option) (*auth.Auth, error) {
 	pk := passkey.New(passkey.DisplayName("Acme"))
 	plugins := []auth.Plugin{
 		email.New(email.Login(), email.Recover(), email.WithMailer(m)),
@@ -121,6 +138,21 @@ func newAuth(db *sql.DB, base string, m email.Mailer, pw []password.Option, iss 
 		// (the outbox) and link to /invitations.
 		organization.New(organization.MemberEmails(), organization.Domains(organization.DomainsConfig{})),
 		apikey.New(apikey.Scopes("read", "write")),
+		// The verified holder of ADMIN_EMAIL is an admin; every account's
+		// events are kept for /activity and /admin/audit.
+		admin.New(admin.AdminEmails(adminEmail)),
+		audit.New(),
+		// Sign-in by a texted code (the outbox takes the texts) and
+		// usernames, both set on /identity.
+		phone.New(phone.Login(), phone.SignInWithCode(), phone.Multiple(), phone.WithSMS(texts{m})),
+		username.New(username.Login()),
+		terms.New(terms.Current(termsVersion)),
+		// Passwordless sign-in that always signs in the browser that asked
+		// (/email-sign-in, the mail links to /email-challenge); devices
+		// with no keyboard (/device); Ethereum wallets on /sign-in.
+		emailchallenge.New(),
+		deviceauth.New(),
+		siwe.New(),
 	}
 	if iss != nil {
 		plugins = append(plugins, oauth.New(oauth.WithProviders(iss.Provider())))
@@ -154,19 +186,21 @@ func newHandler(a *auth.Auth, box *outbox, iss *oauthdev.Issuer) (http.Handler, 
 	if iss != nil {
 		mux.Handle(iss.Path()+"/", iss)
 	}
-	pages, err := fs.Glob(content, "content/*.brick")
-	if err != nil {
-		return nil, err
-	}
-	for _, file := range pages {
+	// Every page under content/, at its path: content/admin/users.brick is
+	// /admin/users.
+	err = fs.WalkDir(content, "content", func(file string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(file, ".brick") {
+			return err
+		}
 		name := strings.TrimSuffix(strings.TrimPrefix(file, "content/"), ".brick")
 		path := "/" + name
 		if name == "index" {
 			path = "/{$}"
 		}
 		mux.Handle(path, c.Handle(eng, file))
-	}
-	return mux, nil
+		return nil
+	})
+	return mux, err
 }
 
 // outbox keeps the last mails so the demo can show them: a dev stand-in for
@@ -180,6 +214,14 @@ func (o *outbox) Send(_ context.Context, m email.Mail) error {
 		o.mails = o.mails[1:]
 	}
 	return nil
+}
+
+// texts is the outbox as the phone plugin's SMSSender: a text message is
+// kept like a mail to its number.
+type texts struct{ o *outbox }
+
+func (t texts) Send(ctx context.Context, number, text string) error {
+	return t.o.Send(ctx, email.Mail{To: number, Subject: "Text message", Text: text})
 }
 
 // ServeHTTP lists the mails, newest first, with their links made relative to

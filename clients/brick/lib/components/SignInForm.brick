@@ -15,8 +15,9 @@ startup, never read from the page. The password is a plain form field: it is
 never component state and never comes back in a re-render. Links to the
 forgot-password page, the magic-link form (with the magiclink plugin) and
 sign-up; under "or" the passkey button (PasskeySignInButton, with the
-passkey plugin) and a button per OAuth provider (SocialButtons, with the
-oauth plugin). "Last used" marks the method lastlogin's cookie hint names. Renders nothing without the password plugin.
+passkey plugin), a button per OAuth provider (SocialButtons, with the
+oauth plugin) and the wallet button (SIWESignIn, with the siwe plugin,
+shown once the browser has a wallet). "Last used" marks the method lastlogin's cookie hint names. Renders nothing without the password plugin.
 
   <SignInForm />
   <SignInForm title="Welcome to Acme" width="420px" />
@@ -67,11 +68,12 @@ def login(state, props, fields = {}):
     <Captcha op="password.sign-in" />
     <div class="ab-method"><Button type="submit" block>{{ $t.submit }}</Button>{{ if eq $last "password" }}<Badge tone="info" size="sm" class="ab-last-used">{{ $t.lastUsed }}</Badge>{{ end }}</div>
   </form>
-  {{ if or (plugin "magiclink") (plugin "passkey") (plugin "oauth") }}
+  {{ if or (plugin "magiclink") (plugin "passkey") (plugin "oauth") (plugin "siwe") }}
   <AuthDivider label="{{ $t.or }}" />
   <div class="ab-methods">
     <PasskeySignInButton />
     <SocialButtons />
+    <SIWESignIn />
     {{ if plugin "magiclink" }}<div class="ab-method"><Button href="{{ $p.magicLinkSend }}" variant="outline" block>{{ $t.magicLink }}</Button>{{ if eq $last "magiclink" }}<Badge tone="info" size="sm" class="ab-last-used">{{ $t.lastUsed }}</Badge>{{ end }}</div>{{ end }}
   </div>
   {{ end }}

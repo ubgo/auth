@@ -30,8 +30,17 @@ await page.fill("#ab-signin-identifier", "nobody@example.com"); await page.fill(
 await page.click("form.ab-form button[type=submit]"); await page.waitForSelector("[role=alert]"); await shot("sign-in-error")
 await page.goto(`${BASE}/sign-up`)
 await page.fill("#ab-signup-name", "Alice Doe"); await page.fill("#ab-signup-identifier", EMAIL); await page.fill("#ab-signup-password", PASS)
+await page.check("input[name=terms]")
 await shot("sign-up")
 await page.click("form.ab-form button[type=submit]"); await page.waitForURL(/\/account/)
+// Verify the address through the outbox (the admin list below is for the
+// verified holder of ADMIN_EMAIL).
+const outboxLink = async (ctxPage, re) => {
+  await ctxPage.goto(`${BASE}/outbox`)
+  const href = await ctxPage.locator("a", { hasText: re }).first().getAttribute("href")
+  return href.replace(/^https?:\/\/[^/]+/, BASE)
+}
+await page.goto(await outboxLink(page, /verify-email/)); await page.click("form.ab-form button[type=submit]"); await page.waitForURL(/notice=verified/)
 // A virtual authenticator (Chrome DevTools WebAuthn domain) answers the
 // passkey and security-key prompts, so the components' browser half runs
 // for real: each step below fails the script when it does not land.
@@ -118,5 +127,101 @@ await cleared("#ab-domain")
 await page.setViewportSize({ width: 1280, height: 1000 }); await shot("organization")
 await page.setViewportSize({ width: 1280, height: 760 })
 await page.click("[data-slot=organization-switcher] .ab-orgs__trigger"); await page.waitForTimeout(300); await shot("organization-switcher")
+await page.keyboard.press("Escape")
+
+// Admin: a second account (bob) in another browser, then alice's users
+// list, bob's page, and impersonating him with the banner.
+const bobCtx = await browser.newContext({ viewport: { width: 1280, height: 760 } })
+const bob = await bobCtx.newPage()
+await bob.goto(`${BASE}/sign-up`)
+await bob.fill("#ab-signup-name", "Bob Stone"); await bob.fill("#ab-signup-identifier", "bob@example.com"); await bob.fill("#ab-signup-password", PASS)
+await bob.check("input[name=terms]"); await bob.click("form.ab-form button[type=submit]"); await bob.waitForURL(/\/account/)
+await page.setViewportSize({ width: 1280, height: 760 })
+await page.goto(`${BASE}/admin/users`); await page.waitForSelector("[data-slot=admin-user-row]")
+if (await page.locator("[data-slot=admin-user-row]").count() < 2) throw new Error("the users list does not show both accounts")
+await shot("admin-users")
+await page.click("[data-slot=admin-user-row] >> text=Bob Stone")
+await page.waitForSelector("[data-slot=admin-user-details]")
+await page.setViewportSize({ width: 1280, height: 1500 }); await shot("admin-user")
+await page.setViewportSize({ width: 1280, height: 760 })
+await page.click("[data-slot=admin-user-impersonate] button[type=submit]")
+await page.waitForSelector("[data-slot=impersonation-banner]", { timeout: 10000 }); await shot("impersonation")
+await page.click("[data-slot=impersonation-banner] button[type=submit]"); await page.waitForURL(/\/admin\/users/)
+await page.goto(`${BASE}/activity`); await page.waitForSelector("[data-slot=audit-event]"); await shot("activity")
+
+// Identity: a username, and a phone number verified with the texted code.
+await page.goto(`${BASE}/identity`)
+await page.fill("[data-slot=username] input[name=username]", "alice_doe")
+await page.click("[data-slot=username] button[type=submit]")
+await page.waitForSelector("[data-slot=username] [role=status], [data-slot=username] .ab-notice", { timeout: 10000 }).catch(() => {})
+const NUMBER = "+15550142001"
+await page.fill("[data-slot=phone-numbers] input[name=phone]", NUMBER)
+await page.click("[data-slot=phone-numbers] form[brick\\:submit=add_number] button[type=submit]")
+const textedCode = async (p) => {
+  await p.goto(`${BASE}/outbox`)
+  const text = await p.locator("article", { hasText: NUMBER }).first().innerText()
+  return text.match(/\b(\d{6})\b/)[1]
+}
+const code1 = await textedCode(bob)
+await page.goto(`${BASE}/identity`)
+await page.fill("[data-slot=phone-numbers] form[brick\\:submit=verify] input[name=code]", code1)
+await page.click("[data-slot=phone-numbers] form[brick\\:submit=verify] button[type=submit]")
+await page.waitForSelector("[data-slot=phone-numbers] form[brick\\:submit=primary], [data-slot=phone-numbers] [data-verified]", { timeout: 10000 }).catch(() => {})
+await page.setViewportSize({ width: 1280, height: 1000 }); await shot("identity")
+await page.setViewportSize({ width: 1280, height: 760 })
+
+// Phone sign-in: the code step after the number.
+await page.goto(`${BASE}/`); await page.click("[data-slot=user-button] >> text=Alice Doe"); await page.click("[data-slot=user-button] >> text=Sign out"); await page.waitForURL(/\/sign-in/)
+await page.goto(`${BASE}/phone-sign-in`)
+await page.fill("[data-slot=phone-sign-in] input[name=phone]", NUMBER); await page.click("[data-slot=phone-number-step] button[type=submit]")
+await page.waitForSelector("[data-slot=phone-code-step]"); await shot("phone-sign-in")
+
+// Email challenge: the asking page shows a number; the link, opened in
+// another browser, shows who asked and asks for that number.
+await page.goto(`${BASE}/email-sign-in`)
+await page.fill("#ab-challenge-identifier", EMAIL); await page.click("[data-slot=email-challenge-sign-in] button[type=submit]")
+await page.waitForSelector("[data-slot=email-challenge-match]")
+const match = (await page.locator("[data-slot=email-challenge-match]").innerText()).trim()
+await shot("email-challenge")
+// The other device is signed out: holding the mail is what lets it approve.
+const phoneCtx = await browser.newContext({ viewport: { width: 1280, height: 760 } })
+const other = await phoneCtx.newPage()
+await other.goto(await outboxLink(other, /email-challenge/))
+await other.waitForSelector("[data-slot=email-challenge-context]")
+await other.fill("#ab-challenge-match", match); await other.screenshot({ path: `${OUT}/brick-email-challenge-approve.png` })
+await other.click("[data-slot=email-challenge-approve] button[type=submit]"); await other.waitForSelector("[data-slot=email-challenge-approved]")
+await phoneCtx.close()
+await page.click("[data-slot=email-challenge-step] button[type=submit]"); await page.waitForURL(/\/account/)
+
+// A device asks for a code; alice approves it on /device.
+const issued = await (await fetch(`${BASE}/auth/device/code`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: BASE }, body: "client_id=acme-tv&scope=openid%20profile" })).json()
+if (!issued.user_code) throw new Error(`no device code: ${JSON.stringify(issued)}`)
+await page.goto(`${BASE}/device?user_code=${encodeURIComponent(issued.user_code)}`)
+await page.waitForSelector("[data-slot=device-request]"); await shot("device")
+await page.click("[data-slot=device-request] form:has(input[value=approved]) button[type=submit]")
+await page.waitForSelector("[data-slot=device-decided]")
+
+// The wallet button: a stand-in EIP-1193 wallet shows it, gets the
+// server-written ERC-4361 message for this site, and its bogus signature
+// is refused on the page (the real check is the Go tests' signed one).
+await page.goto(`${BASE}/`); await page.click("[data-slot=user-button] >> text=Alice Doe"); await page.click("[data-slot=user-button] >> text=Sign out"); await page.waitForURL(/\/sign-in/)
+const walletCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+await walletCtx.addInitScript(() => {
+  window.__signed = []
+  window.ethereum = { request: async ({ method, params }) => {
+    if (method === "eth_requestAccounts") return ["0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266"]
+    if (method === "eth_chainId") return "0x1"
+    if (method === "personal_sign") { window.__signed.push(params[0]); return "0x" + "11".repeat(65) }
+    throw new Error("unsupported " + method)
+  } }
+})
+const wallet = await walletCtx.newPage()
+await wallet.goto(`${BASE}/sign-in`)
+await wallet.waitForSelector("[data-slot=siwe-sign-in] [data-ab-siwe]:not([hidden])"); await wallet.screenshot({ path: `${OUT}/brick-sign-in-wallet.png` })
+await wallet.click("[data-slot=siwe-sign-in] [data-ab-siwe]")
+await wallet.waitForSelector("[data-ab-siwe-alert]:not([hidden])", { timeout: 10000 })
+const signedHex = await wallet.evaluate(() => window.__signed[0] || "")
+const signedText = Buffer.from(signedHex.slice(2), "hex").toString()
+if (!signedText.includes(`${new URL(BASE).host} wants you to sign in with your Ethereum account`)) throw new Error(`wallet asked to sign: ${signedText}`)
 await browser.close()
 console.log("shots done")

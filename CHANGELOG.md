@@ -2,6 +2,19 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## clients/brick, batch 4 (not released: needs brick), 2026-12-11
+
+Use case. A brick app needs the rest of the screens a sign-in system has: its operators want to find a user, ban them, end their sessions, act as them to see a reported problem, and read the audit log; its users want to sign in with a texted code, a wallet, their company's SSO or an email link approved on their phone, set a username, accept new terms, approve a TV or command-line tool by its code, and grant an OAuth app access; and a busy sign-up form needs a captcha. Until now each of those was a page the app wrote itself against the Go API.
+
+- clients/brick: new components `AdminUsersTable`, `AdminUserDetail`, `ImpersonationBanner`, `AuditLog`, `PhoneSignIn`, `PhoneNumbers`, `UsernameField`, `TermsAccept`, `Captcha`, `SSOSignIn`, `SIWESignIn`, `DeviceVerify`, `OAuthConsent`, `EmailChallengeSignIn`, `EmailChallengeApprove` and `ContinueStep`. New paths `Paths.AdminUsers` (`/admin/users`) and `Paths.AdminUser` (`/admin/user`); new `Options.Captcha` (the widget's provider and site key). `SignInForm` shows the wallet button under "or" with the siwe plugin; `SignInForm`, `SignUpForm`, `ForgotPasswordForm`, `MagicLinkForm` and `PhoneSignIn` carry `Captcha`, which draws nothing unless the captcha plugin guards the form's operation.
+- clients/brick: new `ubauth` functions for admin, audit, phone, username, terms, captcha, SSO, wallets, devices, consent and email challenges (see the guide). `SSOSignIn` calls the sso plugin by its operation id, so the client does not import `plugin/sso` and an app without SSO links none of its SAML packages.
+- clients/brick: an identity provider or OAuth client, registered while the app runs, cannot be listed in brick's `RedirectHosts`, so `SSOSignIn` and `OAuthConsent` end in `ContinueStep`: the address the plugin chose, followed at once with JavaScript, one button without.
+- **[security]** Admin actions are shown by the caller's role and checked again by the plugin on each call, with no admin shortcut, so a forged action is refused and a stale session must sign in again. The device page shows a code's request only to the person who claimed it; the wallet message is written on the server; a consent page's signed query is posted back byte for byte; an email challenge is approved only by a post with the asking page's number; a posted SSO return address is ignored; a stale terms version is refused. Each pinned by a test and break-verified.
+- captcha: `Plugin.Header()` names the header the token is read from (`TokenHeader`, or `WithHeader`'s name), for a client that posts the token as a form field and copies it into the header before calling the Go API with the request attached.
+- authtest: `Mailbox.LastCode` and `SMSBox.LastCode` skip numbers inside links, so a mail with a link on a port (`https://app.example.com:40693/…`) and a code gives the code, not the port.
+- examples/brick-demo: admin (the verified holder of `ADMIN_EMAIL`), audit, phone (texts in the outbox), username, terms, email challenge, device authorization and siwe wired, with their pages; the end-to-end test bans a user, signs in by phone and by an email challenge approved from another browser, and approves a device. `scripts/shots.mjs` checks the new pages in a browser, including the wallet button with a stand-in wallet.
+- auth pinned at this branch's commit until it is tagged.
+
 ## clients/brick, batch 3 (not released: needs brick), 2026-12-11
 
 Use case. A brick app with teams wants its users to create organizations, switch between them, invite people, manage members and roles, prove the company's email domain so colleagues can join, and create API keys for their scripts, all on its own pages and without JavaScript.

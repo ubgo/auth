@@ -31,12 +31,15 @@ var auditTypes = []audit.EventType{
 }
 
 // typeText is an event type in words: the key authbrick.audit.type.<type>
-// when the texts have one, else the type with its underscores as spaces.
+// when the texts have one, else the type in words: an operation's id
+// ("organization.add-domain", for an operation the audit plugin has no
+// named type for) or a type ("user_signed_in") with its separators as
+// spaces, "Organization add domain".
 func (c *Client) typeText(ctx context.Context, t audit.EventType) string {
 	if s := c.text(ctx, "authbrick.audit.type."+string(t)); s != "" {
 		return s
 	}
-	s := strings.ReplaceAll(string(t), "_", " ")
+	s := strings.NewReplacer("_", " ", ".", " ", "-", " ").Replace(string(t))
 	if s == "" {
 		return s
 	}
