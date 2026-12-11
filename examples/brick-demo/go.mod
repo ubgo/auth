@@ -15,8 +15,8 @@ require (
 	github.com/ubgo/auth/plugin/password v0.1.7
 	github.com/ubgo/auth/plugin/siwe v0.1.7
 	github.com/ubgo/brick v0.1.0
-	github.com/ubgo/brick/contrib/assets-http v0.0.0-20261211134912-b3aa0e3c7494
-	github.com/ubgo/brick/contrib/kit-starlark v0.0.0-20261211134912-b3aa0e3c7494
+	github.com/ubgo/brick/contrib/assets-http v0.0.0-20261211193110-3ce6f69e7d45
+	github.com/ubgo/brick/contrib/kit-starlark v0.0.0-20261211193110-3ce6f69e7d45
 	github.com/ubgo/brick/contrib/script-starlark v0.1.0
 	github.com/ubgo/sqlb v0.1.11
 	modernc.org/sqlite v1.58.0
@@ -54,6 +54,6 @@ require (
 // require v0.1.0 of brick, not tagged yet: point it at the same commit.
 replace (
 	github.com/ubgo/auth/clients/brick => ../../clients/brick
-	github.com/ubgo/brick v0.1.0 => github.com/ubgo/brick v0.0.0-20261211134912-b3aa0e3c7494
-	github.com/ubgo/brick/contrib/script-starlark v0.1.0 => github.com/ubgo/brick/contrib/script-starlark v0.0.0-20261211134912-b3aa0e3c7494
+	github.com/ubgo/brick v0.1.0 => github.com/ubgo/brick v0.0.0-20261211193110-3ce6f69e7d45
+	github.com/ubgo/brick/contrib/script-starlark v0.1.0 => github.com/ubgo/brick/contrib/script-starlark v0.0.0-20261211193110-3ce6f69e7d45
 )

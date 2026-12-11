@@ -1,18 +1,19 @@
 ---
-state: {}
+state: {removing: ""}
 props: {}
 ---
 {{/*
 OrganizationMembers: the active organization's members (the plugin's
-Members): each with an avatar, a "You" chip, their address (with the
-plugin's MemberEmails), when they joined, and their role; a role the
-caller may change is a select with a Change button, and a member the
-caller may remove has Remove (Leave on the caller's own row, which then
-goes to the account page). What the caller may do comes from the plugin
+Members) in the kit's MembersTable: each with an avatar, a "You" chip,
+their address (with the plugin's MemberEmails), when they joined, and
+their role; a role the caller may change has a Change button with the
+roles they may give that member, and a member the caller may remove has
+Remove (Leave on the caller's own row, which then goes to the account
+page), which asks first. What the caller may do comes from the plugin
 (MemberActions) when it says, else from their role; the plugin checks
-every change either way. Plain forms: it works without JavaScript.
-Renders nothing when signed out, without the organization plugin or
-without an active organization.
+every change either way. The table's forms mode: it works without
+JavaScript. Renders nothing when signed out, without the organization
+plugin or without an active organization.
 
   <OrganizationMembers />
 */}}
@@ -23,9 +24,6 @@ def plugin(name):
 def texts():
     return ubauth.texts("members")
 
-def role_names():
-    return ubauth.texts("roles")
-
 def locale():
     return ubauth.locale()
 
@@ -35,49 +33,59 @@ def members():
         return r
     return None
 
+# rows are the plugin's members in MembersTable's shape: roles the
+# caller may give that member (the current one first), or the current
+# one alone, shown fixed.
+def rows(m, t):
+    names = ubauth.texts("roles")
+    out = []
+    for r in m["members"]:
+        given = r["roles"] or [r["role"]]
+        row = {
+            "id": r["id"], "name": r["name"] or r["email"], "email": r["email"] if r["name"] else "",
+            "initials": r["initials"], "you": r["you"], "roleId": r["role"],
+            "roles": [{"value": x, "label": names.get(x, x)} for x in given],
+            "editable": len(r["roles"]) > 0, "removable": r["removable"],
+            "lastSeconds": r["joinedSeconds"],
+        }
+        if r["you"]:
+            row["removeText"] = t["leave"]
+        out.append(row)
+    return out
+
+# question is the confirm strip's words: leaving on the caller's own row.
+def question(m, removing, t):
+    for r in m["members"]:
+        if r["id"] == removing and r["you"]:
+            return t["leaveQuestion"]
+    return t["removeQuestion"]
+
 def change(state, props, fields = {}):
-    r = ubauth.org_set_role(user = fields.get("user", ""), role = fields.get("role", ""))
+    r = ubauth.org_set_role(user = fields.get("id", ""), role = fields.get("roleId", ""))
     if r["ok"]:
-        return state
+        return {"removing": ""}
     return [state, {"form": r["error"]}]
 
+def ask(state, props, fields = {}):
+    return {"removing": fields.get("id", "")}
+
+def keep(state, props, fields = {}):
+    return {"removing": ""}
+
 def remove(state, props, fields = {}):
-    r = ubauth.org_remove_member(user = fields.get("user", ""))
+    r = ubauth.org_remove_member(user = fields.get("id", ""))
     if r["ok"]:
-        return state
-    return [state, {"form": r["error"]}]
+        return {"removing": ""}
+    return [{"removing": ""}, {"form": r["error"]}]
 </brick:script>
 <section class="{{ cx `ab-members` .Attrs.class }}" data-slot="organization-members" {{ attrs `class` }}>
-{{- if plugin "organization" }}{{ $m := members }}{{ if ne $m nil }}{{ $t := texts }}{{ $rn := role_names }}{{ $loc := locale }}
+{{- if plugin "organization" }}{{ $m := members }}{{ if ne $m nil }}{{ $t := texts }}
 <SettingsSection title="{{ $t.title }}" description="{{ $t.description }}">
   {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
-  <ul class="ab-keys">
-    {{- range $m.members }}
-    <li class="ab-key ab-member" data-slot="member" data-member="{{ .id }}" brick:key="{{ .id }}">
-      <Avatar size="sm" :name=".name" :fallback=".initials" tint />
-      <div class="ab-key__main">
-        <span class="ab-key__name">{{ or .name .email }}{{ if .you }} <Badge size="sm">{{ $t.you }}</Badge>{{ end }}</span>
-        <span class="ab-key__meta">{{ with .email }}{{ . }} · {{ end }}{{ $t.joined }} <RelativeTime :offset=".joinedSeconds" :locale="$loc" :live="false" /></span>
-      </div>
-      {{- $row := . }}
-      {{- if .roles }}
-      <form brick:submit="change" class="ab-key__rename">
-        <input type="hidden" name="user" value="{{ .id }}">
-        <Select name="role" size="sm" :label="print $t.role `: ` (or .name .email)">{{ range .roles }}<option value="{{ . }}"{{ if eq . $row.role }} selected{{ end }}>{{ or (index $rn .) . }}</option>{{ end }}</Select>
-        <Button type="submit" size="sm" variant="outline">{{ $t.change }}</Button>
-      </form>
-      {{- else }}
-      <Badge size="sm" data-role="{{ .role }}">{{ or (index $rn .role) .role }}</Badge>
-      {{- end }}
-      {{- if .removable }}
-      <form brick:submit="remove" class="ab-key__remove">
-        <input type="hidden" name="user" value="{{ .id }}">
-        <Button type="submit" size="sm" variant="ghost">{{ if .you }}{{ $t.leave }}{{ else }}{{ $t.remove }}{{ end }}</Button>
-      </form>
-      {{- end }}
-    </li>
-    {{- end }}
-  </ul>
+  <MembersTable forms :toolbar="false" :members="rows $m $t" :confirm=".State.removing" changeRole="change" askRemove="ask" remove="remove" cancel="keep"
+    :locale="locale" :memberLabel="$t.member" :roleLabel="$t.role" :lastLabel="$t.joined" :actionsLabel="$t.actions" :youLabel="$t.you"
+    :roleForLabel="$t.roleFor" :changeLabel="$t.change" :askLabel="$t.ask" :removeLabel="$t.remove" :cancelLabel="$t.cancel"
+    :confirmLabel="$t.confirm" :removeQuestion="question $m .State.removing $t" :emptyLabel="$t.empty" />
 </SettingsSection>
 {{- end }}{{ end }}
 </section>

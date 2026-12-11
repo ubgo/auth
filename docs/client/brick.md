@@ -49,8 +49,8 @@ The components are brick components in a library named `ubgo-auth`. Each one is 
 | `OrganizationSwitcher` | The active organization on a menu button for a header: the other organizations (choosing one is a form post), the organization page, the create page | organization |
 | `CreateOrganizationForm` | Name and URL name of a new organization, which becomes the active one | organization |
 | `OrganizationSettings` | The organization page: its name and the three sections below; a session with no active organization chooses one here | organization |
-| `OrganizationMembers` | Members with their role and when they joined; change a role, remove a member, leave. What the viewer may do comes from the plugin (`MemberActions`) or from their role; the plugin checks every change. Addresses show with `organization.MemberEmails()` | organization |
-| `OrganizationInvitations` | Invite by email with a role; the pending invitations with Resend and Cancel | organization |
+| `OrganizationMembers` | Members with their role and when they joined (the kit's `MembersTable`); change a role, remove a member or leave, each removal asked first. What the viewer may do comes from the plugin (`MemberActions`) or from their role; the plugin checks every change. Addresses show with `organization.MemberEmails()` | organization |
+| `OrganizationInvitations` | Invite by email with a role (the kit's `InviteMembers`); the pending invitations with Resend and Cancel | organization |
 | `OrganizationDomains` | The organization's email domains with the DNS TXT record that proves each, Verify, the enrollment mode (nothing, an invitation, a suggestion to ask to join, membership) and the role, and the requests to join with Approve and Reject. Needs `organization.Domains(...)` | organization |
 | `UserInvitations` | The page invitation mails link to: the invitations waiting for the user, Accept (joins and opens the organization) and Decline, and the organizations at the user's email domain to join | organization |
 | `AdminUsersTable` | Every account: search by email or name, filter by role and status, sort, pages; each row opens `AdminUserDetail`. Shown to a caller whose role may list users | admin |
@@ -70,7 +70,7 @@ The components are brick components in a library named `ubgo-auth`. Each one is 
 | `EmailChallengeApprove` | The page the challenge mail links to: who asked and from where; approve with a post (with the number, from another device); opened in the asking browser it approves at once | emailchallenge |
 | `ContinueStep` | Sends the browser on to another site after an action (an identity provider, an OAuth client): followed at once with JavaScript, one button without. In `SSOSignIn` and `OAuthConsent` already | (core) |
 
-The kit's `MembersTable` and `InviteMembers` are not used: their row actions and address chips need JavaScript, and these pages must work without it. The members and invitations sections draw the same things from the kit's smaller pieces with plain forms.
+The members and invitations sections are the kit's `MembersTable` and `InviteMembers` in their `forms` mode (plain forms, every word from this library's texts): what a viewer may do to each member (the roles they may give, Remove, Leave on their own row) comes from the plugin, and Remove asks first. A form that adds something (an invitation, a domain, an API key, a phone number) empties after it succeeds with brick's `brick:submit.reset`.
 
 | Sign in with an error | Sign up | Account |
 |---|---|---|

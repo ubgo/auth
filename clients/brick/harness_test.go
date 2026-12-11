@@ -220,7 +220,7 @@ type form struct {
 }
 
 var (
-	formRe   = regexp.MustCompile(`(?s)<form[^>]*brick:submit="([a-z_]+)"[^>]*>(.*?)</form>`)
+	formRe   = regexp.MustCompile(`(?s)<form[^>]*brick:submit(?:\.[a-z]+)*="([a-z_]+)"[^>]*>(.*?)</form>`)
 	hiddenRe = regexp.MustCompile(`<input type="hidden" name="([a-z:]+)" value="([^"]*)">`)
 )
 

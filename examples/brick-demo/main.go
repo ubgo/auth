@@ -26,7 +26,9 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ubgo/auth"
@@ -204,11 +206,22 @@ func newHandler(a *auth.Auth, box *outbox, iss *oauthdev.Issuer) (http.Handler, 
 }
 
 // outbox keeps the last mails so the demo can show them: a dev stand-in for
-// a real mailer, never for production.
-type outbox struct{ mails []email.Mail }
+// a real mailer, never for production. The library delivers in the
+// background after its transaction commits, so Send runs on its own
+// goroutine.
+type outbox struct {
+	mu    sync.Mutex
+	mails []email.Mail
+	// settle, when set, waits for deliveries still running before the
+	// outbox is read (the tests set it to Auth.WaitDeliveries, so a code is
+	// there the moment the request that sent it has answered).
+	settle func()
+}
 
 func (o *outbox) Send(_ context.Context, m email.Mail) error {
 	log.Printf("mail to=%s subject=%q\n%s", m.To, m.Subject, m.Text)
+	o.mu.Lock()
+	defer o.mu.Unlock()
 	o.mails = append(o.mails, m)
 	if len(o.mails) > 20 {
 		o.mails = o.mails[1:]
@@ -224,14 +237,25 @@ func (t texts) Send(ctx context.Context, number, text string) error {
 	return t.o.Send(ctx, email.Mail{To: number, Subject: "Text message", Text: text})
 }
 
+// list is a copy of the mails, oldest first.
+func (o *outbox) list() []email.Mail {
+	if o.settle != nil {
+		o.settle()
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return slices.Clone(o.mails)
+}
+
 // ServeHTTP lists the mails, newest first, with their links made relative to
 // this server so they open here.
 func (o *outbox) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
 	b.WriteString(`<!doctype html><meta charset="utf-8"><title>Outbox</title><body style="font:14px system-ui;max-width:720px;margin:32px auto"><h1>Outbox</h1><p>Mail the demo would have sent. <a href="/">Home</a></p>`)
-	for i := len(o.mails) - 1; i >= 0; i-- {
-		m := o.mails[i]
+	mails := o.list()
+	for i := len(mails) - 1; i >= 0; i-- {
+		m := mails[i]
 		b.WriteString("<article style=\"border:1px solid #ddd;border-radius:8px;padding:12px;margin:12px 0\"><b>" + htmlEscape(m.Subject) + "</b> to " + htmlEscape(m.To) + "<pre style=\"white-space:pre-wrap\">" + linkify(m.Text) + "</pre></article>")
 	}
 	_, _ = w.Write([]byte(b.String())) // a client that hung up cannot be told

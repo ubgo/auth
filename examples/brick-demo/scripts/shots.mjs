@@ -99,7 +99,7 @@ await page.locator("[data-slot=security-keys]").screenshot({ path: `${OUT}/brick
 // An API key: the secret shows once, above the list.
 await page.goto(`${BASE}/account`)
 await page.fill("#ab-api-key-name", "Deploy script")
-await page.click("[data-slot=api-keys] form[brick\\:submit=create] button[type=submit]")
+await page.click("[data-slot=api-keys] form[brick\\:submit\\.reset=create] button[type=submit]")
 await page.waitForSelector("[data-slot=new-api-key]", { timeout: 10000 })
 const cleared = async (id) => { if (await page.inputValue(id)) throw new Error(`${id} not cleared after a successful post`) }
 await cleared("#ab-api-key-name")
@@ -116,12 +116,13 @@ for (const [name, slug] of [["Widgets Inc", "widgets"], ["Acme Labs", "acme-labs
 }
 await page.goto(`${BASE}/create-organization`); await page.setViewportSize({ width: 1280, height: 760 }); await shot("create-organization")
 await page.goto(`${BASE}/organization`)
-await page.fill("#ab-invite-email", "bob@example.com"); await page.selectOption("#ab-invite-role", "admin")
-await page.click("[data-slot=organization-invitations] form[brick\\:submit=invite] button[type=submit]")
+const inviteBox = "[data-slot=invite-members] input[name=draft]"
+await page.fill(inviteBox, "bob@example.com"); await page.selectOption("[data-slot=invite-members] select[name=role]", "admin")
+await page.click("[data-slot=invite-members] button[type=submit]")
 await page.waitForSelector("[data-slot=invitation]", { timeout: 10000 })
-await cleared("#ab-invite-email")
+await cleared(inviteBox)
 await page.fill("#ab-domain", "example.com"); await page.selectOption("#ab-domain-enrollment", "automatic_suggestion")
-await page.click("[data-slot=organization-domains] form[brick\\:submit=add_domain] button[type=submit]")
+await page.click("[data-slot=organization-domains] form[brick\\:submit\\.reset=add_domain] button[type=submit]")
 await page.waitForSelector("[data-slot=domain]", { timeout: 10000 })
 await cleared("#ab-domain")
 await page.setViewportSize({ width: 1280, height: 1000 }); await shot("organization")
@@ -156,7 +157,10 @@ await page.click("[data-slot=username] button[type=submit]")
 await page.waitForSelector("[data-slot=username] [role=status], [data-slot=username] .ab-notice", { timeout: 10000 }).catch(() => {})
 const NUMBER = "+15550142001"
 await page.fill("[data-slot=phone-numbers] input[name=phone]", NUMBER)
-await page.click("[data-slot=phone-numbers] form[brick\\:submit=add_number] button[type=submit]")
+await page.click("[data-slot=phone-numbers] form[brick\\:submit\\.reset=add_number] button[type=submit]")
+// The add answered once the number waits for its code; the text is sent by then.
+await page.waitForSelector("[data-slot=phone-numbers] form[brick\\:submit\\.reset=verify]", { timeout: 10000 })
+await cleared("[data-slot=phone-numbers] form[brick\\:submit\\.reset=add_number] input[name=phone]")
 const textedCode = async (p) => {
   await p.goto(`${BASE}/outbox`)
   const text = await p.locator("article", { hasText: NUMBER }).first().innerText()
@@ -164,8 +168,8 @@ const textedCode = async (p) => {
 }
 const code1 = await textedCode(bob)
 await page.goto(`${BASE}/identity`)
-await page.fill("[data-slot=phone-numbers] form[brick\\:submit=verify] input[name=code]", code1)
-await page.click("[data-slot=phone-numbers] form[brick\\:submit=verify] button[type=submit]")
+await page.fill("[data-slot=phone-numbers] form[brick\\:submit\\.reset=verify] input[name=code]", code1)
+await page.click("[data-slot=phone-numbers] form[brick\\:submit\\.reset=verify] button[type=submit]")
 await page.waitForSelector("[data-slot=phone-numbers] form[brick\\:submit=primary], [data-slot=phone-numbers] [data-verified]", { timeout: 10000 }).catch(() => {})
 await page.setViewportSize({ width: 1280, height: 1000 }); await shot("identity")
 await page.setViewportSize({ width: 1280, height: 760 })

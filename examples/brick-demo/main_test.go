@@ -28,7 +28,7 @@ type browser struct {
 }
 
 var (
-	formRe   = regexp.MustCompile(`(?s)<form[^>]*brick:submit="([a-z_]+)"[^>]*>(.*?)</form>`)
+	formRe   = regexp.MustCompile(`(?s)<form[^>]*brick:submit(?:\.[a-z]+)*="([a-z_]+)"[^>]*>(.*?)</form>`)
 	hiddenRe = regexp.MustCompile(`<input type="hidden" name="([a-z:]+)" value="([^"]*)">`)
 	linkRe   = regexp.MustCompile(`https?://[^\s"<]+token=[^\s"<]+`)
 )
@@ -110,6 +110,7 @@ func demo(t *testing.T) (*browser, *outbox, *auth.Auth) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { a.Close() })
+	box.settle = a.WaitDeliveries
 	if _, err := a.Migrate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -179,10 +180,10 @@ func TestDemo(t *testing.T) {
 	// /invitations), and an API key whose secret shows once.
 	status, loc = b.submit("/create-organization", "create", map[string]string{"name": "Acme Labs", "slug": "acme-labs"})
 	step("create an organization", status, loc, "/organization")
-	if _, _, page := b.do(http.MethodGet, "/organization", nil); !strings.Contains(page, "Acme Labs") || !strings.Contains(page, `data-slot="member"`) {
+	if _, _, page := b.do(http.MethodGet, "/organization", nil); !strings.Contains(page, "Acme Labs") || !strings.Contains(page, ` data-member="`) {
 		t.Fatalf("organization page:\n%s", page)
 	}
-	status, loc = b.submit("/organization", "invite", map[string]string{"email": "bob@example.com", "role": "member"})
+	status, loc = b.submit("/organization", "invite", map[string]string{"draft": "bob@example.com", "role": "member"})
 	step("invite", status, loc, "/organization")
 	if _, _, page := b.do(http.MethodGet, "/outbox", nil); !strings.Contains(page, "bob@example.com") || !strings.Contains(page, b.base+"/invitations") {
 		t.Fatalf("no invitation mail to bob linking to /invitations:\n%s", page)
@@ -202,8 +203,9 @@ func TestDemo(t *testing.T) {
 // read outside any link.
 func mailedCode(t *testing.T, box *outbox, to string) string {
 	t.Helper()
-	for i := len(box.mails) - 1; i >= 0; i-- {
-		if m := box.mails[i]; m.To == to {
+	mails := box.list()
+	for i := len(mails) - 1; i >= 0; i-- {
+		if m := mails[i]; m.To == to {
 			if c := codeRe.FindString(urlRe.ReplaceAllString(m.Text, " ")); c != "" {
 				return c
 			}

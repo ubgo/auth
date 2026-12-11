@@ -1,5 +1,5 @@
 ---
-state: {n: 0}
+state: {}
 props:
   expiry: {type: bool, default: true, doc: "Shows the field for how many days a new key lasts."}
 ---
@@ -37,7 +37,7 @@ def fresh():
 def create(state, props, fields = {}):
     r = ubauth.api_key_create(name = fields.get("name", "").strip(), days = fields.get("days", "").strip())
     if r["ok"]:
-        return {"n": state["n"] + 1}
+        return state
     return [state, {"form": r["error"]}]
 
 def revoke(state, props, fields = {}):
@@ -69,7 +69,7 @@ def revoke(state, props, fields = {}):
     {{- end }}
   </ul>
   {{ else }}<p class="ab-muted">{{ $t.empty }}</p>{{ end }}
-  <form brick:submit="create" class="ab-form ab-invite" brick:key="create-{{ .State.n }}">
+  <form brick:submit.reset="create" class="ab-form ab-invite">
     <Field label="{{ $t.name }}" for="ab-api-key-name">
       <Input id="ab-api-key-name" name="name" placeholder="{{ $t.namePlaceholder }}" maxlength="64" />
     </Field>

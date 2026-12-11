@@ -1,5 +1,5 @@
 ---
-state: {n: 0}
+state: {}
 props:
   modes: {type: list, default: [manual_invitation, automatic_invitation, automatic_suggestion, automatic_join], doc: "The enrollment modes offered (organization.EnrollmentMode values)."}
   roles: {type: list, default: [member, admin], doc: "The roles a domain may give."}
@@ -44,7 +44,7 @@ def domains():
 def add_domain(state, props, fields = {}):
     r = ubauth.org_add_domain(domain = fields.get("domain", "").strip(), enrollment = fields.get("enrollment", ""), role = fields.get("role", ""))
     if r["ok"]:
-        return {"n": state["n"] + 1}
+        return state
     return [state, {"form": r["error"]}]
 
 def verify(state, props, fields = {}):
@@ -93,7 +93,7 @@ def decide(state, props, fields = {}):
     {{- end }}
   </ul>
   {{ else }}<p class="ab-muted">{{ $t.empty }}</p>{{ end }}
-  <form brick:submit="add_domain" class="ab-form ab-invite" brick:key="add-{{ .State.n }}">
+  <form brick:submit.reset="add_domain" class="ab-form ab-invite">
     <Field label="{{ $t.domain }}" for="ab-domain">
       <Input id="ab-domain" name="domain" required placeholder="example.com" autocapitalize="none" spellcheck="false" />
     </Field>

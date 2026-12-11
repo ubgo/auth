@@ -1,5 +1,5 @@
 ---
-state: {n: 0}
+state: {}
 ---
 {{/*
 PhoneNumbers: the signed-in user's phone numbers (the phone plugin's
@@ -25,18 +25,16 @@ def numbers():
         return r["numbers"]
     return None
 
-def answer(state, r, bump = False):
+def answer(state, r):
     if r["ok"]:
-        if bump:
-            return {"n": state["n"] + 1}
         return state
     return [state, {"form": r["error"]}]
 
 def add_number(state, props, fields = {}):
-    return answer(state, ubauth.phone_add(phone = fields.get("phone", "").strip()), True)
+    return answer(state, ubauth.phone_add(phone = fields.get("phone", "").strip()))
 
 def verify(state, props, fields = {}):
-    return answer(state, ubauth.phone_verify(phone = fields.get("phone", ""), code = fields.get("code", "").strip()), True)
+    return answer(state, ubauth.phone_verify(phone = fields.get("phone", ""), code = fields.get("code", "").strip()))
 
 def resend(state, props, fields = {}):
     return answer(state, ubauth.phone_resend(phone = fields.get("phone", "")))
@@ -48,7 +46,7 @@ def primary(state, props, fields = {}):
     return answer(state, ubauth.phone_primary(phone = fields.get("phone", "")))
 </brick:script>
 <section class="{{ cx `ab-phone-numbers` .Attrs.class }}" data-slot="phone-numbers" {{ attrs `class` }}>
-{{- if plugin "phone" }}{{ $rows := numbers }}{{ if ne $rows nil }}{{ $t := texts }}{{ $n := .State.n }}
+{{- if plugin "phone" }}{{ $rows := numbers }}{{ if ne $rows nil }}{{ $t := texts }}
 <SettingsSection title="{{ $t.title }}" description="{{ $t.description }}">
   {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
   {{ if $rows }}
@@ -57,7 +55,7 @@ def primary(state, props, fields = {}):
     <li class="ab-key" data-slot="phone-number" data-phone="{{ .phone }}" brick:key="{{ .phone }}">
       <span class="ab-key__main"><span class="ab-key__name">{{ .phone }}{{ if .primary }} <Badge size="sm">{{ $t.primary }}</Badge>{{ end }}{{ if .verified }} <Badge size="sm" tone="success">{{ $t.verified }}</Badge>{{ else }} <Badge size="sm" tone="warning">{{ $t.unverified }}</Badge>{{ end }}</span></span>
       {{- if not .verified }}
-      <form brick:submit="verify" class="ab-key__rename" brick:key="verify-{{ .phone }}-{{ $n }}">
+      <form brick:submit.reset="verify" class="ab-key__rename" brick:key="verify-{{ .phone }}">
         <input type="hidden" name="phone" value="{{ .phone }}">
         <Input name="code" size="sm" autocomplete="one-time-code" inputmode="numeric" :aria-label="$t.code" placeholder="{{ $t.code }}" required />
         <Button type="submit" size="sm" variant="outline">{{ $t.verify }}</Button>
@@ -71,7 +69,7 @@ def primary(state, props, fields = {}):
     {{- end }}
   </ul>
   {{ else }}<p class="ab-muted">{{ $t.empty }}</p>{{ end }}
-  <form brick:submit="add_number" class="ab-invite" brick:key="add-{{ $n }}">
+  <form brick:submit.reset="add_number" class="ab-invite">
     <Field label="{{ $t.add }}" for="ab-phone-add"><Input id="ab-phone-add" type="tel" name="phone" autocomplete="tel" required aria-describedby="ab-phone-add-hint" /></Field>
     <Button type="submit" variant="outline">{{ $t.addButton }}</Button>
   </form>

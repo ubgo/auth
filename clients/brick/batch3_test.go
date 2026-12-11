@@ -66,6 +66,11 @@ func wantRefused(t *testing.T, p page, what string) {
 	}
 }
 
+// memberRowRe matches one member's row in the members table.
+func memberRowRe(id string) *regexp.Regexp {
+	return regexp.MustCompile(`(?s)<tr[^>]*data-member="` + regexp.QuoteMeta(id) + `".*?</tr>`)
+}
+
 var (
 	inviteRowRe = regexp.MustCompile(`data-slot="(?:my-)?invitation"[^>]*>[\s\S]*?name="id" value="([^"]+)"`)
 )
@@ -100,11 +105,11 @@ func TestOrganizations_CreateSwitchInviteAccept(t *testing.T) {
 	}
 	s.in(defaultOrganization, "organization-switcher", "switch", map[string]string{"id": acme[1]})
 	body = s.get(defaultOrganization).body
-	if !strings.Contains(body, `<h1 class="ab-title">Acme</h1>`) || !strings.Contains(body, `ab-key__name">Alice Doe <span`) {
+	if !strings.Contains(body, `<h1 class="ab-title">Acme</h1>`) || !strings.Contains(body, `bk-members__name">Alice Doe<span class="bk-members__you"`) {
 		t.Fatalf("not switched to Acme, or alice is not listed:\n%s", body)
 	}
 
-	wantRedirect(t, "invite", s.in(defaultOrganization, "organization-invitations", "invite", map[string]string{"email": bob, "role": "admin"}), defaultOrganization)
+	wantRedirect(t, "invite", s.in(defaultOrganization, "organization-invitations", "invite", map[string]string{"draft": bob, "role": "admin"}), defaultOrganization)
 	if body := s.get(defaultOrganization).body; !strings.Contains(body, `data-slot="invitation"`) || !strings.Contains(body, bob) {
 		t.Fatalf("no pending invitation for bob:\n%s", body)
 	}
@@ -118,16 +123,16 @@ func TestOrganizations_CreateSwitchInviteAccept(t *testing.T) {
 	}
 	wantRedirect(t, "step", s.in(defaultInvitations, "user-invitations", "accept", map[string]string{"id": inv[1]}), defaultOrganization)
 	body = s.get(defaultOrganization).body
-	if !strings.Contains(body, `<h1 class="ab-title">Acme</h1>`) || strings.Count(body, `data-slot="member"`) != 2 {
+	if !strings.Contains(body, `<h1 class="ab-title">Acme</h1>`) || strings.Count(body, ` data-member="`) != 2 {
 		t.Fatalf("bob is not in Acme:\n%s", body)
 	}
 	// bob is an admin, not an owner: he cannot change alice, the owner.
-	if strings.Contains(body, `name="user" value="`+aliceID+`"><select`) {
-		t.Fatal("an admin is offered a role change for the owner")
+	if row := memberRowRe(aliceID).FindString(body); row == "" || strings.Contains(row, `brick:submit="change"`) || strings.Contains(row, `brick:submit="ask"`) {
+		t.Fatalf("an admin is offered a role change or removal for the owner:\n%s", row)
 	}
-	// Forged: the change action posted with bob's instance, which offers
-	// him no such form.
-	forged := s.in(defaultOrganization, "organization-members", "remove", map[string]string{"brick:action": "change", "user": aliceID, "role": "member"})
+	// Forged: the change action posted with bob's instance (through his
+	// own Leave form), which offers him no such change.
+	forged := s.in(defaultOrganization, "organization-members", "ask", map[string]string{"brick:action": "change", "id": aliceID, "roleId": "member"})
 	wantRefused(t, forged, "an admin demoting the owner")
 	orgp, _ := auth.PluginOf[*organization.Plugin](s.env.Auth)
 	if r, err := orgp.RoleOf(context.Background(), acme[1], aliceID); err != nil || r != organization.RoleOwner {
@@ -137,11 +142,17 @@ func TestOrganizations_CreateSwitchInviteAccept(t *testing.T) {
 
 	s.signIn(alice, alicePass)
 	s.open("Acme")
-	s.in(defaultOrganization, "organization-members", "change", map[string]string{"user": bobID, "role": "member"})
+	s.in(defaultOrganization, "organization-members", "change", map[string]string{"id": bobID, "roleId": "member"})
 	if role, err := orgp.RoleOf(context.Background(), acme[1], bobID); err != nil || role != organization.RoleMember {
 		t.Fatalf("bob's role = %q, %v", role, err)
 	}
-	s.in(defaultOrganization, "organization-members", "remove", map[string]string{"user": bobID})
+	// Remove asks first: the confirm strip names bob, and only its post
+	// removes him.
+	asked := s.after(s.in(defaultOrganization, "organization-members", "ask", map[string]string{"id": bobID}), defaultOrganization).body
+	if !strings.Contains(asked, "Remove Bob Ray from this organization?") || !strings.Contains(asked, `data-member="`+bobID+`"`) {
+		t.Fatalf("no confirm strip for bob, or he is already gone:\n%s", asked)
+	}
+	s.post(defaultOrganization, formFor(t, asked[strings.Index(asked, `data-slot="organization-members"`):], "remove"), nil)
 	if body := s.get(defaultOrganization).body; strings.Contains(body, `data-member="`+bobID+`"`) {
 		t.Fatalf("bob was not removed:\n%s", body)
 	}
@@ -158,7 +169,7 @@ func TestOrganizationInvitations_CancelOnlyYourOwn(t *testing.T) {
 	// bob's own organization, with an invitation of his.
 	s.signIn(bob, bobPass)
 	s.submit(defaultCreateOrg, "create", map[string]string{"name": "Bobco", "slug": "bobco"})
-	s.in(defaultOrganization, "organization-invitations", "invite", map[string]string{"email": "carol@example.com", "role": "member"})
+	s.in(defaultOrganization, "organization-invitations", "invite", map[string]string{"draft": "carol@example.com", "role": "member"})
 	theirs := regexp.MustCompile(`data-slot="invitation"[^>]*>[\s\S]*?name="id" value="([^"]+)"`).FindStringSubmatch(s.get(defaultOrganization).body)
 	if theirs == nil {
 		t.Fatal("no invitation listed")
@@ -167,7 +178,7 @@ func TestOrganizationInvitations_CancelOnlyYourOwn(t *testing.T) {
 
 	s.signIn(alice, alicePass)
 	s.submit(defaultCreateOrg, "create", map[string]string{"name": "Acme", "slug": "acme"})
-	s.in(defaultOrganization, "organization-invitations", "invite", map[string]string{"email": "dave@example.com", "role": "member"})
+	s.in(defaultOrganization, "organization-invitations", "invite", map[string]string{"draft": "dave@example.com", "role": "member"})
 	wantRefused(t, s.in(defaultOrganization, "organization-invitations", "cancel", map[string]string{"id": theirs[1]}), "cancelling another organization's invitation")
 	s.in(defaultOrganization, "organization-invitations", "cancel", nil)
 	if body := s.get(defaultOrganization).body; strings.Contains(body, "dave@example.com") {
