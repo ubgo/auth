@@ -2,6 +2,7 @@ package authbrick
 
 import (
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -37,20 +38,52 @@ func TestPages_Render(t *testing.T) {
 	}
 }
 
-// A session row shows no empty or missing part ("<nil>", a leading " · ").
+// metaOf is the first session row's meta line as text, tags taken out.
+func metaOf(t *testing.T, body string) string {
+	t.Helper()
+	m := regexp.MustCompile(`(?s)bk-sessions__meta">(.*?)</div>`).FindStringSubmatch(body)
+	if m == nil {
+		t.Fatalf("no session meta:\n%s", body)
+	}
+	return strings.TrimSpace(regexp.MustCompile(`<[^>]*>`).ReplaceAllString(m[1], ""))
+}
+
+// A session row shows no empty or missing part ("<nil>", a leading " · "),
+// and its last-active time is written in the request's language by the
+// kit's RelativeTime (the core's LastSeenAt as lastSeconds).
 func TestAccountSessions_RowText(t *testing.T) {
 	s := newSite(t)
 	s.user(alice, alicePass)
 	s.signIn(alice, alicePass)
-	p := s.get(defaultAccount)
-	i := strings.Index(p.body, `bk-sessions__meta">`)
-	if i < 0 {
-		t.Fatalf("no session meta:\n%s", p.body)
-	}
-	meta := p.body[i+len(`bk-sessions__meta">`):]
-	meta = meta[:strings.Index(meta, "<")]
-	if strings.Contains(meta, "nil") || strings.HasPrefix(strings.TrimSpace(meta), "·") || !strings.Contains(meta, "just now") {
+	meta := metaOf(t, s.get(defaultAccount).body)
+	if strings.Contains(meta, "nil") || strings.HasPrefix(meta, "·") || !strings.HasSuffix(meta, "now") {
 		t.Fatalf("session meta %q", meta)
+	}
+	req, _ := http.NewRequest(http.MethodGet, s.srv.URL+defaultAccount, nil)
+	req.Header.Set("Accept-Language", "de-DE,de;q=0.9")
+	if de := metaOf(t, s.do(req).body); !strings.HasSuffix(de, "jetzt") {
+		t.Fatalf("German session meta %q", de)
+	}
+}
+
+// UserButton is the kit's AccountMenu: the avatar with the user's name, a
+// header with name and email, then Account and the sign-out form.
+func TestUserButton_AccountMenu(t *testing.T) {
+	s := newSite(t)
+	if p := s.get("/"); !strings.Contains(p.body, `href="/sign-in"`) || strings.Contains(p.body, "bk-account-menu") {
+		t.Fatalf("signed out, the button should link to sign-in:\n%s", p.body)
+	}
+	s.user(alice, alicePass)
+	s.signIn(alice, alicePass)
+	p := s.get("/")
+	for _, want := range []string{`bk-account-menu`, `aria-label="Account menu"`, `data-initials="AD"`, `bk-account-menu__label">Alice Doe<`, `bk-account-menu__email">` + alice + `<`, `href="/account"`, `brick:submit="out"`} {
+		if !strings.Contains(p.body, want) {
+			t.Fatalf("missing %q:\n%s", want, p.body)
+		}
+	}
+	wantRedirect(t, "sign out from the menu", s.post("/", formFor(t, p.body, "out"), nil), defaultSignIn+"?notice=signedout")
+	if s.signedIn() {
+		t.Fatal("still signed in after the menu's sign-out")
 	}
 }
 

@@ -128,8 +128,9 @@ func TestHandler_OriginCheckedBeforeNext(t *testing.T) {
 
 // The components call the Go operations, not the HTTP routes, and the
 // core's rate limits still hold: after five wrong passwords for one account
-// the form shows the limit's message (status 429 from the core) and even the
-// right password is refused until the window passes.
+// the form post is answered 429 with Retry-After and the limit's message,
+// as the JSON API answers, and even the right password is refused until the
+// window passes.
 func TestSignInForm_RateLimited(t *testing.T) {
 	s := newSite(t)
 	s.user(alice, alicePass)
@@ -137,8 +138,8 @@ func TestSignInForm_RateLimited(t *testing.T) {
 	for range 6 {
 		last = s.submit(defaultSignIn, "login", map[string]string{"identifier": alice, "password": "Wrong-Password-123"})
 	}
-	if last.status != http.StatusUnprocessableEntity || strings.Contains(last.body, "The sign-in details are not right.") {
-		t.Fatalf("the sixth wrong password was not rate limited: %d\n%s", last.status, last.body)
+	if last.status != http.StatusTooManyRequests || last.header.Get("Retry-After") == "" || !strings.Contains(last.body, `role="alert"`) || strings.Contains(last.body, "The sign-in details are not right.") {
+		t.Fatalf("the sixth wrong password was not rate limited: %d, Retry-After %q\n%s", last.status, last.header.Get("Retry-After"), last.body)
 	}
 	if p := s.submit(defaultSignIn, "login", map[string]string{"identifier": alice, "password": alicePass}); p.status == http.StatusSeeOther || s.signedIn() {
 		t.Fatalf("signed in past the limit: %d", p.status)

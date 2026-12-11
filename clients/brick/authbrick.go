@@ -267,7 +267,8 @@ func (c *Client) Handler(next http.Handler) http.Handler {
 // Page answers one page that holds auth components, on its own route: a GET
 // renders it, a POST is brick's no-JavaScript form post (Engine.FormPost),
 // answered with POST-redirect-GET, or with the page itself when the action
-// failed (status 422) or left something to show once, such as a new
+// failed (status 422, or 429 with Retry-After when the core rate-limited
+// it) or left something to show once, such as a new
 // authenticator's QR code, which is never stored to survive a redirect.
 // Wrap it in Handler, or use Handle, which does.
 func (c *Client) Page(eng *brick.Engine, page string) http.Handler {
@@ -304,6 +305,12 @@ func (c *Client) Page(eng *brick.Engine, page string) http.Handler {
 			status := http.StatusOK
 			if out.Failed {
 				status = http.StatusUnprocessableEntity
+				// A rate-limited call answers as the JSON API does: 429 and
+				// when to try again, with the coded message in the form.
+				if err, st := scratchOf(r.Context()).refusal(); st == http.StatusTooManyRequests {
+					status = st
+					authhttp.SetRetryAfter(w, err)
+				}
 			}
 			write(w, r, status, brick.WithFormResume(out.Resume))
 		default:

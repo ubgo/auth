@@ -2,6 +2,15 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## clients/brick, batch 1 follow-ups (not released: needs brick), 2026-12-11
+
+Use case. Three gaps left by batch 1, each something an app's users would hit: a rate-limited sign-in posted without JavaScript answered 422 like a typo, so a proxy or a script could not tell it apart and saw no `Retry-After`; the sessions list said "just now" and "2 hours ago" in English on a German page; and the user button was hand-built from a dropdown, avatar and custom CSS instead of a kit component any app can use.
+
+- clients/brick: a form post the core rate-limited answers `429` with `Retry-After` (the core's own value), with the coded message in the form, as the HTTP API answers. Other refusals stay `422`.
+- clients/brick: `AccountSessions` writes last activity in the request's language: `sessions()` returns `lastSeconds` (from the core's clock) instead of English `lastText`, and the kit's `SessionList` draws it through its `RelativeTime` (English, German, French, Japanese). New `ubauth.locale()`.
+- clients/brick: `UserButton` sits on the kit's new `AccountMenu`, which draws the avatar, the name and email header and the menu; the client's own header markup and CSS are gone. New prop `showName` (default on); `align` is now a closed set. An account with no name shows the first letter of its email as initials.
+- brick pinned at `4d7b3db5` (kit `AccountMenu`, `SessionList` `lastSeconds` and `locale`).
+
 ## clients/brick, batch 1 (not released: needs brick), 2026-12-11
 
 Use case. A brick app wants this library's sign-in and account screens rendered on its own server, calling the Go operations directly, with no TypeScript client and no JavaScript needed for any form. Until now it had to use authui's pages beside its own, or write every screen itself.
