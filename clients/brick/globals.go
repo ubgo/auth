@@ -142,6 +142,21 @@ func (c *Client) funcs() map[string]fn {
 		"impersonation":           c.fnImpersonation,
 		"stop_impersonating":      c.fnStopImpersonating,
 		"audit_events":            c.fnAuditEvents,
+		"phone_signs_in":          c.fnPhoneSignsIn,
+		"phone_send_code":         c.fnPhoneSendCode,
+		"phone_sent":              c.fnPhoneSent,
+		"phone_sign_in":           c.fnPhoneSignIn,
+		"phone_numbers":           c.fnPhoneNumbers,
+		"phone_add":               c.fnPhoneAdd,
+		"phone_verify":            c.fnPhoneVerify,
+		"phone_resend":            c.fnPhoneResend,
+		"phone_remove":            c.fnPhoneRemove,
+		"phone_primary":           c.fnPhonePrimary,
+		"username":                c.fnUsername,
+		"username_available":      c.fnUsernameAvailable,
+		"username_set":            c.fnUsernameSet,
+		"terms_pending":           c.fnTermsPending,
+		"terms_accept":            c.fnTermsAccept,
 	}
 }
 

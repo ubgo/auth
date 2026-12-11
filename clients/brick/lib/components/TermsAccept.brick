@@ -1,0 +1,47 @@
+---
+state: {}
+props:
+  href: {type: string, default: "", doc: "Where the app shows its terms; empty shows no link."}
+  title: {type: string, default: ""}
+  width: {type: string, default: "420px"}
+  bare: {type: bool, default: false}
+---
+{{/*
+TermsAccept: asks a signed-in user who has not accepted the current terms
+(the terms plugin's Current version) to accept them (Accept, which
+refuses a version other than the current one, so a page left open over a
+change asks again), then goes to Options.AfterSignIn. It renders nothing once they have, and nothing when
+signed out or without the terms plugin, so an app can put it on the page
+a terms.RequireCurrent guard sends people to. Plain form: it works
+without JavaScript.
+
+  <TermsAccept href="/terms" />
+*/}}
+<brick:script>
+def texts():
+    return ubauth.texts("terms")
+
+def pending():
+    return ubauth.terms_pending()
+
+def accept(state, props, fields = {}):
+    if not fields.get("agree", ""):
+        return [state, {"form": ubauth.texts("terms")["unticked"]}]
+    r = ubauth.terms_accept(version = fields.get("version", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<div class="{{ cx `ab-terms` .Attrs.class }}" data-slot="terms-accept" {{ attrs `class` }}>
+{{- $p := pending }}{{ if $p.pending }}{{ $t := texts }}
+<AuthCard title="{{ or .Props.title $t.title }}" description="{{ $t.description }}" width="{{ .Props.width }}" bare="{{ .Props.bare }}">
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  <form brick:submit="accept" class="ab-form">
+    <input type="hidden" name="version" value="{{ $p.version }}">
+    <p class="ab-muted">{{ $t.version }} {{ $p.version }}{{ with .Props.href }} · <a class="ab-link" href="{{ . }}" target="_blank" rel="noopener">{{ $t.read }}</a>{{ end }}</p>
+    <Checkbox name="agree" :label="$t.agree" required />
+    <Button type="submit" block>{{ $t.accept }}</Button>
+  </form>
+</AuthCard>
+{{- end }}
+</div>
