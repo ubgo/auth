@@ -250,7 +250,9 @@ tasks:
       - defer: rm -rf {{.WORK}}
       - |
         root=$(pwd)
-        find . -name go.mod -not -path './.cover/*' | sort > {{.WORK}}/mods
+        # clients/brick and examples/brick-demo need brick, which is not
+        # released yet: they are left out until it ships (clients/brick/README.md).
+        find . -name go.mod -not -path './.cover/*' -not -path './clients/brick/*' -not -path './examples/brick-demo/*' | sort > {{.WORK}}/mods
         while read -r f; do
           d=$(dirname "$f"); v=$(awk '/^go /{print $2}' "$f")
           case $v in *.*.*) ;; *) v=$v.0 ;; esac

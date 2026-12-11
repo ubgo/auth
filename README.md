@@ -111,6 +111,10 @@ mux.Handle("/", authui.Handler(a, authui.AppName("Acme"), authui.AfterSignIn("/d
 
 `authui.Templates(fsys)` replaces any page or static file with your own, checked at start-up, and every plugin that implements `authhttp.UIMethod` (OAuth, one button per provider) adds its sign-in button. See [authui](authui) and [examples/ready-made-pages](examples/ready-made-pages).
 
+For a [brick](docs/client/brick.md) app, [`clients/brick`](clients/brick) is the same set of screens as brick components that call the Go operations directly, every form working without JavaScript. It needs brick, which is not released yet, so it is its own module outside the workspace and CI for now.
+
+![The brick client's account page: profile, password, two-step verification and sessions](docs/assets/screenshots/brick-account.png)
+
 ## Frontend client
 
 ![The client's path from a click in React to a row in the database: registry components and your code, the provider and hooks, the generated client, cookie or bearer mode, the Go handler and pipeline, the tables; beside it, the generator that writes the client when Go changes](docs/assets/client-architecture.svg)
@@ -252,6 +256,7 @@ A package that needs a third-party module is its own module, so an app downloads
 | [`github.com/ubgo/auth/plugin/deviceauth/oauthdevice`](plugin/deviceauth/oauthdevice) | the one place `deviceauth` and `oauthprovider` meet |
 | [`github.com/ubgo/auth/authui`](authui) | serves the password pages, so it imports `plugin/password` |
 | [`github.com/ubgo/auth/authui/social`](authui/social) | no dependency: the sign-in, no-access and consent pages of an identity provider that signs users in only with OAuth providers; never imports `plugin/password`, so no argon2 |
+| [`github.com/ubgo/auth/clients/brick`](clients/brick) | brick components for brick apps; needs brick, not released yet, so it is outside the workspace, CI and Taskfile loops until brick ships |
 | [`contrib/gin`](contrib/gin), [`contrib/echo`](contrib/echo), [`contrib/fiber`](contrib/fiber), [`contrib/gqlgen`](contrib/gqlgen) | the framework |
 | [`github.com/ubgo/auth/contrib/redis`](contrib/redis) | a rate store for several instances, on the Redis client |
 | [`github.com/ubgo/auth/contrib/smtpmail`](contrib/smtpmail) | an `email.Mailer` over any SMTP server (STARTTLS, implicit TLS, a loopback relay), standard library only |

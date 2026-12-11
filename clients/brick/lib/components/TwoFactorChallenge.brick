@@ -1,0 +1,46 @@
+---
+state: {}
+props:
+  title: {type: string, default: ""}
+  description: {type: string, default: ""}
+  width: {type: string, default: "380px"}
+  bare: {type: bool, default: false}
+---
+{{/*
+TwoFactorChallenge: the second step of a sign-in (Paths.TwoFactor): a code
+from the authenticator app or one recovery code, checked by the twofactor
+plugin's Verify, then Options.AfterSignIn. The code is a plain form field,
+never state. Renders nothing without the twofactor plugin.
+
+  <TwoFactorChallenge />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("twoFactor")
+
+def paths():
+    return ubauth.paths()
+
+def submit(state, props, fields = {}):
+    r = ubauth.two_factor_verify(code = fields.get("code", "").strip())
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<div class="{{ cx `ab-two-factor-challenge` .Attrs.class }}" data-slot="two-factor-challenge" {{ attrs `class` }}>
+{{- if plugin "twofactor" }}
+{{- $t := texts }}{{ $p := paths }}
+<AuthCard title="{{ or .Props.title $t.title }}" description="{{ or .Props.description $t.description }}" width="{{ .Props.width }}" bare="{{ .Props.bare }}">
+  <form brick:submit="submit" class="ab-form">
+    {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+    <Field label="{{ $t.code }}" for="ab-2fa-code" required>
+      <Input id="ab-2fa-code" name="code" autocomplete="one-time-code" inputmode="text" autocapitalize="off" spellcheck="false" required />
+    </Field>
+    <Button type="submit" block>{{ $t.submit }}</Button>
+  </form>
+</AuthCard>
+{{- end }}
+</div>

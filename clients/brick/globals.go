@@ -1,0 +1,479 @@
+package authbrick
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+
+	scriptstarlark "github.com/ubgo/brick/contrib/script-starlark"
+	"go.starlark.net/starlark"
+
+	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/plugin/email"
+	"github.com/ubgo/auth/plugin/password"
+	"github.com/ubgo/auth/plugin/terms"
+	"github.com/ubgo/brick"
+	kitauth "github.com/ubgo/brick/kit/auth"
+)
+
+// fn is one ubauth function: the action's (or render's) context, then the
+// script's positional and keyword arguments.
+type fn = func(ctx context.Context, args []any, kw map[string]any) (any, error)
+
+// Globals returns the ubauth script global, for a host that assembles its
+// own scriptstarlark.Options.Globals.
+func (c *Client) Globals() starlark.StringDict {
+	return starlark.StringDict{GlobalName: scriptstarlark.ContextModule(GlobalName, c.funcs())}
+}
+
+// WithGlobals adds ubauth to o.Globals. A global the host already set under
+// that name wins, as kitstarlark.WithKit's rule is.
+func (c *Client) WithGlobals(o scriptstarlark.Options) scriptstarlark.Options {
+	g := make(starlark.StringDict, len(o.Globals)+1)
+	for k, v := range c.Globals() {
+		g[k] = v
+	}
+	for k, v := range o.Globals {
+		g[k] = v
+	}
+	o.Globals = g
+	return o
+}
+
+// funcs is every ubauth function. The ones that change who is signed in
+// end the action with a redirect to a path fixed at startup.
+func (c *Client) funcs() map[string]fn {
+	return map[string]fn{
+		"has":     c.fnHas,
+		"session": c.fnSession,
+		"texts":   c.fnTexts,
+		"paths":   c.fnPaths,
+		"notice":  c.fnNotice,
+		"token":   c.fnToken,
+		"app":     func(context.Context, []any, map[string]any) (any, error) { return c.opts.AppName, nil },
+		"terms_version": func(context.Context, []any, map[string]any) (any, error) {
+			if c.tm == nil {
+				return "", nil
+			}
+			return c.tm.Version(), nil
+		},
+
+		"sign_in":              c.fnSignIn,
+		"sign_up":              c.fnSignUp,
+		"forgot":               c.fnForgot,
+		"reset":                c.fnReset,
+		"verify_email":         c.fnVerifyEmail,
+		"magic_send":           c.fnMagicSend,
+		"magic_sign_in":        c.fnMagicSignIn,
+		"sign_out":             c.fnSignOut,
+		"sign_out_all":         c.fnSignOutAll,
+		"update_profile":       c.fnUpdateProfile,
+		"change_password":      c.fnChangePassword,
+		"sessions":             c.fnSessions,
+		"revoke_session":       c.fnRevokeSession,
+		"confirm_email_change": c.fnConfirmEmailChange,
+
+		"two_factor_verify":     c.fnTwoFactorVerify,
+		"two_factor_status":     c.fnTwoFactorStatus,
+		"two_factor_enroll":     c.fnTwoFactorEnroll,
+		"two_factor_pending":    c.fnTwoFactorPending,
+		"two_factor_confirm":    c.fnTwoFactorConfirm,
+		"two_factor_disable":    c.fnTwoFactorDisable,
+		"two_factor_regenerate": c.fnTwoFactorRegenerate,
+		"recovery_codes":        c.fnRecoveryCodes,
+	}
+}
+
+// str reads a keyword (or the first positional) argument as a string.
+func str(args []any, kw map[string]any, name string) string {
+	if v, ok := kw[name]; ok {
+		if s, ok := v.(string); ok {
+			return s
+		}
+		return fmt.Sprint(v)
+	}
+	if len(args) > 0 {
+		if s, ok := args[0].(string); ok {
+			return s
+		}
+	}
+	return ""
+}
+
+// flag reads a keyword argument as a boolean: a checkbox posts "on", a
+// script passes True.
+func flag(kw map[string]any, name string) bool {
+	switch v := kw[name].(type) {
+	case bool:
+		return v
+	case string:
+		return v != "" && v != "false" && v != "0"
+	}
+	return false
+}
+
+// ok is a success answer with extra fields.
+func ok(extra map[string]any) map[string]any {
+	out := map[string]any{"ok": true}
+	for k, v := range extra {
+		out[k] = v
+	}
+	return out
+}
+
+// fail is a refused call: its code, its message in the request's locale
+// (the server's catalogue, never a string in a template) and its status.
+func (c *Client) fail(ctx context.Context, err error) map[string]any {
+	info := c.a.ErrorInfo(ctx, err)
+	if info.Code == auth.ErrInternal.Code {
+		c.a.Logger().Error("authbrick: call failed", "error", err)
+	}
+	return map[string]any{"ok": false, "code": info.Code, "error": info.Message, "status": int64(info.Status)}
+}
+
+// missing answers a call whose plugin is not registered.
+func (c *Client) missing(ctx context.Context) map[string]any {
+	return c.fail(ctx, auth.ErrUnknownOperation)
+}
+
+// redirect ends the action at path: the browser navigates there, and a
+// no-JavaScript post is answered with a 303 to it.
+func redirect(ctx context.Context, path string) error {
+	if eff := brick.EffectsFrom(ctx); eff != nil {
+		return eff.Redirect(path)
+	}
+	return nil
+}
+
+func (c *Client) fnHas(_ context.Context, args []any, kw map[string]any) (any, error) {
+	return c.has(str(args, kw, "name")), nil
+}
+
+// fnSession is who is signed in, for templates: {signedIn, user: {id,
+// name, image, initials}, tasks}. A signed-out or pending session is
+// signedIn False.
+func (c *Client) fnSession(ctx context.Context, _ []any, _ map[string]any) (any, error) {
+	res, err := c.a.Session(ctx)
+	if err != nil {
+		return map[string]any{"signedIn": false}, nil
+	}
+	user := map[string]any{"id": res.User.ID, "name": res.User.Name, "image": res.User.Image, "initials": initials(res.User.Name)}
+	if ids, err := c.a.Identities(ctx, res.User.ID); err == nil {
+		for _, id := range ids {
+			if id.Kind == email.KindEmail && (user["email"] == nil || id.IsPrimary) {
+				user["email"] = id.Value
+			}
+		}
+	}
+	tasks := make([]any, 0, len(res.Tasks))
+	for _, t := range res.Tasks {
+		tasks = append(tasks, string(t))
+	}
+	return map[string]any{"signedIn": true, "user": user, "tasks": tasks}, nil
+}
+
+// initials: "Ada Lovelace" → "AL", "ada" → "A".
+func initials(name string) string {
+	parts := strings.Fields(name)
+	switch len(parts) {
+	case 0:
+		return ""
+	case 1:
+		return strings.ToUpper(string([]rune(parts[0])[:1]))
+	}
+	return strings.ToUpper(string([]rune(parts[0])[:1]) + string([]rune(parts[len(parts)-1])[:1]))
+}
+
+func (c *Client) fnPaths(context.Context, []any, map[string]any) (any, error) {
+	p := c.paths
+	return map[string]any{
+		"signIn": p.SignIn, "signUp": p.SignUp, "forgotPassword": p.ForgotPassword, "resetPassword": p.ResetPassword,
+		"verifyEmail": p.VerifyEmail, "magicLink": p.MagicLink, "magicLinkSend": p.MagicLinkSend, "twoFactor": p.TwoFactor, "account": p.Account,
+		"confirmEmailChange": p.ConfirmEmailChange, "afterSignIn": c.opts.AfterSignIn, "afterSignOut": c.opts.AfterSignOut,
+	}, nil
+}
+
+// query is the page's query string: the request a page render or an action
+// runs for (the action's is the posting page's, sent by the runtime).
+func query(ctx context.Context) url.Values {
+	if r, ok := authhttp.HTTPRequest(ctx); ok {
+		if r.URL.Path == brick.DefaultAssetBase+brick.ActionEndpoint {
+			if u, err := url.Parse(brick.CurrentURLFrom(ctx)); err == nil {
+				return u.Query()
+			}
+			return url.Values{}
+		}
+		return r.URL.Query()
+	}
+	return url.Values{}
+}
+
+// fnNotice is the text of the page's ?notice= key, from a fixed set, so a
+// link can never make a page show text the app did not write.
+func (c *Client) fnNotice(ctx context.Context, _ []any, _ map[string]any) (any, error) {
+	key, ok := notices[query(ctx).Get(queryNotice)]
+	if !ok {
+		return "", nil
+	}
+	return c.text(ctx, key), nil
+}
+
+// fnToken is the ?token= of a mailed link, rendered into the one-button
+// confirm form: only the POST spends it, since mail scanners open links.
+func (c *Client) fnToken(ctx context.Context, _ []any, _ map[string]any) (any, error) {
+	return query(ctx).Get("token"), nil
+}
+
+// withNotice is path with a ?notice= key.
+func withNotice(path, notice string) string {
+	return path + "?" + queryNotice + "=" + url.QueryEscape(notice)
+}
+
+func (c *Client) fnSignIn(ctx context.Context, args []any, kw map[string]any) (any, error) {
+	if c.pw == nil {
+		return c.missing(ctx), nil
+	}
+	remember := flag(kw, "remember")
+	res, err := c.pw.SignIn(ctx, password.SignInRequest{Identifier: str(args, kw, "identifier"), Password: password.Secret(str(nil, kw, "password")), Remember: &remember})
+	if err != nil {
+		return c.fail(ctx, err), nil
+	}
+	if res.SecondFactorRequired {
+		return ok(map[string]any{"next": c.paths.TwoFactor}), redirect(ctx, c.paths.TwoFactor)
+	}
+	return ok(map[string]any{"next": c.opts.AfterSignIn}), redirect(ctx, c.opts.AfterSignIn)
+}
+
+func (c *Client) fnSignUp(ctx context.Context, args []any, kw map[string]any) (any, error) {
+	if c.pw == nil {
+		return c.missing(ctx), nil
+	}
+	if c.tm != nil {
+		if str(nil, kw, "terms") != c.tm.Version() {
+			return c.fail(ctx, terms.ErrNotAccepted), nil
+		}
+		// The terms plugin reads the version from this header when the user
+		// row is created; a form cannot set headers, so the client does.
+		if r, ok := authhttp.HTTPRequest(ctx); ok {
+			r.Header.Set(terms.TermsHeader, c.tm.Version())
+		}
+	}
+	res, err := c.pw.SignUp(ctx, password.SignUpRequest{Identifier: str(args, kw, "identifier"), Password: password.Secret(str(nil, kw, "password")), Name: str(nil, kw, "name")})
+	if err != nil {
+		return c.fail(ctx, err), nil
+	}
+	if res.VerificationRequired {
+		to := withNotice(c.paths.SignIn, noticeCheck)
+		return ok(map[string]any{"next": to}), redirect(ctx, to)
+	}
+	return ok(map[string]any{"next": c.opts.AfterSignIn}), redirect(ctx, c.opts.AfterSignIn)
+}
+
+// fnForgot always answers the same, whether the account exists or not.
+func (c *Client) fnForgot(ctx context.Context, args []any, kw map[string]any) (any, error) {
+	if c.pw == nil {
+		return c.missing(ctx), nil
+	}
+	if _, err := c.pw.Forgot(ctx, str(args, kw, "identifier")); err != nil {
+		return c.fail(ctx, err), nil
+	}
+	to := withNotice(c.paths.SignIn, noticeCheck)
+	return ok(map[string]any{"next": to}), redirect(ctx, to)
+}
+
+func (c *Client) fnReset(ctx context.Context, _ []any, kw map[string]any) (any, error) {
+	if c.pw == nil {
+		return c.missing(ctx), nil
+	}
+	if err := c.pw.Reset(ctx, password.ResetRequest{Token: auth.WireToken(str(nil, kw, "token")), Password: password.Secret(str(nil, kw, "password"))}); err != nil {
+		return c.fail(ctx, err), nil
+	}
+	to := withNotice(c.paths.SignIn, noticeReset)
+	return ok(map[string]any{"next": to}), redirect(ctx, to)
+}
+
+func (c *Client) fnVerifyEmail(ctx context.Context, _ []any, kw map[string]any) (any, error) {
+	if c.em == nil {
+		return c.missing(ctx), nil
+	}
+	if _, err := c.em.Verify(ctx, auth.Token(str(nil, kw, "token"))); err != nil {
+		return c.fail(ctx, err), nil
+	}
+	to := withNotice(c.paths.SignIn, noticeVerified)
+	if _, err := c.a.Session(ctx); err == nil {
+		to = withNotice(c.paths.Account, noticeVerified)
+	}
+	return ok(map[string]any{"next": to}), redirect(ctx, to)
+}
+
+func (c *Client) fnConfirmEmailChange(ctx context.Context, _ []any, kw map[string]any) (any, error) {
+	if c.em == nil {
+		return c.missing(ctx), nil
+	}
+	if _, err := c.em.ConfirmChange(ctx, auth.Token(str(nil, kw, "token"))); err != nil {
+		return c.fail(ctx, err), nil
+	}
+	to := withNotice(c.paths.Account, noticeEmailChanged)
+	return ok(map[string]any{"next": to}), redirect(ctx, to)
+}
+
+func (c *Client) fnMagicSend(ctx context.Context, args []any, kw map[string]any) (any, error) {
+	if c.ml == nil {
+		return c.missing(ctx), nil
+	}
+	if err := c.ml.Send(ctx, str(args, kw, "identifier")); err != nil {
+		return c.fail(ctx, err), nil
+	}
+	to := withNotice(c.paths.SignIn, noticeCheck)
+	return ok(map[string]any{"next": to}), redirect(ctx, to)
+}
+
+func (c *Client) fnMagicSignIn(ctx context.Context, _ []any, kw map[string]any) (any, error) {
+	if c.ml == nil {
+		return c.missing(ctx), nil
+	}
+	res, err := c.ml.SignIn(ctx, auth.Token(str(nil, kw, "token")))
+	if err != nil {
+		return c.fail(ctx, err), nil
+	}
+	to := c.opts.AfterSignIn
+	if res.SecondFactorRequired {
+		to = c.paths.TwoFactor
+	}
+	return ok(map[string]any{"next": to}), redirect(ctx, to)
+}
+
+func (c *Client) fnSignOut(ctx context.Context, _ []any, _ map[string]any) (any, error) {
+	if err := c.a.SignOut(ctx); err != nil && !errors.Is(err, auth.ErrSignedOut) {
+		return c.fail(ctx, err), nil
+	}
+	to := withNotice(c.opts.AfterSignOut, noticeSignedOut)
+	return ok(map[string]any{"next": to}), redirect(ctx, to)
+}
+
+func (c *Client) fnSignOutAll(ctx context.Context, _ []any, _ map[string]any) (any, error) {
+	if err := c.a.SignOutAll(ctx); err != nil && !errors.Is(err, auth.ErrSignedOut) {
+		return c.fail(ctx, err), nil
+	}
+	to := withNotice(c.opts.AfterSignOut, noticeSignedOut)
+	return ok(map[string]any{"next": to}), redirect(ctx, to)
+}
+
+func (c *Client) fnUpdateProfile(ctx context.Context, args []any, kw map[string]any) (any, error) {
+	name := strings.TrimSpace(str(args, kw, "name"))
+	if _, err := c.a.UpdateProfile(ctx, auth.ProfileRequest{Name: &name}); err != nil {
+		return c.fail(ctx, err), nil
+	}
+	return ok(map[string]any{"notice": c.text(ctx, TextProfileSaved)}), nil
+}
+
+// fnChangePassword signs the other sessions out (the plugin's default).
+func (c *Client) fnChangePassword(ctx context.Context, _ []any, kw map[string]any) (any, error) {
+	if c.pw == nil {
+		return c.missing(ctx), nil
+	}
+	if err := c.pw.Change(ctx, password.ChangeRequest{Current: password.Secret(str(nil, kw, "current")), New: password.Secret(str(nil, kw, "new"))}); err != nil {
+		return c.fail(ctx, err), nil
+	}
+	return ok(map[string]any{"notice": c.text(ctx, TextPasswordChanged)}), nil
+}
+
+// fnSessions lists the user's sessions in the row shape the kit's
+// SessionList draws.
+func (c *Client) fnSessions(ctx context.Context, _ []any, _ map[string]any) (any, error) {
+	res, err := c.a.ListSessions(ctx)
+	if err != nil {
+		return c.fail(ctx, err), nil
+	}
+	rows := make([]any, 0, len(res.Sessions))
+	now := time.Now()
+	for _, s := range res.Sessions {
+		browser, os := describeAgent(s.UserAgent)
+		rows = append(rows, map[string]any{
+			// The core keeps no place name, so location stays empty.
+			"id": s.ID, "device": os, "browser": browser, "os": os, "ip": s.IP, "location": "",
+			"lastText": kitauth.RelativeTime(s.LastSeenAt, now), "current": s.Current,
+			"icon": "monitor",
+		})
+	}
+	return ok(map[string]any{"sessions": rows}), nil
+}
+
+func (c *Client) fnRevokeSession(ctx context.Context, args []any, kw map[string]any) (any, error) {
+	if err := c.a.RevokeSession(ctx, str(args, kw, "id")); err != nil {
+		return c.fail(ctx, err), nil
+	}
+	return ok(nil), nil
+}
+
+// describeAgent turns a User-Agent into a browser and a system name; an
+// unknown agent is "Browser" on "Unknown device".
+func describeAgent(ua string) (browser, os string) {
+	browser, os = "Browser", "Unknown device"
+	for _, b := range [][2]string{{"Edg/", "Edge"}, {"Firefox/", "Firefox"}, {"Chrome/", "Chrome"}, {"Safari/", "Safari"}} {
+		if strings.Contains(ua, b[0]) {
+			browser = b[1]
+			break
+		}
+	}
+	for _, o := range [][2]string{{"iPhone", "iPhone"}, {"iPad", "iPad"}, {"Android", "Android"}, {"Mac OS X", "macOS"}, {"Windows", "Windows"}, {"Linux", "Linux"}} {
+		if strings.Contains(ua, o[0]) {
+			os = o[1]
+			break
+		}
+	}
+	return browser, os
+}
+
+// scratch holds what an action shows once and never stores: a new
+// authenticator's secret and QR address, fresh recovery codes. The re-render
+// of the same request reads it; a reload or a redirect does not find it.
+type scratch struct {
+	mu     sync.Mutex
+	values map[string]any
+}
+
+type scratchKey struct{}
+
+func withScratch(ctx context.Context) context.Context {
+	return context.WithValue(ctx, scratchKey{}, &scratch{values: map[string]any{}})
+}
+
+func scratchOf(ctx context.Context) *scratch {
+	s, _ := ctx.Value(scratchKey{}).(*scratch)
+	return s
+}
+
+func (s *scratch) set(k string, v any) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.values[k] = v
+}
+
+func (s *scratch) get(k string) any {
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.values[k]
+}
+
+// holdsOnce reports whether this request has something to show once, so
+// Page renders the answer instead of redirecting it away.
+func (s *scratch) holdsOnce() bool {
+	if s == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.values) > 0
+}
