@@ -9,10 +9,14 @@ go 1.25.0
 
 require (
 	github.com/fxamacker/cbor/v2 v2.9.1
-	github.com/ubgo/auth v0.1.26-0.20261211183334-c3aba157f165
+	github.com/ubgo/auth v0.1.26-0.20261211184823-c5fb692377e2
+	github.com/ubgo/auth/plugin/deviceauth v0.1.7
+	github.com/ubgo/auth/plugin/oauthprovider v0.1.19
 	github.com/ubgo/auth/plugin/organization v0.1.18
 	github.com/ubgo/auth/plugin/passkey v0.1.7
 	github.com/ubgo/auth/plugin/password v0.1.7
+	github.com/ubgo/auth/plugin/siwe v0.1.7
+	github.com/ubgo/auth/plugin/sso v0.1.8
 	github.com/ubgo/brick v0.1.0
 	github.com/ubgo/brick/contrib/kit-starlark v0.0.0-20261211134912-b3aa0e3c7494
 	github.com/ubgo/brick/contrib/script-starlark v0.1.0
@@ -21,6 +25,8 @@ require (
 )
 
 require (
+	github.com/beevik/etree v1.7.0 // indirect
+	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
 	github.com/go-webauthn/webauthn v0.17.0 // indirect
@@ -28,10 +34,14 @@ require (
 	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
 	github.com/google/go-tpm v0.9.8 // indirect
 	github.com/google/uuid v1.6.0 // indirect
+	github.com/jonboulle/clockwork v0.5.0 // indirect
+	github.com/mattermost/xml-roundtrip-validator v0.1.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/ncruces/go-strftime v1.0.0 // indirect
 	github.com/philhofer/fwd v1.2.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
+	github.com/russellhaering/gosaml2 v0.12.0 // indirect
+	github.com/russellhaering/goxmldsig v1.6.1 // indirect
 	github.com/tinylib/msgp v1.6.4 // indirect
 	github.com/ubgo/auth/plugin/access v0.1.5 // indirect
 	github.com/ubgo/sqlb v0.1.11 // indirect

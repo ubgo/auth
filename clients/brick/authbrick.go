@@ -32,13 +32,17 @@ import (
 	"github.com/ubgo/auth/plugin/apikey"
 	"github.com/ubgo/auth/plugin/audit"
 	"github.com/ubgo/auth/plugin/captcha"
+	"github.com/ubgo/auth/plugin/deviceauth"
 	"github.com/ubgo/auth/plugin/email"
+	"github.com/ubgo/auth/plugin/emailchallenge"
 	"github.com/ubgo/auth/plugin/magiclink"
 	"github.com/ubgo/auth/plugin/oauth"
+	"github.com/ubgo/auth/plugin/oauthprovider"
 	"github.com/ubgo/auth/plugin/organization"
 	"github.com/ubgo/auth/plugin/passkey"
 	"github.com/ubgo/auth/plugin/password"
 	"github.com/ubgo/auth/plugin/phone"
+	"github.com/ubgo/auth/plugin/siwe"
 	"github.com/ubgo/auth/plugin/terms"
 	"github.com/ubgo/auth/plugin/twofactor"
 	"github.com/ubgo/auth/plugin/username"
@@ -149,6 +153,10 @@ type Client struct {
 	ph    *phone.Plugin
 	un    *username.Plugin
 	cp    *captcha.Plugin
+	sw    *siwe.Plugin
+	dv    *deviceauth.Plugin
+	op    *oauthprovider.Plugin
+	ec    *emailchallenge.Plugin
 	tm    *terms.Plugin
 	mw    func(http.Handler) http.Handler
 }
@@ -183,6 +191,10 @@ func New(a *auth.Auth, opts Options) *Client {
 	c.ph, _ = auth.PluginOf[*phone.Plugin](a)
 	c.un, _ = auth.PluginOf[*username.Plugin](a)
 	c.cp, _ = auth.PluginOf[*captcha.Plugin](a)
+	c.sw, _ = auth.PluginOf[*siwe.Plugin](a)
+	c.dv, _ = auth.PluginOf[*deviceauth.Plugin](a)
+	c.op, _ = auth.PluginOf[*oauthprovider.Plugin](a)
+	c.ec, _ = auth.PluginOf[*emailchallenge.Plugin](a)
 	if c.opts.Captcha.Provider == "" {
 		c.opts.Captcha.Provider = "turnstile"
 	}

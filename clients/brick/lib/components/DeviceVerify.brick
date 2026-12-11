@@ -1,0 +1,75 @@
+---
+state: {}
+props:
+  title: {type: string, default: ""}
+  description: {type: string, default: ""}
+  width: {type: string, default: "420px"}
+  bare: {type: bool, default: false}
+---
+{{/*
+DeviceVerify: the page a device's user code is typed on (RFC 8628, the
+deviceauth plugin's verification URI, /device by default). It asks for
+the code (a GET form, so the code lands in ?user_code= like the device's
+verification_uri_complete), shows which client asks for which scopes, and
+lets the signed-in person approve or deny it with a post. Looking a code
+up claims it for the signed-in person (the plugin's rule), so a code
+someone else claimed cannot be approved here. A signed-out person is
+asked to sign in first. Plain forms: it works without JavaScript.
+Renders nothing without the deviceauth plugin.
+
+  <DeviceVerify />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def device():
+    return ubauth.device()
+
+def texts():
+    return ubauth.texts("device")
+
+def paths():
+    return ubauth.paths()
+
+def decide(state, props, fields = {}):
+    r = ubauth.device_decide(code = fields.get("code", ""), decision = fields.get("decision", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<div class="{{ cx `ab-device` .Attrs.class }}" data-slot="device-verify" {{ attrs `class` }}>
+{{- if plugin "device" }}{{ $t := texts }}{{ $d := device }}{{ $p := paths }}
+<AuthCard title="{{ or .Props.title $t.title }}" description="{{ or .Props.description $t.description }}" width="{{ .Props.width }}" bare="{{ .Props.bare }}">
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  {{ if eq $d.state "decided" }}
+  <AuthMessage tone="success" data-slot="device-decided">{{ if eq $d.decision "approved" }}{{ $t.approved }}{{ else }}{{ $t.denied }}{{ end }}</AuthMessage>
+  {{ else if not $d.ok }}
+  <AuthMessage tone="error">{{ $d.error }}</AuthMessage>
+  {{ end }}
+  {{ if eq $d.state "pending" }}
+  <div class="ab-device__request" data-slot="device-request">
+    <p>{{ replace `{client}` $d.client $t.asks }}</p>
+    {{ with $d.scope }}<ul class="ab-scopes">{{ range . }}<li>{{ . }}</li>{{ end }}</ul>{{ end }}
+    <p class="ab-device__code">{{ $t.code }}: <code>{{ $d.code }}</code></p>
+    <div class="ab-row">
+      <form brick:submit="decide" class="ab-inline"><input type="hidden" name="code" value="{{ $d.code }}"><input type="hidden" name="decision" value="denied"><Button type="submit" variant="outline">{{ $t.deny }}</Button></form>
+      <form brick:submit="decide" class="ab-inline"><input type="hidden" name="code" value="{{ $d.code }}"><input type="hidden" name="decision" value="approved"><Button type="submit">{{ $t.approve }}</Button></form>
+    </div>
+  </div>
+  {{ else if or (eq $d.state "approved") (eq $d.state "denied") }}
+  <AuthMessage tone="info">{{ $t.used }}</AuthMessage>
+  {{ else if ne $d.state "decided" }}
+  {{ if not $d.signedIn }}
+  <AuthMessage tone="info" data-slot="device-sign-in">{{ $t.signInFirst }} <a class="ab-link" href="{{ $p.signIn }}">{{ $t.signIn }}</a></AuthMessage>
+  {{ end }}
+  <form method="get" class="ab-form" data-slot="device-code-form">
+    <Field label="{{ $t.code }}" for="ab-device-code" required>
+      <Input id="ab-device-code" name="user_code" value="{{ $d.code }}" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required />
+    </Field>
+    <Button type="submit" block>{{ $t.submit }}</Button>
+  </form>
+  {{ end }}
+</AuthCard>
+{{- end }}
+</div>

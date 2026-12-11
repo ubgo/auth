@@ -61,4 +61,13 @@ sizes come only from the kit's tokens, so light and dark follow the app.
   .ab-admin-action { display: grid; gap: 6px; padding: 12px 0; }
   .ab-admin-action + .ab-admin-action { border-top: 1px solid var(--bk-border); }
   .ab-impersonation__stop { display: inline; }
+  .ab-continue { display: grid; gap: 10px; margin-bottom: 12px; }
+  .ab-continue__text, .ab-device__code { margin: 0; font-size: 14px; }
+  .ab-scopes { margin: 0 0 4px; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
+  .ab-consent__client { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .ab-consent__logo { border-radius: 8px; object-fit: cover; }
+  .ab-consent__actions { justify-content: flex-end; gap: 8px; }
+  .ab-consent__links { display: flex; gap: 12px; margin: 0; font-size: 12.5px; }
+  .ab-challenge__match strong { font-size: 22px; letter-spacing: 0.08em; }
+  .ab-siwe { display: grid; gap: 6px; }
 </brick:style>

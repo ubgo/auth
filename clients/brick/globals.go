@@ -158,6 +158,20 @@ func (c *Client) funcs() map[string]fn {
 		"terms_pending":           c.fnTermsPending,
 		"terms_accept":            c.fnTermsAccept,
 		"captcha":                 c.fnCaptcha,
+		"continue_step":           c.fnContinueStep,
+		"sso_signs_in":            c.fnSSOSigns,
+		"sso_sign_in":             c.fnSSOSignIn,
+		"siwe_begin":              c.fnSIWEBegin,
+		"siwe_verify":             c.fnSIWEVerify,
+		"device":                  c.fnDevice,
+		"device_decide":           c.fnDeviceDecide,
+		"consent":                 c.fnConsent,
+		"consent_answer":          c.fnConsentAnswer,
+		"challenge_start":         c.fnChallengeStart,
+		"challenge_started":       c.fnChallengeStarted,
+		"challenge_finish":        c.fnChallengeFinish,
+		"challenge":               c.fnChallenge,
+		"challenge_approve":       c.fnChallengeApprove,
 	}
 }
 
