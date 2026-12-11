@@ -38,7 +38,7 @@ def terms():
 def create(state, props, fields = {}):
     name = fields.get("name", "").strip()
     identifier = fields.get("identifier", "").strip()
-    r = ubauth.sign_up(name = name, identifier = identifier, password = fields.get("password", ""), terms = fields.get("terms", ""))
+    r = ubauth.sign_up(name = name, identifier = identifier, password = fields.get("password", ""), terms = fields.get("terms", ""), captcha = fields.get("captcha", ""))
     s = dict(state, name = name, identifier = identifier)
     if r["ok"]:
         return s
@@ -63,6 +63,7 @@ def create(state, props, fields = {}):
       <PasswordInput id="ab-signup-password" name="password" autocomplete="new-password" required strength />
     </Field>
     {{ if $terms }}<Checkbox name="terms" value="{{ $terms }}" label="{{ $t.terms }}" required />{{ end }}
+    <Captcha op="password.sign-up" />
     <Button type="submit" block>{{ $t.submit }}</Button>
   </form>
   <brick:prop name="footer">{{ if hasNode "footer" }}{{ node "footer" }}{{ else }}{{ $t.haveAccount }} <a class="ab-link" href="{{ $p.signIn }}">{{ $t.signIn }}</a>{{ end }}</brick:prop>

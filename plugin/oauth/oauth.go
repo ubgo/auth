@@ -100,6 +100,24 @@ func LogoutEndpoint(provider string) auth.EndpointID { return stepEndpoint(provi
 // exists only for a FormPoster.
 func FormPostEndpoint(provider string) auth.EndpointID { return stepEndpoint(provider, stepFormPost) }
 
+// SignInProvider reports the provider of a sign-in operation, one that
+// creates a session: a provider's callback ("oauth.github-callback") or its
+// native id-token sign-in. Any other id, the other steps of a provider
+// included, gives "" and false. lastlogin.ProviderResolver uses it to
+// record which provider a person signed in with.
+func SignInProvider(id auth.EndpointID) (string, bool) {
+	rest, ok := strings.CutPrefix(string(id), PluginName+".")
+	if !ok {
+		return "", false
+	}
+	for _, step := range []string{stepCallback, stepIDToken} {
+		if p, ok := strings.CutSuffix(rest, "-"+step); ok && p != "" {
+			return p, true
+		}
+	}
+	return "", false
+}
+
 func stepEndpoint(provider, step string) auth.EndpointID {
 	return auth.EndpointID(PluginName + "." + provider + "-" + step)
 }

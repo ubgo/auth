@@ -312,6 +312,18 @@ func TestHook_CustomHeaderAndVerifier(t *testing.T) {
 	wantError(t, send(), captcha.ErrUnavailable)
 }
 
+// TestHeader names the header the token is read from: TokenHeader by
+// default, WithHeader's name when renamed.
+func TestHeader(t *testing.T) {
+	vf := captcha.VerifierFunc(func(context.Context, string, string) error { return nil })
+	if h := captcha.New(vf).Header(); h != captcha.TokenHeader {
+		t.Fatalf("default header %q", h)
+	}
+	if h := captcha.New(vf, captcha.WithHeader("X-Bot-Check")).Header(); h != "X-Bot-Check" {
+		t.Fatalf("renamed header %q", h)
+	}
+}
+
 // TestSiteVerify_Judgement: the hostname, action, score and site-key rules
 // of the shared protocol, through each constructor.
 func TestSiteVerify_Judgement(t *testing.T) {

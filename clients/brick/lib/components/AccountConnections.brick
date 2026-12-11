@@ -1,0 +1,50 @@
+---
+state:
+  errorFor: ""
+---
+{{/*
+AccountConnections: the OAuth accounts linked to the signed-in user, drawn
+by the kit's ConnectedAccounts: each linked account (a provider linked
+twice is two rows) with its address and when it was connected (in the
+request's language) and Disconnect (the oauth plugin's UnlinkAccount,
+which needs a fresh sign-in and keeps the last way into the account), then
+a Connect link per provider not linked yet: the provider's start route in
+link mode under Options.APIPrefix, a full-page navigation that works
+without JavaScript and comes back to Paths.Account. Disconnect uses the
+kit's inline confirm, which needs JavaScript; a refusal shows under its
+row, or above the list when the row is gone. Renders nothing when signed
+out or without the oauth plugin.
+
+  <AccountConnections />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("connected")
+
+def locale():
+    return ubauth.locale()
+
+def rows():
+    r = ubauth.connected_accounts()
+    if r["ok"]:
+        return r["accounts"]
+    return None
+
+def disconnect(state, props, id):
+    r = ubauth.unlink_account(id = id)
+    if r["ok"]:
+        return dict(state, errorFor = "")
+    return [dict(state, errorFor = id), {"form": r["error"]}]
+</brick:script>
+<section class="{{ cx `ab-connected` .Attrs.class }}" data-slot="account-connections" {{ attrs `class` }}>
+{{- if plugin "oauth" }}{{ $rows := rows }}{{ if $rows }}{{ $t := texts }}
+<SettingsSection title="{{ $t.title }}" description="{{ $t.description }}" flush>
+  {{- $err := or .Errors.form `` }}{{ $on := false }}{{ range $rows }}{{ if eq (or .id .provider) $.State.errorFor }}{{ $on = true }}{{ end }}{{ end }}
+  {{- if and $err (not $on) }}<AuthMessage tone="error">{{ $err }}</AuthMessage>{{ end }}
+  <ConnectedAccounts :accounts="$rows" disconnect="disconnect" :error="$err" :errorFor="or .State.errorFor ``" :locale="locale" :connectLabel="$t.connect" :disconnectLabel="$t.disconnect" :disconnectQuestion="$t.disconnectQuestion" :notConnectedLabel="$t.notConnected" :connectedLabel="$t.connected" :cancelLabel="$t.cancel" />
+</SettingsSection>
+{{- end }}{{ end }}
+</section>

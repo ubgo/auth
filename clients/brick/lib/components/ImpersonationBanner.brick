@@ -1,0 +1,37 @@
+---
+state: {}
+---
+{{/*
+ImpersonationBanner: a strip across the page that says an admin is
+acting as this user, with the way back (the admin plugin's
+stop-impersonating). Stopping goes to Paths.AdminUsers with the admin's
+own session back, or to sign-in when that session is gone. It renders
+nothing unless the current session is an impersonation, so an app puts
+it once in its layout. The kit's Banner; the button is a plain form.
+
+  <ImpersonationBanner />
+*/}}
+<brick:script>
+def texts():
+    return ubauth.texts("impersonation")
+
+def impersonation():
+    return ubauth.impersonation()
+
+def message(t, name):
+    return t["message"].replace("{name}", name)
+
+def stop(state, props, fields = {}):
+    r = ubauth.stop_impersonating()
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<div class="{{ cx `ab-impersonation` .Attrs.class }}" data-slot="impersonation-banner" {{ attrs `class` }}>
+{{- $i := impersonation }}{{ if $i.active }}{{ $t := texts }}
+<Banner variant="warning" icon="user-cog" :regionLabel="$t.region">
+  {{ message $t $i.name }}{{ with .Errors.form }} <strong role="alert">{{ . }}</strong>{{ end }}
+  <brick:prop name="actions"><form brick:submit="stop" class="ab-impersonation__stop"><Button type="submit" size="sm" variant="outline">{{ $t.stop }}</Button></form></brick:prop>
+</Banner>
+{{- end }}
+</div>

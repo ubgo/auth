@@ -1,0 +1,69 @@
+---
+props:
+  scope: {type: string, default: mine, oneof: [mine, all], doc: "mine: the signed-in user's own history; all: every event (or one user's), for an admin with user:list."}
+  user: {type: string, default: "", doc: "With scope all, one user's events; empty reads ?user=, or ?id= on Paths.AdminUser beside AdminUserDetail."}
+  pageSize: {type: int, default: 0, doc: "Events per page; 0 keeps the audit plugin's default."}
+  types: {type: list, default: [], doc: "The event types the filter offers; empty offers the common ones (sign-ins, password, sessions, connected accounts, bans, impersonation)."}
+---
+{{/*
+AuditLog: the audit log as a list, newest first. scope="mine" (the
+default) is the signed-in user's own history through the audit plugin's
+my-events, which never shows who an admin is or where they work from;
+scope="all" is every event, or one user's, through the admin plugin's
+audit, for a caller with user:list, each event naming who acted and on
+whom with links to AdminUserDetail. Each row says what happened, when,
+from which device and address, and whether it failed or was done by an
+admin. A type filter (a plain GET form) and the pager's links keep
+their own query keys (events_type, events_page), so it works without
+JavaScript beside other lists. Renders nothing without its plugins.
+
+  <AuditLog />
+  <AuditLog scope="all" pageSize="20" />
+  <AuditLog :types="list `user_signed_in` `password_changed`" />
+*/}}
+<brick:script>
+def texts():
+    return ubauth.texts("audit")
+
+def locale():
+    return ubauth.locale()
+
+def present(scope):
+    if scope == "all":
+        return ubauth.has("audit") and ubauth.has("admin")
+    return ubauth.has("audit")
+
+def events(props):
+    return ubauth.audit_events(scope = props["scope"], user = props["user"], size = props["pageSize"], types = props["types"])
+</brick:script>
+<section class="{{ cx `ab-audit` .Attrs.class }}" data-slot="audit-log" {{ attrs `class` }}>
+{{- if present .Props.scope }}{{ $t := texts }}{{ $all := eq .Props.scope `all` }}{{ $e := events .Props }}{{ if or $e.ok $all }}
+{{- $title := $t.title }}{{ $desc := $t.description }}{{ if $all }}{{ $title = $t.titleAll }}{{ $desc = $t.descriptionAll }}{{ end }}
+<SettingsSection :title="$title" :description="$desc">
+{{- if not $e.ok }}
+  <AuthMessage tone="error">{{ $e.error }}</AuthMessage>
+{{- else }}{{ $loc := locale }}
+  <form method="get" action="{{ $e.action }}" class="ab-admin-filters" data-slot="audit-filter">
+    {{- range $e.hidden }}<input type="hidden" name="{{ .name }}" value="{{ .value }}">{{ end }}
+    <Field label="{{ $t.typeLabel }}" for="ab-audit-type">
+      <Select id="ab-audit-type" name="events_type"><option value="">{{ $t.typeAll }}</option>{{ range $e.types }}<option value="{{ .value }}"{{ if eq .value $e.type }} selected{{ end }}>{{ .text }}</option>{{ end }}</Select>
+    </Field>
+    <div class="ab-admin-filters__go"><Button type="submit" variant="outline">{{ $t.filter }}</Button></div>
+  </form>
+  {{ if $e.events }}
+  <ul class="ab-keys" data-slot="audit-events">
+    {{- range $e.events }}
+    <li class="ab-key" data-slot="audit-event" data-type="{{ .type }}">
+      <span class="ab-key__main">
+        <span class="ab-key__name">{{ .typeText }}{{ if not .ok }} <Badge size="sm" tone="danger">{{ $t.failed }}</Badge>{{ end }}{{ if .impersonated }} <Badge size="sm" tone="warning">{{ $t.byAdmin }}</Badge>{{ end }}</span>
+        <span class="ab-key__meta"><RelativeTime :offset=".atSeconds" :locale="$loc" :live="false" />{{ with .browser }} · {{ . }}{{ end }}{{ with .os }} · {{ . }}{{ end }}{{ with .ip }} · {{ . }}{{ end }}{{ if .actor }} · {{ $t.actor }} <a class="ab-link" href="{{ .actorHref }}"><code class="ab-hint">{{ .actor }}</code></a>{{ end }}{{ if and .subject (ne .subject .actor) }} · {{ $t.subject }} <a class="ab-link" href="{{ .subjectHref }}"><code class="ab-hint">{{ .subject }}</code></a>{{ end }}</span>
+      </span>
+    </li>
+    {{- end }}
+  </ul>
+  {{ if gt $e.pages 1 }}<div class="ab-admin-pager"><Pagination :page="$e.page" :total="$e.total" :perPage="$e.limit" :href="$e.pageHref" :summary="false" size="sm" align="end" :label="$t.pagination" :prevLabel="$t.previous" :nextLabel="$t.next" /></div>{{ end }}
+  {{ else }}<p class="ab-muted" data-slot="audit-empty">{{ $t.empty }}</p>{{ end }}
+{{- end }}
+</SettingsSection>
+{{- end }}{{ end }}
+</section>

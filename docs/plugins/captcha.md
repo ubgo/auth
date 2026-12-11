@@ -69,6 +69,8 @@ A direct Go call (`pw.SignIn(ctx, …)` from the app's own code) is never checke
 
 The widget hands the page a token when solved. The page sends it in the [`X-Captcha-Response`](ds:block?id=tokenheader-captcha-2k9fq3xa) header of the protected request (`captcha.TokenHeader`; `WithHeader` renames it).
 
+A server-rendered form cannot set a header. A client that posts the token as a form field and then calls the Go API with the request attached (the brick client does, through `authhttp.Middleware`) copies the field into the header the plugin reads, `Header()`, before the call: such a call is a transport call, so the token is checked as for any other. The brick client's `Captcha` component does this for its forms ([brick client guide](../client/brick.md)).
+
 Without the header the call is refused before it runs and the provider is not asked:
 
 ```sh
@@ -106,7 +108,7 @@ curl -s -c alice.txt -X POST localhost:8081/auth/password/sign-up -H "$O" -H 'X-
 A page that uses the ready-made pages of `authui` or a GraphQL client sends the same header: the check is the hook below, which every transport runs. It is a `Precheck`: the provider is asked before the operation's transaction opens, so a flood of bot requests holds no database connection while the provider answers (up to `DefaultTimeout` each).
 
 <!-- ds:block id=plugin-operationhooks-captcha-4qt7mw9n -->
-**Plugin.OperationHooks** · [`plugin/captcha/captcha.go:369-395`](../../plugin/captcha/captcha.go#L369-L395)
+**Plugin.OperationHooks** · [`plugin/captcha/captcha.go:375-401`](../../plugin/captcha/captcha.go#L375-L401)
 
 ```go
 func (p *Plugin) OperationHooks() []auth.OperationHook {

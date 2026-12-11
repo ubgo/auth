@@ -78,14 +78,100 @@ func (c *Client) funcs() map[string]fn {
 		"revoke_session":       c.fnRevokeSession,
 		"confirm_email_change": c.fnConfirmEmailChange,
 
-		"two_factor_verify":     c.fnTwoFactorVerify,
-		"two_factor_status":     c.fnTwoFactorStatus,
-		"two_factor_enroll":     c.fnTwoFactorEnroll,
-		"two_factor_pending":    c.fnTwoFactorPending,
-		"two_factor_confirm":    c.fnTwoFactorConfirm,
-		"two_factor_disable":    c.fnTwoFactorDisable,
-		"two_factor_regenerate": c.fnTwoFactorRegenerate,
-		"recovery_codes":        c.fnRecoveryCodes,
+		"two_factor_verify":       c.fnTwoFactorVerify,
+		"providers":               c.fnProviders,
+		"last_method":             c.fnLastMethod,
+		"connected_accounts":      c.fnConnectedAccounts,
+		"unlink_account":          c.fnUnlinkAccount,
+		"passkey_login_begin":     c.fnPasskeyLoginBegin,
+		"passkey_login_finish":    c.fnPasskeyLoginFinish,
+		"passkeys":                c.fnPasskeys,
+		"passkey_register_begin":  c.fnPasskeyRegisterBegin,
+		"passkey_register_finish": c.fnPasskeyRegisterFinish,
+		"passkey_rename":          c.fnPasskeyRename,
+		"passkey_remove":          c.fnPasskeyRemove,
+		"security_keys":           c.fnSecurityKeys,
+		"security_key_begin":      c.fnSecurityKeyBegin,
+		"security_key_finish":     c.fnSecurityKeyFinish,
+		"security_key_remove":     c.fnSecurityKeyRemove,
+		"orgs":                    c.fnOrgs,
+		"org_set_active":          c.fnOrgSetActive,
+		"org_create":              c.fnOrgCreate,
+		"org_members":             c.fnOrgMembers,
+		"org_set_role":            c.fnOrgSetRole,
+		"org_remove_member":       c.fnOrgRemoveMember,
+		"org_invite":              c.fnOrgInvite,
+		"org_invitations":         c.fnOrgInvitations,
+		"org_resend_invitation":   c.fnOrgResendInvitation,
+		"org_cancel_invitation":   c.fnOrgCancelInvitation,
+		"my_invitations":          c.fnMyInvitations,
+		"invitation_accept":       c.fnInvitationAccept,
+		"invitation_reject":       c.fnInvitationReject,
+		"org_domains":             c.fnOrgDomains,
+		"org_add_domain":          c.fnOrgAddDomain,
+		"org_verify_domain":       c.fnOrgVerifyDomain,
+		"org_update_domain":       c.fnOrgUpdateDomain,
+		"org_remove_domain":       c.fnOrgRemoveDomain,
+		"org_decide_request":      c.fnOrgDecideRequest,
+		"domain_suggestions":      c.fnDomainSuggestions,
+		"accept_suggestion":       c.fnAcceptSuggestion,
+		"api_keys":                c.fnAPIKeys,
+		"api_key_create":          c.fnAPIKeyCreate,
+		"api_key_secret":          c.fnAPIKeySecret,
+		"api_key_revoke":          c.fnAPIKeyRevoke,
+		"two_factor_status":       c.fnTwoFactorStatus,
+		"two_factor_enroll":       c.fnTwoFactorEnroll,
+		"two_factor_pending":      c.fnTwoFactorPending,
+		"two_factor_confirm":      c.fnTwoFactorConfirm,
+		"two_factor_disable":      c.fnTwoFactorDisable,
+		"two_factor_regenerate":   c.fnTwoFactorRegenerate,
+		"recovery_codes":          c.fnRecoveryCodes,
+		"admin_users":             c.fnAdminUsers,
+		"admin_can":               c.fnAdminCan,
+		"admin_user":              c.fnAdminUser,
+		"admin_notice":            c.fnAdminNotice,
+		"admin_ban":               c.fnAdminBan,
+		"admin_unban":             c.fnAdminUnban,
+		"admin_set_role":          c.fnAdminSetRole,
+		"admin_revoke_session":    c.fnAdminRevokeSession,
+		"admin_revoke_sessions":   c.fnAdminRevokeSessions,
+		"admin_two_factor":        c.fnAdminTwoFactor,
+		"admin_set_password":      c.fnAdminSetPassword,
+		"admin_remove":            c.fnAdminRemove,
+		"admin_impersonate":       c.fnAdminImpersonate,
+		"impersonation":           c.fnImpersonation,
+		"stop_impersonating":      c.fnStopImpersonating,
+		"audit_events":            c.fnAuditEvents,
+		"phone_signs_in":          c.fnPhoneSignsIn,
+		"phone_send_code":         c.fnPhoneSendCode,
+		"phone_sent":              c.fnPhoneSent,
+		"phone_sign_in":           c.fnPhoneSignIn,
+		"phone_numbers":           c.fnPhoneNumbers,
+		"phone_add":               c.fnPhoneAdd,
+		"phone_verify":            c.fnPhoneVerify,
+		"phone_resend":            c.fnPhoneResend,
+		"phone_remove":            c.fnPhoneRemove,
+		"phone_primary":           c.fnPhonePrimary,
+		"username":                c.fnUsername,
+		"username_available":      c.fnUsernameAvailable,
+		"username_set":            c.fnUsernameSet,
+		"terms_pending":           c.fnTermsPending,
+		"terms_accept":            c.fnTermsAccept,
+		"captcha":                 c.fnCaptcha,
+		"continue_step":           c.fnContinueStep,
+		"sso_signs_in":            c.fnSSOSigns,
+		"sso_sign_in":             c.fnSSOSignIn,
+		"siwe_begin":              c.fnSIWEBegin,
+		"siwe_verify":             c.fnSIWEVerify,
+		"device":                  c.fnDevice,
+		"device_decide":           c.fnDeviceDecide,
+		"consent":                 c.fnConsent,
+		"consent_answer":          c.fnConsentAnswer,
+		"challenge_start":         c.fnChallengeStart,
+		"challenge_started":       c.fnChallengeStarted,
+		"challenge_finish":        c.fnChallengeFinish,
+		"challenge":               c.fnChallenge,
+		"challenge_approve":       c.fnChallengeApprove,
 	}
 }
 
@@ -129,6 +215,12 @@ func ok(extra map[string]any) map[string]any {
 // fail is a refused call: its code, its message in the request's locale
 // (the server's catalogue, never a string in a template) and its status.
 func (c *Client) fail(ctx context.Context, err error) map[string]any {
+	if errors.Is(err, auth.ErrOperationNotWired) {
+		// A part of a plugin the app did not turn on (organization's
+		// Domains, say): not available, which hides the component, rather
+		// than an internal error.
+		err = auth.ErrUnknownOperation
+	}
 	info := c.a.ErrorInfo(ctx, err)
 	scratchOf(ctx).refused(err, info.Status)
 	if info.Code == auth.ErrInternal.Code {
@@ -199,7 +291,7 @@ func (c *Client) fnPaths(context.Context, []any, map[string]any) (any, error) {
 	return map[string]any{
 		"signIn": p.SignIn, "signUp": p.SignUp, "forgotPassword": p.ForgotPassword, "resetPassword": p.ResetPassword,
 		"verifyEmail": p.VerifyEmail, "magicLink": p.MagicLink, "magicLinkSend": p.MagicLinkSend, "twoFactor": p.TwoFactor, "account": p.Account,
-		"confirmEmailChange": p.ConfirmEmailChange, "afterSignIn": c.opts.AfterSignIn, "afterSignOut": c.opts.AfterSignOut,
+		"confirmEmailChange": p.ConfirmEmailChange, "setupMFA": p.SetupMFA, "organization": p.Organization, "createOrganization": p.CreateOrganization, "invitations": p.Invitations, "adminUsers": p.AdminUsers, "adminUser": p.AdminUser, "afterSignIn": c.opts.AfterSignIn, "afterSignOut": c.opts.AfterSignOut,
 	}, nil
 }
 
@@ -244,14 +336,13 @@ func (c *Client) fnSignIn(ctx context.Context, args []any, kw map[string]any) (a
 		return c.missing(ctx), nil
 	}
 	remember := flag(kw, "remember")
+	c.passCaptcha(ctx, kw)
 	res, err := c.pw.SignIn(ctx, password.SignInRequest{Identifier: str(args, kw, "identifier"), Password: password.Secret(str(nil, kw, "password")), Remember: &remember})
 	if err != nil {
 		return c.fail(ctx, err), nil
 	}
-	if res.SecondFactorRequired {
-		return ok(map[string]any{"next": c.paths.TwoFactor}), redirect(ctx, c.paths.TwoFactor)
-	}
-	return ok(map[string]any{"next": c.opts.AfterSignIn}), redirect(ctx, c.opts.AfterSignIn)
+	to := c.next(ctx, res.Token, res.SecondFactorRequired)
+	return ok(map[string]any{"next": to}), redirect(ctx, to)
 }
 
 func (c *Client) fnSignUp(ctx context.Context, args []any, kw map[string]any) (any, error) {
@@ -268,6 +359,7 @@ func (c *Client) fnSignUp(ctx context.Context, args []any, kw map[string]any) (a
 			r.Header.Set(terms.TermsHeader, c.tm.Version())
 		}
 	}
+	c.passCaptcha(ctx, kw)
 	res, err := c.pw.SignUp(ctx, password.SignUpRequest{Identifier: str(args, kw, "identifier"), Password: password.Secret(str(nil, kw, "password")), Name: str(nil, kw, "name")})
 	if err != nil {
 		return c.fail(ctx, err), nil
@@ -276,7 +368,8 @@ func (c *Client) fnSignUp(ctx context.Context, args []any, kw map[string]any) (a
 		to := withNotice(c.paths.SignIn, noticeCheck)
 		return ok(map[string]any{"next": to}), redirect(ctx, to)
 	}
-	return ok(map[string]any{"next": c.opts.AfterSignIn}), redirect(ctx, c.opts.AfterSignIn)
+	to := c.next(ctx, res.Token, res.SecondFactorRequired)
+	return ok(map[string]any{"next": to}), redirect(ctx, to)
 }
 
 // fnForgot always answers the same, whether the account exists or not.
@@ -284,6 +377,7 @@ func (c *Client) fnForgot(ctx context.Context, args []any, kw map[string]any) (a
 	if c.pw == nil {
 		return c.missing(ctx), nil
 	}
+	c.passCaptcha(ctx, kw)
 	if _, err := c.pw.Forgot(ctx, str(args, kw, "identifier")); err != nil {
 		return c.fail(ctx, err), nil
 	}
@@ -331,6 +425,7 @@ func (c *Client) fnMagicSend(ctx context.Context, args []any, kw map[string]any)
 	if c.ml == nil {
 		return c.missing(ctx), nil
 	}
+	c.passCaptcha(ctx, kw)
 	if err := c.ml.Send(ctx, str(args, kw, "identifier")); err != nil {
 		return c.fail(ctx, err), nil
 	}
@@ -346,10 +441,7 @@ func (c *Client) fnMagicSignIn(ctx context.Context, _ []any, kw map[string]any) 
 	if err != nil {
 		return c.fail(ctx, err), nil
 	}
-	to := c.opts.AfterSignIn
-	if res.SecondFactorRequired {
-		to = c.paths.TwoFactor
-	}
+	to := c.next(ctx, res.Token, res.SecondFactorRequired)
 	return ok(map[string]any{"next": to}), redirect(ctx, to)
 }
 
@@ -438,7 +530,8 @@ func describeAgent(ua string) (browser, os string) {
 }
 
 // scratch holds what an action shows once and never stores: a new
-// authenticator's secret and QR address, fresh recovery codes. The re-render
+// authenticator's secret and QR address, fresh recovery codes, a new API
+// key's secret. The re-render
 // of the same request reads it; a reload or a redirect does not find it.
 type scratch struct {
 	mu      sync.Mutex

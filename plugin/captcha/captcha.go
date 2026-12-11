@@ -355,6 +355,12 @@ func (p *Plugin) Init(a *auth.Auth) error {
 // a page or a test that reports them.
 func (p *Plugin) Protected() []auth.EndpointID { return slices.Clone(p.protected) }
 
+// Header is the request header the plugin reads the token from:
+// TokenHeader, or the name WithHeader gave. A server-rendered form cannot
+// set headers, so a client that posts the token as a form field (a brick
+// or template form) copies it into this header before the call.
+func (p *Plugin) Header() string { return p.header }
+
 // OperationHooks is the one hook: verify before the protected operations.
 //
 // auth.New asks for the hooks once every operation is registered, so the

@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-11T19:07:18.380Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "main",
+      "commit": "34368f5609958d7743b702221738552267f01f06",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.89"
+  },
+  "body": "clients/brick admin pages decide which actions to show from the caller's roles (admin RolesOf + CheckRolePermission, read-only), not from the has-permission operation, which is a mutation and is refused on a GET by the origin check. The plugin checks every action again when it runs, with no admin shortcut; a forged action is refused (TestAdmin_ForgedActionRefused). Decided 2026-12-11, batch 4 on feat/brick-client.",
+  "created_at": "2026-12-11T19:07:18.380000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a26680ab337a01a3da91cff8f141a7",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "brick batch 4: admin capabilities from RolesOf and CheckRolePermission",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-11T19:07:18.380000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

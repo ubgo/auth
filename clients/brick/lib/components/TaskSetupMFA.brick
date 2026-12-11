@@ -1,0 +1,46 @@
+---
+props:
+  title: {type: string, default: "", doc: "Replaces the title text (authbrick.setupMFA.title)."}
+  width: {type: string, default: "460px"}
+---
+{{/*
+TaskSetupMFA: the page a sign-in lands on (Paths.SetupMFA) when the
+session must set up a second factor before it can be used
+(auth.TaskSetupMFA, which twofactor.RequireEnrolment asks of the users
+its rule names). The session may only run the setup operations meanwhile,
+so the page offers exactly those: an authenticator app (TwoFactorSetup)
+and, when the plugin has them, a security key (SecurityKeys). Once a
+factor is on, Continue goes to Options.AfterSignIn. Without the task (a
+session that has a second factor already, or none at all) it shows a
+link to AfterSignIn or the sign-in page instead.
+
+  <TaskSetupMFA />
+*/}}
+<brick:script>
+def texts():
+    return ubauth.texts("setupMFA")
+
+def session():
+    return ubauth.session()
+
+def paths():
+    return ubauth.paths()
+
+def signin():
+    return ubauth.texts("userButton")["signIn"]
+
+def enabled():
+    return ubauth.two_factor_status().get("enabled", False)
+</brick:script>
+<div class="{{ cx `ab-setup-mfa` .Attrs.class }}" data-slot="task-setup-mfa" {{ attrs `class` }}>
+{{- $t := texts }}{{ $s := session }}{{ $p := paths }}
+<AuthCard title="{{ or .Props.title $t.title }}" description="{{ $t.description }}" width="{{ .Props.width }}">
+  {{ if not $s.signedIn }}
+  <Button href="{{ $p.signIn }}" variant="outline" block>{{ signin }}</Button>
+  {{ else }}
+  <TwoFactorSetup />
+  <SecurityKeys />
+  {{ if enabled }}<Button href="{{ $p.afterSignIn }}" block>{{ $t.continue }}</Button>{{ end }}
+  {{ end }}
+</AuthCard>
+</div>

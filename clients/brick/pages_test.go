@@ -76,7 +76,7 @@ func TestUserButton_AccountMenu(t *testing.T) {
 	s.user(alice, alicePass)
 	s.signIn(alice, alicePass)
 	p := s.get("/")
-	for _, want := range []string{`bk-account-menu`, `aria-label="Account menu"`, `data-initials="AD"`, `bk-account-menu__label">Alice Doe<`, `bk-account-menu__email">` + alice + `<`, `href="/account"`, `brick:submit="out"`} {
+	for _, want := range []string{`bk-account-menu`, `aria-label="Alice Doe, Account menu"`, `data-initials="AD"`, `bk-account-menu__label">Alice Doe<`, `bk-account-menu__email">` + alice + `<`, `href="/account"`, `brick:submit="out"`} {
 		if !strings.Contains(p.body, want) {
 			t.Fatalf("missing %q:\n%s", want, p.body)
 		}

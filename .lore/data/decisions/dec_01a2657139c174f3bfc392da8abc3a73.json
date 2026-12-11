@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-11T14:10:49.086Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "feat/brick-client",
+      "commit": "d87ffb88a9acf68ead6fe99e2dabea0e8d2931d8",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.89"
+  },
+  "body": "2026-12-11, feat/brick-client. (1) All WebAuthn browser code lives in one component, WebAuthnButton (begin/finish action names, fields from the nearest data-ab-fields; a finish that replies {ok: True} clears them); passkey sign-in, PasskeyList and SecurityKeys reuse it, so an app's own component can too. (2) ubauth functions for plugins without a Go method run the operation through Operation.Invoke, so hooks, rate limits and lastlogin see them as over HTTP. (3) The auth component is AccountConnections, not ConnectedAccounts: a library tag resolves to the auth library before the kit, so the same name would hide the kit's ConnectedAccounts it wraps. (4) A sign-in routes through next(): TwoFactor when a second factor is pending, SetupMFA when the session has auth.TaskSetupMFA, else AfterSignIn. (5) Provider Last used needs lastlogin.WithResolver(lastlogin.ProviderResolver) (new, opt-in; default stays 'oauth'). (6) Found and fixed: authhttp wrote a redirect where recorded, dropping any after-hook cookie behind it (lastlogin cookie never updated by an OAuth sign-in); now written after all effects, first wins (dc47a1d, TestRedirect_KeepsTheEffectsRecordedAfterIt).",
+  "created_at": "2026-12-11T14:10:49.086000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a2657139c174f3bfc392da8abc3a73",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "authbrick batch 2: WebAuthn via one WebAuthnButton; operations via Operation.Invoke; AccountConnections name",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-11T14:10:49.086000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

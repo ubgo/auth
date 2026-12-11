@@ -1,0 +1,48 @@
+---
+state: {}
+props:
+  label: {type: string, default: "", doc: "Replaces the button text (authbrick.signIn.passkey)."}
+  block: {type: bool, default: true}
+---
+{{/*
+PasskeySignInButton: signs in with a passkey (the passkey plugin's
+LoginBegin and LoginFinish, through WebAuthnButton). A finished sign-in
+lands where a password sign-in does: Options.AfterSignIn, the two-step page
+while a second factor is pending, or the setup page while the session must
+set one up. It needs JavaScript, so it shows nothing until the browser
+proves it can ask for a passkey. "Last used" marks it when lastlogin's
+cookie hint says the browser signed in with a passkey. Renders nothing
+without the passkey plugin.
+
+  <PasskeySignInButton />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("signIn")
+
+def passkey_last():
+    return ubauth.last_method() == "passkey"
+
+def begin(state, props):
+    brick.reply(ubauth.passkey_login_begin())
+    brick.skip_render()
+    return state
+
+def finish(state, props, fields = {}):
+    r = ubauth.passkey_login_finish(ceremony = fields.get("ceremony", ""), credential = fields.get("credential", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<div class="{{ cx `ab-passkey-signin` .Attrs.class }}" data-slot="passkey-sign-in" {{ attrs `class` }}>
+{{- if plugin "passkey" }}{{ $t := texts }}
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  <div class="ab-method">
+    <WebAuthnButton begin="begin" finish="finish" :label="or .Props.label $t.passkey" :block=".Props.block" />
+    {{ if passkey_last }}<Badge tone="info" size="sm" class="ab-last-used">{{ $t.lastUsed }}</Badge>{{ end }}
+  </div>
+{{- end }}
+</div>

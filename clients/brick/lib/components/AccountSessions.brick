@@ -38,7 +38,7 @@ def everywhere(state, props, fields = {}):
 {{- $t := texts }}{{ $rows := rows }}{{ if $rows }}
 <SettingsSection title="{{ $t.sessions }}" description="{{ $t.sessionsHint }}">
   {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
-  <SessionList :sessions="$rows" revoke="revoke" locale="{{ locale }}" currentLabel="{{ $t.thisDevice }}" onLabel="{{ $t.on }}" revokeLabel="{{ $t.revoke }}" revokeQuestion="{{ $t.revokeQuestion }}" />
+  <SessionList :sessions="$rows" revoke="revoke" locale="{{ locale }}" currentLabel="{{ $t.thisDevice }}" onLabel="{{ $t.on }}" revokeLabel="{{ $t.revoke }}" revokeQuestion="{{ $t.revokeQuestion }}" cancelLabel="{{ $t.cancel }}" />
   <form brick:submit="everywhere" class="ab-form"><Button type="submit" variant="outline">{{ $t.signOutAll }}</Button></form>
 </SettingsSection>
 {{- end }}

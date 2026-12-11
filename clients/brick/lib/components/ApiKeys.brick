@@ -1,0 +1,83 @@
+---
+state: {}
+props:
+  expiry: {type: bool, default: true, doc: "Shows the field for how many days a new key lasts."}
+---
+{{/*
+ApiKeys: the signed-in user's API keys (the apikey plugin's List): each
+with its first characters, when it was created, last used and expires,
+and Revoke; then a form that creates one. A new key's secret is shown
+once, in the kit's ApiKeyCard (copy works in the browser), in the
+response that made it: it is never component state, and a reload no
+longer has it. Plain forms: it works without JavaScript. Renders nothing
+when signed out or without the apikey plugin.
+
+  <ApiKeys />
+  <ApiKeys :expiry="false" />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("apiKeys")
+
+def locale():
+    return ubauth.locale()
+
+def key_rows():
+    r = ubauth.api_keys()
+    if r["ok"]:
+        return r["keys"]
+    return None
+
+def fresh():
+    return ubauth.api_key_secret()
+
+def create(state, props, fields = {}):
+    r = ubauth.api_key_create(name = fields.get("name", "").strip(), days = fields.get("days", "").strip())
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+
+def revoke(state, props, fields = {}):
+    r = ubauth.api_key_revoke(id = fields.get("id", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<section class="{{ cx `ab-api-keys` .Attrs.class }}" data-slot="api-keys" {{ attrs `class` }}>
+{{- if plugin "apikey" }}{{ $rows := key_rows }}{{ if ne $rows nil }}{{ $t := texts }}{{ $loc := locale }}
+<SettingsSection title="{{ $t.title }}" description="{{ $t.description }}">
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  {{ with fresh }}
+  <div class="ab-new-key" data-slot="new-api-key">
+    <AuthMessage tone="success">{{ $t.newKey }}</AuthMessage>
+    <ApiKeyCard :name=".name" :value=".secret" revealed :canReveal="false" :copyLabel="$t.copy" :copiedLabel="$t.copied" :copyFailedLabel="$t.copyFailed" />
+  </div>
+  {{ end }}
+  {{ if $rows }}
+  <ul class="ab-keys">
+    {{- range $rows }}
+    <li class="ab-key" data-slot="api-key" brick:key="{{ .id }}">
+      <div class="ab-key__main">
+        <span class="ab-key__name">{{ or .name .hint }} <code class="ab-hint">{{ .hint }}…</code>{{ if .disabled }} <Badge size="sm">{{ $t.disabled }}</Badge>{{ end }}</span>
+        <span class="ab-key__meta">{{ $t.created }} <RelativeTime :offset=".createdSeconds" :locale="$loc" :live="false" />{{ if ne .lastUsedSeconds nil }} · {{ $t.lastUsed }} <RelativeTime :offset=".lastUsedSeconds" :locale="$loc" :live="false" />{{ end }}{{ if ne .expiresSeconds nil }} · {{ $t.expires }} <RelativeTime :offset=".expiresSeconds" :locale="$loc" :live="false" />{{ end }}</span>
+      </div>
+      <form brick:submit="revoke"><input type="hidden" name="id" value="{{ .id }}"><Button type="submit" size="sm" variant="ghost">{{ $t.revoke }}</Button></form>
+    </li>
+    {{- end }}
+  </ul>
+  {{ else }}<p class="ab-muted">{{ $t.empty }}</p>{{ end }}
+  <form brick:submit.reset="create" class="ab-form ab-invite">
+    <Field label="{{ $t.name }}" for="ab-api-key-name">
+      <Input id="ab-api-key-name" name="name" placeholder="{{ $t.namePlaceholder }}" maxlength="64" />
+    </Field>
+    {{ if .Props.expiry }}<Field label="{{ $t.days }}" for="ab-api-key-days" hint="{{ $t.daysHint }}">
+      <Input id="ab-api-key-days" name="days" type="number" min="1" inputmode="numeric" />
+    </Field>{{ end }}
+    <Button type="submit" variant="outline">{{ $t.create }}</Button>
+  </form>
+</SettingsSection>
+{{- end }}{{ end }}
+</section>

@@ -58,7 +58,7 @@ Check: `auth.New` returns no error. With neither `Scopes` nor `WithPermissions` 
 A route for keys needs a valid credential and then its scope. `authhttp.RequireScope` does both: no credential (or a revoked, expired or unknown key) is `401 auth.signed_out`; a browser session or a key without the scope is `403 auth.missing_scope`.
 
 <!-- ds:block id=requirescope-4aee4fww -->
-**RequireScope** · [`authhttp/authhttp.go:2028-2038`](../../authhttp/authhttp.go#L2028-L2038)
+**RequireScope** · [`authhttp/authhttp.go:2037-2047`](../../authhttp/authhttp.go#L2037-L2047)
 
 ```go
 func RequireScope(scope string) func(http.Handler) http.Handler {

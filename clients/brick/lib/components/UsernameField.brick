@@ -1,0 +1,44 @@
+---
+state: {notice: ""}
+---
+{{/*
+UsernameField: the signed-in user's username (the username plugin), and
+a form that sets or changes it (Set, which checks the plugin's rules:
+reserved names, format, and that nobody else holds it). A page can ask
+ubauth.username_available(username=…) before saving; the plugin's unique
+index decides either way. Plain form: it works without JavaScript.
+Renders nothing when signed out or without the username plugin.
+
+  <UsernameField />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("username")
+
+def current():
+    r = ubauth.username()
+    if r["ok"]:
+        return r
+    return None
+
+def save(state, props, fields = {}):
+    r = ubauth.username_set(username = fields.get("username", "").strip())
+    if r["ok"]:
+        return dict(state, notice = ubauth.texts("username")["saved"])
+    return [dict(state, notice = ""), {"form": r["error"]}]
+</brick:script>
+<section class="{{ cx `ab-username` .Attrs.class }}" data-slot="username" {{ attrs `class` }}>
+{{- if plugin "username" }}{{ $u := current }}{{ if ne $u nil }}{{ $t := texts }}
+<SettingsSection title="{{ $t.title }}" description="{{ $t.description }}">
+  {{ with .State.notice }}<AuthMessage tone="success">{{ . }}</AuthMessage>{{ end }}
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  <form brick:submit="save" class="ab-invite">
+    <Field label="{{ $t.label }}" for="ab-username"><Input id="ab-username" name="username" value="{{ $u.username }}" autocomplete="username" autocapitalize="off" spellcheck="false" required /></Field>
+    <Button type="submit" variant="outline">{{ $t.save }}</Button>
+  </form>
+</SettingsSection>
+{{- end }}{{ end }}
+</section>

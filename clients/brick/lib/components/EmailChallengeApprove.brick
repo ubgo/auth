@@ -1,0 +1,81 @@
+---
+state: {}
+props:
+  title: {type: string, default: ""}
+  width: {type: string, default: "420px"}
+  bare: {type: bool, default: false}
+---
+{{/*
+EmailChallengeApprove: the page the emailchallenge mail's link opens
+(DefaultPage, /email-challenge?token=…). Opened in the browser that
+asked, the plugin approves at once and that browser goes on with
+Continue. Opened anywhere else, it shows who asked, from which address
+and browser, asks for the number the asking page shows (number
+matching), and approves only with a post, so a mail scanner that fetches
+the link approves nothing; a wrong number cancels the challenge (the
+plugin's rule). The approval signs nobody in here: the asking browser
+does. Plain forms: it works without JavaScript. Renders nothing without
+the emailchallenge plugin.
+
+  <EmailChallengeApprove />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("challengeApprove")
+
+def locale():
+    return ubauth.locale()
+
+def challenge():
+    return ubauth.challenge()
+
+def approve(state, props, fields = {}):
+    r = ubauth.challenge_approve(token = fields.get("token", ""), match = fields.get("match", "").strip())
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+
+def go_on(state, props, fields = {}):
+    r = ubauth.challenge_finish()
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<div class="{{ cx `ab-challenge-approve` .Attrs.class }}" data-slot="email-challenge-approve" {{ attrs `class` }}>
+{{- if plugin "emailchallenge" }}{{ $t := texts }}{{ $c := challenge }}
+<AuthCard title="{{ or .Props.title $t.title }}" width="{{ .Props.width }}" bare="{{ .Props.bare }}">
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  {{ if not $c.ok }}
+  <AuthMessage tone="error">{{ $c.error }}</AuthMessage>
+  {{ else if eq $c.state "approved" }}
+  <AuthMessage tone="success" data-slot="email-challenge-approved">{{ $t.approved }}</AuthMessage>
+  {{ if $c.token }}<form brick:submit="go_on" class="ab-form"><Button type="submit" block>{{ $t.continue }}</Button></form>{{ end }}
+  {{ else if eq $c.state "cancelled" }}
+  <AuthMessage tone="info" data-slot="email-challenge-cancelled">{{ $t.cancelled }}</AuthMessage>
+  {{ else if eq $c.state "needs-confirmation" }}
+  <p>{{ replace `{identifier}` $c.identifier $t.asks }}</p>
+  <dl class="ab-dl" data-slot="email-challenge-context">
+    <dt>{{ $t.from }}</dt><dd>{{ $c.browser }} · {{ $c.os }}{{ with $c.ip }} · {{ . }}{{ end }}</dd>
+    {{ if ne $c.expires nil }}<dt>{{ $t.expires }}</dt><dd><RelativeTime :offset="$c.expires" :locale="locale" :live="false" /></dd>{{ end }}
+  </dl>
+  <form brick:submit="approve" class="ab-form">
+    <input type="hidden" name="token" value="{{ $c.token }}">
+    {{ if $c.needsMatch }}
+    <Field label="{{ $t.match }}" for="ab-challenge-match" required>
+      <Input id="ab-challenge-match" name="match" inputmode="numeric" autocomplete="off" required />
+    </Field>
+    {{ end }}
+    <Button type="submit" block>{{ $t.approve }}</Button>
+  </form>
+  <p class="ab-muted">{{ $t.notYou }}</p>
+  {{ else if eq $c.state "wrong-browser" }}
+  <AuthMessage tone="info">{{ $t.wrongBrowser }}</AuthMessage>
+  {{ else }}
+  <AuthMessage tone="error" data-slot="email-challenge-invalid">{{ $t.invalid }}</AuthMessage>
+  {{ end }}
+</AuthCard>
+{{- end }}
+</div>

@@ -1,0 +1,75 @@
+---
+state: {}
+props:
+  choose: {type: bool, default: false, doc: "Show a box per scope, so the person grants only some (each is ticked to start)."}
+  title: {type: string, default: ""}
+  width: {type: string, default: "420px"}
+  bare: {type: bool, default: false}
+---
+{{/*
+OAuthConsent: the consent page of the oauthprovider plugin (its
+ConsentPage). It shows the client asking (name, site, logo, terms and
+privacy links, from the client's public details) and the scopes it asks
+for, and posts the answer with the signed query the page was given; the
+plugin checks that query's signature, expiry and session, so nothing the
+page posts is trusted. The browser then goes back to the client's
+redirect URI (with a code, or access_denied) through ContinueStep. With
+choose, the person can untick scopes to grant only some. Plain forms: it
+works without JavaScript. Renders nothing without the oauthprovider
+plugin; a page reached without a valid query shows the error.
+
+  <OAuthConsent />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def consent():
+    return ubauth.consent()
+
+def texts():
+    return ubauth.texts("consent")
+
+def answer(state, props, fields = {}):
+    scopes = None
+    if props["choose"] and fields.get("accept", "") == "true":
+        scopes = [fields[k] for k in sorted(fields) if k.startswith("scope_")]
+    if scopes == None:
+        r = ubauth.consent_answer(query = fields.get("query", ""), accept = fields.get("accept", ""))
+    else:
+        r = ubauth.consent_answer(query = fields.get("query", ""), accept = fields.get("accept", ""), scopes = scopes)
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<div class="{{ cx `ab-consent` .Attrs.class }}" data-slot="oauth-consent" {{ attrs `class` }}>
+{{- if plugin "oauthprovider" }}{{ $t := texts }}{{ $c := consent }}
+<AuthCard title="{{ or .Props.title $t.title }}" width="{{ .Props.width }}" bare="{{ .Props.bare }}">
+  <ContinueStep />
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  {{ if not $c.ok }}
+  <AuthMessage tone="error">{{ $c.error }}</AuthMessage>
+  {{ else }}
+  <div class="ab-consent__client">
+    {{ with $c.client.logo }}<img class="ab-consent__logo" src="{{ . }}" alt="" width="40" height="40">{{ end }}
+    <p>{{ replace `{client}` $c.client.name $t.asks }}</p>
+  </div>
+  <form brick:submit="answer" class="ab-form" data-slot="consent-form" id="ab-consent-allow">
+    <input type="hidden" name="query" value="{{ $c.query }}"><input type="hidden" name="accept" value="true">
+    <ul class="ab-scopes" data-slot="consent-scopes">
+      {{- range $i, $s := $c.scopes }}
+      <li>{{ if $.Props.choose }}<Checkbox :name="printf `scope_%03d` $i" :value="$s.name" :label="$s.text" checked />{{ else }}{{ $s.text }}{{ end }}</li>
+      {{- end }}
+    </ul>
+    {{- if or $c.client.tos $c.client.policy }}
+    <p class="ab-consent__links">{{ with $c.client.tos }}<a class="ab-link" href="{{ . }}" rel="noopener noreferrer" target="_blank">{{ $t.terms }}</a>{{ end }} {{ with $c.client.policy }}<a class="ab-link" href="{{ . }}" rel="noopener noreferrer" target="_blank">{{ $t.privacy }}</a>{{ end }}</p>
+    {{- end }}
+  </form>
+  <div class="ab-row ab-consent__actions">
+    <form brick:submit="answer" class="ab-inline" data-slot="consent-deny"><input type="hidden" name="query" value="{{ $c.query }}"><input type="hidden" name="accept" value="false"><Button type="submit" variant="outline">{{ $t.deny }}</Button></form>
+    <Button type="submit" form="ab-consent-allow">{{ $t.allow }}</Button>
+  </div>
+  {{ end }}
+</AuthCard>
+{{- end }}
+</div>

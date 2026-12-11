@@ -7,24 +7,40 @@ module github.com/ubgo/auth/examples/brick-demo
 go 1.25.0
 
 require (
-	github.com/ubgo/auth v0.1.25
+	github.com/ubgo/auth v0.1.26-0.20261211184823-c5fb692377e2
 	github.com/ubgo/auth/clients/brick v0.0.0
+	github.com/ubgo/auth/plugin/deviceauth v0.1.7
+	github.com/ubgo/auth/plugin/organization v0.1.18
+	github.com/ubgo/auth/plugin/passkey v0.1.7
 	github.com/ubgo/auth/plugin/password v0.1.7
+	github.com/ubgo/auth/plugin/siwe v0.1.7
 	github.com/ubgo/brick v0.1.0
-	github.com/ubgo/brick/contrib/assets-http v0.0.0-20261211131803-4d7b3db510fc
-	github.com/ubgo/brick/contrib/kit-starlark v0.0.0-20261211131803-4d7b3db510fc
+	github.com/ubgo/brick/contrib/assets-http v0.0.0-20261211193110-3ce6f69e7d45
+	github.com/ubgo/brick/contrib/kit-starlark v0.0.0-20261211193110-3ce6f69e7d45
 	github.com/ubgo/brick/contrib/script-starlark v0.1.0
 	github.com/ubgo/sqlb v0.1.11
 	modernc.org/sqlite v1.58.0
 )
 
 require (
+	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
+	github.com/fxamacker/cbor/v2 v2.9.1 // indirect
+	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
+	github.com/go-webauthn/webauthn v0.17.0 // indirect
+	github.com/go-webauthn/x v0.2.3 // indirect
+	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
+	github.com/google/go-tpm v0.9.8 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/ncruces/go-strftime v1.0.0 // indirect
+	github.com/philhofer/fwd v1.2.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
+	github.com/tinylib/msgp v1.6.4 // indirect
+	github.com/ubgo/auth/plugin/access v0.1.5 // indirect
+	github.com/ubgo/auth/plugin/oauthprovider v0.1.19 // indirect
 	github.com/ubgo/sqlb/contrib/migrate v0.1.25 // indirect
+	github.com/x448/float16 v0.8.4 // indirect
 	go.starlark.net v0.0.0-20260908191801-89a6a09411d5 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/crypto v0.52.0 // indirect
@@ -38,6 +54,6 @@ require (
 // require v0.1.0 of brick, not tagged yet: point it at the same commit.
 replace (
 	github.com/ubgo/auth/clients/brick => ../../clients/brick
-	github.com/ubgo/brick v0.1.0 => github.com/ubgo/brick v0.0.0-20261211131803-4d7b3db510fc
-	github.com/ubgo/brick/contrib/script-starlark v0.1.0 => github.com/ubgo/brick/contrib/script-starlark v0.0.0-20261211131803-4d7b3db510fc
+	github.com/ubgo/brick v0.1.0 => github.com/ubgo/brick v0.0.0-20261211193110-3ce6f69e7d45
+	github.com/ubgo/brick/contrib/script-starlark v0.1.0 => github.com/ubgo/brick/contrib/script-starlark v0.0.0-20261211193110-3ce6f69e7d45
 )

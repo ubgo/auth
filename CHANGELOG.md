@@ -2,6 +2,48 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## clients/brick, batch 4 (not released: needs brick), 2026-12-11
+
+Use case. A brick app needs the rest of the screens a sign-in system has: its operators want to find a user, ban them, end their sessions, act as them to see a reported problem, and read the audit log; its users want to sign in with a texted code, a wallet, their company's SSO or an email link approved on their phone, set a username, accept new terms, approve a TV or command-line tool by its code, and grant an OAuth app access; and a busy sign-up form needs a captcha. Until now each of those was a page the app wrote itself against the Go API.
+
+- clients/brick: new components `AdminUsersTable`, `AdminUserDetail`, `ImpersonationBanner`, `AuditLog`, `PhoneSignIn`, `PhoneNumbers`, `UsernameField`, `TermsAccept`, `Captcha`, `SSOSignIn`, `SIWESignIn`, `DeviceVerify`, `OAuthConsent`, `EmailChallengeSignIn`, `EmailChallengeApprove` and `ContinueStep`. New paths `Paths.AdminUsers` (`/admin/users`) and `Paths.AdminUser` (`/admin/user`); new `Options.Captcha` (the widget's provider and site key). `SignInForm` shows the wallet button under "or" with the siwe plugin; `SignInForm`, `SignUpForm`, `ForgotPasswordForm`, `MagicLinkForm` and `PhoneSignIn` carry `Captcha`, which draws nothing unless the captcha plugin guards the form's operation.
+- clients/brick: new `ubauth` functions for admin, audit, phone, username, terms, captcha, SSO, wallets, devices, consent and email challenges (see the guide). `SSOSignIn` calls the sso plugin by its operation id, so the client does not import `plugin/sso` and an app without SSO links none of its SAML packages.
+- clients/brick: an identity provider or OAuth client, registered while the app runs, cannot be listed in brick's `RedirectHosts`, so `SSOSignIn` and `OAuthConsent` end in `ContinueStep`: the address the plugin chose, followed at once with JavaScript, one button without.
+- **[security]** Admin actions are shown by the caller's role and checked again by the plugin on each call, with no admin shortcut, so a forged action is refused and a stale session must sign in again. The device page shows a code's request only to the person who claimed it; the wallet message is written on the server; a consent page's signed query is posted back byte for byte; an email challenge is approved only by a post with the asking page's number; a posted SSO return address is ignored; a stale terms version is refused. Each pinned by a test and break-verified.
+- captcha: `Plugin.Header()` names the header the token is read from (`TokenHeader`, or `WithHeader`'s name), for a client that posts the token as a form field and copies it into the header before calling the Go API with the request attached.
+- authtest: `Mailbox.LastCode` and `SMSBox.LastCode` skip numbers inside links, so a mail with a link on a port (`https://app.example.com:40693/…`) and a code gives the code, not the port.
+- examples/brick-demo: admin (the verified holder of `ADMIN_EMAIL`), audit, phone (texts in the outbox), username, terms, email challenge, device authorization and siwe wired, with their pages; the end-to-end test bans a user, signs in by phone and by an email challenge approved from another browser, and approves a device. `scripts/shots.mjs` checks the new pages in a browser, including the wallet button with a stand-in wallet.
+- clients/brick: `OrganizationMembers` is the kit's `MembersTable` and the invite form the kit's `InviteMembers`, both in their new no-JavaScript `forms` mode with every word from this library's texts; removing a member or leaving now asks first. The add forms (invitation, domain, API key, phone number) empty after a success with brick's `brick:submit.reset` instead of a changing `brick:key`. New texts `authbrick.members.member`, `actions`, `roleFor`, `ask`, `cancel`, `confirm`, `removeQuestion`, `leaveQuestion`, `empty`. The invite form posts its address as `draft`.
+- examples/brick-demo: the outbox is safe for the library's background deliveries (a lock), and its tests wait for deliveries before reading a code, which made the phone step fail about one run in twenty.
+- auth pinned at this branch's commit until it is tagged; brick pinned at `3ce6f69e` (ubgo/brick#118: the kit's `forms` mode and `brick:submit.reset`).
+
+## clients/brick, batch 3 (not released: needs brick), 2026-12-11
+
+Use case. A brick app with teams wants its users to create organizations, switch between them, invite people, manage members and roles, prove the company's email domain so colleagues can join, and create API keys for their scripts, all on its own pages and without JavaScript.
+
+- clients/brick: new components `OrganizationSwitcher`, `CreateOrganizationForm`, `OrganizationSettings`, `OrganizationMembers`, `OrganizationInvitations`, `OrganizationDomains`, `UserInvitations` and `ApiKeys` (on the account page). New paths `Paths.Organization` (`/organization`), `Paths.CreateOrganization` (`/create-organization`) and `Paths.Invitations` (`/invitations`, where the organization plugin's mails link). A session with no active organization chooses one on the organization page.
+- clients/brick: new `ubauth` functions for organizations, invitations, domains, domain suggestions and API keys (see the guide). A call into a part of a plugin the app did not turn on answers as unavailable instead of an internal error.
+- **[security]** Organization calls act only on the caller's active organization and the plugin checks each; a forged role change the page did not offer is refused. A new API key's secret is shown in the response that made it and is never component state. Each pinned by a test.
+
+## clients/brick, batch 2 (not released: needs brick), 2026-12-11
+
+Use case. A brick app whose users sign in with passkeys, hardware keys or a provider wants those screens too: passkey sign-in and management, security keys as a second factor, provider buttons with "Last used", the accounts linked to theirs, and the page a sign-in lands on when the app requires a second factor. Without them an app with these plugins had to write each screen and the WebAuthn browser code itself.
+
+- clients/brick: new components `PasskeySignInButton`, `PasskeyList`, `SecurityKeys`, `SocialButtons`, `AccountConnections` and `TaskSetupMFA`, and `WebAuthnButton`, the browser half of a WebAuthn ceremony for an app's own components. `SignInForm` lists every other way in under "or" with "Last used" (lastlogin's cookie); `AccountSettings` adds security keys, passkeys and connected accounts.
+- clients/brick: a sign-in whose session must set up a second factor first (`twofactor.RequireEnrolment`) lands on `Paths.SetupMFA` (`/setup-two-factor`). `Options.APIPrefix` names where `authhttp.Handler` is mounted, for the provider start links; it must be a path on this site.
+- clients/brick: new `ubauth` functions `providers`, `last_method`, `connected_accounts`, `unlink_account`, `passkey_login_begin`/`finish`, `passkeys`, `passkey_register_begin`/`finish`, `passkey_rename`, `passkey_remove`, `security_keys`, `security_key_begin`/`finish`/`remove`. Each runs the plugin's operation through the pipeline.
+- **[security]** A WebAuthn credential must be JSON before the plugin sees it; disconnecting finds only the caller's own linked accounts; provider links return only to paths fixed at startup; removing a security key asks for a current code. Each pinned by a test.
+- examples/brick-demo: passkeys, security keys and lastlogin wired; `DEV_SIGNIN=1` adds the OAuth development provider; `scripts/shots.mjs` is now also the browser check of the WebAuthn flows (a virtual authenticator).
+- brick pinned at `b3aa0e3c` (kit `ConnectedAccounts` labels and links, `InlineConfirm` labels, `AccountMenu` naming its button with the shown name); auth at this branch's commit until it is tagged.
+
+## lastlogin: the provider of an OAuth sign-in; authhttp keeps the cookies after a redirect, 2026-12-11
+
+Use case. A sign-in page with several provider buttons wants "Last used" on the one the person chose last time, as the big hosted sign-in pages do. lastlogin recorded every OAuth sign-in as `oauth`, so a page could not tell GitHub from Google without writing its own resolver around oauth's operation ids.
+
+- lastlogin: `ProviderResolver`, for `WithResolver`: an OAuth sign-in is recorded as `oauth.<provider>` (the ID of that provider's sign-in button), everything else as `DefaultResolver` does. The default stays `oauth`.
+- oauth: `SignInProvider(id)` reports the provider of a callback or id-token operation.
+- authhttp (fix): a response that redirects keeps every cookie and header recorded after the redirect. The redirect was written where it was recorded, which sent the headers, so an after-hook's cookie behind an operation that redirects in its body was dropped: an OAuth sign-in never updated lastlogin's cookie (`WithCookie`), and the sign-in page kept showing the method used before. The redirect is now written after the other effects; the first one recorded still wins. Pinned by `authhttp/TestRedirect_KeepsTheEffectsRecordedAfterIt`.
+
 ## clients/brick, batch 1 follow-ups (not released: needs brick), 2026-12-11
 
 Use case. Three gaps left by batch 1, each something an app's users would hit: a rate-limited sign-in posted without JavaScript answered 422 like a typo, so a proxy or a script could not tell it apart and saw no `Retry-After`; the sessions list said "just now" and "2 hours ago" in English on a German page; and the user button was hand-built from a dropdown, avatar and custom CSS instead of a kit component any app can use.

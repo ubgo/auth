@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in · Acme</title>{{ assets }}
-<style>body{margin:0;font-family:system-ui,sans-serif;background:var(--bk-bg);color:var(--bk-fg)}header{display:flex;align-items:center;justify-content:space-between;padding:12px 24px;border-bottom:1px solid var(--bk-border)}header a{color:inherit;text-decoration:none;font-weight:600}main{display:grid;justify-items:center;padding:48px 16px}nav{display:flex;align-items:center;gap:16px}nav>a{color:var(--bk-muted-fg);font-weight:400;font-size:13px}</style>
+<style>body{margin:0;font-family:system-ui,sans-serif;background:var(--bk-bg);color:var(--bk-fg)}header{display:flex;align-items:center;justify-content:space-between;padding:12px 24px;border-bottom:1px solid var(--bk-border)}header a{color:inherit;text-decoration:none;font-weight:600}main{display:grid;justify-items:center;gap:16px;padding:48px 16px}.more{display:grid;gap:8px;justify-items:center;font-size:13px}.more a{color:var(--bk-muted-fg)}nav{display:flex;align-items:center;gap:16px}nav>a{color:var(--bk-muted-fg);font-weight:400;font-size:13px}</style>
 </head>
 <body>
 <header><a href="/">Acme</a><nav><a href="/outbox">Outbox</a> <UserButton /></nav></header>
-<main><SignInForm /></main>
+<main><SignInForm /><div class="more"><a href="/phone-sign-in">Sign in with a texted code</a><a href="/email-sign-in">Sign in with an email link on any device</a></div></main>
 </body>
 </html>

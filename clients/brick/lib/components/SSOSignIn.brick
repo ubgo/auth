@@ -1,0 +1,54 @@
+---
+state:
+  email: ""
+props:
+  organization: {type: string, default: "", doc: "An organization slug: sign in through that organization's provider, with no email asked."}
+  provider: {type: string, default: "", doc: "A provider id: sign in through that provider, with no email asked."}
+  title: {type: string, default: ""}
+  description: {type: string, default: ""}
+  width: {type: string, default: "380px"}
+  bare: {type: bool, default: false}
+---
+{{/*
+SSOSignIn: single sign-on through the sso plugin (OIDC or SAML). It asks
+for a work email and finds the provider by its domain (or uses the
+organization or provider the props name), then sends the browser to the
+identity provider through ContinueStep, a link or SAML's auto-posted
+form. The sign-in finishes on the plugin's callback, which lands on
+Options.AfterSignIn. Plain forms: it works without JavaScript (one more
+click). Renders nothing without the sso plugin.
+
+  <SSOSignIn />
+  <SSOSignIn organization="acme" />
+*/}}
+<brick:script>
+def signs_in():
+    return ubauth.sso_signs_in()
+
+def texts():
+    return ubauth.texts("sso")
+
+def start(state, props, fields = {}):
+    email = fields.get("email", "").strip()
+    r = ubauth.sso_sign_in(email = email, organization = props["organization"], provider = props["provider"], captcha = fields.get("captcha", ""))
+    if r["ok"]:
+        return dict(state, email = email)
+    return [dict(state, email = email), {"form": r["error"]}]
+</brick:script>
+<div class="{{ cx `ab-sso-sign-in` .Attrs.class }}" data-slot="sso-sign-in" {{ attrs `class` }}>
+{{- if signs_in }}{{ $t := texts }}
+<AuthCard title="{{ or .Props.title $t.title }}" description="{{ or .Props.description $t.description }}" width="{{ .Props.width }}" bare="{{ .Props.bare }}">
+  <ContinueStep />
+  <form brick:submit="start" class="ab-form">
+    {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+    {{- if not (or .Props.organization .Props.provider) }}
+    <Field label="{{ $t.email }}" for="ab-sso-email" required>
+      <Input id="ab-sso-email" type="email" name="email" value="{{ .State.email }}" autocomplete="email" required />
+    </Field>
+    {{- end }}
+    <Captcha op="sso.sign-in" />
+    <Button type="submit" block>{{ $t.submit }}</Button>
+  </form>
+</AuthCard>
+{{- end }}
+</div>

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/plugin/oauth"
 	"github.com/ubgo/sqlb"
 )
 
@@ -74,6 +75,18 @@ func DefaultResolver(_ context.Context, op auth.OpInfo, _ auth.Session) string {
 		}
 	}
 	return id
+}
+
+// ProviderResolver names an OAuth sign-in after its provider, as
+// "oauth.<provider>" ("oauth.github"), and every other sign-in as
+// DefaultResolver does, so a sign-in page can mark the provider button the
+// person used last. Pass it to WithResolver; the default stays "oauth", as
+// before.
+func ProviderResolver(ctx context.Context, op auth.OpInfo, s auth.Session) string {
+	if p, ok := oauth.SignInProvider(op.ID); ok {
+		return oauth.PluginName + "." + p
+	}
+	return DefaultResolver(ctx, op, s)
 }
 
 // The cookie (WithCookie) that holds the last_used_login_method hint.

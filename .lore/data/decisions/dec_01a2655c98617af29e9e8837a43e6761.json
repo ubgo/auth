@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-11T13:48:17.017Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "feat/brick-client",
+      "commit": "34368f5609958d7743b702221738552267f01f06",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.89"
+  },
+  "body": "Owner 2026-12-11, verbatim 'ok 1': the brick client PRs merged before the feat/brick-client rule (rul_01a2655a46f9705485b9c902ce3e136a) stay on main as they are. All further brick client work continues on feat/brick-client, one squash PR at the end.",
+  "created_at": "2026-12-11T13:48:17.017000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a2655c98617af29e9e8837a43e6761",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "Keep #143, #144, #145 on auth main; no revert",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-11T13:48:17.017000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

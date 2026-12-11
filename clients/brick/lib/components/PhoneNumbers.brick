@@ -1,0 +1,79 @@
+---
+state: {}
+---
+{{/*
+PhoneNumbers: the signed-in user's phone numbers (the phone plugin's
+List), each verified or not and the primary one marked; an unverified
+number has a code field (Verify) and Resend, a verified one Make primary,
+and every one Remove (the plugin refuses the last way into the account).
+A form adds a number and texts it a code (Add, which may need a fresh
+sign-in). Codes are plain form fields. Plain forms: it works without
+JavaScript. Renders nothing when signed out or without the phone plugin.
+
+  <PhoneNumbers />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("phoneNumbers")
+
+def numbers():
+    r = ubauth.phone_numbers()
+    if r["ok"]:
+        return r["numbers"]
+    return None
+
+def answer(state, r):
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+
+def add_number(state, props, fields = {}):
+    return answer(state, ubauth.phone_add(phone = fields.get("phone", "").strip()))
+
+def verify(state, props, fields = {}):
+    return answer(state, ubauth.phone_verify(phone = fields.get("phone", ""), code = fields.get("code", "").strip()))
+
+def resend(state, props, fields = {}):
+    return answer(state, ubauth.phone_resend(phone = fields.get("phone", "")))
+
+def remove(state, props, fields = {}):
+    return answer(state, ubauth.phone_remove(phone = fields.get("phone", "")))
+
+def primary(state, props, fields = {}):
+    return answer(state, ubauth.phone_primary(phone = fields.get("phone", "")))
+</brick:script>
+<section class="{{ cx `ab-phone-numbers` .Attrs.class }}" data-slot="phone-numbers" {{ attrs `class` }}>
+{{- if plugin "phone" }}{{ $rows := numbers }}{{ if ne $rows nil }}{{ $t := texts }}
+<SettingsSection title="{{ $t.title }}" description="{{ $t.description }}">
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  {{ if $rows }}
+  <ul class="ab-keys">
+    {{- range $rows }}
+    <li class="ab-key" data-slot="phone-number" data-phone="{{ .phone }}" brick:key="{{ .phone }}">
+      <span class="ab-key__main"><span class="ab-key__name">{{ .phone }}{{ if .primary }} <Badge size="sm">{{ $t.primary }}</Badge>{{ end }}{{ if .verified }} <Badge size="sm" tone="success">{{ $t.verified }}</Badge>{{ else }} <Badge size="sm" tone="warning">{{ $t.unverified }}</Badge>{{ end }}</span></span>
+      {{- if not .verified }}
+      <form brick:submit.reset="verify" class="ab-key__rename" brick:key="verify-{{ .phone }}">
+        <input type="hidden" name="phone" value="{{ .phone }}">
+        <Input name="code" size="sm" autocomplete="one-time-code" inputmode="numeric" :aria-label="$t.code" placeholder="{{ $t.code }}" required />
+        <Button type="submit" size="sm" variant="outline">{{ $t.verify }}</Button>
+      </form>
+      <form brick:submit="resend"><input type="hidden" name="phone" value="{{ .phone }}"><Button type="submit" size="sm" variant="ghost">{{ $t.resend }}</Button></form>
+      {{- else if not .primary }}
+      <form brick:submit="primary"><input type="hidden" name="phone" value="{{ .phone }}"><Button type="submit" size="sm" variant="ghost">{{ $t.makePrimary }}</Button></form>
+      {{- end }}
+      <form brick:submit="remove"><input type="hidden" name="phone" value="{{ .phone }}"><Button type="submit" size="sm" variant="ghost">{{ $t.remove }}</Button></form>
+    </li>
+    {{- end }}
+  </ul>
+  {{ else }}<p class="ab-muted">{{ $t.empty }}</p>{{ end }}
+  <form brick:submit.reset="add_number" class="ab-invite">
+    <Field label="{{ $t.add }}" for="ab-phone-add"><Input id="ab-phone-add" type="tel" name="phone" autocomplete="tel" required aria-describedby="ab-phone-add-hint" /></Field>
+    <Button type="submit" variant="outline">{{ $t.addButton }}</Button>
+  </form>
+  <p class="ab-muted" id="ab-phone-add-hint">{{ $t.addHint }}</p>
+</SettingsSection>
+{{- end }}{{ end }}
+</section>

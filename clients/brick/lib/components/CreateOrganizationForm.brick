@@ -1,0 +1,49 @@
+---
+state: {name: "", slug: ""}
+props:
+  title: {type: string, default: "", doc: "Replaces the title text (authbrick.createOrg.title)."}
+  width: {type: string, default: "420px"}
+---
+{{/*
+CreateOrganizationForm: a name and a URL name (slug) for a new
+organization (the plugin's Create, which checks the slug); the new one
+becomes the active organization and the page goes to Paths.Organization.
+A plain form: it works without JavaScript, and a refusal keeps what was
+typed. Renders nothing when signed out or without the organization plugin.
+
+  <CreateOrganizationForm />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("createOrg")
+
+def session():
+    return ubauth.session()
+
+def create(state, props, fields = {}):
+    name = fields.get("name", "").strip()
+    slug = fields.get("slug", "").strip()
+    r = ubauth.org_create(name = name, slug = slug)
+    if r["ok"]:
+        return state
+    return [{"name": name, "slug": slug}, {"form": r["error"]}]
+</brick:script>
+<div class="{{ cx `ab-create-org` .Attrs.class }}" data-slot="create-organization" {{ attrs `class` }}>
+{{- $s := session }}{{ if and (plugin "organization") $s.signedIn }}{{ $t := texts }}
+<AuthCard :title="or .Props.title $t.title" :description="$t.description" :width=".Props.width">
+  <form brick:submit="create" class="ab-form">
+    {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+    <Field label="{{ $t.name }}" for="ab-org-name" required>
+      <Input id="ab-org-name" name="name" value="{{ .State.name }}" required maxlength="100" autocomplete="organization" />
+    </Field>
+    <Field label="{{ $t.slug }}" for="ab-org-slug" hint="{{ $t.slugHint }}" required>
+      <Input id="ab-org-slug" name="slug" value="{{ .State.slug }}" required maxlength="48" pattern="[a-z0-9-]+" autocapitalize="none" spellcheck="false" />
+    </Field>
+    <Button type="submit" block>{{ $t.submit }}</Button>
+  </form>
+</AuthCard>
+{{- end }}
+</div>

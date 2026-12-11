@@ -44,7 +44,15 @@ var pages = map[string]string{
 	defaultTwoFactor:     "<!doctype html><html><body><TwoFactorChallenge />{{ assets }}</body></html>",
 	defaultAccount:       "<!doctype html><html><body><UserButton /><AccountSettings />{{ assets }}</body></html>",
 	defaultConfirmChange: "<!doctype html><html><body><ConfirmEmailChange />{{ assets }}</body></html>",
-	"/":                  "<!doctype html><html><body><UserButton /><p>home</p>{{ assets }}</body></html>",
+	defaultSetupMFA:      "<!doctype html><html><body><TaskSetupMFA />{{ assets }}</body></html>",
+	defaultOrganization:  "<!doctype html><html><body><OrganizationSwitcher /><OrganizationSettings />{{ assets }}</body></html>",
+	defaultCreateOrg:     "<!doctype html><html><body><CreateOrganizationForm />{{ assets }}</body></html>",
+	defaultInvitations:   "<!doctype html><html><body><UserInvitations />{{ assets }}</body></html>",
+	defaultAdminUsers:    "<!doctype html><html><body><ImpersonationBanner /><AdminUsersTable />{{ assets }}</body></html>",
+	defaultAdminUser:     "<!doctype html><html><body><ImpersonationBanner /><AdminUserDetail />{{ assets }}</body></html>",
+	"/activity":          "<!doctype html><html><body><AuditLog />{{ assets }}</body></html>",
+	"/admin/audit":       "<!doctype html><html><body><AuditLog scope=\"all\" />{{ assets }}</body></html>",
+	"/":                  "<!doctype html><html><body><ImpersonationBanner /><UserButton /><p>home</p>{{ assets }}</body></html>",
 }
 
 // testSecret is a dummy 32-byte test key (the two-step plugin seals
@@ -95,16 +103,41 @@ func (r *recordingStore) holds(text string) bool {
 // on SQLite, through the real pipeline.
 func newSite(t *testing.T, opts ...func(*Options)) *site {
 	t.Helper()
+	return newSiteWith(t, siteConfig{}, opts...)
+}
+
+// siteConfig adds to the test site: more plugins (built once the server's
+// address is known) and more handlers on its mux (a stand-in provider).
+type siteConfig struct {
+	plugins func(e *authtest.Env, base string, hc *http.Client) []auth.Plugin
+	// twoFactor replaces the default twofactor.New() (security keys, a
+	// required enrolment).
+	twoFactor func(e *authtest.Env) auth.Plugin
+	mount     func(mux *http.ServeMux, base string)
+}
+
+func newSiteWith(t *testing.T, cfg siteConfig, opts ...func(*Options)) *site {
+	t.Helper()
 	srv := httptest.NewUnstartedServer(nil)
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
 	env := authtest.New(t, authtest.WithBaseURL(srv.URL), authtest.WithOptions(auth.WithSecret([]byte(testSecret))), authtest.WithPlugins(func(e *authtest.Env) []auth.Plugin {
-		return []auth.Plugin{
+		var tf auth.Plugin = twofactor.New()
+		if cfg.twoFactor != nil {
+			tf = cfg.twoFactor(e)
+		}
+		ps := []auth.Plugin{
 			email.New(email.Login(), email.Recover(), email.WithMailer(e.Mail)),
 			password.New(password.Argon2(password.Argon2Params{Memory: 64, Time: 1, Threads: 1})),
 			magiclink.New(),
-			twofactor.New(),
+			tf,
 		}
+		if cfg.plugins != nil {
+			// The plugins reach the TLS test server (a stand-in provider)
+			// with a client that trusts its certificate.
+			ps = append(ps, cfg.plugins(e, srv.URL, &http.Client{Transport: srv.Client().Transport})...)
+		}
+		return ps
 	}))
 	var o Options
 	for _, f := range opts {
@@ -129,6 +162,9 @@ func newSite(t *testing.T, opts ...func(*Options)) *site {
 	mux := http.NewServeMux()
 	mux.Handle("/auth/", authhttp.Handler(env.Auth, authhttp.Prefix("/auth")))
 	mux.Handle(brick.DefaultAssetBase+brick.ActionEndpoint, c.Handler(eng.ActionHandler()))
+	if cfg.mount != nil {
+		cfg.mount(mux, srv.URL)
+	}
 	for path := range pages {
 		pattern := path
 		if path == "/" {
@@ -184,7 +220,7 @@ type form struct {
 }
 
 var (
-	formRe   = regexp.MustCompile(`(?s)<form[^>]*brick:submit="([a-z_]+)"[^>]*>(.*?)</form>`)
+	formRe   = regexp.MustCompile(`(?s)<form[^>]*brick:submit(?:\.[a-z]+)*="([a-z_]+)"[^>]*>(.*?)</form>`)
 	hiddenRe = regexp.MustCompile(`<input type="hidden" name="([a-z:]+)" value="([^"]*)">`)
 )
 

@@ -1,0 +1,74 @@
+---
+state:
+  identifier: ""
+props:
+  title: {type: string, default: ""}
+  description: {type: string, default: ""}
+  width: {type: string, default: "380px"}
+  bare: {type: bool, default: false}
+---
+{{/*
+EmailChallengeSignIn: passwordless sign-in through the emailchallenge
+plugin, which always signs in the browser that asked. It starts a
+challenge for the email (the mail carries an approval link and a code;
+this browser keeps the poll token in its cookie), then shows the number
+to pick on the approval page (number matching), a box for the code from
+the mail, and a button to go on once the link was approved on any
+device. Plain forms: it works without JavaScript. Renders nothing
+without the emailchallenge plugin. EmailChallengeApprove is the page the
+link opens.
+
+  <EmailChallengeSignIn />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("challenge")
+
+def started():
+    return ubauth.challenge_started()
+
+def start(state, props, fields = {}):
+    identifier = fields.get("identifier", "").strip()
+    r = ubauth.challenge_start(identifier = identifier, captcha = fields.get("captcha", ""))
+    if r["ok"]:
+        return dict(state, identifier = identifier)
+    return [dict(state, identifier = identifier), {"form": r["error"]}]
+
+def finish(state, props, fields = {}):
+    r = ubauth.challenge_finish(otp = fields.get("otp", "").strip(), identifier = fields.get("identifier", ""), match = fields.get("match", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<div class="{{ cx `ab-challenge` .Attrs.class }}" data-slot="email-challenge-sign-in" {{ attrs `class` }}>
+{{- if plugin "emailchallenge" }}{{ $t := texts }}{{ $s := started }}
+<AuthCard title="{{ or .Props.title $t.title }}" description="{{ or .Props.description $t.description }}" width="{{ .Props.width }}" bare="{{ .Props.bare }}">
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  {{ if $s.identifier }}
+  <div data-slot="email-challenge-step">
+    {{ if $s.waiting }}<AuthMessage tone="info" data-slot="email-challenge-waiting">{{ $t.waiting }}</AuthMessage>{{ end }}
+    <p>{{ replace `{identifier}` $s.identifier $t.sent }}</p>
+    {{ with $s.match }}<p class="ab-challenge__match">{{ $t.match }} <strong data-slot="email-challenge-match">{{ . }}</strong></p>{{ end }}
+    <form brick:submit="finish" class="ab-form">
+      <input type="hidden" name="identifier" value="{{ $s.identifier }}"><input type="hidden" name="match" value="{{ $s.match }}">
+      <Field label="{{ $t.code }}" for="ab-challenge-otp">
+        <Input id="ab-challenge-otp" name="otp" inputmode="numeric" autocomplete="one-time-code" />
+      </Field>
+      <Button type="submit" block>{{ $t.continue }}</Button>
+    </form>
+  </div>
+  {{ else }}
+  <form brick:submit="start" class="ab-form">
+    <Field label="{{ $t.identifier }}" for="ab-challenge-identifier" required>
+      <Input id="ab-challenge-identifier" type="email" name="identifier" value="{{ .State.identifier }}" autocomplete="email" required />
+    </Field>
+    <Captcha op="emailchallenge.start" />
+    <Button type="submit" block>{{ $t.submit }}</Button>
+  </form>
+  {{ end }}
+</AuthCard>
+{{- end }}
+</div>
