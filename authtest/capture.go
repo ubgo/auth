@@ -135,8 +135,16 @@ func linkWithToken(text string) *url.URL {
 // allows (MinCodeLength to MaxCodeLength), on its own.
 var codePattern = regexp.MustCompile(`\b\d{` + strconv.Itoa(auth.MinCodeLength) + `,` + strconv.Itoa(auth.MaxCodeLength) + `}\b`)
 
-// codeIn returns the first one-time code in text, or "".
-func codeIn(text string) string { return codePattern.FindString(text) }
+// linkPattern matches a link, whose port or path may hold a run of digits
+// that is not a code.
+var linkPattern = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://\S+`)
+
+// codeIn returns the first one-time code in text outside any link, or "":
+// a mail with a link and a code ("https://app.example.com:40693/…" then
+// "type this code: 741221") yields the code, not the port.
+func codeIn(text string) string {
+	return codePattern.FindString(linkPattern.ReplaceAllString(text, " "))
+}
 
 // SMSBox records text messages instead of sending them. It is a
 // phone.SMSSender; build the phone plugin with phone.WithSMS(env.SMS).
