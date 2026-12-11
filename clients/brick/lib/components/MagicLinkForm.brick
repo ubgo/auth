@@ -1,0 +1,49 @@
+---
+state:
+  identifier: ""
+props:
+  title: {type: string, default: ""}
+  description: {type: string, default: ""}
+  width: {type: string, default: "380px"}
+  bare: {type: bool, default: false}
+---
+{{/*
+MagicLinkForm: asks for the email and mails a sign-in link through the
+magiclink plugin's Send, then lands on the sign-in page with "check your
+inbox". The link opens MagicLinkCallback (Paths.MagicLink). Renders nothing
+without the magiclink plugin.
+
+  <MagicLinkForm />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("magic")
+
+def paths():
+    return ubauth.paths()
+
+def submit(state, props, fields = {}):
+    identifier = fields.get("identifier", "").strip()
+    r = ubauth.magic_send(identifier = identifier)
+    if r["ok"]:
+        return dict(state, identifier = identifier)
+    return [dict(state, identifier = identifier), {"form": r["error"]}]
+</brick:script>
+<div class="{{ cx `ab-magic-link-form` .Attrs.class }}" data-slot="magic-link-form" {{ attrs `class` }}>
+{{- if plugin "magiclink" }}
+{{- $t := texts }}{{ $p := paths }}
+<AuthCard title="{{ or .Props.title $t.title }}" description="{{ or .Props.description $t.description }}" width="{{ .Props.width }}" bare="{{ .Props.bare }}">
+  <form brick:submit="submit" class="ab-form">
+    {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+    <Field label="{{ $t.identifier }}" for="ab-magic-identifier" required>
+      <Input id="ab-magic-identifier" type="email" name="identifier" value="{{ .State.identifier }}" autocomplete="email" required />
+    </Field>
+    <Button type="submit" block>{{ $t.submit }}</Button>
+  </form>
+  <brick:prop name="footer">{{ if plugin "password" }}<a class="ab-link" href="{{ $p.signIn }}">{{ $t.back }}</a>{{ end }}</brick:prop>
+</AuthCard>
+{{- end }}
+</div>

@@ -1,0 +1,49 @@
+---
+state: {}
+props:
+  title: {type: string, default: ""}
+  description: {type: string, default: ""}
+  width: {type: string, default: "380px"}
+  bare: {type: bool, default: false}
+---
+{{/*
+MagicLinkCallback: the page the mailed sign-in link opens (Paths.MagicLink,
+?token=). One button signs in through the magiclink plugin's SignIn (mail
+scanners open links; only the POST spends the token), landing on
+Options.AfterSignIn or on the two-step page. Renders nothing without the
+magiclink plugin.
+
+  <MagicLinkCallback />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("magicCallback")
+
+def paths():
+    return ubauth.paths()
+
+def token():
+    return ubauth.token()
+
+def submit(state, props, fields = {}):
+    r = ubauth.magic_sign_in(token = fields.get("token", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<div class="{{ cx `ab-magic-link-callback` .Attrs.class }}" data-slot="magic-link-callback" {{ attrs `class` }}>
+{{- if plugin "magiclink" }}
+{{- $t := texts }}{{ $p := paths }}
+<AuthCard title="{{ or .Props.title $t.title }}" description="{{ or .Props.description $t.description }}" width="{{ .Props.width }}" bare="{{ .Props.bare }}">
+  {{ $tok := token }}{{ if not $tok }}<AuthMessage tone="error">{{ $t.description }}</AuthMessage>{{ end }}
+  {{ if $tok }}<form brick:submit="submit" class="ab-form">
+    {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+    <input type="hidden" name="token" value="{{ $tok }}">
+    <Button type="submit" block>{{ $t.submit }}</Button>
+  </form>{{ end }}
+</AuthCard>
+{{- end }}
+</div>

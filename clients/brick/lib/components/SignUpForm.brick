@@ -1,0 +1,71 @@
+---
+state:
+  name: ""
+  identifier: ""
+props:
+  title: {type: string, default: ""}
+  description: {type: string, default: ""}
+  width: {type: string, default: "380px"}
+  bare: {type: bool, default: false}
+  showName: {type: bool, default: true, doc: "Asks for a display name."}
+---
+{{/*
+SignUpForm: name, email and a new password, through the password plugin's
+SignUp. With the terms plugin a box must be ticked; the version it shows is
+the one recorded. A finished sign-up lands on Options.AfterSignIn, or on the
+sign-in page with "check your inbox" when the address must be verified
+first. The password is a plain form field, never state. Renders nothing
+without the password plugin.
+
+  <SignUpForm />
+  <SignUpForm :showName="false" />
+
+Blocks: header, footer (replaces the sign-in line).
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("signUp")
+
+def paths():
+    return ubauth.paths()
+
+def terms():
+    return ubauth.terms_version()
+
+def create(state, props, fields = {}):
+    name = fields.get("name", "").strip()
+    identifier = fields.get("identifier", "").strip()
+    r = ubauth.sign_up(name = name, identifier = identifier, password = fields.get("password", ""), terms = fields.get("terms", ""))
+    s = dict(state, name = name, identifier = identifier)
+    if r["ok"]:
+        return s
+    return [s, {"form": r["error"]}]
+</brick:script>
+<div class="{{ cx `ab-signup` .Attrs.class }}" data-slot="sign-up-form" {{ attrs `class` }}>
+{{- if plugin "password" }}
+{{- $t := texts }}{{ $p := paths }}{{ $terms := terms }}
+<AuthCard title="{{ or .Props.title $t.title }}" description="{{ or .Props.description $t.description }}" width="{{ .Props.width }}" bare="{{ .Props.bare }}">
+  {{ if hasNode "header" }}{{ node "header" }}{{ end }}
+  <form brick:submit="create" class="ab-form">
+    {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+    {{ if .Props.showName }}
+    <Field label="{{ $t.name }}" for="ab-signup-name">
+      <Input id="ab-signup-name" name="name" value="{{ .State.name }}" autocomplete="name" />
+    </Field>
+    {{ end }}
+    <Field label="{{ $t.identifier }}" for="ab-signup-identifier" required>
+      <Input id="ab-signup-identifier" type="email" name="identifier" value="{{ .State.identifier }}" autocomplete="email" required />
+    </Field>
+    <Field label="{{ $t.password }}" for="ab-signup-password" required>
+      <PasswordInput id="ab-signup-password" name="password" autocomplete="new-password" required strength />
+    </Field>
+    {{ if $terms }}<Checkbox name="terms" value="{{ $terms }}" label="{{ $t.terms }}" required />{{ end }}
+    <Button type="submit" block>{{ $t.submit }}</Button>
+  </form>
+  <brick:prop name="footer">{{ if hasNode "footer" }}{{ node "footer" }}{{ else }}{{ $t.haveAccount }} <a class="ab-link" href="{{ $p.signIn }}">{{ $t.signIn }}</a>{{ end }}</brick:prop>
+</AuthCard>
+{{- end }}
+</div>

@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-11T11:58:48.029Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "brick-client-batch1",
+      "commit": "2dbf14edad5698c7eec56a63f7d7d3574857919d",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.89"
+  },
+  "body": "A piece is built in the brick kit when an app with no ubgo/auth at all would still want it (AuthCard, Field, PasswordInput, OTPInput, QrCode, BackupCodes, SessionList, DropdownMenu, Avatar...), and in clients/brick otherwise (every component that calls an auth operation, the ubauth global, texts keyed authbrick.*). Unsure means auth first. A generic gap is fixed in brick's kit first (own worktree, PR, throwaway gate), then auth bumps its pin: ContextModule (brick #110) and SessionList's label props and empty meta parts (brick #111) went this way. WebAuthn and SIWE wallet browser code is auth's (batch 2); AccountMenu is a kit candidate. Brief 2026-12-11.",
+  "created_at": "2026-12-11T11:58:48.029000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a264f85c497222957c0b8cc637aa3e",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "Kit/auth split rule for the brick client",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-11T11:58:48.029000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

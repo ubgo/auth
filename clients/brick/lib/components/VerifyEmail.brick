@@ -1,0 +1,49 @@
+---
+state: {}
+props:
+  title: {type: string, default: ""}
+  description: {type: string, default: ""}
+  width: {type: string, default: "380px"}
+  bare: {type: bool, default: false}
+---
+{{/*
+VerifyEmail: the page the mailed verification link opens (Paths.VerifyEmail,
+?token=). One button confirms through the email plugin's Verify, because
+mail scanners open links with GET and only the POST spends the token. It
+lands on the account page when signed in, else on sign-in, with "verified".
+Renders nothing without the email plugin.
+
+  <VerifyEmail />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("verify")
+
+def paths():
+    return ubauth.paths()
+
+def token():
+    return ubauth.token()
+
+def submit(state, props, fields = {}):
+    r = ubauth.verify_email(token = fields.get("token", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<div class="{{ cx `ab-verify-email` .Attrs.class }}" data-slot="verify-email" {{ attrs `class` }}>
+{{- if plugin "email" }}
+{{- $t := texts }}{{ $p := paths }}
+<AuthCard title="{{ or .Props.title $t.title }}" description="{{ or .Props.description $t.description }}" width="{{ .Props.width }}" bare="{{ .Props.bare }}">
+  {{ $tok := token }}{{ if not $tok }}<AuthMessage tone="error">{{ $t.noToken }}</AuthMessage>{{ end }}
+  {{ if $tok }}<form brick:submit="submit" class="ab-form">
+    {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+    <input type="hidden" name="token" value="{{ $tok }}">
+    <Button type="submit" block>{{ $t.submit }}</Button>
+  </form>{{ end }}
+</AuthCard>
+{{- end }}
+</div>

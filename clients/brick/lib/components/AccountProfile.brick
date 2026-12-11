@@ -1,0 +1,35 @@
+---
+state:
+  notice: ""
+---
+{{/*
+AccountProfile: the signed-in user's display name, saved through the core's
+UpdateProfile. Renders nothing when signed out.
+
+  <AccountProfile />
+*/}}
+<brick:script>
+def texts():
+    return ubauth.texts("account")
+
+def session():
+    return ubauth.session()
+
+def save(state, props, fields = {}):
+    r = ubauth.update_profile(name = fields.get("name", ""))
+    if r["ok"]:
+        return dict(state, notice = r["notice"])
+    return [dict(state, notice = ""), {"form": r["error"]}]
+</brick:script>
+<section class="{{ cx `ab-account-profile` .Attrs.class }}" data-slot="account-profile" {{ attrs `class` }}>
+{{- $t := texts }}{{ $s := session }}{{ if $s.signedIn }}
+<SettingsSection title="{{ $t.profile }}">
+  {{ with .State.notice }}<AuthMessage tone="success">{{ . }}</AuthMessage>{{ end }}
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  <form brick:submit="save" class="ab-form">
+    <Field label="{{ $t.name }}" for="ab-profile-name"><Input id="ab-profile-name" name="name" value="{{ $s.user.name }}" autocomplete="name" /></Field>
+    <Button type="submit">{{ $t.save }}</Button>
+  </form>
+</SettingsSection>
+{{- end }}
+</section>

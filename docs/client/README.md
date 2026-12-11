@@ -31,6 +31,7 @@ Not sure which client, mode or React layer fits? [Choose a client setup](../choo
 | I have… | Read | Run |
 |---|---|---|
 | A React app on the same domain as the Go server, and I want ready-made screens | [React UI kit](react.md), then [React components](react-components.md) | [react-demo](../../examples/react-demo/) |
+| A brick app, and I want ready-made screens rendered on the server | [brick components](brick.md) (needs brick, not released yet) | [brick-demo](../../examples/brick-demo/) |
 | A React app with its own design system: hooks only, my own markup | [React hooks](react-hooks.md) | [react-headless](../../examples/react-headless/) |
 | A React app on Next.js, React Router or another router | [React with your router](react-routers.md) | [nextjs-app](../../examples/nextjs-app/), [react-router-app](../../examples/react-router-app/), [react-demo](../../examples/react-demo/) |
 | A Vue, Svelte or plain TypeScript app on the same site | [Quickstart](quickstart.md), then [Flows](flows.md) | [spa.ts](../../clients/ts/examples/spa.ts), [ts-client-flows](../../examples/ts-client-flows/) |

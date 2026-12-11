@@ -51,7 +51,8 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - name: fill the module cache for every module (task check resolves through a file:// proxy of this cache, offline)
-        run: find . -name go.mod -not -path '*/node_modules/*' -execdir go mod download \;
+        # clients/brick and examples/brick-demo need brick, which is not released yet (clients/brick/README.md).
+        run: find . -name go.mod -not -path '*/node_modules/*' -not -path './clients/brick/*' -not -path './examples/brick-demo/*' -execdir go mod download \;
       - name: task check (every module, SQLite integration suite, gqlgen example, type and dependency gates)
         run: task check
 

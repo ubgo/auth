@@ -1,0 +1,29 @@
+---
+state: {}
+props:
+  everywhere: {type: bool, default: false, doc: "Ends every session of the user, not only this one."}
+  variant: {type: string, default: outline}
+---
+{{/*
+SignOutButton: a one-button form that ends this session (or, with
+everywhere, every session of the user) through the core's SignOut, then
+lands on Options.AfterSignOut. It works without JavaScript.
+
+  <SignOutButton />
+  <SignOutButton everywhere variant="danger" />
+*/}}
+<brick:script>
+def texts():
+    return ubauth.texts("signOut")
+
+def out(state, props, fields = {}):
+    if props["everywhere"]:
+        ubauth.sign_out_all()
+    else:
+        ubauth.sign_out()
+    return state
+</brick:script>
+<form brick:submit="out" class="{{ cx `ab-sign-out` .Attrs.class }}" data-slot="sign-out-button" {{ attrs `class` }}>
+  {{- $t := texts }}
+  <Button type="submit" variant="{{ .Props.variant }}">{{ if .Props.everywhere }}{{ $t.everywhere }}{{ else }}{{ $t.submit }}{{ end }}</Button>
+</form>

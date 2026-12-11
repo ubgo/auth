@@ -1,0 +1,97 @@
+---
+state:
+  stage: ""
+props:
+  title: {type: string, default: ""}
+---
+{{/*
+TwoFactorSetup: turns two-step verification on and off for the signed-in
+user, through the twofactor plugin (Status, Enroll, Confirm, Disable,
+RegenerateRecoveryCodes). The setup key, the QR code (drawn on the server)
+and the recovery codes are shown once, in the answer to the action that made
+them: they are never component state, so a reload shows "start again"
+rather than the secret. Codes are plain form fields. Renders nothing without
+the twofactor plugin or when signed out.
+
+  <TwoFactorSetup />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("twoFactorSetup")
+
+def status():
+    return ubauth.two_factor_status()
+
+def pending():
+    return ubauth.two_factor_pending()
+
+def codes():
+    return ubauth.recovery_codes()
+
+def start(state, props, fields = {}):
+    r = ubauth.two_factor_enroll()
+    if r["ok"]:
+        return dict(state, stage = "confirm")
+    return [state, {"form": r["error"]}]
+
+def restart(state, props, fields = {}):
+    return start(state, props, fields)
+
+def confirm(state, props, fields = {}):
+    r = ubauth.two_factor_confirm(code = fields.get("code", "").strip())
+    if r["ok"]:
+        return dict(state, stage = "")
+    return [state, {"form": r["error"]}]
+
+def disable(state, props, fields = {}):
+    r = ubauth.two_factor_disable(code = fields.get("code", "").strip())
+    if r["ok"]:
+        return dict(state, stage = "")
+    return [state, {"manage": r["error"]}]
+
+def regenerate(state, props, fields = {}):
+    r = ubauth.two_factor_regenerate(code = fields.get("code", "").strip())
+    if r["ok"]:
+        return state
+    return [state, {"manage": r["error"]}]
+</brick:script>
+<section class="{{ cx `ab-2fa-setup` .Attrs.class }}" data-slot="two-factor-setup" {{ attrs `class` }}>
+{{- if plugin "twofactor" }}{{ $st := status }}{{ if $st.ok }}
+{{- $t := texts }}{{ $pend := pending }}{{ $codes := codes }}{{ $desc := $t.off }}{{ if $st.enabled }}{{ $desc = $t.on }}{{ end }}
+<SettingsSection title="{{ or .Props.title $t.title }}" description="{{ $desc }}">
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  {{ if $codes }}
+    <AuthMessage tone="success">{{ $t.recovery }}</AuthMessage>
+    <BackupCodes :codes="$codes" />
+  {{ else if $pend }}
+    <p class="ab-muted">{{ $t.scan }}</p>
+    {{ with $pend.qr }}<QrCode :qr="." :size="168" label="{{ $t.scan }}" />{{ end }}
+    <Field label="{{ $t.key }}" for="ab-2fa-key"><Input id="ab-2fa-key" value="{{ $pend.secret }}" readonly /></Field>
+    <form brick:submit="confirm" class="ab-form">
+      <Field label="{{ $t.code }}" for="ab-2fa-confirm" required>
+        <Input id="ab-2fa-confirm" name="code" autocomplete="one-time-code" inputmode="numeric" required />
+      </Field>
+      <Button type="submit">{{ $t.confirm }}</Button>
+    </form>
+  {{ else if eq .State.stage "confirm" }}
+    <AuthMessage tone="info">{{ $t.lost }}</AuthMessage>
+    <form brick:submit="restart" class="ab-form"><Button type="submit" variant="outline">{{ $t.restart }}</Button></form>
+  {{ else if $st.enabled }}
+    {{ with .Errors.manage }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+    <form brick:submit="regenerate" class="ab-form ab-inline">
+      <Field label="{{ $t.currentCode }}" for="ab-2fa-regen"><Input id="ab-2fa-regen" name="code" autocomplete="one-time-code" required /></Field>
+      <Button type="submit" variant="outline">{{ $t.regenerate }}</Button>
+    </form>
+    <form brick:submit="disable" class="ab-form ab-inline">
+      <Field label="{{ $t.currentCode }}" for="ab-2fa-disable"><Input id="ab-2fa-disable" name="code" autocomplete="one-time-code" required /></Field>
+      <Button type="submit" variant="danger">{{ $t.disable }}</Button>
+    </form>
+  {{ else }}
+    <form brick:submit="start" class="ab-form"><Button type="submit">{{ $t.start }}</Button></form>
+  {{ end }}
+</SettingsSection>
+{{- end }}{{ end }}
+</section>

@@ -1,0 +1,41 @@
+---
+state: {}
+---
+{{/*
+AccountSessions: the devices signed in to the account (the core's
+ListSessions), drawn by the kit's SessionList, with revoke for each other
+device (RevokeSession) and "sign out everywhere" (SignOutAll). Revoking one
+row uses the kit's inline confirm, which needs JavaScript; "sign out
+everywhere" is a plain form. Renders nothing when signed out.
+
+  <AccountSessions />
+*/}}
+<brick:script>
+def texts():
+    return ubauth.texts("account")
+
+def rows():
+    r = ubauth.sessions()
+    if r["ok"]:
+        return r["sessions"]
+    return []
+
+def revoke(state, props, id):
+    r = ubauth.revoke_session(id = id)
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+
+def everywhere(state, props, fields = {}):
+    ubauth.sign_out_all()
+    return state
+</brick:script>
+<section class="{{ cx `ab-account-sessions` .Attrs.class }}" data-slot="account-sessions" {{ attrs `class` }}>
+{{- $t := texts }}{{ $rows := rows }}{{ if $rows }}
+<SettingsSection title="{{ $t.sessions }}" description="{{ $t.sessionsHint }}">
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  <SessionList :sessions="$rows" revoke="revoke" currentLabel="{{ $t.thisDevice }}" onLabel="{{ $t.on }}" revokeLabel="{{ $t.revoke }}" revokeQuestion="{{ $t.revokeQuestion }}" />
+  <form brick:submit="everywhere" class="ab-form"><Button type="submit" variant="outline">{{ $t.signOutAll }}</Button></form>
+</SettingsSection>
+{{- end }}
+</section>

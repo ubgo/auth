@@ -1,0 +1,344 @@
+// Package authbrick is ubgo/auth's component library for brick
+// (github.com/ubgo/brick): sign-in, sign-up, password reset, email
+// verification, magic links, the two-factor step and setup, the user button
+// and account settings, as brick components an app writes as tags
+// (<SignInForm />, <UserButton />, <AccountSettings />).
+//
+// brick renders on the server, so the components call the library's typed
+// Go API (password.SignIn, a.RevokeSession, …) from their actions, through
+// one script global, ubauth. Every call runs the real operation pipeline:
+// rate limits, hooks, audit, the login CSRF check and the session cookies.
+// brick never sets cookies itself; Handler wraps brick's action handler and
+// the app's pages with authhttp.Middleware, which attaches the request to
+// the core and writes the session cookies an operation recorded before the
+// first byte of the response.
+//
+// The components follow the plugin list: a component whose plugin is not
+// registered renders nothing, and a part of one (the magic-link link, the
+// terms box) is hidden. Nothing here is required at auth.New.
+//
+// The module needs brick, which is not released yet; see the README.
+package authbrick
+
+import (
+	"embed"
+	"io/fs"
+	"net/http"
+	"strings"
+
+	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/plugin/email"
+	"github.com/ubgo/auth/plugin/magiclink"
+	"github.com/ubgo/auth/plugin/password"
+	"github.com/ubgo/auth/plugin/terms"
+	"github.com/ubgo/auth/plugin/twofactor"
+	"github.com/ubgo/brick"
+	"github.com/ubgo/brick/kit"
+)
+
+// LibraryName is the library's name: what brick.yaml picks it by and its
+// mount (brick_libs/ubgo-auth/). It matches lib/brick-library.yaml.
+const LibraryName = "ubgo-auth"
+
+// GlobalName is the script global the components call (ubauth.sign_in(…)).
+const GlobalName = "ubauth"
+
+// The default paths match the links the plugins mail (/verify-email,
+// /reset-password, /magic-link), as authui's do, so a mailed link lands on
+// the component with no configuration.
+const (
+	defaultSignIn        = "/sign-in"
+	defaultSignUp        = "/sign-up"
+	defaultForgot        = "/forgot-password"
+	defaultReset         = "/reset-password"
+	defaultVerifyEmail   = "/verify-email"
+	defaultMagicLink     = "/magic-link"
+	defaultMagicSend     = "/magic-link-send"
+	defaultTwoFactor     = "/two-factor"
+	defaultAccount       = "/account"
+	defaultConfirmChange = "/confirm-email-change"
+	defaultAfterSignIn   = "/"
+	defaultAppName       = "Account"
+)
+
+// Paths are where the components send people and link to. Every field is a
+// path on this site; an empty field keeps its default.
+type Paths struct {
+	SignIn             string // default /sign-in
+	SignUp             string // default /sign-up
+	ForgotPassword     string // default /forgot-password
+	ResetPassword      string // default /reset-password (the mailed reset link)
+	VerifyEmail        string // default /verify-email (the mailed verification link)
+	MagicLink          string // default /magic-link (the mailed sign-in link)
+	MagicLinkSend      string // default /magic-link-send (the form that mails one)
+	TwoFactor          string // default /two-factor (the second step of a sign-in)
+	Account            string // default /account
+	ConfirmEmailChange string // default /confirm-email-change
+}
+
+// Options configure the client. The zero value is complete.
+type Options struct {
+	// AppName is shown in the components' titles where one names the app.
+	// Default "Account".
+	AppName string
+	// AfterSignIn is where a finished sign-in or sign-up lands, a path on
+	// this site. It is fixed at startup and never read from the request,
+	// so no link can turn a sign-in form into an open redirect. Default "/".
+	AfterSignIn string
+	// AfterSignOut is where signing out lands. Default Paths.SignIn.
+	AfterSignOut string
+	// Paths are the component pages; empty fields keep their defaults.
+	Paths Paths
+	// Texts translates the components' text in the request's locale: every
+	// key of DefaultTexts is looked up in it, and a key it lacks shows its
+	// English. One auth.Messages map can hold the error codes and these
+	// keys, and be passed to both auth.WithMessages and here.
+	Texts auth.MessageCatalog
+	// HTTPOptions are authhttp options (authhttp.CookieDomain, …). They
+	// must match those given to authhttp.Handler.
+	HTTPOptions []authhttp.Option
+}
+
+// Client is the brick client of one *auth.Auth. Build it once with New and
+// share it; it is safe for concurrent use.
+type Client struct {
+	a     *auth.Auth
+	opts  Options
+	paths Paths
+	pw    *password.Plugin
+	em    *email.Plugin
+	ml    *magiclink.Plugin
+	tf    *twofactor.Plugin
+	tm    *terms.Plugin
+	mw    func(http.Handler) http.Handler
+}
+
+//go:embed all:lib
+var files embed.FS
+
+// New returns the client of a. It looks the plugins up once: a component
+// whose plugin is missing renders nothing, so no plugin is required.
+func New(a *auth.Auth, opts Options) *Client {
+	c := &Client{a: a, opts: opts, paths: withDefaults(opts.Paths)}
+	if c.opts.AppName == "" {
+		c.opts.AppName = defaultAppName
+	}
+	if c.opts.AfterSignIn == "" || !auth.IsSameSitePath(c.opts.AfterSignIn) {
+		c.opts.AfterSignIn = defaultAfterSignIn
+	}
+	if c.opts.AfterSignOut == "" || !auth.IsSameSitePath(c.opts.AfterSignOut) {
+		c.opts.AfterSignOut = c.paths.SignIn
+	}
+	c.pw, _ = auth.PluginOf[*password.Plugin](a)
+	c.em, _ = auth.PluginOf[*email.Plugin](a)
+	c.ml, _ = auth.PluginOf[*magiclink.Plugin](a)
+	c.tf, _ = auth.PluginOf[*twofactor.Plugin](a)
+	c.tm, _ = auth.PluginOf[*terms.Plugin](a)
+	c.mw = authhttp.Middleware(a, opts.HTTPOptions...)
+	return c
+}
+
+// withDefaults fills the empty paths; a path that is not one same-site
+// path keeps its default, so a typo never sends people off the site.
+func withDefaults(p Paths) Paths {
+	pick := func(v, d string) string {
+		if v == "" || !auth.IsSameSitePath(v) {
+			return d
+		}
+		return v
+	}
+	return Paths{
+		SignIn:             pick(p.SignIn, defaultSignIn),
+		SignUp:             pick(p.SignUp, defaultSignUp),
+		ForgotPassword:     pick(p.ForgotPassword, defaultForgot),
+		ResetPassword:      pick(p.ResetPassword, defaultReset),
+		VerifyEmail:        pick(p.VerifyEmail, defaultVerifyEmail),
+		MagicLink:          pick(p.MagicLink, defaultMagicLink),
+		MagicLinkSend:      pick(p.MagicLinkSend, defaultMagicSend),
+		TwoFactor:          pick(p.TwoFactor, defaultTwoFactor),
+		Account:            pick(p.Account, defaultAccount),
+		ConfirmEmailChange: pick(p.ConfirmEmailChange, defaultConfirmChange),
+	}
+}
+
+// Library is the component library, named LibraryName. It uses the kit's
+// components by tag, so the engine also needs kit.Library(); Apply adds
+// both.
+func (c *Client) Library() brick.Library { return Library() }
+
+// Library is the component library on its own, for a host that builds its
+// options by hand.
+func Library() brick.Library { return brick.Library{Name: LibraryName, FS: FS()} }
+
+// FS is the library folder, with brick-library.yaml at its root.
+func FS() fs.FS {
+	sub, err := fs.Sub(files, "lib")
+	if err != nil {
+		// fs.Sub fails only for an invalid path, and "lib" is a constant.
+		panic(err)
+	}
+	return sub
+}
+
+// Apply sets what the engine needs: the library (before the others, and
+// the kit after it when the host did not list the kit), ActionRequest (the
+// host's own options are kept and come first), and Sessions when the host
+// set none, binding each stateful instance to the signed-in user so an
+// instance rendered for one user is "not found" for another.
+func (c *Client) Apply(o *brick.Options) {
+	hasKit := false
+	for _, l := range o.Libraries {
+		if l.Name == LibraryName {
+			return
+		}
+		if l.Name == kit.Name {
+			hasKit = true
+		}
+	}
+	libs := []brick.Library{c.Library()}
+	libs = append(libs, o.Libraries...)
+	if !hasKit {
+		libs = append(libs, kit.Library())
+	}
+	o.Libraries = libs
+	prev := o.ActionRequest
+	o.ActionRequest = func(r *http.Request) []brick.RenderOption {
+		var out []brick.RenderOption
+		if prev != nil {
+			out = prev(r)
+		}
+		return append(out, c.localeOption(r))
+	}
+	if o.Sessions == nil {
+		o.Sessions = brick.SessionFunc(c.session)
+	}
+}
+
+// session is the Sessions binder: the signed-in user's id, "" when signed
+// out. It reads the core's session from the request Handler attached.
+func (c *Client) session(r *http.Request) (string, error) {
+	res, err := c.a.Session(r.Context())
+	if err != nil {
+		return "", nil
+	}
+	return res.User.ID, nil
+}
+
+// RenderOptions are the per-request options of a page render: the
+// request's locale and the session binding Apply's Sessions checks. The
+// request must have passed through Handler.
+func (c *Client) RenderOptions(r *http.Request) []brick.RenderOption {
+	id, _ := c.session(r)
+	return []brick.RenderOption{c.localeOption(r), brick.WithSession(id)}
+}
+
+func (c *Client) localeOption(r *http.Request) brick.RenderOption {
+	return brick.WithLocale(c.a.Locale(r.Context()))
+}
+
+// Handler attaches each request to the core and writes the effects its
+// operations recorded (the session cookies) before the first byte, around
+// brick's action handler and the app's pages:
+//
+//	mux.Handle(brick.DefaultAssetBase+brick.ActionEndpoint, ab.Handler(eng.ActionHandler()))
+//	mux.Handle("/", ab.Handler(pages))
+//
+// A POST whose Origin the core does not trust is refused with 403 before
+// anything runs: a sign-in has no session cookie for the pipeline's CSRF
+// check to rest on, and without this a hostile page could sign a visitor
+// into the attacker's account (authui refuses the same way).
+func (c *Client) Handler(next http.Handler) http.Handler {
+	inner := c.mw(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(withScratch(r.Context())))
+	}))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			req := authhttp.RequestOf(r, c.opts.HTTPOptions...)
+			if !c.a.TrustsOrigin(req.Client.Origin) {
+				http.Error(w, "cross-site request refused", http.StatusForbidden)
+				return
+			}
+		}
+		inner.ServeHTTP(w, r)
+	})
+}
+
+// Page answers one page that holds auth components, on its own route: a GET
+// renders it, a POST is brick's no-JavaScript form post (Engine.FormPost),
+// answered with POST-redirect-GET, or with the page itself when the action
+// failed (status 422) or left something to show once, such as a new
+// authenticator's QR code, which is never stored to survive a redirect.
+// Wrap it in Handler, or use Handle, which does.
+func (c *Client) Page(eng *brick.Engine, page string) http.Handler {
+	write := func(w http.ResponseWriter, r *http.Request, status int, opts ...brick.RenderOption) {
+		html, err := eng.Render(r.Context(), page, nil, append(c.RenderOptions(r), opts...)...)
+		if err != nil {
+			c.a.Logger().Error("authbrick: render", "page", page, "error", err)
+			http.Error(w, "render failed", http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(status)
+		_, _ = w.Write(html)
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet, http.MethodHead:
+			write(w, r, http.StatusOK, eng.FormResumeOption(w, r))
+		case http.MethodPost:
+			if !eng.IsFormPost(r) {
+				http.Error(w, "not a form post", http.StatusBadRequest)
+				return
+			}
+			out, err := eng.FormPost(r)
+			if err != nil {
+				eng.FormError(w, r, err)
+				return
+			}
+			if !out.Failed && !scratchOf(r.Context()).holdsOnce() && (out.Resume.Handle == "" || eng.SetFormResume(w, r, out.Resume)) {
+				http.Redirect(w, r, out.Location, http.StatusSeeOther)
+				return
+			}
+			status := http.StatusOK
+			if out.Failed {
+				status = http.StatusUnprocessableEntity
+			}
+			write(w, r, status, brick.WithFormResume(out.Resume))
+		default:
+			w.Header().Set("Allow", "GET, HEAD, POST")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
+	})
+}
+
+// Handle is Handler(Page(eng, page)).
+func (c *Client) Handle(eng *brick.Engine, page string) http.Handler {
+	return c.Handler(c.Page(eng, page))
+}
+
+// Paths returns the configured paths, defaults filled in.
+func (c *Client) Paths() Paths { return c.paths }
+
+// has reports whether the plugin named is registered.
+func (c *Client) has(name string) bool {
+	switch strings.ToLower(name) {
+	case password.PluginName:
+		return c.pw != nil
+	case email.PluginName:
+		return c.em != nil
+	case magiclink.PluginName:
+		return c.ml != nil
+	case twofactor.PluginName:
+		return c.tf != nil
+	case terms.PluginName:
+		return c.tm != nil
+	}
+	for _, p := range c.a.Plugins() {
+		if p.Name() == name {
+			return true
+		}
+	}
+	return false
+}

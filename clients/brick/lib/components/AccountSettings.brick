@@ -1,0 +1,38 @@
+---
+props:
+  title: {type: string, default: ""}
+---
+{{/*
+AccountSettings: the account page: profile, password (with the password
+plugin), two-step verification (with the twofactor plugin) and sessions,
+each its own component (AccountProfile, AccountPassword, TwoFactorSetup,
+AccountSessions) so a page can also place them one by one. Signed out, it
+shows a link to the sign-in page.
+
+  <AccountSettings />
+*/}}
+<brick:script>
+def texts():
+    return ubauth.texts("account")
+
+def session():
+    return ubauth.session()
+
+def paths():
+    return ubauth.paths()
+
+def signin():
+    return ubauth.texts("userButton")["signIn"]
+</brick:script>
+<div class="{{ cx `ab-account` .Attrs.class }}" data-slot="account-settings" {{ attrs `class` }}>
+{{- $t := texts }}{{ $s := session }}
+{{- if $s.signedIn }}
+  <h1 class="ab-title">{{ or .Props.title $t.title }}</h1>
+  <AccountProfile />
+  <AccountPassword />
+  <TwoFactorSetup />
+  <AccountSessions />
+{{- else }}
+  <Button href="{{ (paths).signIn }}" variant="outline">{{ signin }}</Button>
+{{- end }}
+</div>

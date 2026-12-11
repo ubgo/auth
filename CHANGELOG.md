@@ -2,6 +2,15 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## clients/brick, batch 1 (not released: needs brick), 2026-12-11
+
+Use case. A brick app wants this library's sign-in and account screens rendered on its own server, calling the Go operations directly, with no TypeScript client and no JavaScript needed for any form. Until now it had to use authui's pages beside its own, or write every screen itself.
+
+- clients/brick: a new module, `github.com/ubgo/auth/clients/brick`, the brick library `ubgo-auth`: `SignInForm`, `SignUpForm`, `ForgotPasswordForm`, `ResetPasswordForm`, `VerifyEmail`, `ConfirmEmailChange`, `MagicLinkForm`, `MagicLinkCallback`, `TwoFactorChallenge`, `TwoFactorSetup`, `UserButton`, `SignOutButton`, `AccountSettings` and its sections `AccountProfile`, `AccountPassword`, `AccountSessions`. Each is built from brick's kit pieces and calls the `ubauth` script global; `authbrick.New` with `Apply`, `WithGlobals`, `Handler`, `Page` and `Handle` wires an engine. Every form works without JavaScript (POST-redirect-GET, or the page with status 422 and the core's message). Words come from `Options.Texts` per request locale. Guide: [docs/client/brick.md](docs/client/brick.md).
+- **[security]** `Handler` refuses a POST from an origin the library does not trust before anything runs (a sign-in form has no session cookie for a CSRF check to rest on); redirects go only to paths fixed at startup; passwords, codes, the authenticator setup key and recovery codes never become component state. Each is pinned by a test that was break-verified.
+- examples/brick-demo: the components in a small SQLite app with an outbox page, and its end-to-end test.
+- brick is private and not released yet, so both modules are outside `go.work`, and `task gomin` and the CI module download skip them. Nothing else changes: the core never imports brick.
+
 ## Plugin modules with tables, requiring core v0.1.25, 2026-12-10
 
 `plugin/agentauth` v0.1.7, `plugin/deviceauth` v0.1.7, `plugin/ldap` v0.1.4, `plugin/oauthprovider` v0.1.19, `plugin/organization` v0.1.18, `plugin/passkey` v0.1.7, `plugin/password` v0.1.7, `plugin/referral` v0.1.7, `plugin/scim` v0.1.7, `plugin/siwe` v0.1.7, `plugin/sso` v0.1.8, `plugin/webhook` v0.1.3, each requiring core v0.1.25 and `github.com/ubgo/sqlb/contrib/migrate` v0.1.25 (with `github.com/ubgo/sqlb` v0.1.11). They ship the naming convention of v0.1.25 for their own tables: plural tables, `<type>_<columns>` index and constraint names, renamed in place on the next start, with the same **[breaking]** note as the core (a release before cannot start on a renamed database). They use the core's new `TableSchema.Type` and `Was`, `TableNameAs` and contrib/migrate's `Once.Formerly`, so each needs these versions; every other module is unchanged and keeps its version.

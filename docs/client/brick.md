@@ -1,0 +1,188 @@
+# brick components
+
+You will have sign-in, sign-up, password reset, email verification, magic link, two-step verification, a user menu and an account page in a [brick](#status-brick-is-not-released-yet) app, as server-rendered components that call this library's Go operations directly: no TypeScript client, no JSON API round trip from the browser, and every form works without JavaScript.
+
+![The brick demo's sign-in page: a card with email, password, keep me signed in, forgot password, sign in, an email-me-a-link button and a create-one link, under a header with the user menu](../assets/screenshots/brick-sign-in.png)
+
+## Status: brick is not released yet
+
+brick (`github.com/ubgo/brick`) is not public and has no release yet, so this client is its own Go module, [`clients/brick`](../../clients/brick/), outside the repository's `go.work`, CI and Taskfile loops. It builds only with access to brick's repository. Everything else in this library is unaffected: the core never imports brick. When brick ships, the module gets tagged like every other one.
+
+## What it is, and when you want it
+
+| You have | Use |
+|---|---|
+| A brick app | This page: `clients/brick` |
+| A Go app with server-rendered pages of its own (`html/template`, templ, …) | [authui](../integrations/ready-made-pages.md), the pages this library renders for any Go app |
+| A React app | [React UI kit](react.md) |
+| Any other frontend | [The TypeScript client](quickstart.md) |
+
+The components are brick components in a library named `ubgo-auth`. Each one is a view made of brick's own kit pieces (`AuthCard`, `Field`, `Input`, `PasswordInput`, `QrCode`, `BackupCodes`, `SessionList`, `DropdownMenu`…) and a script that calls the `ubauth` script global, whose functions run this library's operations with the request's context. A component whose plugin is not registered renders nothing, so you can drop every component on a page and only the ones your app supports appear.
+
+| Component | What it does | Plugin |
+|---|---|---|
+| `SignInForm` | Email and password; links to the reset, magic-link and sign-up pages; lands on the two-step page when a second factor is pending | password |
+| `SignUpForm` | Name, email and a new password with a strength hint; a terms box with the terms plugin | password |
+| `ForgotPasswordForm` | Mails the reset link; answers the same whether the account exists or not | password |
+| `ResetPasswordForm` | The page the reset link opens: the new password; only the POST spends the token | password |
+| `VerifyEmail` | The page the verification link opens: one button confirms | email |
+| `ConfirmEmailChange` | The page the change-of-address link opens: one button confirms | email |
+| `MagicLinkForm` | Mails a sign-in link | magiclink |
+| `MagicLinkCallback` | The page the sign-in link opens: one button signs in | magiclink |
+| `TwoFactorChallenge` | The second step of a sign-in: an app code or a recovery code | twofactor |
+| `TwoFactorSetup` | Turn two-step on (QR code drawn on the server, setup key, recovery codes shown once), new recovery codes, turn it off | twofactor |
+| `UserButton` | The avatar menu for a header: account page and sign-out; a sign-in button when signed out | (core) |
+| `SignOutButton` | One button: sign out here, or everywhere | (core) |
+| `AccountSettings` | The account page: the four sections below, each also usable alone | (core) |
+| `AccountProfile` | The display name | (core) |
+| `AccountPassword` | Change the password (needs the current one) | password |
+| `AccountSessions` | Signed-in devices, revoke one, sign out everywhere | (core) |
+
+Passkeys, security keys, social sign-in, organizations, API keys and the admin screens come in later batches (see [what is next](#what-is-next)).
+
+| Sign in with an error | Sign up | Account |
+|---|---|---|
+| ![SignInForm after a wrong password: a red alert with the core's message above the fields, the email kept and the password empty](../assets/screenshots/brick-sign-in-error.png) | ![SignUpForm filled in with name, email and password](../assets/screenshots/brick-sign-up.png) | ![AccountSettings: profile, password, two-step verification and sessions sections](../assets/screenshots/brick-account.png) |
+
+| Two-step setup | Recovery codes | User menu |
+|---|---|---|
+| ![TwoFactorSetup after Turn on: a QR code, the setup key and a code field](../assets/screenshots/brick-two-factor-setup.png) | ![TwoFactorSetup after confirming: the recovery codes shown once](../assets/screenshots/brick-two-factor-recovery-codes.png) | ![UserButton open: the user's name and email, Account and Sign out](../assets/screenshots/brick-user-button.png) |
+
+## Step 1 — Add the module
+
+```bash
+export GOPRIVATE=github.com/ubgo/brick   # brick is a private repository for now
+go get github.com/ubgo/auth/clients/brick
+```
+
+brick's contrib modules require v0.1.0 of brick, which has no tag yet, so your `go.mod` needs the same two `replace` lines [`clients/brick/go.mod`](../../clients/brick/go.mod) carries, pointing them at the brick commit the client requires.
+
+## Step 2 — Wire the engine
+
+The client adds its library and the kit to brick's options, the `ubauth` script global to the scripting host, and wraps brick's action endpoint and every page in this library's HTTP pipeline, so an action can set and clear the session cookie. From [`examples/brick-demo/main.go`](../../examples/brick-demo/main.go):
+
+```go
+c := authbrick.New(a, authbrick.Options{AppName: "Acme", AfterSignIn: "/account"})
+sc, err := scriptstarlark.New(c.WithGlobals(kitstarlark.WithKit(scriptstarlark.Options{}, kitstarlark.Options{})))
+if err != nil {
+	return nil, err
+}
+bo := brick.Options{FS: content, Scripting: sc, State: state.Options{Store: state.NewMemoryStore(0, 0)}}
+c.Apply(&bo)
+eng, err := brick.New(bo)
+if err != nil {
+	return nil, err
+}
+mux := http.NewServeMux()
+mux.Handle(authPrefix+"/", authhttp.Handler(a, authhttp.Prefix(authPrefix)))
+mux.Handle(brick.DefaultAssetBase+brick.ActionEndpoint, c.Handler(eng.ActionHandler()))
+mux.Handle(brick.DefaultAssetBase, assetshttp.Handler(brick.DefaultAssetBase, func() assetshttp.Source { return eng }))
+// one route per page: GET renders it, POST is the form post without JavaScript
+mux.Handle("/sign-in", c.Handle(eng, "content/sign-in.brick"))
+```
+
+What each call does:
+
+| Call | Does |
+|---|---|
+| `authbrick.New(a, opts)` | Looks the plugins up once; checks `AfterSignIn` and `AfterSignOut` are paths on this site |
+| `c.WithGlobals(o)` | Adds the `ubauth` global; a global you already set under that name wins |
+| `c.Apply(&bo)` | Adds the `ubgo-auth` library and brick's kit (when missing), the request's locale to every action, and a session binding so a component rendered for one user is "not found" for another (when you set no `Sessions` of your own) |
+| `c.Handler(next)` | Attaches the request to this library (session, client address, cookies written before the first byte) and refuses a POST from an origin the library does not trust |
+| `c.Handle(eng, page)` | `Handler` around `Page`: a GET renders the page, a POST runs the form's action without JavaScript |
+
+A page is any brick page that places the components:
+
+```html
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign in · Acme</title>{{ assets }}</head>
+<body><SignInForm /></body>
+</html>
+```
+
+## Step 3 — Put the pages where the mailed links go
+
+The links in the verification, reset, magic-link and change-of-address mails open pages of your app. The components use these paths, and each is an option (`Options.Paths`):
+
+| Path | Page | Component |
+|---|---|---|
+| `/sign-in` | Sign in | `SignInForm` |
+| `/sign-up` | Sign up | `SignUpForm` |
+| `/forgot-password` | Ask for a reset link | `ForgotPasswordForm` |
+| `/reset-password` | The reset link | `ResetPasswordForm` |
+| `/verify-email` | The verification link | `VerifyEmail` |
+| `/magic-link-send` | Ask for a sign-in link | `MagicLinkForm` |
+| `/magic-link` | The sign-in link | `MagicLinkCallback` |
+| `/two-factor` | The second step | `TwoFactorChallenge` |
+| `/account` | The account page | `AccountSettings` |
+| `/confirm-email-change` | The change-of-address link | `ConfirmEmailChange` |
+
+The mails link to the paths the plugins are told; the defaults above match theirs. A finished sign-in lands on `Options.AfterSignIn` (default `/`), sign-out on `Options.AfterSignOut` (default the sign-in page). Both are fixed when the client is built and never read from a request, so no link can turn a form into an open redirect.
+
+## Step 4 — Without JavaScript
+
+Every form is a plain `<form method="post">` to its own page, so the flows work with scripts off. `Page` answers a post the way a server-rendered site does:
+
+- Success: `303` to the next page (POST-redirect-GET), the session cookie on that answer.
+- Failure: the page again with status `422`, the core's message for the error code above the fields, what was typed kept, and the password never echoed back.
+- Something to show once (a new authenticator's QR code, the recovery codes): the page itself with status `200`, because those are never stored anywhere a redirect could fetch them from.
+
+Two controls need a browser: the inline confirm on a session's revoke button, and the password field's show button. Signing out every other device ("Sign out everywhere") is a plain form.
+
+## Step 5 — Words and languages
+
+Every word the components show is a text key, `authbrick.<component>.<word>`; `authbrick.DefaultTexts()` lists them all with their English. `Options.Texts` takes any `auth.MessageCatalog` and looks each key up in the request's locale (the user's stored locale, else `Accept-Language`), falling back to English key by key:
+
+```go
+c := authbrick.New(a, authbrick.Options{Texts: auth.Messages{
+	"de": {"authbrick.signIn.title": "Anmelden", "authbrick.signIn.submit": "Weiter"},
+}})
+```
+
+One `auth.Messages` map can hold both these keys and the error codes, and be passed to `auth.WithMessages` too, so the errors the forms show are translated the same way.
+
+## Security
+
+- **Cross-site posts.** `Handler` refuses a POST whose `Origin` the library does not trust (`403`) before anything runs. A sign-in form has no session cookie for a CSRF check to rest on, so without this a hostile page could sign a visitor into the attacker's account. Pinned by `TestHandler_OriginCheckedBeforeNext`.
+- **Redirects.** Every redirect goes to a path fixed at startup; nothing in a request names a destination.
+- **Secrets.** Passwords, codes, the authenticator's setup key and recovery codes are form fields or one-request values: none is ever component state, so none sits in brick's state store or reappears on a reload. `TestTwoFactor` records every state the engine saves and fails if one holds the secret, a recovery code or a password.
+- **Mailed links.** A link opens a page with one button; only the POST spends the token, so a mail scanner that follows links does not use them up.
+- **Revoking sessions.** The session id comes from the page, which a caller can change; the library only ever revokes the caller's own sessions (`TestAccountSessions_Revoke` tries another user's).
+- **Rate limits and lockouts** are the library's own, on every path: the components call the same operations the HTTP API does.
+
+## The `ubauth` script global
+
+Write your own component with the same calls. Each function takes keyword arguments; an action function returns `{"ok": True, ...}` or `{"ok": False, "code": ..., "error": ..., "status": ...}`, the error being the core's message for the code in the request's locale.
+
+| Function | Returns or does |
+|---|---|
+| `has(name)` | Whether the plugin named is registered |
+| `session()` | `{signedIn, user: {id, name, email, image, initials}, tasks}`; `email` is the primary email address |
+| `texts(group)`, `paths()`, `app()`, `notice()`, `token()`, `terms_version()` | The words of a component, the paths, the app name, the notice a redirect carried, the token a mailed link carried, the current terms version |
+| `sign_in(identifier=, password=, remember=)` | Signs in; redirects to `AfterSignIn` or the two-step page |
+| `sign_up(name=, identifier=, password=, terms=)` | Creates the account |
+| `forgot(identifier=)`, `reset(token=, password=)` | The two halves of a reset |
+| `verify_email(token=)`, `confirm_email_change(token=)` | The mailed confirmations |
+| `magic_send(identifier=)`, `magic_sign_in(token=)` | The magic link |
+| `two_factor_status()`, `two_factor_enroll()`, `two_factor_pending()`, `two_factor_confirm(code=)`, `two_factor_disable(code=)`, `two_factor_regenerate(code=)`, `two_factor_verify(code=)`, `recovery_codes()` | Two-step verification; `two_factor_pending` and `recovery_codes` answer only in the request that made them |
+| `update_profile(name=)`, `change_password(current=, new=)` | The account page |
+| `sessions()`, `revoke_session(id=)`, `sign_out()`, `sign_out_all()` | Sessions |
+
+## Try it
+
+[`examples/brick-demo`](../../examples/brick-demo/) is the whole set in a small app on SQLite, with an outbox page for the mails:
+
+```bash
+cd examples/brick-demo
+GOPRIVATE=github.com/ubgo/brick go run .   # http://localhost:8095
+GOPRIVATE=github.com/ubgo/brick go test .  # sign up, verify, reset, magic link, end to end
+```
+
+## What is next
+
+| Batch | Components |
+|---|---|
+| 2 | Passkeys (`PasskeyList`, `AddPasskey`, passkey sign-in), security keys, social sign-in buttons, `TaskSetupMFA` |
+| 3 | Organizations (switcher, members, invitations, domains), API keys |
+| 4 | Admin (`AdminUsersTable`, `AdminUserDetail`, `ImpersonationBanner`) and the remaining plugins |

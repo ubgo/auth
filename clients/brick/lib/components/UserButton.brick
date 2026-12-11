@@ -1,0 +1,42 @@
+---
+state: {}
+props:
+  align: {type: string, default: end}
+---
+{{/*
+UserButton: the signed-in user's avatar and name opening a menu with the
+account page and sign-out; a "Sign in" button when signed out. Sign-out is
+a form post through the core's SignOut, so it works without JavaScript
+(the menu itself is the kit's DropdownMenu).
+
+  <UserButton />
+
+Block: items (menu items of the app's own, before Account).
+*/}}
+<brick:script>
+def texts():
+    return ubauth.texts("userButton")
+
+def paths():
+    return ubauth.paths()
+
+def session():
+    return ubauth.session()
+
+def out(state, props, fields = {}):
+    ubauth.sign_out()
+    return state
+</brick:script>
+<div class="{{ cx `ab-user-button` .Attrs.class }}" data-slot="user-button" {{ attrs `class` }}>
+{{- $t := texts }}{{ $p := paths }}{{ $s := session }}
+{{- if $s.signedIn }}
+  <DropdownMenu label="{{ or $s.user.name $s.user.email }}" variant="ghost" align="{{ .Props.align }}" aria-label="{{ $t.menu }}">
+    <div class="ab-user-head"><Avatar name="{{ $s.user.name }}" src="{{ $s.user.image }}" fallback="{{ $s.user.initials }}" size="sm" /><div><div class="ab-user-name">{{ $s.user.name }}</div><div class="ab-muted">{{ $s.user.email }}</div></div></div>
+    {{ if hasNode "items" }}{{ node "items" }}{{ end }}
+    <MenuItem href="{{ $p.account }}" icon="user">{{ $t.account }}</MenuItem>
+    <form brick:submit="out"><MenuItem type="submit" icon="log-out">{{ $t.signOut }}</MenuItem></form>
+  </DropdownMenu>
+{{- else }}
+  <Button href="{{ $p.signIn }}" variant="outline" size="sm">{{ $t.signIn }}</Button>
+{{- end }}
+</div>

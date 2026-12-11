@@ -41,6 +41,7 @@ Read in this order to go from nothing to a production setup. Each step is one gu
 | Offer security keys as a second factor, or make a second factor mandatory | [Two-factor › Several factors](plugins/twofactor.md#several-factors-and-security-keys) | [two-factor-security-key](../examples/two-factor-security-key/) |
 | Serve a React, Vue or Svelte app on another origin | [SPA frontends](integrations/spa-frontends.md) | [spa-cross-origin](../examples/spa-cross-origin/) |
 | Drop in sign-in, sign-up, two-factor and account pages in a React app | [React UI kit](client/react.md) | [react-demo](../examples/react-demo/) (`task demo`) |
+| Drop in sign-in, sign-up, two-factor and account pages in a brick app, rendered on the server | [brick components](client/brick.md) (needs brick, not released yet) | [brick-demo](../examples/brick-demo/) |
 | Call the routes from TypeScript with types, including my own plugins | [TypeScript client](client/README.md), [your own plugins](client/custom-plugins.md) | [ts-client-custom](../examples/ts-client-custom/) |
 | Use the React auth screens on another API or identity SDK | [Put the React UI on another API](client/custom-backend.md) | [examples/custom-backend](../clients/react/examples/custom-backend/) |
 | Build React auth screens in my own design system, with hooks only | [React hooks](client/react-hooks.md) | [react-headless](../examples/react-headless/) |
@@ -187,6 +188,7 @@ A typed TypeScript client generated from the same operations the Go server serve
 | [Bearer mode and other runtimes](client/bearer-and-mobile.md) | Token stores, another site, mobile, CLIs, server-side code | [ts-client-bearer](../examples/ts-client-bearer/) |
 | [Your own plugins](client/custom-plugins.md) | Your app generates its own client for its own operations and error codes | [ts-client-custom](../examples/ts-client-custom/) |
 | [React UI kit](client/react.md), [components](client/react-components.md), [hooks](client/react-hooks.md), [routers](client/react-routers.md) | Ready-made screens, or hooks with your own markup, on any router | [react-demo](../examples/react-demo/), [react-headless](../examples/react-headless/), [react-router-app](../examples/react-router-app/), [nextjs-app](../examples/nextjs-app/) |
+| [brick components](client/brick.md) | Ready-made server-rendered screens for a brick app, every form working without JavaScript (needs brick, not released yet) | [brick-demo](../examples/brick-demo/) |
 | [Reference](client/reference.md), [method reference](reference/ts-client.md) | Every option by example, every export, every method | [options.ts](../clients/ts/examples/options.ts) |
 
 ## Integrations
