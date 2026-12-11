@@ -13,6 +13,4 @@ sizes come only from the kit's tokens, so light and dark follow the app.
   .ab-muted { color: var(--bk-muted-fg); font-size: 12.5px; margin: 0; }
   .ab-title { font-size: 20px; font-weight: 600; margin: 0 0 16px; color: var(--bk-fg); }
   .ab-account { display: grid; gap: 16px; max-width: 640px; }
-  .ab-user-head { display: flex; gap: 8px; align-items: center; padding: 6px 8px; }
-  .ab-user-name { font-weight: 500; color: var(--bk-fg); }
 </brick:style>

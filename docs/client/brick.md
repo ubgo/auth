@@ -17,7 +17,7 @@ brick (`github.com/ubgo/brick`) is not public and has no release yet, so this cl
 | A React app | [React UI kit](react.md) |
 | Any other frontend | [The TypeScript client](quickstart.md) |
 
-The components are brick components in a library named `ubgo-auth`. Each one is a view made of brick's own kit pieces (`AuthCard`, `Field`, `Input`, `PasswordInput`, `QrCode`, `BackupCodes`, `SessionList`, `DropdownMenu`…) and a script that calls the `ubauth` script global, whose functions run this library's operations with the request's context. A component whose plugin is not registered renders nothing, so you can drop every component on a page and only the ones your app supports appear.
+The components are brick components in a library named `ubgo-auth`. Each one is a view made of brick's own kit pieces (`AuthCard`, `Field`, `Input`, `PasswordInput`, `QrCode`, `BackupCodes`, `SessionList`, `AccountMenu`…) and a script that calls the `ubauth` script global, whose functions run this library's operations with the request's context. A component whose plugin is not registered renders nothing, so you can drop every component on a page and only the ones your app supports appear.
 
 | Component | What it does | Plugin |
 |---|---|---|
@@ -31,7 +31,7 @@ The components are brick components in a library named `ubgo-auth`. Each one is 
 | `MagicLinkCallback` | The page the sign-in link opens: one button signs in | magiclink |
 | `TwoFactorChallenge` | The second step of a sign-in: an app code or a recovery code | twofactor |
 | `TwoFactorSetup` | Turn two-step on (QR code drawn on the server, setup key, recovery codes shown once), new recovery codes, turn it off | twofactor |
-| `UserButton` | The avatar menu for a header: account page and sign-out; a sign-in button when signed out | (core) |
+| `UserButton` | The avatar menu for a header, on the kit's `AccountMenu` (name and email as its header): account page and sign-out, plus your own items in its `items` block; `showName` (default on) writes the name beside the avatar; a sign-in button when signed out | (core) |
 | `SignOutButton` | One button: sign out here, or everywhere | (core) |
 | `AccountSettings` | The account page: the four sections below, each also usable alone | (core) |
 | `AccountProfile` | The display name | (core) |
@@ -125,7 +125,7 @@ The mails link to the paths the plugins are told; the defaults above match their
 Every form is a plain `<form method="post">` to its own page, so the flows work with scripts off. `Page` answers a post the way a server-rendered site does:
 
 - Success: `303` to the next page (POST-redirect-GET), the session cookie on that answer.
-- Failure: the page again with status `422`, the core's message for the error code above the fields, what was typed kept, and the password never echoed back.
+- Failure: the page again with status `422`, the core's message for the error code above the fields, what was typed kept, and the password never echoed back. A call the core rate-limited answers `429` with `Retry-After`, as the HTTP API does.
 - Something to show once (a new authenticator's QR code, the recovery codes): the page itself with status `200`, because those are never stored anywhere a redirect could fetch them from.
 
 Two controls need a browser: the inline confirm on a session's revoke button, and the password field's show button. Signing out every other device ("Sign out everywhere") is a plain form.
@@ -159,7 +159,7 @@ Write your own component with the same calls. Each function takes keyword argume
 |---|---|
 | `has(name)` | Whether the plugin named is registered |
 | `session()` | `{signedIn, user: {id, name, email, image, initials}, tasks}`; `email` is the primary email address |
-| `texts(group)`, `paths()`, `app()`, `notice()`, `token()`, `terms_version()` | The words of a component, the paths, the app name, the notice a redirect carried, the token a mailed link carried, the current terms version |
+| `texts(group)`, `paths()`, `app()`, `locale()`, `notice()`, `token()`, `terms_version()` | The words of a component, the paths, the app name, the request's locale, the notice a redirect carried, the token a mailed link carried, the current terms version |
 | `sign_in(identifier=, password=, remember=)` | Signs in; redirects to `AfterSignIn` or the two-step page |
 | `sign_up(name=, identifier=, password=, terms=)` | Creates the account |
 | `forgot(identifier=)`, `reset(token=, password=)` | The two halves of a reset |
@@ -167,7 +167,7 @@ Write your own component with the same calls. Each function takes keyword argume
 | `magic_send(identifier=)`, `magic_sign_in(token=)` | The magic link |
 | `two_factor_status()`, `two_factor_enroll()`, `two_factor_pending()`, `two_factor_confirm(code=)`, `two_factor_disable(code=)`, `two_factor_regenerate(code=)`, `two_factor_verify(code=)`, `recovery_codes()` | Two-step verification; `two_factor_pending` and `recovery_codes` answer only in the request that made them |
 | `update_profile(name=)`, `change_password(current=, new=)` | The account page |
-| `sessions()`, `revoke_session(id=)`, `sign_out()`, `sign_out_all()` | Sessions |
+| `sessions()`, `revoke_session(id=)`, `sign_out()`, `sign_out_all()` | Sessions; each row's last activity is `lastSeconds`, which `SessionList` writes in the request's language (`AccountSessions` passes `locale()`) |
 
 ## Try it
 

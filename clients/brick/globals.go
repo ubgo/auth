@@ -18,7 +18,6 @@ import (
 	"github.com/ubgo/auth/plugin/password"
 	"github.com/ubgo/auth/plugin/terms"
 	"github.com/ubgo/brick"
-	kitauth "github.com/ubgo/brick/kit/auth"
 )
 
 // fn is one ubauth function: the action's (or render's) context, then the
@@ -56,6 +55,7 @@ func (c *Client) funcs() map[string]fn {
 		"notice":  c.fnNotice,
 		"token":   c.fnToken,
 		"app":     func(context.Context, []any, map[string]any) (any, error) { return c.opts.AppName, nil },
+		"locale":  func(ctx context.Context, _ []any, _ map[string]any) (any, error) { return c.a.Locale(ctx), nil },
 		"terms_version": func(context.Context, []any, map[string]any) (any, error) {
 			if c.tm == nil {
 				return "", nil
@@ -130,6 +130,7 @@ func ok(extra map[string]any) map[string]any {
 // (the server's catalogue, never a string in a template) and its status.
 func (c *Client) fail(ctx context.Context, err error) map[string]any {
 	info := c.a.ErrorInfo(ctx, err)
+	scratchOf(ctx).refused(err, info.Status)
 	if info.Code == auth.ErrInternal.Code {
 		c.a.Logger().Error("authbrick: call failed", "error", err)
 	}
@@ -162,13 +163,17 @@ func (c *Client) fnSession(ctx context.Context, _ []any, _ map[string]any) (any,
 	if err != nil {
 		return map[string]any{"signedIn": false}, nil
 	}
-	user := map[string]any{"id": res.User.ID, "name": res.User.Name, "image": res.User.Image, "initials": initials(res.User.Name)}
+	user := map[string]any{"id": res.User.ID, "name": res.User.Name, "image": res.User.Image, "initials": initials(res.User.Name), "email": ""}
 	if ids, err := c.a.Identities(ctx, res.User.ID); err == nil {
 		for _, id := range ids {
-			if id.Kind == email.KindEmail && (user["email"] == nil || id.IsPrimary) {
+			if id.Kind == email.KindEmail && (user["email"] == "" || id.IsPrimary) {
 				user["email"] = id.Value
 			}
 		}
+	}
+	if user["initials"] == "" {
+		// An account with no name shows the first letter of its address.
+		user["initials"] = initials(user["email"].(string))
 	}
 	tasks := make([]any, 0, len(res.Tasks))
 	for _, t := range res.Tasks {
@@ -384,20 +389,22 @@ func (c *Client) fnChangePassword(ctx context.Context, _ []any, kw map[string]an
 }
 
 // fnSessions lists the user's sessions in the row shape the kit's
-// SessionList draws.
+// SessionList draws. Last active is lastSeconds (seconds from now), which
+// the list writes in the request's locale (the component passes
+// ubauth.locale()), so the client keeps no words of its own for it.
 func (c *Client) fnSessions(ctx context.Context, _ []any, _ map[string]any) (any, error) {
 	res, err := c.a.ListSessions(ctx)
 	if err != nil {
 		return c.fail(ctx, err), nil
 	}
 	rows := make([]any, 0, len(res.Sessions))
-	now := time.Now()
+	now := c.a.Now()
 	for _, s := range res.Sessions {
 		browser, os := describeAgent(s.UserAgent)
 		rows = append(rows, map[string]any{
 			// The core keeps no place name, so location stays empty.
 			"id": s.ID, "device": os, "browser": browser, "os": os, "ip": s.IP, "location": "",
-			"lastText": kitauth.RelativeTime(s.LastSeenAt, now), "current": s.Current,
+			"lastSeconds": int64(s.LastSeenAt.Sub(now) / time.Second), "current": s.Current,
 			"icon": "monitor",
 		})
 	}
@@ -434,8 +441,10 @@ func describeAgent(ua string) (browser, os string) {
 // authenticator's secret and QR address, fresh recovery codes. The re-render
 // of the same request reads it; a reload or a redirect does not find it.
 type scratch struct {
-	mu     sync.Mutex
-	values map[string]any
+	mu      sync.Mutex
+	values  map[string]any
+	failure error
+	status  int
 }
 
 type scratchKey struct{}
@@ -465,6 +474,30 @@ func (s *scratch) get(k string) any {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.values[k]
+}
+
+// refused keeps the first refused call of this request and its status, so
+// Page answers a rate-limited form post with 429 and Retry-After instead of
+// the plain 422 of a refused form.
+func (s *scratch) refused(err error, status int) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.failure == nil {
+		s.failure, s.status = err, status
+	}
+}
+
+// refusal is the first refused call of this request, and its status.
+func (s *scratch) refusal() (error, int) {
+	if s == nil {
+		return nil, 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.failure, s.status
 }
 
 // holdsOnce reports whether this request has something to show once, so
