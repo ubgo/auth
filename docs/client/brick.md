@@ -175,7 +175,7 @@ Write your own component with the same calls. Each function takes keyword argume
 
 ```bash
 cd examples/brick-demo
-GOPRIVATE=github.com/ubgo/brick go run .   # http://localhost:8095
+GOPRIVATE=github.com/ubgo/brick go run .   # http://localhost:8081
 GOPRIVATE=github.com/ubgo/brick go test .  # sign up, verify, reset, magic link, end to end
 ```
 
