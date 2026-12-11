@@ -11,6 +11,7 @@ import (
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/admin"
+	"github.com/ubgo/auth/plugin/audit"
 )
 
 // testRoles decides the admin permissions in the admin tests: admin may do
@@ -48,7 +49,7 @@ func (testRoles) DefinesRole(name string) bool {
 func adminSite(t *testing.T) *site {
 	t.Helper()
 	return newSiteWith(t, siteConfig{plugins: func(*authtest.Env, string, *http.Client) []auth.Plugin {
-		return []auth.Plugin{admin.New(admin.WithAuthorizer(testRoles{}))}
+		return []auth.Plugin{admin.New(admin.WithAuthorizer(testRoles{})), audit.New()}
 	}})
 }
 
@@ -235,4 +236,39 @@ func TestAdmin_SetPasswordNotInState(t *testing.T) {
 	}
 	s.signOut()
 	s.signIn("bob@example.com", next)
+}
+
+// AuditLog: alice's own history lists her sign-ins and filters by type
+// with a plain GET form; a user with no user:list who opens the full log
+// sees the forbidden line and no event, because the client reads it
+// through the admin plugin's audit, never the log's own Go reader.
+func TestAuditLog_MineAndAll(t *testing.T) {
+	s := adminSite(t)
+	aliceID := s.user(alice, alicePass).ID
+	bob := s.person("Bob Stone", "bob@example.com", bobPass)
+	s.signIn(alice, alicePass)
+	s.signOut()
+	s.signIn(alice, alicePass)
+	p := s.get("/activity")
+	if n := strings.Count(p.body, `data-type="user_signed_in"`); n != 2 || !strings.Contains(p.body, "Signed out") {
+		t.Fatalf("alice's history shows %d sign-ins:\n%s", n, p.body)
+	}
+	if p := s.get("/activity?events_type=user_signed_out"); strings.Count(p.body, `data-slot="audit-event"`) != 1 {
+		t.Fatalf("type filter:\n%s", p.body)
+	}
+	// alice has no user:list: the full log is forbidden and shows nothing
+	// of bob's.
+	s.signOut()
+	s.signIn("bob@example.com", bobPass)
+	s.signOut()
+	s.signIn(alice, alicePass)
+	if p := s.get("/admin/audit"); !strings.Contains(p.body, "Only an administrator can do this.") || strings.Contains(p.body, `data-slot="audit-event"`) || strings.Contains(p.body, bob.ID) {
+		t.Fatalf("a non-admin read the audit log:\n%s", p.body)
+	}
+	// As an admin, the log names who acted, linked to their user page,
+	// and beside AdminUserDetail it is that user's events only.
+	s.grant(aliceID, admin.RoleAdmin)
+	if p := s.get("/admin/audit"); !strings.Contains(p.body, `href="/admin/user?id=`+bob.ID+`"`) {
+		t.Fatalf("the admin's log does not link bob:\n%s", p.body)
+	}
 }

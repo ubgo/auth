@@ -50,6 +50,8 @@ var pages = map[string]string{
 	defaultInvitations:   "<!doctype html><html><body><UserInvitations />{{ assets }}</body></html>",
 	defaultAdminUsers:    "<!doctype html><html><body><ImpersonationBanner /><AdminUsersTable />{{ assets }}</body></html>",
 	defaultAdminUser:     "<!doctype html><html><body><ImpersonationBanner /><AdminUserDetail />{{ assets }}</body></html>",
+	"/activity":          "<!doctype html><html><body><AuditLog />{{ assets }}</body></html>",
+	"/admin/audit":       "<!doctype html><html><body><AuditLog scope=\"all\" />{{ assets }}</body></html>",
 	"/":                  "<!doctype html><html><body><ImpersonationBanner /><UserButton /><p>home</p>{{ assets }}</body></html>",
 }
 

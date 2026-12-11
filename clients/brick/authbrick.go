@@ -30,6 +30,7 @@ import (
 	"github.com/ubgo/auth/authhttp"
 	"github.com/ubgo/auth/plugin/admin"
 	"github.com/ubgo/auth/plugin/apikey"
+	"github.com/ubgo/auth/plugin/audit"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/magiclink"
 	"github.com/ubgo/auth/plugin/oauth"
@@ -137,6 +138,7 @@ type Client struct {
 	org   *organization.Plugin
 	ak    *apikey.Plugin
 	adm   *admin.Plugin
+	au    *audit.Plugin
 	tm    *terms.Plugin
 	mw    func(http.Handler) http.Handler
 }
@@ -167,6 +169,7 @@ func New(a *auth.Auth, opts Options) *Client {
 	c.org, _ = auth.PluginOf[*organization.Plugin](a)
 	c.ak, _ = auth.PluginOf[*apikey.Plugin](a)
 	c.adm, _ = auth.PluginOf[*admin.Plugin](a)
+	c.au, _ = auth.PluginOf[*audit.Plugin](a)
 	c.opts.APIPrefix = strings.TrimSuffix(c.opts.APIPrefix, "/")
 	if c.opts.APIPrefix != "" && !auth.IsSameSitePath(c.opts.APIPrefix) {
 		// Not one path on this site: the links would leave it.

@@ -141,6 +141,7 @@ func (c *Client) funcs() map[string]fn {
 		"admin_impersonate":       c.fnAdminImpersonate,
 		"impersonation":           c.fnImpersonation,
 		"stop_impersonating":      c.fnStopImpersonating,
+		"audit_events":            c.fnAuditEvents,
 	}
 }
 
