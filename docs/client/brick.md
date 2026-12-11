@@ -45,7 +45,18 @@ The components are brick components in a library named `ubgo-auth`. Each one is 
 | `PasskeyList` | The account's passkeys: rename, remove, add one (`add` hides the form) | passkey |
 | `AccountConnections` | The OAuth accounts linked to this one (the provider, the address, since when), Disconnect with an inline confirm; a provider not linked yet is a Connect link that links it. Named so because the kit's `ConnectedAccounts`, which it fills, keeps that name | oauth |
 
-Organizations, API keys and the admin screens come in later batches (see [what is next](#what-is-next)).
+| `ApiKeys` | The account's API keys (first characters, created, last used, expires), Revoke, and a form that creates one; the new secret is shown once, in the kit's `ApiKeyCard`, and never stored | apikey |
+| `OrganizationSwitcher` | The active organization on a menu button for a header: the other organizations (choosing one is a form post), the organization page, the create page | organization |
+| `CreateOrganizationForm` | Name and URL name of a new organization, which becomes the active one | organization |
+| `OrganizationSettings` | The organization page: its name and the three sections below; a session with no active organization chooses one here | organization |
+| `OrganizationMembers` | Members with their role and when they joined; change a role, remove a member, leave. What the viewer may do comes from the plugin (`MemberActions`) or from their role; the plugin checks every change. Addresses show with `organization.MemberEmails()` | organization |
+| `OrganizationInvitations` | Invite by email with a role; the pending invitations with Resend and Cancel | organization |
+| `OrganizationDomains` | The organization's email domains with the DNS TXT record that proves each, Verify, the enrollment mode (nothing, an invitation, a suggestion to ask to join, membership) and the role, and the requests to join with Approve and Reject. Needs `organization.Domains(...)` | organization |
+| `UserInvitations` | The page invitation mails link to: the invitations waiting for the user, Accept (joins and opens the organization) and Decline, and the organizations at the user's email domain to join | organization |
+
+The kit's `MembersTable` and `InviteMembers` are not used: their row actions and address chips need JavaScript, and these pages must work without it. The members and invitations sections draw the same things from the kit's smaller pieces with plain forms.
+
+The admin screens come in a later batch (see [what is next](#what-is-next)).
 
 | Sign in with an error | Sign up | Account |
 |---|---|---|
@@ -127,6 +138,9 @@ The links in the verification, reset, magic-link and change-of-address mails ope
 | `/magic-link` | The sign-in link | `MagicLinkCallback` |
 | `/two-factor` | The second step | `TwoFactorChallenge` |
 | `/setup-two-factor` | A second factor to set up before going on | `TaskSetupMFA` |
+| `/organization` | The active organization | `OrganizationSettings` |
+| `/create-organization` | A new organization | `CreateOrganizationForm` |
+| `/invitations` | The invitation link (`organization.DefaultInvitePage`; with `organization.InviteLink` the page is yours to name) | `UserInvitations` |
 | `/account` | The account page | `AccountSettings` |
 | `/confirm-email-change` | The change-of-address link | `ConfirmEmailChange` |
 
@@ -163,6 +177,8 @@ One `auth.Messages` map can hold both these keys and the error codes, and be pas
 - **Revoking sessions.** The session id comes from the page, which a caller can change; the library only ever revokes the caller's own sessions (`TestAccountSessions_Revoke` tries another user's).
 - **Passkeys and security keys.** The ceremony (its challenge) is kept by the plugin and named by an id; the browser sends back only that id and the credential, which must be JSON before the plugin sees it. Removing a security key asks for a current code, as removing any factor does.
 - **Provider links.** A provider button's link is the provider's start route with `returnTo` set to `AfterSignIn` (or the account page, when linking), both fixed at startup. `last_method` reads lastlogin's cookie, which is a hint for the badge and decides nothing.
+- **Organizations.** Every organization call acts on the caller's active organization, and the plugin checks the caller's role on each, so an id a page posts (a member, an invitation, a domain) never reaches another organization; a forged change the page did not offer is refused (`TestOrganizations_CreateSwitchInviteAccept`, `TestOrganizationInvitations_CancelOnlyYourOwn`).
+- **API keys.** A new key's secret is in the response that made it and nowhere else: not in component state, not on the next load (`TestAPIKeys_SecretShownOnce`, break-verified).
 - **Disconnect.** The account id comes from the page; only the caller's own linked accounts are found, anything else is "not linked", and the plugin refuses to remove an account's only way in.
 - **Rate limits and lockouts** are the library's own, on every path: the components call the same operations the HTTP API does.
 
@@ -189,6 +205,16 @@ Write your own component with the same calls. Each function takes keyword argume
 | `passkeys()`, `passkey_register_begin()`, `passkey_register_finish(ceremony=, credential=, name=)`, `passkey_rename(id=, name=)`, `passkey_remove(id=)` | The account's passkeys `{id, name, createdSeconds, lastUsedSeconds, synced}` |
 | `security_keys()`, `security_key_begin()`, `security_key_finish(ceremony=, credential=, name=, code=)`, `security_key_remove(id=, code=)` | `{enabled, available, keys}`; `code` is a current app or recovery code, needed once two-step is on; the first key's recovery codes are then in `recovery_codes()` |
 
+| `orgs()`, `org_set_active(id=)`, `org_create(name=, slug=)` | The caller's organizations `{orgs: [{id, name, slug, role, active}], active}`; switch; create (then to `/organization`) |
+| `org_members()`, `org_set_role(user=, role=)`, `org_remove_member(user=)` | The active organization's members `{org, role, canManage, members: [{id, name, email, initials, role, you, roles, removable, joinedSeconds}]}` (`roles`: the roles the caller may give, the current one first; empty when they may not); removing yourself leaves and goes to the account page |
+| `org_invite(email=, role=)`, `org_invitations()`, `org_resend_invitation(id=)`, `org_cancel_invitation(id=)` | Invitations of the active organization `{invitations: [{id, email, role, expiresSeconds}]}` |
+| `my_invitations()`, `invitation_accept(id=)`, `invitation_reject(id=)` | The invitations waiting for the caller `{invitations: [{id, org, role, expiresSeconds}]}`; accepting joins, makes it active and goes to `/organization` |
+| `org_domains()`, `org_add_domain(domain=, enrollment=, role=)`, `org_update_domain(id=, enrollment=, role=)`, `org_verify_domain(id=)`, `org_remove_domain(id=)`, `org_decide_request(id=, approve=)` | `{domains: [{id, domain, verified, recordName, recordValue, enrollment, role}], requests: [{id, name, domain}]}` |
+| `domain_suggestions()`, `accept_suggestion(id=)` | Organizations at the caller's email domain `{suggestions: [{id, org, domain, requested}]}`; join or ask to join (`{joined}`: true when the domain adds members at once) |
+| `api_keys()`, `api_key_create(name=, days=)`, `api_key_secret()`, `api_key_revoke(id=)` | `{keys: [{id, name, hint, createdSeconds, lastUsedSeconds, expiresSeconds, disabled}]}`; `api_key_secret()` gives the new key `{id, name, secret}` in the response that made it only |
+
+A function for a part of a plugin the app did not turn on (organization's domains without `organization.Domains`) answers as unavailable, so its component renders nothing.
+
 `WebAuthnButton` takes the names of two actions of the component around it: `begin` returns the begin function's result with `brick.reply(...)` and `brick.skip_render()`; `finish` gets one dict with `ceremony`, `credential` and every named field inside the nearest element marked `data-ab-fields`. A finish that calls `brick.reply({"ok": True})` when it succeeds has those fields emptied.
 
 ## Try it
@@ -205,5 +231,4 @@ GOPRIVATE=github.com/ubgo/brick go test .  # sign up, verify, reset, magic link,
 
 | Batch | Components |
 |---|---|
-| 3 | Organizations (switcher, members, invitations, domains), API keys |
 | 4 | Admin (`AdminUsersTable`, `AdminUserDetail`, `ImpersonationBanner`) and the remaining plugins |

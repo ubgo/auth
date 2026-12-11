@@ -29,11 +29,13 @@ import (
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
 	authbrick "github.com/ubgo/auth/clients/brick"
+	"github.com/ubgo/auth/plugin/apikey"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/lastlogin"
 	"github.com/ubgo/auth/plugin/magiclink"
 	"github.com/ubgo/auth/plugin/oauth"
 	"github.com/ubgo/auth/plugin/oauth/oauthdev"
+	"github.com/ubgo/auth/plugin/organization"
 	"github.com/ubgo/auth/plugin/passkey"
 	"github.com/ubgo/auth/plugin/password"
 	"github.com/ubgo/auth/plugin/twofactor"
@@ -114,6 +116,11 @@ func newAuth(db *sql.DB, base string, m email.Mailer, pw []password.Option, iss 
 		// The cookie lets the sign-in page mark the method used last, the
 		// provider by name.
 		lastlogin.New(lastlogin.WithCookie("", 0), lastlogin.WithResolver(lastlogin.ProviderResolver)),
+		// Organizations show members' addresses and prove email domains
+		// through DNS; invitations go through the email plugin's mailer
+		// (the outbox) and link to /invitations.
+		organization.New(organization.MemberEmails(), organization.Domains(organization.DomainsConfig{})),
+		apikey.New(apikey.Scopes("read", "write")),
 	}
 	if iss != nil {
 		plugins = append(plugins, oauth.New(oauth.WithProviders(iss.Provider())))

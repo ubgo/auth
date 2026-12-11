@@ -88,7 +88,8 @@ func (b *browser) lastLink() string {
 
 // The demo end to end, without JavaScript: sign up, sign out, forget the
 // password, follow the mailed link, set a new one, sign in with it, sign in
-// by magic link, and see the account page.
+// by magic link, see the account page, create an organization, invite
+// someone and create an API key.
 func TestDemo(t *testing.T) {
 	srv := httptest.NewUnstartedServer(nil)
 	srv.StartTLS()
@@ -151,4 +152,26 @@ func TestDemo(t *testing.T) {
 	step("magic link", status, loc, "/sign-in?notice=check")
 	status, loc = b.submit(b.lastLink(), "submit", nil)
 	step("magic link callback", status, loc, "/account")
+
+	// An organization: create it, invite bob (the mail links to
+	// /invitations), and an API key whose secret shows once.
+	status, loc = b.submit("/create-organization", "create", map[string]string{"name": "Acme Labs", "slug": "acme-labs"})
+	step("create an organization", status, loc, "/organization")
+	if _, _, page := b.do(http.MethodGet, "/organization", nil); !strings.Contains(page, "Acme Labs") || !strings.Contains(page, `data-slot="member"`) {
+		t.Fatalf("organization page:\n%s", page)
+	}
+	status, loc = b.submit("/organization", "invite", map[string]string{"email": "bob@example.com", "role": "member"})
+	step("invite", status, loc, "/organization")
+	if _, _, page := b.do(http.MethodGet, "/outbox", nil); !strings.Contains(page, "bob@example.com") || !strings.Contains(page, b.base+"/invitations") {
+		t.Fatalf("no invitation mail to bob linking to /invitations:\n%s", page)
+	}
+	// The secret is on the page that answers the post (200, not a
+	// redirect) and on no later load.
+	status, _ = b.submit("/account", "create", map[string]string{"name": "Deploy script"})
+	if status != http.StatusOK {
+		t.Fatalf("API key: %d, want the page with the secret", status)
+	}
+	if _, _, page := b.do(http.MethodGet, "/account", nil); !strings.Contains(page, "Deploy script") || strings.Contains(page, "ubk_") && strings.Contains(page, "ab-new-key") {
+		t.Fatalf("API key list:\n%s", page)
+	}
 }

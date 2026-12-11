@@ -2,6 +2,14 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## clients/brick, batch 3 (not released: needs brick), 2026-12-11
+
+Use case. A brick app with teams wants its users to create organizations, switch between them, invite people, manage members and roles, prove the company's email domain so colleagues can join, and create API keys for their scripts, all on its own pages and without JavaScript.
+
+- clients/brick: new components `OrganizationSwitcher`, `CreateOrganizationForm`, `OrganizationSettings`, `OrganizationMembers`, `OrganizationInvitations`, `OrganizationDomains`, `UserInvitations` and `ApiKeys` (on the account page). New paths `Paths.Organization` (`/organization`), `Paths.CreateOrganization` (`/create-organization`) and `Paths.Invitations` (`/invitations`, where the organization plugin's mails link). A session with no active organization chooses one on the organization page.
+- clients/brick: new `ubauth` functions for organizations, invitations, domains, domain suggestions and API keys (see the guide). A call into a part of a plugin the app did not turn on answers as unavailable instead of an internal error.
+- **[security]** Organization calls act only on the caller's active organization and the plugin checks each; a forged role change the page did not offer is refused. A new API key's secret is shown in the response that made it and is never component state. Each pinned by a test.
+
 ## clients/brick, batch 2 (not released: needs brick), 2026-12-11
 
 Use case. A brick app whose users sign in with passkeys, hardware keys or a provider wants those screens too: passkey sign-in and management, security keys as a second factor, provider buttons with "Last used", the accounts linked to theirs, and the page a sign-in lands on when the app requires a second factor. Without them an app with these plugins had to write each screen and the WebAuthn browser code itself.
