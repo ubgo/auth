@@ -15,7 +15,7 @@ Use case. A brick app needs the rest of the screens a sign-in system has: its op
 - examples/brick-demo: admin (the verified holder of `ADMIN_EMAIL`), audit, phone (texts in the outbox), username, terms, email challenge, device authorization and siwe wired, with their pages; the end-to-end test bans a user, signs in by phone and by an email challenge approved from another browser, and approves a device. `scripts/shots.mjs` checks the new pages in a browser, including the wallet button with a stand-in wallet.
 - clients/brick: `OrganizationMembers` is the kit's `MembersTable` and the invite form the kit's `InviteMembers`, both in their new no-JavaScript `forms` mode with every word from this library's texts; removing a member or leaving now asks first. The add forms (invitation, domain, API key, phone number) empty after a success with brick's `brick:submit.reset` instead of a changing `brick:key`. New texts `authbrick.members.member`, `actions`, `roleFor`, `ask`, `cancel`, `confirm`, `removeQuestion`, `leaveQuestion`, `empty`. The invite form posts its address as `draft`.
 - examples/brick-demo: the outbox is safe for the library's background deliveries (a lock), and its tests wait for deliveries before reading a code, which made the phone step fail about one run in twenty.
-- auth pinned at this branch's commit until it is tagged; brick pinned at `3ce6f69e` (ubgo/brick#118: the kit's `forms` mode and `brick:submit.reset`).
+- auth pinned at `0f01c742` (#146, the squash of these batches) until it is tagged; brick pinned at `3ce6f69e` (ubgo/brick#118: the kit's `forms` mode and `brick:submit.reset`).
 
 ## clients/brick, batch 3 (not released: needs brick), 2026-12-11
 
@@ -34,7 +34,7 @@ Use case. A brick app whose users sign in with passkeys, hardware keys or a prov
 - clients/brick: new `ubauth` functions `providers`, `last_method`, `connected_accounts`, `unlink_account`, `passkey_login_begin`/`finish`, `passkeys`, `passkey_register_begin`/`finish`, `passkey_rename`, `passkey_remove`, `security_keys`, `security_key_begin`/`finish`/`remove`. Each runs the plugin's operation through the pipeline.
 - **[security]** A WebAuthn credential must be JSON before the plugin sees it; disconnecting finds only the caller's own linked accounts; provider links return only to paths fixed at startup; removing a security key asks for a current code. Each pinned by a test.
 - examples/brick-demo: passkeys, security keys and lastlogin wired; `DEV_SIGNIN=1` adds the OAuth development provider; `scripts/shots.mjs` is now also the browser check of the WebAuthn flows (a virtual authenticator).
-- brick pinned at `b3aa0e3c` (kit `ConnectedAccounts` labels and links, `InlineConfirm` labels, `AccountMenu` naming its button with the shown name); auth at this branch's commit until it is tagged.
+- brick pinned at `b3aa0e3c` (kit `ConnectedAccounts` labels and links, `InlineConfirm` labels, `AccountMenu` naming its button with the shown name); auth at `0f01c742` (#146) until it is tagged.
 
 ## lastlogin: the provider of an OAuth sign-in; authhttp keeps the cookies after a redirect, 2026-12-11
 
