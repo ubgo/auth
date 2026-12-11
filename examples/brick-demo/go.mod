@@ -7,7 +7,7 @@ module github.com/ubgo/auth/examples/brick-demo
 go 1.25.0
 
 require (
-	github.com/ubgo/auth v0.1.26-0.20261211184823-c5fb692377e2
+	github.com/ubgo/auth v0.1.26-0.20261211200222-0f01c74218a6
 	github.com/ubgo/auth/clients/brick v0.0.0
 	github.com/ubgo/auth/plugin/deviceauth v0.1.7
 	github.com/ubgo/auth/plugin/organization v0.1.18

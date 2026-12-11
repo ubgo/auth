@@ -52,8 +52,8 @@ github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
 github.com/tinylib/msgp v1.6.4 h1:mOwYbyYDLPj35mkA2BjjYejgJk9BuHxDdvRnb6v2ZcQ=
 github.com/tinylib/msgp v1.6.4/go.mod h1:RSp0LW9oSxFut3KzESt5Voq4GVWyS+PSulT77roAqEA=
-github.com/ubgo/auth v0.1.26-0.20261211184823-c5fb692377e2 h1:6bcJ7sS5etM+I/CNTMdp9FLjQDzKwAzcsNDRvD74k9c=
-github.com/ubgo/auth v0.1.26-0.20261211184823-c5fb692377e2/go.mod h1:5U7IRZaZ1oE5TXS+oBgW2sASgU6SE4lU/NQ/kx3emMM=
+github.com/ubgo/auth v0.1.26-0.20261211200222-0f01c74218a6 h1:3LvOLouU1uDKgq+sEmuCwcd0oDDc6O3ttYy9922WR/Y=
+github.com/ubgo/auth v0.1.26-0.20261211200222-0f01c74218a6/go.mod h1:5U7IRZaZ1oE5TXS+oBgW2sASgU6SE4lU/NQ/kx3emMM=
 github.com/ubgo/auth/plugin/access v0.1.5 h1:o7aUbUZZ3LO4e0Tn4G0JVVoR33sETXffZmsIrOFkQBs=
 github.com/ubgo/auth/plugin/access v0.1.5/go.mod h1:swsM87QDm0r/BLYn/l7ef3nCkQLyV5kwW5XTgtC1gUs=
 github.com/ubgo/auth/plugin/deviceauth v0.1.7 h1:Wc6ElxYPB9UbB2w+CRPqsFk6odhIT/ryXRp7LUJGj84=
