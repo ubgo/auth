@@ -39,4 +39,26 @@ sizes come only from the kit's tokens, so light and dark follow the app.
   .ab-key__meta { color: var(--bk-muted-fg); font-size: 12px; }
   .ab-key__rename, .ab-key__remove { display: flex; align-items: center; gap: 6px; }
   .ab-key-add { margin-top: 12px; }
+  .ab-admin-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin-bottom: 12px; }
+  .ab-admin-filters > .bk-field { margin: 0; flex: 0 1 9rem; }
+  .ab-admin-filters > .ab-admin-filters__q { flex: 1 1 14rem; }
+  .ab-admin-filters__go { display: flex; align-items: center; gap: 12px; }
+  .ab-table-wrap { overflow-x: auto; }
+  .ab-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .ab-table th { text-align: left; font-weight: 500; color: var(--bk-muted-fg); font-size: 12px; padding: 8px; border-bottom: 1px solid var(--bk-border); white-space: nowrap; }
+  .ab-table td { padding: 8px; border-bottom: 1px solid var(--bk-border); vertical-align: middle; }
+  .ab-admin-user { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+  .ab-admin-user:hover .ab-key__name { text-decoration: underline; }
+  .ab-admin-user__text { display: grid; gap: 2px; min-width: 0; }
+  .ab-admin-pager { margin-top: 12px; flex-wrap: wrap; }
+  .ab-admin-head { display: flex; align-items: center; gap: 12px; }
+  .ab-admin-head__name { margin: 0; }
+  .ab-dl { display: grid; gap: 0; margin: 0; }
+  .ab-dl > div { display: grid; grid-template-columns: minmax(0, 10rem) minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 0; }
+  .ab-dl > div + div { border-top: 1px solid var(--bk-border); }
+  .ab-dl dt { color: var(--bk-muted-fg); font-size: 12.5px; }
+  .ab-dl dd { margin: 0; color: var(--bk-fg); overflow-wrap: anywhere; }
+  .ab-admin-action { display: grid; gap: 6px; padding: 12px 0; }
+  .ab-admin-action + .ab-admin-action { border-top: 1px solid var(--bk-border); }
+  .ab-impersonation__stop { display: inline; }
 </brick:style>

@@ -126,6 +126,21 @@ func (c *Client) funcs() map[string]fn {
 		"two_factor_disable":      c.fnTwoFactorDisable,
 		"two_factor_regenerate":   c.fnTwoFactorRegenerate,
 		"recovery_codes":          c.fnRecoveryCodes,
+		"admin_users":             c.fnAdminUsers,
+		"admin_can":               c.fnAdminCan,
+		"admin_user":              c.fnAdminUser,
+		"admin_notice":            c.fnAdminNotice,
+		"admin_ban":               c.fnAdminBan,
+		"admin_unban":             c.fnAdminUnban,
+		"admin_set_role":          c.fnAdminSetRole,
+		"admin_revoke_session":    c.fnAdminRevokeSession,
+		"admin_revoke_sessions":   c.fnAdminRevokeSessions,
+		"admin_two_factor":        c.fnAdminTwoFactor,
+		"admin_set_password":      c.fnAdminSetPassword,
+		"admin_remove":            c.fnAdminRemove,
+		"admin_impersonate":       c.fnAdminImpersonate,
+		"impersonation":           c.fnImpersonation,
+		"stop_impersonating":      c.fnStopImpersonating,
 	}
 }
 
@@ -245,7 +260,7 @@ func (c *Client) fnPaths(context.Context, []any, map[string]any) (any, error) {
 	return map[string]any{
 		"signIn": p.SignIn, "signUp": p.SignUp, "forgotPassword": p.ForgotPassword, "resetPassword": p.ResetPassword,
 		"verifyEmail": p.VerifyEmail, "magicLink": p.MagicLink, "magicLinkSend": p.MagicLinkSend, "twoFactor": p.TwoFactor, "account": p.Account,
-		"confirmEmailChange": p.ConfirmEmailChange, "setupMFA": p.SetupMFA, "organization": p.Organization, "createOrganization": p.CreateOrganization, "invitations": p.Invitations, "afterSignIn": c.opts.AfterSignIn, "afterSignOut": c.opts.AfterSignOut,
+		"confirmEmailChange": p.ConfirmEmailChange, "setupMFA": p.SetupMFA, "organization": p.Organization, "createOrganization": p.CreateOrganization, "invitations": p.Invitations, "adminUsers": p.AdminUsers, "adminUser": p.AdminUser, "afterSignIn": c.opts.AfterSignIn, "afterSignOut": c.opts.AfterSignOut,
 	}, nil
 }
 

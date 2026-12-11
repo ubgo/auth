@@ -1,0 +1,95 @@
+---
+props:
+  pageSize: {type: int, default: 0, doc: "Users per page; 0 keeps the admin plugin's default (50)."}
+---
+{{/*
+AdminUsersTable: the admin's list of users (the admin plugin's users, or
+search-users while a search is typed, which has its own rate rule): a
+search with the field it searches, role and status filters and a sort,
+then each user with their address, an Admin or Banned badge, "You" on the
+caller's own row, when they joined and were last active, and a link to
+AdminUserDetail (Paths.AdminUser?id=…). The search box is a plain GET
+form and the pager plain links, so it works without JavaScript and every
+page has an address. Shown only to a caller the plugin lets list users
+(user:list); anyone else sees the forbidden line. Renders nothing without
+the admin plugin.
+
+  <AdminUsersTable />
+  <AdminUsersTable pageSize="25" />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("adminUsers")
+
+def locale():
+    return ubauth.locale()
+
+def can():
+    return ubauth.admin_can()
+
+def paths():
+    return ubauth.paths()
+
+def users(size):
+    return ubauth.admin_users(size = size)
+
+def range_text(t, u):
+    return t["range"].replace("{from}", str(u["from"])).replace("{to}", str(u["to"])).replace("{total}", str(u["total"]))
+</brick:script>
+<section class="{{ cx `ab-admin-users` .Attrs.class }}" data-slot="admin-users" {{ attrs `class` }}>
+{{- if plugin "admin" }}{{ $t := texts }}{{ $can := can }}{{ $p := paths }}
+<SettingsSection title="{{ $t.title }}" description="{{ $t.description }}">
+{{- if not $can.list }}
+  <AuthMessage tone="error">{{ $t.forbidden }}</AuthMessage>
+{{- else }}{{ $u := users .Props.pageSize }}{{ if not $u.ok }}
+  <AuthMessage tone="error">{{ $u.error }}</AuthMessage>
+{{- else }}{{ $q := $u.query }}{{ $loc := locale }}
+  <form method="get" action="{{ $p.adminUsers }}" class="ab-admin-filters" role="search" aria-label="{{ $t.searchLabel }}">
+    <Field label="{{ $t.searchLabel }}" for="ab-admin-q" class="ab-admin-filters__q">
+      <Input id="ab-admin-q" name="q" type="search" value="{{ $q.q }}" autocomplete="off" />
+    </Field>
+    <Field label="{{ $t.fieldLabel }}" for="ab-admin-field">
+      <Select id="ab-admin-field" name="field"><option value="email"{{ if eq $q.field `email` }} selected{{ end }}>{{ $t.fieldEmail }}</option><option value="name"{{ if eq $q.field `name` }} selected{{ end }}>{{ $t.fieldName }}</option></Select>
+    </Field>
+    <Field label="{{ $t.roleLabel }}" for="ab-admin-role">
+      <Select id="ab-admin-role" name="role"><option value="">{{ $t.roleAll }}</option><option value="yes"{{ if eq $q.role `yes` }} selected{{ end }}>{{ $t.roleAdmins }}</option><option value="no"{{ if eq $q.role `no` }} selected{{ end }}>{{ $t.roleOthers }}</option></Select>
+    </Field>
+    <Field label="{{ $t.statusLabel }}" for="ab-admin-status">
+      <Select id="ab-admin-status" name="status"><option value="">{{ $t.statusAll }}</option><option value="yes"{{ if eq $q.status `yes` }} selected{{ end }}>{{ $t.statusBanned }}</option><option value="no"{{ if eq $q.status `no` }} selected{{ end }}>{{ $t.statusActive }}</option></Select>
+    </Field>
+    <Field label="{{ $t.sortLabel }}" for="ab-admin-sort">
+      <Select id="ab-admin-sort" name="sort"><option value="created_desc"{{ if eq $q.sort `created_desc` }} selected{{ end }}>{{ $t.sortNewest }}</option><option value="created_asc"{{ if eq $q.sort `created_asc` }} selected{{ end }}>{{ $t.sortOldest }}</option><option value="name_asc"{{ if eq $q.sort `name_asc` }} selected{{ end }}>{{ $t.sortNameAsc }}</option><option value="name_desc"{{ if eq $q.sort `name_desc` }} selected{{ end }}>{{ $t.sortNameDesc }}</option></Select>
+    </Field>
+    <div class="ab-admin-filters__go">
+      <Button type="submit" variant="outline">{{ $t.search }}</Button>
+      {{ if $u.filtered }}<a class="ab-link" href="{{ $p.adminUsers }}">{{ $t.clear }}</a>{{ end }}
+    </div>
+  </form>
+  {{ if $u.users }}
+  <div class="ab-table-wrap">
+  <table class="ab-table" data-slot="admin-users-table">
+    <thead><tr><th scope="col">{{ $t.columnUser }}</th><th scope="col">{{ $t.columnStatus }}</th><th scope="col">{{ $t.columnCreated }}</th><th scope="col">{{ $t.columnActive }}</th></tr></thead>
+    <tbody>
+    {{- range $u.users }}
+      <tr data-slot="admin-user-row" data-user="{{ .id }}">
+        <td><a class="ab-admin-user" href="{{ .href }}"><Avatar size="sm" :name=".name" :fallback=".initials" tint /><span class="ab-admin-user__text"><span class="ab-key__name">{{ or .name $t.unnamed }}{{ if .you }} <Badge size="sm">{{ $t.you }}</Badge>{{ end }}</span>{{ with .email }}<span class="ab-key__meta">{{ . }}</span>{{ end }}</span></a></td>
+        <td>{{ if .banned }}<Badge size="sm" tone="danger">{{ $t.banned }}</Badge>{{ else }}<Badge size="sm" tone="success">{{ $t.active }}</Badge>{{ end }}{{ if .admin }} <Badge size="sm" tone="info">{{ $t.admin }}</Badge>{{ end }}</td>
+        <td><RelativeTime :offset=".createdSeconds" :locale="$loc" :live="false" /></td>
+        <td>{{ if ne .lastActiveSeconds nil }}<RelativeTime :offset=".lastActiveSeconds" :locale="$loc" :live="false" />{{ else }}<span class="ab-muted">{{ $t.never }}</span>{{ end }}</td>
+      </tr>
+    {{- end }}
+    </tbody>
+  </table>
+  </div>
+  <div class="ab-row ab-admin-pager">
+    <p class="ab-muted" data-slot="admin-users-range">{{ range_text $t $u }}</p>
+    {{ if gt $u.pages 1 }}<Pagination :page="$u.page" :total="$u.total" :perPage="$u.limit" :href="$u.pageHref" :summary="false" size="sm" align="end" :label="$t.pagination" :prevLabel="$t.previous" :nextLabel="$t.next" />{{ end }}
+  </div>
+  {{ else }}<p class="ab-muted" data-slot="admin-users-empty">{{ $t.empty }}</p>{{ end }}
+{{- end }}{{ end }}
+</SettingsSection>
+{{- end }}
+</section>

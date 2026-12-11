@@ -10,6 +10,7 @@ go 1.25.0
 require (
 	github.com/fxamacker/cbor/v2 v2.9.1
 	github.com/ubgo/auth v0.1.26-0.20261211140838-dc47a1d0fd70
+	github.com/ubgo/auth/plugin/organization v0.1.18
 	github.com/ubgo/auth/plugin/passkey v0.1.7
 	github.com/ubgo/auth/plugin/password v0.1.7
 	github.com/ubgo/brick v0.1.0
@@ -33,7 +34,6 @@ require (
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/tinylib/msgp v1.6.4 // indirect
 	github.com/ubgo/auth/plugin/access v0.1.5 // indirect
-	github.com/ubgo/auth/plugin/organization v0.1.18 // indirect
 	github.com/ubgo/sqlb v0.1.11 // indirect
 	github.com/ubgo/sqlb/contrib/migrate v0.1.25 // indirect
 	github.com/x448/float16 v0.8.4 // indirect

@@ -48,7 +48,9 @@ var pages = map[string]string{
 	defaultOrganization:  "<!doctype html><html><body><OrganizationSwitcher /><OrganizationSettings />{{ assets }}</body></html>",
 	defaultCreateOrg:     "<!doctype html><html><body><CreateOrganizationForm />{{ assets }}</body></html>",
 	defaultInvitations:   "<!doctype html><html><body><UserInvitations />{{ assets }}</body></html>",
-	"/":                  "<!doctype html><html><body><UserButton /><p>home</p>{{ assets }}</body></html>",
+	defaultAdminUsers:    "<!doctype html><html><body><ImpersonationBanner /><AdminUsersTable />{{ assets }}</body></html>",
+	defaultAdminUser:     "<!doctype html><html><body><ImpersonationBanner /><AdminUserDetail />{{ assets }}</body></html>",
+	"/":                  "<!doctype html><html><body><ImpersonationBanner /><UserButton /><p>home</p>{{ assets }}</body></html>",
 }
 
 // testSecret is a dummy 32-byte test key (the two-step plugin seals

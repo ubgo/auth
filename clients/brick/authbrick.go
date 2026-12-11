@@ -28,6 +28,7 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/plugin/admin"
 	"github.com/ubgo/auth/plugin/apikey"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/magiclink"
@@ -66,6 +67,8 @@ const (
 	defaultOrganization  = "/organization"
 	defaultCreateOrg     = "/create-organization"
 	defaultInvitations   = "/invitations"
+	defaultAdminUsers    = "/admin/users"
+	defaultAdminUser     = "/admin/user"
 	defaultAfterSignIn   = "/"
 	defaultAppName       = "Account"
 )
@@ -87,6 +90,8 @@ type Paths struct {
 	Organization       string // default /organization (the active organization's members, invitations and domains)
 	CreateOrganization string // default /create-organization
 	Invitations        string // default /invitations (organization.DefaultInvitePage, where invitation mails link)
+	AdminUsers         string // default /admin/users (AdminUsersTable; where stopping an impersonation lands)
+	AdminUser          string // default /admin/user (AdminUserDetail; a row links to it with ?id=<user id>)
 }
 
 // Options configure the client. The zero value is complete.
@@ -131,6 +136,7 @@ type Client struct {
 	pk    *passkey.Plugin
 	org   *organization.Plugin
 	ak    *apikey.Plugin
+	adm   *admin.Plugin
 	tm    *terms.Plugin
 	mw    func(http.Handler) http.Handler
 }
@@ -160,6 +166,7 @@ func New(a *auth.Auth, opts Options) *Client {
 	c.pk, _ = auth.PluginOf[*passkey.Plugin](a)
 	c.org, _ = auth.PluginOf[*organization.Plugin](a)
 	c.ak, _ = auth.PluginOf[*apikey.Plugin](a)
+	c.adm, _ = auth.PluginOf[*admin.Plugin](a)
 	c.opts.APIPrefix = strings.TrimSuffix(c.opts.APIPrefix, "/")
 	if c.opts.APIPrefix != "" && !auth.IsSameSitePath(c.opts.APIPrefix) {
 		// Not one path on this site: the links would leave it.
@@ -193,6 +200,8 @@ func withDefaults(p Paths) Paths {
 		Organization:       pick(p.Organization, defaultOrganization),
 		CreateOrganization: pick(p.CreateOrganization, defaultCreateOrg),
 		Invitations:        pick(p.Invitations, defaultInvitations),
+		AdminUsers:         pick(p.AdminUsers, defaultAdminUsers),
+		AdminUser:          pick(p.AdminUser, defaultAdminUser),
 	}
 }
 
