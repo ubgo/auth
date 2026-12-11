@@ -70,6 +70,14 @@ The admin screens come in a later batch (see [what is next](#what-is-next)).
 |---|---|
 | ![SignInForm with a passkey button, a provider button and the magic link under "or", and Last used on the password sign-in](../assets/screenshots/brick-sign-in-methods.png) | ![SecurityKeys with one key added: its name, when it was added, and Remove with a code field](../assets/screenshots/brick-security-keys.png) |
 
+| Organization | Organization switcher |
+|---|---|
+| ![OrganizationSettings: the members with their role, an invitation form above bob's pending invitation with Resend and Cancel, and a domain not yet verified with its DNS TXT record, enrollment mode, role, Verify and Remove](../assets/screenshots/brick-organization.png) | ![OrganizationSwitcher open in the header: the other organization, organization settings and create organization](../assets/screenshots/brick-organization-switcher.png) |
+
+| New organization | API keys |
+|---|---|
+| ![CreateOrganizationForm: a name and a URL name](../assets/screenshots/brick-create-organization.png) | ![ApiKeys right after creating a key: the secret shown once with a copy button, the key listed by its first characters, and the create form](../assets/screenshots/brick-api-keys.png) |
+
 ## Step 1 — Add the module
 
 ```bash
@@ -144,7 +152,9 @@ The links in the verification, reset, magic-link and change-of-address mails ope
 | `/account` | The account page | `AccountSettings` |
 | `/confirm-email-change` | The change-of-address link | `ConfirmEmailChange` |
 
-The mails link to the paths the plugins are told; the defaults above match theirs. A finished sign-in lands on `Options.AfterSignIn` (default `/`), sign-out on `Options.AfterSignOut` (default the sign-in page). Both are fixed when the client is built and never read from a request, so no link can turn a form into an open redirect.
+The mails link to the paths the plugins are told; the defaults above match theirs.
+
+The organization components work with `organization.New()` as it is. Three options make them fuller: `organization.MemberEmails()` shows members' and invitees' addresses (without it a member is shown by name), `organization.MemberActions()` lets the plugin say which role changes and removals each viewer may make (without it the page decides from the viewer's role, and the plugin still checks every change), and `organization.Domains(organization.DomainsConfig{})` turns on verified domains, without which `OrganizationDomains` and the domain suggestions on the invitations page render nothing. `apikey.New` needs its scopes (`apikey.Scopes(...)`); `ApiKeys` creates keys with the plugin's default scopes; a key lasts the number of days the user types, and left empty it follows the plugin (no expiry, unless `apikey.WithExpiry` sets a default or a maximum). A finished sign-in lands on `Options.AfterSignIn` (default `/`), sign-out on `Options.AfterSignOut` (default the sign-in page). Both are fixed when the client is built and never read from a request, so no link can turn a form into an open redirect.
 
 ## Step 4 — Without JavaScript
 
@@ -152,7 +162,7 @@ Every form is a plain `<form method="post">` to its own page, so the flows work 
 
 - Success: `303` to the next page (POST-redirect-GET), the session cookie on that answer.
 - Failure: the page again with status `422`, the core's message for the error code above the fields, what was typed kept, and the password never echoed back. A call the core rate-limited answers `429` with `Retry-After`, as the HTTP API does.
-- Something to show once (a new authenticator's QR code, the recovery codes): the page itself with status `200`, because those are never stored anywhere a redirect could fetch them from.
+- Something to show once (a new authenticator's QR code, the recovery codes, a new API key's secret): the page itself with status `200`, because those are never stored anywhere a redirect could fetch them from.
 
 These need a browser: the inline confirm on a session's revoke button and on Disconnect, the password field's show button, and everything WebAuthn (passkey sign-in, adding a passkey or a security key), which is a browser API. The WebAuthn buttons stay hidden until the browser has it, so a page without scripts shows only what works. Signing out every other device ("Sign out everywhere"), renaming and removing a passkey, and removing a security key are plain forms. The provider buttons are links.
 

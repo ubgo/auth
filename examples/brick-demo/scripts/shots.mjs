@@ -86,5 +86,37 @@ await page.waitForSelector(".ab-key__name:text-is('Blue key')", { timeout: 10000
 // The add fields empty once the key is added.
 for (const id of ["#ab-security-key-name", "#ab-security-key-code"]) if (await page.locator(id).count() && await page.inputValue(id)) throw new Error(`${id} not cleared after adding`)
 await page.locator("[data-slot=security-keys]").screenshot({ path: `${OUT}/brick-security-keys.png` })
+
+// An API key: the secret shows once, above the list.
+await page.goto(`${BASE}/account`)
+await page.fill("#ab-api-key-name", "Deploy script")
+await page.click("[data-slot=api-keys] form[brick\\:submit=create] button[type=submit]")
+await page.waitForSelector("[data-slot=new-api-key]", { timeout: 10000 })
+const cleared = async (id) => { if (await page.inputValue(id)) throw new Error(`${id} not cleared after a successful post`) }
+await cleared("#ab-api-key-name")
+const hint = await page.locator("[data-slot=api-key] .ab-hint").first().textContent()
+if (!/^ubk_[^_]/.test(hint.trim())) throw new Error(`key hint ${hint}`)
+await page.locator("[data-slot=api-keys]").screenshot({ path: `${OUT}/brick-api-keys.png` })
+
+// Organizations: create two, switch from the header, invite, add a domain.
+for (const [name, slug] of [["Widgets Inc", "widgets"], ["Acme Labs", "acme-labs"]]) {
+  await page.goto(`${BASE}/create-organization`)
+  await page.fill("#ab-org-name", name); await page.fill("#ab-org-slug", slug)
+  await page.click("[data-slot=create-organization] button[type=submit]")
+  await page.waitForURL(`${BASE}/organization`)
+}
+await page.goto(`${BASE}/create-organization`); await page.setViewportSize({ width: 1280, height: 760 }); await shot("create-organization")
+await page.goto(`${BASE}/organization`)
+await page.fill("#ab-invite-email", "bob@example.com"); await page.selectOption("#ab-invite-role", "admin")
+await page.click("[data-slot=organization-invitations] form[brick\\:submit=invite] button[type=submit]")
+await page.waitForSelector("[data-slot=invitation]", { timeout: 10000 })
+await cleared("#ab-invite-email")
+await page.fill("#ab-domain", "example.com"); await page.selectOption("#ab-domain-enrollment", "automatic_suggestion")
+await page.click("[data-slot=organization-domains] form[brick\\:submit=add_domain] button[type=submit]")
+await page.waitForSelector("[data-slot=domain]", { timeout: 10000 })
+await cleared("#ab-domain")
+await page.setViewportSize({ width: 1280, height: 1000 }); await shot("organization")
+await page.setViewportSize({ width: 1280, height: 760 })
+await page.click("[data-slot=organization-switcher] .ab-orgs__trigger"); await page.waitForTimeout(300); await shot("organization-switcher")
 await browser.close()
 console.log("shots done")

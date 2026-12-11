@@ -283,8 +283,13 @@ func TestAPIKeys_SecretShownOnce(t *testing.T) {
 	if v, err := ak.Verify(context.Background(), secret); err != nil || !v.Valid {
 		t.Fatalf("the shown secret does not verify: %+v %v", v, err)
 	}
-	if strings.Contains(s.get(defaultAccount).body, secret) {
+	next := s.get(defaultAccount).body
+	if strings.Contains(next, secret) {
 		t.Fatal("the secret is on the next load")
+	}
+	// The list tells keys apart by their first characters, the prefix once.
+	if h := regexp.MustCompile(`class="ab-hint">([^<]*)<`).FindStringSubmatch(next); h == nil || !strings.HasPrefix(secret, strings.TrimSuffix(h[1], "…")) {
+		t.Fatalf("hint %q is not how the key starts", h)
 	}
 	if s.store.holds(secret) {
 		t.Fatal("the secret is in saved component state")

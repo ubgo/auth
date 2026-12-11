@@ -1,5 +1,5 @@
 ---
-state: {}
+state: {n: 0}
 props:
   modes: {type: list, default: [manual_invitation, automatic_invitation, automatic_suggestion, automatic_join], doc: "The enrollment modes offered (organization.EnrollmentMode values)."}
   roles: {type: list, default: [member, admin], doc: "The roles a domain may give."}
@@ -44,7 +44,7 @@ def domains():
 def add_domain(state, props, fields = {}):
     r = ubauth.org_add_domain(domain = fields.get("domain", "").strip(), enrollment = fields.get("enrollment", ""), role = fields.get("role", ""))
     if r["ok"]:
-        return state
+        return {"n": state["n"] + 1}
     return [state, {"form": r["error"]}]
 
 def verify(state, props, fields = {}):
@@ -81,7 +81,7 @@ def decide(state, props, fields = {}):
         {{- end }}
       </div>
       {{- $dom := . }}
-      <form brick:submit="update" class="ab-key__rename">
+      <form brick:submit="update" class="ab-domain__settings">
         <input type="hidden" name="id" value="{{ .id }}">
         <Select name="enrollment" size="sm" :label="print $t.enrollment `: ` .domain">{{ range $modes }}<option value="{{ . }}"{{ if eq . $dom.enrollment }} selected{{ end }}>{{ index $t . }}</option>{{ end }}</Select>
         <Select name="role" size="sm" :label="print $t.role `: ` .domain">{{ range $roles }}<option value="{{ . }}"{{ if eq . $dom.role }} selected{{ end }}>{{ or (index $rn .) . }}</option>{{ end }}</Select>
@@ -93,7 +93,7 @@ def decide(state, props, fields = {}):
     {{- end }}
   </ul>
   {{ else }}<p class="ab-muted">{{ $t.empty }}</p>{{ end }}
-  <form brick:submit="add_domain" class="ab-form ab-invite">
+  <form brick:submit="add_domain" class="ab-form ab-invite" brick:key="add-{{ .State.n }}">
     <Field label="{{ $t.domain }}" for="ab-domain">
       <Input id="ab-domain" name="domain" required placeholder="example.com" autocapitalize="none" spellcheck="false" />
     </Field>

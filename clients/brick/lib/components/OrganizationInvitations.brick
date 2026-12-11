@@ -1,5 +1,5 @@
 ---
-state: {sent: false}
+state: {sent: false, n: 0}
 props:
   roles: {type: list, default: [member, admin, owner], doc: "The roles offered when inviting; the plugin refuses one the caller may not give."}
 ---
@@ -36,26 +36,28 @@ def pending():
 def invite(state, props, fields = {}):
     r = ubauth.org_invite(email = fields.get("email", "").strip(), role = fields.get("role", ""))
     if r["ok"]:
-        return {"sent": True}
-    return [{"sent": False}, {"form": r["error"]}]
+        return {"sent": True, "n": state["n"] + 1}
+    return [{"sent": False, "n": state["n"]}, {"form": r["error"]}]
 
 def resend(state, props, fields = {}):
     r = ubauth.org_resend_invitation(id = fields.get("id", ""))
     if r["ok"]:
-        return {"sent": True}
-    return [{"sent": False}, {"form": r["error"]}]
+        return {"sent": True, "n": state["n"]}
+    return [{"sent": False, "n": state["n"]}, {"form": r["error"]}]
 
 def cancel(state, props, fields = {}):
     r = ubauth.org_cancel_invitation(id = fields.get("id", ""))
     if r["ok"]:
-        return {"sent": False}
-    return [{"sent": False}, {"form": r["error"]}]
+        return {"sent": False, "n": state["n"]}
+    return [{"sent": False, "n": state["n"]}, {"form": r["error"]}]
 </brick:script>
 <section class="{{ cx `ab-invitations` .Attrs.class }}" data-slot="organization-invitations" {{ attrs `class` }}>
 {{- if plugin "organization" }}{{ $rows := pending }}{{ if ne $rows nil }}{{ $t := texts }}{{ $rn := role_names }}{{ $loc := locale }}
 <SettingsSection title="{{ $t.title }}" description="{{ $t.description }}">
   {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ else }}{{ if .State.sent }}<AuthMessage tone="success">{{ $t.sent }}</AuthMessage>{{ end }}{{ end }}
-  <form brick:submit="invite" class="ab-form ab-invite">
+  {{- /* A new key after each invitation: the morph puts in a fresh form,
+       so the fields empty when the page updates in place. */}}
+  <form brick:submit="invite" class="ab-form ab-invite" brick:key="invite-{{ .State.n }}">
     <Field label="{{ $t.email }}" for="ab-invite-email" required>
       <Input id="ab-invite-email" type="email" name="email" required autocomplete="off" />
     </Field>

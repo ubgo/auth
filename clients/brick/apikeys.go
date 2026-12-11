@@ -26,7 +26,7 @@ func (c *Client) fnAPIKeys(ctx context.Context, _ []any, _ map[string]any) (any,
 	rows := make([]any, 0, len(list))
 	for _, k := range list {
 		rows = append(rows, map[string]any{
-			"id": k.ID, "name": k.Name, "hint": k.Prefix + k.Hint, "disabled": k.Disabled,
+			"id": k.ID, "name": k.Name, "hint": k.Hint, "disabled": k.Disabled,
 			"createdSeconds": c.seconds(&k.CreatedAt), "lastUsedSeconds": c.seconds(k.LastUsedAt), "expiresSeconds": c.seconds(k.ExpiresAt),
 		})
 	}
@@ -34,7 +34,7 @@ func (c *Client) fnAPIKeys(ctx context.Context, _ []any, _ map[string]any) (any,
 }
 
 // fnAPIKeyCreate creates a key for the caller, named name, lasting days
-// (empty or 0: the plugin's default). The secret is shown once, by
+// (empty or 0: the plugin's rule, no expiry unless WithExpiry sets one). The secret is shown once, by
 // api_key_secret() in the same response.
 func (c *Client) fnAPIKeyCreate(ctx context.Context, args []any, kw map[string]any) (any, error) {
 	if c.ak == nil {

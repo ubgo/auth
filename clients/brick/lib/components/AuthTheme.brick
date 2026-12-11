@@ -29,7 +29,9 @@ sizes come only from the kit's tokens, so light and dark follow the app.
   .ab-invite { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin-top: 8px; }
   .ab-invite > .bk-field { flex: 1 1 180px; margin: 0; }
   .ab-record, .ab-hint { font-family: var(--bk-font-mono, ui-monospace, monospace); font-size: 12px; overflow-wrap: anywhere; }
-  .ab-record { display: block; padding: 6px 8px; margin-top: 4px; border-radius: 6px; background: var(--bk-muted); }
+  .ab-domain > .ab-key__main { flex-basis: 100%; }
+.ab-domain__settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 9rem) auto; align-items: center; gap: 6px; flex: 1 1 420px; }
+.ab-record { display: block; padding: 6px 8px; margin-top: 4px; border-radius: 6px; background: var(--bk-muted); }
   .ab-new-key { display: grid; gap: 8px; margin-bottom: 12px; }
   .ab-orgs__trigger { display: inline-flex; align-items: center; gap: 8px; }
   .ab-key__main { flex: 1 1 200px; min-width: 0; display: grid; gap: 2px; }
