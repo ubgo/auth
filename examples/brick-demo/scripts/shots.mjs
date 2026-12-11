@@ -1,4 +1,6 @@
-// Screenshots of the brick demo for the docs (dummy account only).
+// Screenshots of the brick demo for the docs (dummy account only), and the
+// browser check of the passkey and security-key components: every step
+// waits for what it should produce and fails the script when it does not.
 import { chromium } from "playwright"
 import crypto from "node:crypto"
 
@@ -30,7 +32,26 @@ await page.goto(`${BASE}/sign-up`)
 await page.fill("#ab-signup-name", "Alice Doe"); await page.fill("#ab-signup-identifier", EMAIL); await page.fill("#ab-signup-password", PASS)
 await shot("sign-up")
 await page.click("form.ab-form button[type=submit]"); await page.waitForURL(/\/account/)
-await page.goto(`${BASE}/account`); await page.setViewportSize({ width: 1280, height: 1100 }); await shot("account")
+// A virtual authenticator (Chrome DevTools WebAuthn domain) answers the
+// passkey and security-key prompts, so the components' browser half runs
+// for real: each step below fails the script when it does not land.
+const cdp = await page.context().newCDPSession(page)
+await cdp.send("WebAuthn.enable")
+const { authenticatorId: platform } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true } })
+await page.goto(`${BASE}/account`)
+await page.fill("#ab-passkey-name", "Laptop")
+await page.click("[data-slot=add-passkey] [data-ab-webauthn]")
+await page.waitForSelector(".ab-key__name:text-is('Laptop')", { timeout: 10000 }).catch(async (e) => {
+  throw new Error(`no passkey row: ${await page.locator("[data-slot=passkey-list]").innerText()}`, { cause: e })
+if (await page.inputValue("#ab-passkey-name")) throw new Error("passkey name not cleared after adding")
+})
+// With DEV_SIGNIN=1 the development provider links through its consent page.
+const connect = page.locator("[data-slot=connected-accounts] a[href*='link=true']")
+if (await connect.count()) {
+  await connect.first().click(); await page.click("[data-persona=alice]"); await page.waitForURL(/\/account/)
+  await page.waitForSelector("[data-slot=connected-accounts] [data-connected]")
+}
+await page.setViewportSize({ width: 1280, height: 1700 }); await shot("account")
 await page.click("text=Turn on two-step verification").catch(async () => { await page.click("form[brick\\:submit=start] button") })
 await page.waitForSelector("#ab-2fa-key")
 const secret = await page.inputValue("#ab-2fa-key")
@@ -38,7 +59,32 @@ await page.locator("section[data-slot=two-factor-setup]").screenshot({ path: `${
 await page.fill("#ab-2fa-confirm", totp(secret)); await page.click("form[brick\\:submit=confirm] button")
 await page.waitForSelector("[data-slot=backup-codes]")
 await page.locator("section[data-slot=two-factor-setup]").screenshot({ path: `${OUT}/brick-two-factor-recovery-codes.png` })
+const recovery = (await page.locator("[data-slot=backup-codes] li span:nth-child(2)").first().textContent()).trim()
 await page.setViewportSize({ width: 1280, height: 600 })
 await page.goto(`${BASE}/`); await page.click("[data-slot=user-button] >> text=Alice Doe"); await page.waitForTimeout(300); await shot("user-button")
+
+// Sign out, then in again with the passkey: the sign-in page lists the
+// methods, with "Last used" on the one the browser used last.
+await page.click("[data-slot=user-button] >> text=Sign out"); await page.waitForURL(/\/sign-in/)
+await page.setViewportSize({ width: 1280, height: 900 }); await shot("sign-in-methods")
+await page.click("[data-slot=passkey-sign-in] [data-ab-webauthn]"); await page.waitForURL(/\/account/)
+// A security key is another device: the laptop's authenticator already
+// holds this account's passkey, so the server excludes it ("already
+// registered"); a USB key takes its place.
+await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId: platform })
+await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "usb", hasResidentKey: false, hasUserVerification: true, isUserVerified: true } })
+// A security key as a second factor.
+await page.fill("#ab-security-key-name", "Blue key")
+const code = page.locator("#ab-security-key-code")
+// Two-step sign-in is on, so adding a key asks for a current code; a
+// recovery code is one (a TOTP code just used would be a replay).
+if (await code.count()) await code.fill(recovery)
+await page.click("[data-slot=add-security-key] [data-ab-webauthn]")
+await page.waitForSelector(".ab-key__name:text-is('Blue key')", { timeout: 10000 }).catch(async (e) => {
+  throw new Error(`no security key row: ${await page.locator("[data-slot=security-keys]").innerText()}`, { cause: e })
+})
+// The add fields empty once the key is added.
+for (const id of ["#ab-security-key-name", "#ab-security-key-code"]) if (await page.locator(id).count() && await page.inputValue(id)) throw new Error(`${id} not cleared after adding`)
+await page.locator("[data-slot=security-keys]").screenshot({ path: `${OUT}/brick-security-keys.png` })
 await browser.close()
 console.log("shots done")

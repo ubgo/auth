@@ -1,7 +1,7 @@
 ---
 state: {}
 props:
-  add: {type: bool, default: true, doc: "Shows the add form (AddPasskey) under the list."}
+  add: {type: bool, default: true, doc: "Shows the form that adds a passkey under the list."}
 ---
 {{/*
 PasskeyList: the signed-in user's passkeys (the passkey plugin's List),
@@ -53,6 +53,8 @@ def begin(state, props):
 def finish(state, props, fields = {}):
     r = ubauth.passkey_register_finish(ceremony = fields.get("ceremony", ""), credential = fields.get("credential", ""), name = fields.get("name", "").strip())
     if r["ok"]:
+        # The button clears the add fields when it reads ok.
+        brick.reply({"ok": True})
         return state
     return [state, {"form": r["error"]}]
 </brick:script>

@@ -2,6 +2,17 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## clients/brick, batch 2 (not released: needs brick), 2026-12-11
+
+Use case. A brick app whose users sign in with passkeys, hardware keys or a provider wants those screens too: passkey sign-in and management, security keys as a second factor, provider buttons with "Last used", the accounts linked to theirs, and the page a sign-in lands on when the app requires a second factor. Without them an app with these plugins had to write each screen and the WebAuthn browser code itself.
+
+- clients/brick: new components `PasskeySignInButton`, `PasskeyList`, `SecurityKeys`, `SocialButtons`, `AccountConnections` and `TaskSetupMFA`, and `WebAuthnButton`, the browser half of a WebAuthn ceremony for an app's own components. `SignInForm` lists every other way in under "or" with "Last used" (lastlogin's cookie); `AccountSettings` adds security keys, passkeys and connected accounts.
+- clients/brick: a sign-in whose session must set up a second factor first (`twofactor.RequireEnrolment`) lands on `Paths.SetupMFA` (`/setup-two-factor`). `Options.APIPrefix` names where `authhttp.Handler` is mounted, for the provider start links; it must be a path on this site.
+- clients/brick: new `ubauth` functions `providers`, `last_method`, `connected_accounts`, `unlink_account`, `passkey_login_begin`/`finish`, `passkeys`, `passkey_register_begin`/`finish`, `passkey_rename`, `passkey_remove`, `security_keys`, `security_key_begin`/`finish`/`remove`. Each runs the plugin's operation through the pipeline.
+- **[security]** A WebAuthn credential must be JSON before the plugin sees it; disconnecting finds only the caller's own linked accounts; provider links return only to paths fixed at startup; removing a security key asks for a current code. Each pinned by a test.
+- examples/brick-demo: passkeys, security keys and lastlogin wired; `DEV_SIGNIN=1` adds the OAuth development provider; `scripts/shots.mjs` is now also the browser check of the WebAuthn flows (a virtual authenticator).
+- brick pinned at `b3aa0e3c` (kit `ConnectedAccounts` labels and links, `InlineConfirm` labels, `AccountMenu` naming its button with the shown name); auth at this branch's commit until it is tagged.
+
 ## lastlogin: the provider of an OAuth sign-in; authhttp keeps the cookies after a redirect, 2026-12-11
 
 Use case. A sign-in page with several provider buttons wants "Last used" on the one the person chose last time, as the big hosted sign-in pages do. lastlogin recorded every OAuth sign-in as `oauth`, so a page could not tell GitHub from Google without writing its own resolver around oauth's operation ids.

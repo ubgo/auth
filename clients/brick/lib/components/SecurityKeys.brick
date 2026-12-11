@@ -45,6 +45,8 @@ def begin(state, props):
 def finish(state, props, fields = {}):
     r = ubauth.security_key_finish(ceremony = fields.get("ceremony", ""), credential = fields.get("credential", ""), name = fields.get("name", "").strip(), code = fields.get("code", "").strip())
     if r["ok"]:
+        # The button clears the add fields when it reads ok.
+        brick.reply({"ok": True})
         return state
     return [state, {"form": r["error"]}]
 </brick:script>

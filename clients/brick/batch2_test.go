@@ -309,7 +309,7 @@ func oauthSite(t *testing.T) *site {
 			if err != nil {
 				t.Fatal(err)
 			}
-			return []auth.Plugin{oauth.New(oauth.WithProviders(iss.Provider()), oauth.WithHTTPClient(hc)), lastlogin.New(lastlogin.WithCookie("", 0))}
+			return []auth.Plugin{oauth.New(oauth.WithProviders(iss.Provider()), oauth.WithHTTPClient(hc)), lastlogin.New(lastlogin.WithCookie("", 0), lastlogin.WithResolver(lastlogin.ProviderResolver))}
 		},
 		mount: func(mux *http.ServeMux, _ string) { mux.Handle(iss.Path()+"/", iss) },
 	}, func(o *Options) { o.APIPrefix = "/auth" })
@@ -413,4 +413,23 @@ func TestSignIn_LastUsedBadge(t *testing.T) {
 	if i < 0 || strings.LastIndex(body[:i], "<form") < strings.LastIndex(body[:i], "</form>") {
 		t.Fatalf("no Last used badge in the password form:\n%s", body)
 	}
+	// After the provider, the badge moves to its button, and only there.
+	if got := s.flow(providerHref(t, body), "alice"); got != "/" {
+		t.Fatalf("the provider sign-in landed on %q", got)
+	}
+	s.signOut()
+	body = s.get(defaultSignIn).body
+	if strings.Count(body, "ab-last-used") != 1 || !regexp.MustCompile(`data-provider="dev"[^>]*>[\s\S]*?</a>\s*<span[^>]*ab-last-used`).MatchString(body) {
+		t.Fatalf("the badge is not on the provider button alone:\n%s", body)
+	}
+}
+
+// providerHref is the start link of the development provider's button.
+func providerHref(t *testing.T, body string) string {
+	t.Helper()
+	m := regexp.MustCompile(`href="([^"]*/oauth/dev/start[^"]*)"`).FindStringSubmatch(body)
+	if m == nil {
+		t.Fatalf("no provider button:\n%s", body)
+	}
+	return html.UnescapeString(m[1])
 }

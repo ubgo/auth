@@ -2,9 +2,13 @@
 // reset, magic link, email verification, two-step verification and account
 // pages are ubgo/auth's brick components (clients/brick). Mail is not sent:
 // it is printed to the log and listed at /outbox, so every link can be
-// followed by hand.
+// followed by hand. Passkeys and security keys work in a browser on
+// localhost; DEV_SIGNIN=1 adds the OAuth development provider (oauthdev,
+// development only), so the provider buttons and connected accounts can
+// be tried with no client registered anywhere.
 //
 //	GOPRIVATE=github.com/ubgo/brick go run .   # then open http://localhost:8081
+//	DEV_SIGNIN=1 GOPRIVATE=github.com/ubgo/brick go run .
 //
 // It needs brick, which is not released yet (clients/brick/README.md).
 package main
@@ -26,7 +30,11 @@ import (
 	"github.com/ubgo/auth/authhttp"
 	authbrick "github.com/ubgo/auth/clients/brick"
 	"github.com/ubgo/auth/plugin/email"
+	"github.com/ubgo/auth/plugin/lastlogin"
 	"github.com/ubgo/auth/plugin/magiclink"
+	"github.com/ubgo/auth/plugin/oauth"
+	"github.com/ubgo/auth/plugin/oauth/oauthdev"
+	"github.com/ubgo/auth/plugin/passkey"
 	"github.com/ubgo/auth/plugin/password"
 	"github.com/ubgo/auth/plugin/twofactor"
 	"github.com/ubgo/brick"
@@ -60,7 +68,15 @@ func main() {
 	}
 	defer db.Close()
 	box := &outbox{}
-	a, err := newAuth(db, baseURL, box, nil, auth.WithSecret([]byte(demoSecret())))
+	// The development provider approves whoever clicks, so it is on only
+	// when the environment says this is development.
+	var iss *oauthdev.Issuer
+	if os.Getenv("DEV_SIGNIN") == "1" {
+		if iss, err = oauthdev.New(baseURL, oauthdev.Development(true), oauthdev.AuthPrefix(authPrefix)); err != nil {
+			log.Fatal(err)
+		}
+	}
+	a, err := newAuth(db, baseURL, box, nil, iss, auth.WithSecret([]byte(demoSecret())))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -68,7 +84,7 @@ func main() {
 	if _, err := a.Migrate(context.Background()); err != nil {
 		log.Fatal(err)
 	}
-	h, err := newHandler(a, box)
+	h, err := newHandler(a, box, iss)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -84,24 +100,35 @@ func demoSecret() string {
 }
 
 // newAuth wires the plugins the components use; pw tunes the password
-// plugin (the test lowers the hashing cost).
-func newAuth(db *sql.DB, base string, m email.Mailer, pw []password.Option, opts ...auth.Option) (*auth.Auth, error) {
+// plugin (the test lowers the hashing cost), and iss, when set, is the
+// OAuth development provider.
+func newAuth(db *sql.DB, base string, m email.Mailer, pw []password.Option, iss *oauthdev.Issuer, opts ...auth.Option) (*auth.Auth, error) {
+	pk := passkey.New(passkey.DisplayName("Acme"))
+	plugins := []auth.Plugin{
+		email.New(email.Login(), email.Recover(), email.WithMailer(m)),
+		password.New(pw...),
+		magiclink.New(),
+		pk,
+		// Security keys as second factors are the passkey plugin's keys.
+		twofactor.New(twofactor.WithSecurityKeys(pk.SecurityKeys())),
+		// The cookie lets the sign-in page mark the method used last, the
+		// provider by name.
+		lastlogin.New(lastlogin.WithCookie("", 0), lastlogin.WithResolver(lastlogin.ProviderResolver)),
+	}
+	if iss != nil {
+		plugins = append(plugins, oauth.New(oauth.WithProviders(iss.Provider())))
+	}
 	return auth.New(append([]auth.Option{
 		auth.WithDB(db, sqlb.SQLiteDialect{}),
 		auth.WithBaseURL(base),
-		auth.WithPlugins(
-			email.New(email.Login(), email.Recover(), email.WithMailer(m)),
-			password.New(pw...),
-			magiclink.New(),
-			twofactor.New(),
-		),
+		auth.WithPlugins(plugins...),
 	}, opts...)...)
 }
 
 // newHandler builds the brick engine with the auth library and mounts every
 // page, brick's action endpoint and assets, and the auth routes.
-func newHandler(a *auth.Auth, box *outbox) (http.Handler, error) {
-	c := authbrick.New(a, authbrick.Options{AppName: "Acme", AfterSignIn: "/account"})
+func newHandler(a *auth.Auth, box *outbox, iss *oauthdev.Issuer) (http.Handler, error) {
+	c := authbrick.New(a, authbrick.Options{AppName: "Acme", AfterSignIn: "/account", APIPrefix: authPrefix})
 	sc, err := scriptstarlark.New(c.WithGlobals(kitstarlark.WithKit(scriptstarlark.Options{}, kitstarlark.Options{})))
 	if err != nil {
 		return nil, err
@@ -117,6 +144,9 @@ func newHandler(a *auth.Auth, box *outbox) (http.Handler, error) {
 	mux.Handle(brick.DefaultAssetBase+brick.ActionEndpoint, c.Handler(eng.ActionHandler()))
 	mux.Handle(brick.DefaultAssetBase, assetshttp.Handler(brick.DefaultAssetBase, func() assetshttp.Source { return eng }))
 	mux.Handle("GET /outbox", box)
+	if iss != nil {
+		mux.Handle(iss.Path()+"/", iss)
+	}
 	pages, err := fs.Glob(content, "content/*.brick")
 	if err != nil {
 		return nil, err

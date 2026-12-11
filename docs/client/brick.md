@@ -21,7 +21,9 @@ The components are brick components in a library named `ubgo-auth`. Each one is 
 
 | Component | What it does | Plugin |
 |---|---|---|
-| `SignInForm` | Email and password; links to the reset, magic-link and sign-up pages; lands on the two-step page when a second factor is pending | password |
+| `SignInForm` | Email and password; under "or", the other ways in this app has (passkey, each OAuth provider, the magic link), with "Last used" on the one this browser used last (with the lastlogin plugin and `WithCookie`; add `WithResolver(lastlogin.ProviderResolver)` for the badge to name the provider); links to the reset and sign-up pages; lands on the two-step page when a second factor is pending, on the setup page when the session must set one up first | password |
+| `PasskeySignInButton` | Sign in with a passkey (WebAuthn in the browser); in `SignInForm` already | passkey |
+| `SocialButtons` | One "Continue with …" link per OAuth provider in use, with its icon; `providers` keeps only some; in `SignInForm` already | oauth |
 | `SignUpForm` | Name, email and a new password with a strength hint; a terms box with the terms plugin | password |
 | `ForgotPasswordForm` | Mails the reset link; answers the same whether the account exists or not | password |
 | `ResetPasswordForm` | The page the reset link opens: the new password; only the POST spends the token | password |
@@ -31,14 +33,19 @@ The components are brick components in a library named `ubgo-auth`. Each one is 
 | `MagicLinkCallback` | The page the sign-in link opens: one button signs in | magiclink |
 | `TwoFactorChallenge` | The second step of a sign-in: an app code or a recovery code | twofactor |
 | `TwoFactorSetup` | Turn two-step on (QR code drawn on the server, setup key, recovery codes shown once), new recovery codes, turn it off | twofactor |
+| `SecurityKeys` | Hardware keys as a second factor: list, add (with a current code once two-step is on; the first key turns two-step on and shows the recovery codes once), remove with a code | twofactor `WithSecurityKeys` + passkey |
+| `TaskSetupMFA` | The page a sign-in lands on when the session must set up a second factor (`twofactor.RequireEnrolment`): `TwoFactorSetup` and `SecurityKeys`, then Continue | twofactor |
+| `WebAuthnButton` | The browser half of a WebAuthn ceremony, for your own components: calls a begin action, the browser's passkey prompt, then a finish action with the credential and the fields around it | (none) |
 | `UserButton` | The avatar menu for a header, on the kit's `AccountMenu` (name and email as its header): account page and sign-out, plus your own items in its `items` block; `showName` (default on) writes the name beside the avatar; a sign-in button when signed out | (core) |
 | `SignOutButton` | One button: sign out here, or everywhere | (core) |
-| `AccountSettings` | The account page: the four sections below, each also usable alone | (core) |
+| `AccountSettings` | The account page: the sections below, each also usable alone; a section whose plugin is missing does not appear | (core) |
 | `AccountProfile` | The display name | (core) |
 | `AccountPassword` | Change the password (needs the current one) | password |
 | `AccountSessions` | Signed-in devices, revoke one, sign out everywhere | (core) |
+| `PasskeyList` | The account's passkeys: rename, remove, add one (`add` hides the form) | passkey |
+| `AccountConnections` | The OAuth accounts linked to this one (the provider, the address, since when), Disconnect with an inline confirm; a provider not linked yet is a Connect link that links it. Named so because the kit's `ConnectedAccounts`, which it fills, keeps that name | oauth |
 
-Passkeys, security keys, social sign-in, organizations, API keys and the admin screens come in later batches (see [what is next](#what-is-next)).
+Organizations, API keys and the admin screens come in later batches (see [what is next](#what-is-next)).
 
 | Sign in with an error | Sign up | Account |
 |---|---|---|
@@ -47,6 +54,10 @@ Passkeys, security keys, social sign-in, organizations, API keys and the admin s
 | Two-step setup | Recovery codes | User menu |
 |---|---|---|
 | ![TwoFactorSetup after Turn on: a QR code, the setup key and a code field](../assets/screenshots/brick-two-factor-setup.png) | ![TwoFactorSetup after confirming: the recovery codes shown once](../assets/screenshots/brick-two-factor-recovery-codes.png) | ![UserButton open: the user's name and email, Account and Sign out](../assets/screenshots/brick-user-button.png) |
+
+| Every way in | Security keys |
+|---|---|
+| ![SignInForm with a passkey button, a provider button and the magic link under "or", and Last used on the password sign-in](../assets/screenshots/brick-sign-in-methods.png) | ![SecurityKeys with one key added: its name, when it was added, and Remove with a code field](../assets/screenshots/brick-security-keys.png) |
 
 ## Step 1 — Add the module
 
@@ -62,7 +73,7 @@ brick's contrib modules require v0.1.0 of brick, which has no tag yet, so your `
 The client adds its library and the kit to brick's options, the `ubauth` script global to the scripting host, and wraps brick's action endpoint and every page in this library's HTTP pipeline, so an action can set and clear the session cookie. From [`examples/brick-demo/main.go`](../../examples/brick-demo/main.go):
 
 ```go
-c := authbrick.New(a, authbrick.Options{AppName: "Acme", AfterSignIn: "/account"})
+c := authbrick.New(a, authbrick.Options{AppName: "Acme", AfterSignIn: "/account", APIPrefix: authPrefix})
 sc, err := scriptstarlark.New(c.WithGlobals(kitstarlark.WithKit(scriptstarlark.Options{}, kitstarlark.Options{})))
 if err != nil {
 	return nil, err
@@ -85,7 +96,7 @@ What each call does:
 
 | Call | Does |
 |---|---|
-| `authbrick.New(a, opts)` | Looks the plugins up once; checks `AfterSignIn` and `AfterSignOut` are paths on this site |
+| `authbrick.New(a, opts)` | Looks the plugins up once; checks `AfterSignIn` and `AfterSignOut` are paths on this site. `APIPrefix` is where `authhttp.Handler` is mounted (the provider buttons link to its OAuth start routes); it must be a path on this site, else it is ignored |
 | `c.WithGlobals(o)` | Adds the `ubauth` global; a global you already set under that name wins |
 | `c.Apply(&bo)` | Adds the `ubgo-auth` library and brick's kit (when missing), the request's locale to every action, and a session binding so a component rendered for one user is "not found" for another (when you set no `Sessions` of your own) |
 | `c.Handler(next)` | Attaches the request to this library (session, client address, cookies written before the first byte) and refuses a POST from an origin the library does not trust |
@@ -115,6 +126,7 @@ The links in the verification, reset, magic-link and change-of-address mails ope
 | `/magic-link-send` | Ask for a sign-in link | `MagicLinkForm` |
 | `/magic-link` | The sign-in link | `MagicLinkCallback` |
 | `/two-factor` | The second step | `TwoFactorChallenge` |
+| `/setup-two-factor` | A second factor to set up before going on | `TaskSetupMFA` |
 | `/account` | The account page | `AccountSettings` |
 | `/confirm-email-change` | The change-of-address link | `ConfirmEmailChange` |
 
@@ -128,7 +140,7 @@ Every form is a plain `<form method="post">` to its own page, so the flows work 
 - Failure: the page again with status `422`, the core's message for the error code above the fields, what was typed kept, and the password never echoed back. A call the core rate-limited answers `429` with `Retry-After`, as the HTTP API does.
 - Something to show once (a new authenticator's QR code, the recovery codes): the page itself with status `200`, because those are never stored anywhere a redirect could fetch them from.
 
-Two controls need a browser: the inline confirm on a session's revoke button, and the password field's show button. Signing out every other device ("Sign out everywhere") is a plain form.
+These need a browser: the inline confirm on a session's revoke button and on Disconnect, the password field's show button, and everything WebAuthn (passkey sign-in, adding a passkey or a security key), which is a browser API. The WebAuthn buttons stay hidden until the browser has it, so a page without scripts shows only what works. Signing out every other device ("Sign out everywhere"), renaming and removing a passkey, and removing a security key are plain forms. The provider buttons are links.
 
 ## Step 5 — Words and languages
 
@@ -149,6 +161,9 @@ One `auth.Messages` map can hold both these keys and the error codes, and be pas
 - **Secrets.** Passwords, codes, the authenticator's setup key and recovery codes are form fields or one-request values: none is ever component state, so none sits in brick's state store or reappears on a reload. `TestTwoFactor` records every state the engine saves and fails if one holds the secret, a recovery code or a password.
 - **Mailed links.** A link opens a page with one button; only the POST spends the token, so a mail scanner that follows links does not use them up.
 - **Revoking sessions.** The session id comes from the page, which a caller can change; the library only ever revokes the caller's own sessions (`TestAccountSessions_Revoke` tries another user's).
+- **Passkeys and security keys.** The ceremony (its challenge) is kept by the plugin and named by an id; the browser sends back only that id and the credential, which must be JSON before the plugin sees it. Removing a security key asks for a current code, as removing any factor does.
+- **Provider links.** A provider button's link is the provider's start route with `returnTo` set to `AfterSignIn` (or the account page, when linking), both fixed at startup. `last_method` reads lastlogin's cookie, which is a hint for the badge and decides nothing.
+- **Disconnect.** The account id comes from the page; only the caller's own linked accounts are found, anything else is "not linked", and the plugin refuses to remove an account's only way in.
 - **Rate limits and lockouts** are the library's own, on every path: the components call the same operations the HTTP API does.
 
 ## The `ubauth` script global
@@ -168,6 +183,13 @@ Write your own component with the same calls. Each function takes keyword argume
 | `two_factor_status()`, `two_factor_enroll()`, `two_factor_pending()`, `two_factor_confirm(code=)`, `two_factor_disable(code=)`, `two_factor_regenerate(code=)`, `two_factor_verify(code=)`, `recovery_codes()` | Two-step verification; `two_factor_pending` and `recovery_codes` answer only in the request that made them |
 | `update_profile(name=)`, `change_password(current=, new=)` | The account page |
 | `sessions()`, `revoke_session(id=)`, `sign_out()`, `sign_out_all()` | Sessions; each row's last activity is `lastSeconds`, which `SessionList` writes in the request's language (`AccountSessions` passes `locale()`) |
+| `providers(only=)`, `last_method()` | The OAuth providers in use, `[{id, name, icon, href, last}]` (`only` keeps the ids listed); the method this browser signed in with last (`"password"`, `"passkey"`, `"oauth.github"`…, or `""`) |
+| `connected_accounts()`, `unlink_account(id=)` | Linked accounts `{id, provider, label, handle, connectedSeconds}` and the providers not linked yet `{provider, label, href}`; unlink one |
+| `passkey_login_begin()`, `passkey_login_finish(ceremony=, credential=)` | Passkey sign-in; begin gives `{ceremony, options}` (`options` is the WebAuthn JSON for the browser), finish redirects as `sign_in` does |
+| `passkeys()`, `passkey_register_begin()`, `passkey_register_finish(ceremony=, credential=, name=)`, `passkey_rename(id=, name=)`, `passkey_remove(id=)` | The account's passkeys `{id, name, createdSeconds, lastUsedSeconds, synced}` |
+| `security_keys()`, `security_key_begin()`, `security_key_finish(ceremony=, credential=, name=, code=)`, `security_key_remove(id=, code=)` | `{enabled, available, keys}`; `code` is a current app or recovery code, needed once two-step is on; the first key's recovery codes are then in `recovery_codes()` |
+
+`WebAuthnButton` takes the names of two actions of the component around it: `begin` returns the begin function's result with `brick.reply(...)` and `brick.skip_render()`; `finish` gets one dict with `ceremony`, `credential` and every named field inside the nearest element marked `data-ab-fields`. A finish that calls `brick.reply({"ok": True})` when it succeeds has those fields emptied.
 
 ## Try it
 
@@ -175,7 +197,7 @@ Write your own component with the same calls. Each function takes keyword argume
 
 ```bash
 cd examples/brick-demo
-GOPRIVATE=github.com/ubgo/brick go run .   # http://localhost:8081
+GOPRIVATE=github.com/ubgo/brick go run .   # http://localhost:8081 (DEV_SIGNIN=1 adds a development OAuth provider)
 GOPRIVATE=github.com/ubgo/brick go test .  # sign up, verify, reset, magic link, end to end
 ```
 
@@ -183,6 +205,5 @@ GOPRIVATE=github.com/ubgo/brick go test .  # sign up, verify, reset, magic link,
 
 | Batch | Components |
 |---|---|
-| 2 | Passkeys (`PasskeyList`, `AddPasskey`, passkey sign-in), security keys, social sign-in buttons, `TaskSetupMFA` |
 | 3 | Organizations (switcher, members, invitations, domains), API keys |
 | 4 | Admin (`AdminUsersTable`, `AdminUserDetail`, `ImpersonationBanner`) and the remaining plugins |

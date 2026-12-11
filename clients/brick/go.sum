@@ -38,8 +38,8 @@ github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
 github.com/tinylib/msgp v1.6.4 h1:mOwYbyYDLPj35mkA2BjjYejgJk9BuHxDdvRnb6v2ZcQ=
 github.com/tinylib/msgp v1.6.4/go.mod h1:RSp0LW9oSxFut3KzESt5Voq4GVWyS+PSulT77roAqEA=
-github.com/ubgo/auth v0.1.25 h1:b39McUFRg9jfNQJWJv1uiHlZByk4PoOBnaO+G22OZNk=
-github.com/ubgo/auth v0.1.25/go.mod h1:5U7IRZaZ1oE5TXS+oBgW2sASgU6SE4lU/NQ/kx3emMM=
+github.com/ubgo/auth v0.1.26-0.20261211140838-dc47a1d0fd70 h1:TWjbDJD9Aqd9W88Zn63JnU+p/gJDuS9mu98yqz5SaPE=
+github.com/ubgo/auth v0.1.26-0.20261211140838-dc47a1d0fd70/go.mod h1:5U7IRZaZ1oE5TXS+oBgW2sASgU6SE4lU/NQ/kx3emMM=
 github.com/ubgo/auth/plugin/passkey v0.1.7 h1:JfG5Vrjyh5gHK5i6llq215+uj3MlVPz9TaxHoCO+WUk=
 github.com/ubgo/auth/plugin/passkey v0.1.7/go.mod h1:Phs6y9I0rMcRJD3rvWwRCagAMSMPpD86k6CDD6AgyHY=
 github.com/ubgo/auth/plugin/password v0.1.7 h1:lVDntXB9pwiVLIifrOYmcSzQuVlr3d/tTIiQkJes6jw=

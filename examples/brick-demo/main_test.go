@@ -97,7 +97,7 @@ func TestDemo(t *testing.T) {
 	// a second connection taken inside the library's transaction fails.
 	db := authtest.OpenGuardedDB(t, "sqlite", "file:"+filepath.Join(t.TempDir(), "demo.db"))
 	box := &outbox{}
-	a, err := newAuth(db, srv.URL, box, []password.Option{password.Argon2(password.Argon2Params{Memory: 64, Time: 1, Threads: 1})}, auth.WithSecret([]byte(demoSecret())))
+	a, err := newAuth(db, srv.URL, box, []password.Option{password.Argon2(password.Argon2Params{Memory: 64, Time: 1, Threads: 1})}, nil, auth.WithSecret([]byte(demoSecret())))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestDemo(t *testing.T) {
 	if _, err := a.Migrate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	h, err := newHandler(a, box)
+	h, err := newHandler(a, box, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

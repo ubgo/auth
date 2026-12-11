@@ -17,7 +17,9 @@ sizes come only from the kit's tokens, so light and dark follow the app.
   .ab-methods { display: grid; gap: 8px; }
   .ab-social { display: grid; gap: 8px; }
   .ab-method { position: relative; }
-  .ab-last-used { position: absolute; top: -8px; right: 8px; }
+  /* Inside the button's right end, above it, and not in the way of a click;
+     opaque, so it reads on a filled button as well as an outline one. */
+  .ab-method .ab-last-used { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); z-index: 1; pointer-events: none; background: var(--bk-bg); box-shadow: 0 0 0 1px var(--bk-border); }
   .ab-webauthn { display: grid; gap: 6px; }
   .ab-webauthn__alert { margin: 0; color: var(--bk-danger-text, var(--bk-danger)); font-size: 12.5px; }
   .ab-keys { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }

@@ -9,7 +9,7 @@ go 1.25.0
 
 require (
 	github.com/fxamacker/cbor/v2 v2.9.1
-	github.com/ubgo/auth v0.1.25
+	github.com/ubgo/auth v0.1.26-0.20261211140838-dc47a1d0fd70
 	github.com/ubgo/auth/plugin/passkey v0.1.7
 	github.com/ubgo/auth/plugin/password v0.1.7
 	github.com/ubgo/brick v0.1.0
