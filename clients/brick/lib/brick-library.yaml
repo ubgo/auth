@@ -1,0 +1,10 @@
+# ubgo/auth's components for brick. The components call the ubauth script
+# global (authbrick.Client.Globals) and use the brick kit's components by
+# tag, so a site lists the kit beside this library (authbrick.Client.Apply
+# does both).
+name: ubgo-auth
+description: Sign-in, sign-up, recovery, two-step and account components backed by ubgo/auth.
+components: components
+requires: [live]
+# The shared form and link rules, linked on every page using the library.
+global: [AuthTheme]

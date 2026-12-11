@@ -1,0 +1,18 @@
+{{/*
+AuthTheme: the few layout rules the auth components share (form spacing,
+the row under the password, links, muted text). Listed under global: in the
+library manifest, so every page that uses the library links it; colours and
+sizes come only from the kit's tokens, so light and dark follow the app.
+*/}}
+<brick:style>
+  .ab-form { display: grid; gap: 12px; }
+  .ab-inline { margin-top: 8px; }
+  .ab-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .ab-link { color: var(--bk-primary); text-decoration: none; font-weight: 500; }
+  .ab-link:hover { text-decoration: underline; }
+  .ab-muted { color: var(--bk-muted-fg); font-size: 12.5px; margin: 0; }
+  .ab-title { font-size: 20px; font-weight: 600; margin: 0 0 16px; color: var(--bk-fg); }
+  .ab-account { display: grid; gap: 16px; max-width: 640px; }
+  .ab-user-head { display: flex; gap: 8px; align-items: center; padding: 6px 8px; }
+  .ab-user-name { font-weight: 500; color: var(--bk-fg); }
+</brick:style>

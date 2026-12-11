@@ -1,0 +1,71 @@
+---
+state:
+  identifier: ""
+props:
+  title: {type: string, default: "", doc: "Replaces the title text (authbrick.signIn.title)."}
+  description: {type: string, default: "", doc: "Replaces the description text."}
+  width: {type: string, default: "380px", doc: "The card's maximum width."}
+  bare: {type: bool, default: false, doc: "Drops the card frame."}
+---
+{{/*
+SignInForm: email (or identifier) and password, through the password
+plugin's SignIn. A finished sign-in lands on Options.AfterSignIn, or on
+Paths.TwoFactor when a second factor is pending; the destination is fixed at
+startup, never read from the page. The password is a plain form field: it is
+never component state and never comes back in a re-render. Links to the
+forgot-password page, the magic-link form (with the magiclink plugin) and
+sign-up. Renders nothing without the password plugin.
+
+  <SignInForm />
+  <SignInForm title="Welcome to Acme" width="420px" />
+
+Blocks: header (above the fields), footer (replaces the sign-up line).
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("signIn")
+
+def paths():
+    return ubauth.paths()
+
+def notice():
+    return ubauth.notice()
+
+def login(state, props, fields = {}):
+    identifier = fields.get("identifier", "").strip()
+    r = ubauth.sign_in(identifier = identifier, password = fields.get("password", ""), remember = fields.get("remember", ""))
+    if r["ok"]:
+        return dict(state, identifier = identifier)
+    return [dict(state, identifier = identifier), {"form": r["error"]}]
+</brick:script>
+<div class="{{ cx `ab-signin` .Attrs.class }}" data-slot="sign-in-form" {{ attrs `class` }}>
+{{- if plugin "password" }}
+{{- $t := texts }}{{ $p := paths }}
+<AuthCard title="{{ or .Props.title $t.title }}" description="{{ or .Props.description $t.description }}" width="{{ .Props.width }}" bare="{{ .Props.bare }}">
+  {{ with notice }}<AuthMessage tone="success">{{ . }}</AuthMessage>{{ end }}
+  {{ if hasNode "header" }}{{ node "header" }}{{ end }}
+  <form brick:submit="login" class="ab-form">
+    {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+    <Field label="{{ $t.identifier }}" for="ab-signin-identifier" required>
+      <Input id="ab-signin-identifier" type="email" name="identifier" value="{{ .State.identifier }}" autocomplete="username" required :invalid="ne .Errors.form nil" />
+    </Field>
+    <Field label="{{ $t.password }}" for="ab-signin-password" required>
+      <PasswordInput id="ab-signin-password" name="password" autocomplete="current-password" required />
+    </Field>
+    <div class="ab-row">
+      <Checkbox name="remember" label="{{ $t.remember }}" checked />
+      <a class="ab-link" href="{{ $p.forgotPassword }}">{{ $t.forgot }}</a>
+    </div>
+    <Button type="submit" block>{{ $t.submit }}</Button>
+  </form>
+  {{ if plugin "magiclink" }}
+  <AuthDivider label="{{ $t.or }}" />
+  <Button href="{{ $p.magicLinkSend }}" variant="outline" block>{{ $t.magicLink }}</Button>
+  {{ end }}
+  <brick:prop name="footer">{{ if hasNode "footer" }}{{ node "footer" }}{{ else }}{{ $t.noAccount }} <a class="ab-link" href="{{ $p.signUp }}">{{ $t.signUp }}</a>{{ end }}</brick:prop>
+</AuthCard>
+{{- end }}
+</div>

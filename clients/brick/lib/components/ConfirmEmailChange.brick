@@ -1,0 +1,48 @@
+---
+state: {}
+props:
+  title: {type: string, default: ""}
+  description: {type: string, default: ""}
+  width: {type: string, default: "380px"}
+  bare: {type: bool, default: false}
+---
+{{/*
+ConfirmEmailChange: the page the mailed change-of-address link opens
+(Paths.ConfirmEmailChange, ?token=). One button confirms through the email
+plugin's ConfirmChange; only the POST spends the token. Renders nothing
+without the email plugin.
+
+  <ConfirmEmailChange />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("confirmChange")
+
+def paths():
+    return ubauth.paths()
+
+def token():
+    return ubauth.token()
+
+def submit(state, props, fields = {}):
+    r = ubauth.confirm_email_change(token = fields.get("token", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<div class="{{ cx `ab-confirm-email-change` .Attrs.class }}" data-slot="confirm-email-change" {{ attrs `class` }}>
+{{- if plugin "email" }}
+{{- $t := texts }}{{ $p := paths }}
+<AuthCard title="{{ or .Props.title $t.title }}" description="{{ or .Props.description $t.description }}" width="{{ .Props.width }}" bare="{{ .Props.bare }}">
+  {{ $tok := token }}{{ if not $tok }}<AuthMessage tone="error">{{ $t.description }}</AuthMessage>{{ end }}
+  {{ if $tok }}<form brick:submit="submit" class="ab-form">
+    {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+    <input type="hidden" name="token" value="{{ $tok }}">
+    <Button type="submit" block>{{ $t.submit }}</Button>
+  </form>{{ end }}
+</AuthCard>
+{{- end }}
+</div>

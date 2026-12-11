@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-11T11:58:48.750Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "brick-client-batch1",
+      "commit": "2dbf14edad5698c7eec56a63f7d7d3574857919d",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.89"
+  },
+  "body": "brick actions cannot set cookies (Set-Cookie refused in brick.header), so Client.Handler wraps brick's ActionHandler and every page in authhttp.Middleware, which writes the core's header effects (session cookies) before the first byte, and the ubauth functions get the request's context through scriptstarlark.ContextModule (added to brick for this, #110). Handler also refuses a non-GET whose Origin the core does not trust, as authui does: a sign-in has no session cookie for CSRF to rest on. Redirects are Go-side (brick.EffectsFrom(ctx).Redirect) to paths fixed at New, never read from the request.",
+  "created_at": "2026-12-11T11:58:48.750000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a264f85efc7cf1ad4a980d9114ee0d",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "brick client: script globals get the request context via ContextModule; cookies via authhttp.Middleware around brick's handlers",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-11T11:58:48.750000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}
