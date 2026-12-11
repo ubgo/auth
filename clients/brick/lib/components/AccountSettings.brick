@@ -4,9 +4,12 @@ props:
 ---
 {{/*
 AccountSettings: the account page: profile, password (with the password
-plugin), two-step verification (with the twofactor plugin) and sessions,
-each its own component (AccountProfile, AccountPassword, TwoFactorSetup,
-AccountSessions) so a page can also place them one by one. Signed out, it
+plugin), two-step verification and security keys (with the twofactor
+plugin), passkeys (passkey), connected accounts (oauth) and sessions, each
+its own component (AccountProfile, AccountPassword, TwoFactorSetup,
+SecurityKeys, PasskeyList, AccountConnections, AccountSessions) so a page
+can also place them one by one; a section whose plugin is missing renders
+nothing. Signed out, it
 shows a link to the sign-in page.
 
   <AccountSettings />
@@ -31,6 +34,9 @@ def signin():
   <AccountProfile />
   <AccountPassword />
   <TwoFactorSetup />
+  <SecurityKeys />
+  <PasskeyList />
+  <AccountConnections />
   <AccountSessions />
 {{- else }}
   <Button href="{{ (paths).signIn }}" variant="outline">{{ signin }}</Button>

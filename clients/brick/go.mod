@@ -8,10 +8,12 @@ module github.com/ubgo/auth/clients/brick
 go 1.25.0
 
 require (
+	github.com/fxamacker/cbor/v2 v2.9.1
 	github.com/ubgo/auth v0.1.25
+	github.com/ubgo/auth/plugin/passkey v0.1.7
 	github.com/ubgo/auth/plugin/password v0.1.7
 	github.com/ubgo/brick v0.1.0
-	github.com/ubgo/brick/contrib/kit-starlark v0.0.0-20261211131803-4d7b3db510fc
+	github.com/ubgo/brick/contrib/kit-starlark v0.0.0-20261211134912-b3aa0e3c7494
 	github.com/ubgo/brick/contrib/script-starlark v0.1.0
 	go.starlark.net v0.0.0-20260908191801-89a6a09411d5
 	modernc.org/sqlite v1.58.0
@@ -19,12 +21,20 @@ require (
 
 require (
 	github.com/dustin/go-humanize v1.0.1 // indirect
+	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
+	github.com/go-webauthn/webauthn v0.17.0 // indirect
+	github.com/go-webauthn/x v0.2.3 // indirect
+	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
+	github.com/google/go-tpm v0.9.8 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/ncruces/go-strftime v1.0.0 // indirect
+	github.com/philhofer/fwd v1.2.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
+	github.com/tinylib/msgp v1.6.4 // indirect
 	github.com/ubgo/sqlb v0.1.11 // indirect
 	github.com/ubgo/sqlb/contrib/migrate v0.1.25 // indirect
+	github.com/x448/float16 v0.8.4 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/crypto v0.52.0 // indirect
 	golang.org/x/sys v0.47.0 // indirect
@@ -37,6 +47,6 @@ require (
 // is not tagged yet (they build through replace lines inside brick). These
 // lines point every such requirement at the same commit of brick's main.
 replace (
-	github.com/ubgo/brick v0.1.0 => github.com/ubgo/brick v0.0.0-20261211131803-4d7b3db510fc
-	github.com/ubgo/brick/contrib/script-starlark v0.1.0 => github.com/ubgo/brick/contrib/script-starlark v0.0.0-20261211131803-4d7b3db510fc
+	github.com/ubgo/brick v0.1.0 => github.com/ubgo/brick v0.0.0-20261211134912-b3aa0e3c7494
+	github.com/ubgo/brick/contrib/script-starlark v0.1.0 => github.com/ubgo/brick/contrib/script-starlark v0.0.0-20261211134912-b3aa0e3c7494
 )

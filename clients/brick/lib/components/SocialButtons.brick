@@ -1,0 +1,31 @@
+---
+props:
+  providers: {type: list, default: [], doc: "Keep only these provider ids (\"github\"); empty keeps every provider in use."}
+  label: {type: string, default: "", doc: "Replaces the words before the provider's name (authbrick.signIn.continueWith)."}
+---
+{{/*
+SocialButtons: one button per OAuth provider in use (the oauth plugin's
+providers, in configuration order), each a link to the provider's start
+route under Options.APIPrefix, so it works without JavaScript: the start
+binds the flow to this browser and sends it to the provider, and the
+callback lands on Options.AfterSignIn. Each shows the provider's mark (the
+kit's ProviderIcon); "Last used" marks the provider lastlogin's cookie
+hint names. Renders nothing without the oauth plugin or a provider.
+
+  <SocialButtons />
+  <SocialButtons :providers="list `github`" />
+*/}}
+<brick:script>
+def providers(only):
+    return ubauth.providers(only = only)
+
+def texts():
+    return ubauth.texts("signIn")
+</brick:script>
+{{- $list := providers .Props.providers }}{{ if $list }}{{ $t := texts }}{{ $with := or .Props.label $t.continueWith }}
+<div class="{{ cx `ab-social` .Attrs.class }}" data-slot="social-buttons" {{ attrs `class` }}>
+  {{- range $list }}
+  <div class="ab-method"><Button :href=".href" variant="outline" block data-provider="{{ .id }}"><ProviderIcon :provider=".icon" /> {{ $with }} {{ .name }}</Button>{{ if .last }}<Badge tone="info" size="sm" class="ab-last-used">{{ $t.lastUsed }}</Badge>{{ end }}</div>
+  {{- end }}
+</div>
+{{- end }}

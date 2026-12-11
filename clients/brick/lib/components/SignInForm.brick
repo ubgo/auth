@@ -14,7 +14,9 @@ Paths.TwoFactor when a second factor is pending; the destination is fixed at
 startup, never read from the page. The password is a plain form field: it is
 never component state and never comes back in a re-render. Links to the
 forgot-password page, the magic-link form (with the magiclink plugin) and
-sign-up. Renders nothing without the password plugin.
+sign-up; under "or" the passkey button (PasskeySignInButton, with the
+passkey plugin) and a button per OAuth provider (SocialButtons, with the
+oauth plugin). "Last used" marks the method lastlogin's cookie hint names. Renders nothing without the password plugin.
 
   <SignInForm />
   <SignInForm title="Welcome to Acme" width="420px" />
@@ -34,6 +36,9 @@ def paths():
 def notice():
     return ubauth.notice()
 
+def last_used():
+    return ubauth.last_method()
+
 def login(state, props, fields = {}):
     identifier = fields.get("identifier", "").strip()
     r = ubauth.sign_in(identifier = identifier, password = fields.get("password", ""), remember = fields.get("remember", ""))
@@ -43,7 +48,7 @@ def login(state, props, fields = {}):
 </brick:script>
 <div class="{{ cx `ab-signin` .Attrs.class }}" data-slot="sign-in-form" {{ attrs `class` }}>
 {{- if plugin "password" }}
-{{- $t := texts }}{{ $p := paths }}
+{{- $t := texts }}{{ $p := paths }}{{ $last := last_used }}
 <AuthCard title="{{ or .Props.title $t.title }}" description="{{ or .Props.description $t.description }}" width="{{ .Props.width }}" bare="{{ .Props.bare }}">
   {{ with notice }}<AuthMessage tone="success">{{ . }}</AuthMessage>{{ end }}
   {{ if hasNode "header" }}{{ node "header" }}{{ end }}
@@ -59,11 +64,15 @@ def login(state, props, fields = {}):
       <Checkbox name="remember" label="{{ $t.remember }}" checked />
       <a class="ab-link" href="{{ $p.forgotPassword }}">{{ $t.forgot }}</a>
     </div>
-    <Button type="submit" block>{{ $t.submit }}</Button>
+    <div class="ab-method"><Button type="submit" block>{{ $t.submit }}</Button>{{ if eq $last "password" }}<Badge tone="info" size="sm" class="ab-last-used">{{ $t.lastUsed }}</Badge>{{ end }}</div>
   </form>
-  {{ if plugin "magiclink" }}
+  {{ if or (plugin "magiclink") (plugin "passkey") (plugin "oauth") }}
   <AuthDivider label="{{ $t.or }}" />
-  <Button href="{{ $p.magicLinkSend }}" variant="outline" block>{{ $t.magicLink }}</Button>
+  <div class="ab-methods">
+    <PasskeySignInButton />
+    <SocialButtons />
+    {{ if plugin "magiclink" }}<div class="ab-method"><Button href="{{ $p.magicLinkSend }}" variant="outline" block>{{ $t.magicLink }}</Button>{{ if eq $last "magiclink" }}<Badge tone="info" size="sm" class="ab-last-used">{{ $t.lastUsed }}</Badge>{{ end }}</div>{{ end }}
+  </div>
   {{ end }}
   <brick:prop name="footer">{{ if hasNode "footer" }}{{ node "footer" }}{{ else }}{{ $t.noAccount }} <a class="ab-link" href="{{ $p.signUp }}">{{ $t.signUp }}</a>{{ end }}</brick:prop>
 </AuthCard>

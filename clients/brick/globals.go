@@ -78,14 +78,29 @@ func (c *Client) funcs() map[string]fn {
 		"revoke_session":       c.fnRevokeSession,
 		"confirm_email_change": c.fnConfirmEmailChange,
 
-		"two_factor_verify":     c.fnTwoFactorVerify,
-		"two_factor_status":     c.fnTwoFactorStatus,
-		"two_factor_enroll":     c.fnTwoFactorEnroll,
-		"two_factor_pending":    c.fnTwoFactorPending,
-		"two_factor_confirm":    c.fnTwoFactorConfirm,
-		"two_factor_disable":    c.fnTwoFactorDisable,
-		"two_factor_regenerate": c.fnTwoFactorRegenerate,
-		"recovery_codes":        c.fnRecoveryCodes,
+		"two_factor_verify":       c.fnTwoFactorVerify,
+		"providers":               c.fnProviders,
+		"last_method":             c.fnLastMethod,
+		"connected_accounts":      c.fnConnectedAccounts,
+		"unlink_account":          c.fnUnlinkAccount,
+		"passkey_login_begin":     c.fnPasskeyLoginBegin,
+		"passkey_login_finish":    c.fnPasskeyLoginFinish,
+		"passkeys":                c.fnPasskeys,
+		"passkey_register_begin":  c.fnPasskeyRegisterBegin,
+		"passkey_register_finish": c.fnPasskeyRegisterFinish,
+		"passkey_rename":          c.fnPasskeyRename,
+		"passkey_remove":          c.fnPasskeyRemove,
+		"security_keys":           c.fnSecurityKeys,
+		"security_key_begin":      c.fnSecurityKeyBegin,
+		"security_key_finish":     c.fnSecurityKeyFinish,
+		"security_key_remove":     c.fnSecurityKeyRemove,
+		"two_factor_status":       c.fnTwoFactorStatus,
+		"two_factor_enroll":       c.fnTwoFactorEnroll,
+		"two_factor_pending":      c.fnTwoFactorPending,
+		"two_factor_confirm":      c.fnTwoFactorConfirm,
+		"two_factor_disable":      c.fnTwoFactorDisable,
+		"two_factor_regenerate":   c.fnTwoFactorRegenerate,
+		"recovery_codes":          c.fnRecoveryCodes,
 	}
 }
 
@@ -199,7 +214,7 @@ func (c *Client) fnPaths(context.Context, []any, map[string]any) (any, error) {
 	return map[string]any{
 		"signIn": p.SignIn, "signUp": p.SignUp, "forgotPassword": p.ForgotPassword, "resetPassword": p.ResetPassword,
 		"verifyEmail": p.VerifyEmail, "magicLink": p.MagicLink, "magicLinkSend": p.MagicLinkSend, "twoFactor": p.TwoFactor, "account": p.Account,
-		"confirmEmailChange": p.ConfirmEmailChange, "afterSignIn": c.opts.AfterSignIn, "afterSignOut": c.opts.AfterSignOut,
+		"confirmEmailChange": p.ConfirmEmailChange, "setupMFA": p.SetupMFA, "afterSignIn": c.opts.AfterSignIn, "afterSignOut": c.opts.AfterSignOut,
 	}, nil
 }
 
@@ -248,10 +263,8 @@ func (c *Client) fnSignIn(ctx context.Context, args []any, kw map[string]any) (a
 	if err != nil {
 		return c.fail(ctx, err), nil
 	}
-	if res.SecondFactorRequired {
-		return ok(map[string]any{"next": c.paths.TwoFactor}), redirect(ctx, c.paths.TwoFactor)
-	}
-	return ok(map[string]any{"next": c.opts.AfterSignIn}), redirect(ctx, c.opts.AfterSignIn)
+	to := c.next(ctx, res.Token, res.SecondFactorRequired)
+	return ok(map[string]any{"next": to}), redirect(ctx, to)
 }
 
 func (c *Client) fnSignUp(ctx context.Context, args []any, kw map[string]any) (any, error) {
@@ -276,7 +289,8 @@ func (c *Client) fnSignUp(ctx context.Context, args []any, kw map[string]any) (a
 		to := withNotice(c.paths.SignIn, noticeCheck)
 		return ok(map[string]any{"next": to}), redirect(ctx, to)
 	}
-	return ok(map[string]any{"next": c.opts.AfterSignIn}), redirect(ctx, c.opts.AfterSignIn)
+	to := c.next(ctx, res.Token, res.SecondFactorRequired)
+	return ok(map[string]any{"next": to}), redirect(ctx, to)
 }
 
 // fnForgot always answers the same, whether the account exists or not.
@@ -346,10 +360,7 @@ func (c *Client) fnMagicSignIn(ctx context.Context, _ []any, kw map[string]any) 
 	if err != nil {
 		return c.fail(ctx, err), nil
 	}
-	to := c.opts.AfterSignIn
-	if res.SecondFactorRequired {
-		to = c.paths.TwoFactor
-	}
+	to := c.next(ctx, res.Token, res.SecondFactorRequired)
 	return ok(map[string]any{"next": to}), redirect(ctx, to)
 }
 

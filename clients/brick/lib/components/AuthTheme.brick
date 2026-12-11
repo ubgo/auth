@@ -1,6 +1,7 @@
 {{/*
 AuthTheme: the few layout rules the auth components share (form spacing,
-the row under the password, links, muted text). Listed under global: in the
+the row under the password, links, muted text, the sign-in method list
+and its "Last used" badge, the key lists). Listed under global: in the
 library manifest, so every page that uses the library links it; colours and
 sizes come only from the kit's tokens, so light and dark follow the app.
 */}}
@@ -13,4 +14,18 @@ sizes come only from the kit's tokens, so light and dark follow the app.
   .ab-muted { color: var(--bk-muted-fg); font-size: 12.5px; margin: 0; }
   .ab-title { font-size: 20px; font-weight: 600; margin: 0 0 16px; color: var(--bk-fg); }
   .ab-account { display: grid; gap: 16px; max-width: 640px; }
+  .ab-methods { display: grid; gap: 8px; }
+  .ab-social { display: grid; gap: 8px; }
+  .ab-method { position: relative; }
+  .ab-last-used { position: absolute; top: -8px; right: 8px; }
+  .ab-webauthn { display: grid; gap: 6px; }
+  .ab-webauthn__alert { margin: 0; color: var(--bk-danger-text, var(--bk-danger)); font-size: 12.5px; }
+  .ab-keys { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+  .ab-key { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; }
+  .ab-key + .ab-key { border-top: 1px solid var(--bk-border); }
+  .ab-key__main { flex: 1 1 200px; min-width: 0; display: grid; gap: 2px; }
+  .ab-key__name { font-weight: 500; color: var(--bk-fg); }
+  .ab-key__meta { color: var(--bk-muted-fg); font-size: 12px; }
+  .ab-key__rename, .ab-key__remove { display: flex; align-items: center; gap: 6px; }
+  .ab-key-add { margin-top: 12px; }
 </brick:style>

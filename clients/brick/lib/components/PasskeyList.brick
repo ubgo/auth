@@ -1,0 +1,94 @@
+---
+state: {}
+props:
+  add: {type: bool, default: true, doc: "Shows the add form (AddPasskey) under the list."}
+---
+{{/*
+PasskeyList: the signed-in user's passkeys (the passkey plugin's List),
+each with when it was added and last used (in the request's language), a
+"Synced" badge for one a platform keeps in sync, a rename form and a remove
+button; then the add form: a name and a button that registers a passkey
+in this browser (RegisterBegin and RegisterFinish, through
+WebAuthnButton). Rename and remove are plain forms and work without
+JavaScript; adding one needs it, as every passkey does. The plugin refuses
+to remove the last way into the account. Renders nothing when signed out
+or without the passkey plugin.
+
+  <PasskeyList />
+  <PasskeyList :add="false" />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("passkeys")
+
+def locale():
+    return ubauth.locale()
+
+def rows():
+    r = ubauth.passkeys()
+    if r["ok"]:
+        return r["passkeys"]
+    return None
+
+def rename(state, props, fields = {}):
+    r = ubauth.passkey_rename(id = fields.get("id", ""), name = fields.get("name", "").strip())
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+
+def remove(state, props, fields = {}):
+    r = ubauth.passkey_remove(id = fields.get("id", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+
+def begin(state, props):
+    brick.reply(ubauth.passkey_register_begin())
+    brick.skip_render()
+    return state
+
+def finish(state, props, fields = {}):
+    r = ubauth.passkey_register_finish(ceremony = fields.get("ceremony", ""), credential = fields.get("credential", ""), name = fields.get("name", "").strip())
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<section class="{{ cx `ab-passkeys` .Attrs.class }}" data-slot="passkey-list" {{ attrs `class` }}>
+{{- if plugin "passkey" }}{{ $rows := rows }}{{ if ne $rows nil }}{{ $t := texts }}{{ $loc := locale }}
+<SettingsSection title="{{ $t.title }}" description="{{ $t.description }}">
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  {{ if $rows }}
+  <ul class="ab-keys">
+    {{- range $rows }}
+    <li class="ab-key" data-slot="passkey" brick:key="{{ .id }}">
+      <div class="ab-key__main">
+        <span class="ab-key__name">{{ .name }}</span>{{ if .synced }} <Badge size="sm">{{ $t.synced }}</Badge>{{ end }}
+        <span class="ab-key__meta">{{ $t.added }} <RelativeTime :offset=".createdSeconds" :locale="$loc" :live="false" />{{ if ne .lastUsedSeconds nil }} · {{ $t.lastUsed }} <RelativeTime :offset=".lastUsedSeconds" :locale="$loc" :live="false" />{{ end }}</span>
+      </div>
+      <form brick:submit="rename" class="ab-key__rename">
+        <input type="hidden" name="id" value="{{ .id }}">
+        <Input name="name" value="{{ .name }}" aria-label="{{ $t.name }}" size="sm" required maxlength="64" />
+        <Button type="submit" size="sm" variant="outline">{{ $t.rename }}</Button>
+      </form>
+      <form brick:submit="remove" class="ab-key__remove">
+        <input type="hidden" name="id" value="{{ .id }}">
+        <Button type="submit" size="sm" variant="ghost">{{ $t.remove }}</Button>
+      </form>
+    </li>
+    {{- end }}
+  </ul>
+  {{ else }}<p class="ab-muted">{{ $t.empty }}</p>{{ end }}
+  {{ if .Props.add }}
+  <div class="ab-form ab-key-add" data-slot="add-passkey" data-ab-fields>
+    <Field label="{{ $t.name }}" for="ab-passkey-name">
+      <Input id="ab-passkey-name" name="name" placeholder="{{ $t.namePlaceholder }}" maxlength="64" />
+    </Field>
+    <WebAuthnButton begin="begin" finish="finish" mode="create" label="{{ $t.add }}" />
+  </div>
+  {{ end }}
+</SettingsSection>
+{{- end }}{{ end }}
+</section>

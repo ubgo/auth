@@ -1,0 +1,86 @@
+---
+state: {}
+---
+{{/*
+SecurityKeys: the signed-in user's security keys as second factors (the
+twofactor plugin's security keys: Status, SecurityKeyRegisterBegin and
+Finish, RemoveFactor), each with when it was added and last used, and a
+remove form; then the add form: a name and a button that registers a key
+through WebAuthnButton. While two-step sign-in is on, adding or removing a
+key asks for a current code (an authenticator or recovery code), as the
+plugin requires. The first key turns two-step sign-in on, and its recovery
+codes are shown once. Removing works without JavaScript; adding needs it.
+Renders nothing when signed out, without the twofactor plugin, or when it
+offers no security keys.
+
+  <SecurityKeys />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("securityKeys")
+
+def locale():
+    return ubauth.locale()
+
+def key_list():
+    return ubauth.security_keys()
+
+def codes():
+    return ubauth.recovery_codes()
+
+def remove(state, props, fields = {}):
+    r = ubauth.security_key_remove(id = fields.get("id", ""), code = fields.get("code", "").strip())
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+
+def begin(state, props):
+    brick.reply(ubauth.security_key_begin())
+    brick.skip_render()
+    return state
+
+def finish(state, props, fields = {}):
+    r = ubauth.security_key_finish(ceremony = fields.get("ceremony", ""), credential = fields.get("credential", ""), name = fields.get("name", "").strip(), code = fields.get("code", "").strip())
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<section class="{{ cx `ab-security-keys` .Attrs.class }}" data-slot="security-keys" {{ attrs `class` }}>
+{{- if plugin "twofactor" }}{{ $k := key_list }}{{ if and $k.ok $k.available }}{{ $t := texts }}{{ $loc := locale }}
+<SettingsSection title="{{ $t.title }}" description="{{ $t.description }}">
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  {{ with codes }}<BackupCodes :codes="." />{{ end }}
+  {{ if $k.keys }}
+  <ul class="ab-keys">
+    {{- range $k.keys }}
+    <li class="ab-key" data-slot="security-key" brick:key="{{ .id }}">
+      <div class="ab-key__main">
+        <span class="ab-key__name">{{ .name }}</span>
+        <span class="ab-key__meta">{{ $t.added }} <RelativeTime :offset=".createdSeconds" :locale="$loc" :live="false" />{{ if ne .lastUsedSeconds nil }} · {{ $t.lastUsed }} <RelativeTime :offset=".lastUsedSeconds" :locale="$loc" :live="false" />{{ end }}</span>
+      </div>
+      <form brick:submit="remove" class="ab-key__remove">
+        <input type="hidden" name="id" value="{{ .id }}">
+        <Input name="code" aria-label="{{ $t.code }}" placeholder="{{ $t.code }}" size="sm" autocomplete="one-time-code" required />
+        <Button type="submit" size="sm" variant="ghost">{{ $t.remove }}</Button>
+      </form>
+    </li>
+    {{- end }}
+  </ul>
+  {{ else }}<p class="ab-muted">{{ $t.empty }}</p>{{ end }}
+  <div class="ab-form ab-key-add" data-slot="add-security-key" data-ab-fields>
+    <Field label="{{ $t.name }}" for="ab-security-key-name">
+      <Input id="ab-security-key-name" name="name" placeholder="{{ $t.namePlaceholder }}" maxlength="64" />
+    </Field>
+    {{ if $k.enabled }}
+    <Field label="{{ $t.code }}" for="ab-security-key-code" hint="{{ $t.codeHint }}">
+      <Input id="ab-security-key-code" name="code" autocomplete="one-time-code" />
+    </Field>
+    {{ end }}
+    <WebAuthnButton begin="begin" finish="finish" mode="create" label="{{ $t.add }}" />
+  </div>
+</SettingsSection>
+{{- end }}{{ end }}
+</section>

@@ -143,6 +143,52 @@ var english = map[string]string{
 	"authbrick.account.revoke":          "Sign out",
 	"authbrick.account.revokeQuestion":  "Sign this device out?",
 	"authbrick.account.signOutAll":      "Sign out everywhere",
+	"authbrick.account.cancel":          "Cancel",
+
+	"authbrick.signIn.passkey":      "Sign in with a passkey",
+	"authbrick.signIn.continueWith": "Continue with",
+	"authbrick.signIn.lastUsed":     "Last used",
+
+	"authbrick.webauthn.cancelled":   "The request was cancelled or no key answered. Try again.",
+	"authbrick.webauthn.unsupported": "This browser cannot use passkeys or security keys.",
+	"authbrick.webauthn.exists":      "This key is already registered to your account.",
+
+	"authbrick.passkeys.title":           "Passkeys",
+	"authbrick.passkeys.description":     "Sign in with your fingerprint, face or screen lock instead of a password.",
+	"authbrick.passkeys.empty":           "No passkeys yet.",
+	"authbrick.passkeys.add":             "Add a passkey",
+	"authbrick.passkeys.name":            "Name",
+	"authbrick.passkeys.namePlaceholder": "Laptop",
+	"authbrick.passkeys.rename":          "Rename",
+	"authbrick.passkeys.remove":          "Remove",
+	"authbrick.passkeys.added":           "Added",
+	"authbrick.passkeys.lastUsed":        "last used",
+	"authbrick.passkeys.synced":          "Synced",
+
+	"authbrick.securityKeys.title":           "Security keys",
+	"authbrick.securityKeys.description":     "Use a hardware key as your second step when you sign in.",
+	"authbrick.securityKeys.empty":           "No security keys yet.",
+	"authbrick.securityKeys.add":             "Add a security key",
+	"authbrick.securityKeys.name":            "Name",
+	"authbrick.securityKeys.namePlaceholder": "Blue key",
+	"authbrick.securityKeys.code":            "Current code",
+	"authbrick.securityKeys.codeHint":        "A code from your authenticator app, or a recovery code.",
+	"authbrick.securityKeys.remove":          "Remove",
+	"authbrick.securityKeys.added":           "Added",
+	"authbrick.securityKeys.lastUsed":        "last used",
+
+	"authbrick.connected.title":              "Connected accounts",
+	"authbrick.connected.description":        "Sign in with these instead of a password.",
+	"authbrick.connected.connect":            "Connect",
+	"authbrick.connected.disconnect":         "Disconnect",
+	"authbrick.connected.disconnectQuestion": "Disconnect this account?",
+	"authbrick.connected.notConnected":       "Not connected",
+	"authbrick.connected.connected":          "connected",
+	"authbrick.connected.cancel":             "Cancel",
+
+	"authbrick.setupMFA.title":       "Set up two-step verification",
+	"authbrick.setupMFA.description": "Your account needs a second step at sign-in before you can go on.",
+	"authbrick.setupMFA.continue":    "Continue",
 }
 
 // DefaultTexts returns every text key with its English: the template to
