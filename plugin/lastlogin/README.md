@@ -33,7 +33,7 @@ The plugin has no route (two under `WithCookie`) and no required option. It reco
 
 | Option | What it does | Default |
 |---|---|---|
-| `WithResolver(fn)` | Names the method from the operation that created the session and the session itself; `""` records nothing for that sign-in ([`Resolver`](ds:block?id=resolver-3m9xk2wt)) | `DefaultResolver`: the plugin that ran the operation (`password`, `oauth`, `magiclink`, `email`, `phone`, `passkey`, `anonymous`, …) |
+| `WithResolver(fn)` | Names the method from the operation that created the session and the session itself; `""` records nothing for that sign-in ([`Resolver`](ds:block?id=resolver-3m9xk2wt)) | `DefaultResolver`: the plugin that ran the operation (`password`, `oauth`, `magiclink`, `email`, `phone`, `passkey`, `anonymous`, …). `ProviderResolver` is the same with an OAuth sign-in named after its provider, `oauth.<provider>` (`oauth.github`), so a sign-in page can mark that provider's button |
 | [`WithCookie(name, maxAge)`](ds:block?id=lastlogin-withcookie-3vn9qk5t) | Also keeps the method in a cookie: every sign-in that records a method sets it (`""` takes [`DefaultCookieName`](ds:block?id=lastlogin-defaultcookiename-5qk8nw2v), `last_used_login_method`, sent by authhttp as `__Host-auth_last_used_login_method`; `0` takes [`DefaultCookieMaxAge`](ds:block?id=lastlogin-defaultcookiemaxage-8wr3mt6q), 30 days), and adds the routes below. The cookie has the core's fixed attributes, HttpOnly included, so a script reads it through `GET /lastlogin/method`. `auth.New` refuses a name outside `auth.CookieNamePattern` and a negative age (`ErrBadCookieAge`) | no cookie |
 | `WithCookieConsent(fn)` | Asks `fn(ctx)` before each cookie; `false` skips the cookie for that sign-in, the database record is still written | always set under `WithCookie` |
 
@@ -84,6 +84,7 @@ The plugin returns none of its own; `Of` returns `auth.ErrUserNotFound` for an u
 | Password, magic link and email code each record their method and time; a Go-made session records nothing; a user with no sign-in reads empty | `integration/TestLastLogin_RecordsTheMethodOfEverySignIn` |
 | A pending session records the first factor, the promotion keeps it, an impersonation records nothing | `integration/TestLastLogin_PendingKeepsTheFirstFactorAndImpersonationIsSkipped` |
 | `WithResolver` names the method or skips it | `integration/TestLastLogin_Resolver` |
+| `ProviderResolver` names a provider's callback and id-token sign-in `oauth.<provider>` and leaves its other steps and every other operation to `DefaultResolver` | `plugin/lastlogin/TestProviderResolver` |
 | Every database failure fails the sign-in | `integration/TestIdentFaults_LastLogin` |
 
 Limits:

@@ -2,6 +2,13 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## lastlogin: the provider of an OAuth sign-in, 2026-12-11
+
+Use case. A sign-in page with several provider buttons wants "Last used" on the one the person chose last time, as the big hosted sign-in pages do. lastlogin recorded every OAuth sign-in as `oauth`, so a page could not tell GitHub from Google without writing its own resolver around oauth's operation ids.
+
+- lastlogin: `ProviderResolver`, for `WithResolver`: an OAuth sign-in is recorded as `oauth.<provider>` (the ID of that provider's sign-in button), everything else as `DefaultResolver` does. The default stays `oauth`.
+- oauth: `SignInProvider(id)` reports the provider of a callback or id-token operation.
+
 ## clients/brick, batch 1 follow-ups (not released: needs brick), 2026-12-11
 
 Use case. Three gaps left by batch 1, each something an app's users would hit: a rate-limited sign-in posted without JavaScript answered 422 like a typo, so a proxy or a script could not tell it apart and saw no `Retry-After`; the sessions list said "just now" and "2 hours ago" in English on a German page; and the user button was hand-built from a dropdown, avatar and custom CSS instead of a kit component any app can use.

@@ -126,7 +126,8 @@ Check: a session made from Go outside any operation (`a.CreateSession`) records 
 
 | Option | Use it when |
 |---|---|
-| `lastlogin.WithResolver(fn)` | You want the provider ("google") rather than the plugin ("oauth"), or you want some operations (a hand-off exchange, say) to leave the record alone by answering `""`. |
+| `lastlogin.WithResolver(lastlogin.ProviderResolver)` | You want the provider rather than the plugin: an OAuth sign-in is recorded as `oauth.<provider>` (`oauth.google`), matching the IDs of oauth's sign-in buttons, so the page can mark the button the person used last. |
+| `lastlogin.WithResolver(fn)` | You want your own names, or you want some operations (a hand-off exchange, say) to leave the record alone by answering `""`. |
 | `lastlogin.WithCookie("", 0)` | Your sign-in page is shown before anyone is signed in and should still put "you last used Google" first. Each sign-in sets `__Host-auth_last_used_login_method` for 30 days; the page reads it server-side with `auth.RequestCookie`, or a script calls `GET /auth/lastlogin/method`, and `POST /auth/lastlogin/clear` forgets it. The cookie is HttpOnly like every cookie the library sets, which is why a script reads it through the route rather than `document.cookie`. Add `lastlogin.WithCookieConsent(fn)` to set it only after the visitor agreed to your cookie banner. |
 
 <!-- ds:block id=resolver-3m9xk2wt -->
