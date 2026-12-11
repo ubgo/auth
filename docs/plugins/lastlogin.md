@@ -104,7 +104,7 @@ curl -s -b cookies.txt localhost:8081/me
 From Go:
 
 <!-- ds:block id=plugin-of-5t8wn3qr -->
-**Plugin.Of** · [`plugin/lastlogin/lastlogin.go:357-366`](../../plugin/lastlogin/lastlogin.go#L357-L366)
+**Plugin.Of** · [`plugin/lastlogin/lastlogin.go:370-379`](../../plugin/lastlogin/lastlogin.go#L370-L379)
 
 ```go
 func (p *Plugin) Of(ctx context.Context, userID string) (LastLoginColumns, error) {
@@ -131,7 +131,7 @@ Check: a session made from Go outside any operation (`a.CreateSession`) records 
 | `lastlogin.WithCookie("", 0)` | Your sign-in page is shown before anyone is signed in and should still put "you last used Google" first. Each sign-in sets `__Host-auth_last_used_login_method` for 30 days; the page reads it server-side with `auth.RequestCookie`, or a script calls `GET /auth/lastlogin/method`, and `POST /auth/lastlogin/clear` forgets it. The cookie is HttpOnly like every cookie the library sets, which is why a script reads it through the route rather than `document.cookie`. Add `lastlogin.WithCookieConsent(fn)` to set it only after the visitor agreed to your cookie banner. |
 
 <!-- ds:block id=resolver-3m9xk2wt -->
-**Resolver** · [`plugin/lastlogin/lastlogin.go:64`](../../plugin/lastlogin/lastlogin.go#L64-L64)
+**Resolver** · [`plugin/lastlogin/lastlogin.go:65`](../../plugin/lastlogin/lastlogin.go#L65-L65)
 
 ```go
 type Resolver func(ctx context.Context, op auth.OpInfo, s auth.Session) string

@@ -154,7 +154,7 @@ func Handler(a *auth.Auth, opts ...Option) http.Handler {
 <!-- /ds:block hash=d22400 -->
 
 <!-- ds:block id=authhttp-middleware-j6kn46zp -->
-**Middleware** · [`authhttp/authhttp.go:1784-1809`](../../authhttp/authhttp.go#L1784-L1809)
+**Middleware** · [`authhttp/authhttp.go:1793-1818`](../../authhttp/authhttp.go#L1793-L1818)
 
 ```go
 func Middleware(a *auth.Auth, opts ...Option) func(http.Handler) http.Handler {
@@ -187,7 +187,7 @@ func Middleware(a *auth.Auth, opts ...Option) func(http.Handler) http.Handler {
 <!-- /ds:block hash=4e9b1e -->
 
 <!-- ds:block id=authhttp-requireuser-7tfua9sp -->
-**RequireUser** · [`authhttp/authhttp.go:1928-1943`](../../authhttp/authhttp.go#L1928-L1943)
+**RequireUser** · [`authhttp/authhttp.go:1937-1952`](../../authhttp/authhttp.go#L1937-L1952)
 
 ```go
 func RequireUser(next http.Handler) http.Handler {
