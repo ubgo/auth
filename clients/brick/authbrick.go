@@ -31,6 +31,7 @@ import (
 	"github.com/ubgo/auth/plugin/admin"
 	"github.com/ubgo/auth/plugin/apikey"
 	"github.com/ubgo/auth/plugin/audit"
+	"github.com/ubgo/auth/plugin/captcha"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/magiclink"
 	"github.com/ubgo/auth/plugin/oauth"
@@ -120,6 +121,10 @@ type Options struct {
 	// itself link under it: an OAuth provider's start. Default "", authhttp's
 	// own default, as authui's APIPrefix.
 	APIPrefix string
+	// Captcha is the public half of the captcha widget (provider, site
+	// key) the Captcha component draws in a form whose operation the
+	// captcha plugin guards. Without the captcha plugin it is unused.
+	Captcha CaptchaOptions
 	// HTTPOptions are authhttp options (authhttp.CookieDomain, …). They
 	// must match those given to authhttp.Handler.
 	HTTPOptions []authhttp.Option
@@ -143,6 +148,7 @@ type Client struct {
 	au    *audit.Plugin
 	ph    *phone.Plugin
 	un    *username.Plugin
+	cp    *captcha.Plugin
 	tm    *terms.Plugin
 	mw    func(http.Handler) http.Handler
 }
@@ -176,6 +182,10 @@ func New(a *auth.Auth, opts Options) *Client {
 	c.au, _ = auth.PluginOf[*audit.Plugin](a)
 	c.ph, _ = auth.PluginOf[*phone.Plugin](a)
 	c.un, _ = auth.PluginOf[*username.Plugin](a)
+	c.cp, _ = auth.PluginOf[*captcha.Plugin](a)
+	if c.opts.Captcha.Provider == "" {
+		c.opts.Captcha.Provider = "turnstile"
+	}
 	c.opts.APIPrefix = strings.TrimSuffix(c.opts.APIPrefix, "/")
 	if c.opts.APIPrefix != "" && !auth.IsSameSitePath(c.opts.APIPrefix) {
 		// Not one path on this site: the links would leave it.

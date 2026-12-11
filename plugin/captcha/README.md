@@ -79,7 +79,7 @@ Return `nil` to let the call through, `captcha.ErrFailed` (or an error wrapping 
 The plugin registers no operation; it is one `auth.OperationHook`, a `Precheck` that asks the provider before the operation's transaction opens, so a flood of bot requests holds no database connection while the provider answers:
 
 <!-- ds:block id=plugin-operationhooks-captcha-4qt7mw9n -->
-**Plugin.OperationHooks** · [`plugin/captcha/captcha.go:369-395`](captcha.go#L369-L395)
+**Plugin.OperationHooks** · [`plugin/captcha/captcha.go:375-401`](captcha.go#L375-L401)
 
 ```go
 func (p *Plugin) OperationHooks() []auth.OperationHook {

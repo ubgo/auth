@@ -176,6 +176,13 @@ var adminTexts = map[string]string{
 	"authbrick.terms.accept":      "Accept and continue",
 	"authbrick.terms.unticked":    "Tick the box to accept the terms.",
 
+	"authbrick.captcha.label":      "Verification",
+	"authbrick.captcha.verified":   "Verified",
+	"authbrick.captcha.loadFailed": "Verification could not load",
+	"authbrick.captcha.error":      "Verification error",
+	"authbrick.captcha.retry":      "Retry",
+	"authbrick.captcha.checkbox":   "I am not a robot",
+
 	"authbrick.impersonation.message": "You are acting as {name}. Everything you do is recorded as an admin action.",
 	"authbrick.impersonation.stop":    "Stop impersonating",
 	"authbrick.impersonation.region":  "Impersonation",

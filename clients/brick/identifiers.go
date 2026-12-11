@@ -19,6 +19,7 @@ func (c *Client) fnPhoneSendCode(ctx context.Context, args []any, kw map[string]
 		return c.missing(ctx), nil
 	}
 	number := strings.TrimSpace(str(args, kw, "phone"))
+	c.passCaptcha(ctx, kw)
 	if err := c.ph.SendCode(ctx, number); err != nil {
 		return c.fail(ctx, err), nil
 	}

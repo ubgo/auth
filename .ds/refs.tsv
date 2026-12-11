@@ -1,4 +1,4 @@
-# docsync refs format=2 extract=6 repo=auth commit=9749ab0 scanned_at=2026-12-11T18:16:06Z
+# docsync refs format=2 extract=6 repo=auth commit=636c0c4 scanned_at=2026-12-11T18:33:33Z
 id	repo	doc	line	verb	carrier	acked_hash	seen_hash	sentence_hash	env	args
 defaultsessioncachettl-8knzqpgz	auth	README.md	188	block	link		cce38a4c4ea1c121549f0c91e33aba9d27a751ef86c84fde51749414341e364d	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=defaultsessioncachettl-8knzqpgz
 maxsessioncachettl-2sh2x4n6	auth	README.md	188	block	link		dacb38de707bb81a9c0beb0a097ee7ce0bb5267d7ac576965643fe0b207a19a4	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=maxsessioncachettl-2sh2x4n6
@@ -1629,10 +1629,10 @@ defaultprotected-captcha-9vx4tn2c	auth	docs/plugins/captcha.md	52	block	link	718
 protect-captcha-6bn3zf8k	auth	docs/plugins/captcha.md	60	block	link		bc502e6424e4ac1f0a47763cadd167394ae10bba6ad3f6e3b3f6b0c98b59a453	ad3efe020d58233f5e86a254612a8d307db43be09488f2b283534a2af7baf083		id=protect-captcha-6bn3zf8k
 challengeonly-captcha-3wn8qk5v	auth	docs/plugins/captcha.md	64	block	link		13b91778fd7b92afbf24241b56649473830f0c2b21d0b874ee17e079798adfcb	936ade1f63a9363f9f0a349702f7280d362c0cb69251d72f8e0245e76c34a735		id=challengeonly-captcha-3wn8qk5v
 tokenheader-captcha-2k9fq3xa	auth	docs/plugins/captcha.md	70	block	link		67a141abe36dcc0094220e87051fe9c3d53dcf14259d1fea1fae11dd430ec387	e5d0589edc70d60fc3d52feff25e2ff6e6f9b701a3bd582eeb7c8ed8835d3d21		id=tokenheader-captcha-2k9fq3xa
-plugin-operationhooks-captcha-4qt7mw9n	auth	docs/plugins/captcha.md	108	block	block	dadf3e19e4ea0defa31d508ff4f6822a3ccefbcb7cac44c4587bafa5487eed87	2e7a9c5bd6dad8cc5726bd4afe01f35926598c59efc16a9f34b405967a284237			id=plugin-operationhooks-captcha-4qt7mw9n
-defaulttimeout-captcha-7mz2hq4e	auth	docs/plugins/captcha.md	144	block	link		4a4976fdf3abd3f1d1a764bf3977afac17a6fa49f4ea318adf01b91f2982c0f5	6ba14af3cd95f096cf631cef4d51cf5f50c4ef7a6580676ea19361df467e8de2		id=defaulttimeout-captcha-7mz2hq4e
-verifier-captcha-5hw8rd7b	auth	docs/plugins/captcha.md	150	block	block		a19203d433fd6cb59a43c79e216fea85bc13ca440d81a615f970aec333305176			id=verifier-captcha-5hw8rd7b
-tsp-captcha-header-7kx2wq9m	auth	docs/plugins/captcha.md	166	block	block	ab2aa08726c49477490ffc9f265e85c0b50a47b727150b12722b3ca09dbac4c7	f2911960a801fe7d38a8fe7ca0bf4a2e874e7324518fb84dc4ab49044122bcaa			id=tsp-captcha-header-7kx2wq9m
+plugin-operationhooks-captcha-4qt7mw9n	auth	docs/plugins/captcha.md	110	block	block	dadf3e19e4ea0defa31d508ff4f6822a3ccefbcb7cac44c4587bafa5487eed87	2e7a9c5bd6dad8cc5726bd4afe01f35926598c59efc16a9f34b405967a284237			id=plugin-operationhooks-captcha-4qt7mw9n
+defaulttimeout-captcha-7mz2hq4e	auth	docs/plugins/captcha.md	146	block	link		4a4976fdf3abd3f1d1a764bf3977afac17a6fa49f4ea318adf01b91f2982c0f5	6ba14af3cd95f096cf631cef4d51cf5f50c4ef7a6580676ea19361df467e8de2		id=defaulttimeout-captcha-7mz2hq4e
+verifier-captcha-5hw8rd7b	auth	docs/plugins/captcha.md	152	block	block		a19203d433fd6cb59a43c79e216fea85bc13ca440d81a615f970aec333305176			id=verifier-captcha-5hw8rd7b
+tsp-captcha-header-7kx2wq9m	auth	docs/plugins/captcha.md	168	block	block	ab2aa08726c49477490ffc9f265e85c0b50a47b727150b12722b3ca09dbac4c7	f2911960a801fe7d38a8fe7ca0bf4a2e874e7324518fb84dc4ab49044122bcaa			id=tsp-captcha-header-7kx2wq9m
 devicelogin-newauth-7q2mx9kd	auth	docs/plugins/deviceauth.md	20	block	block	b59f65a6d7ec67a27d550697c2c590a844cbf7cd0e5fdf5d3c7d0dd5ca2027a6	7d80eb08db5346519b6a67854f8dc6dc8e11e74f882debb1d021d86f4310a798			id=devicelogin-newauth-7q2mx9kd
 newhandler-47ztnykv	auth	docs/plugins/deviceauth.md	44	block	block	9e6587775abf73a7718ef7789021515ff50d36ace1d9375fb70070e9852171d1	796ac615e2fd123a698738d926d6e05a31bea30ce16df3b590e3d10582a275cb			id=newhandler-47ztnykv
 deviceauth-tokenhandler-3m7xv9qw	auth	docs/plugins/deviceauth.md	59	block	block		8d41027b73a98f72c881dd8e8c85e75826746220c0939d17731c1ff379a65001			id=deviceauth-tokenhandler-3m7xv9qw

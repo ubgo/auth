@@ -157,6 +157,7 @@ func (c *Client) funcs() map[string]fn {
 		"username_set":            c.fnUsernameSet,
 		"terms_pending":           c.fnTermsPending,
 		"terms_accept":            c.fnTermsAccept,
+		"captcha":                 c.fnCaptcha,
 	}
 }
 
@@ -321,6 +322,7 @@ func (c *Client) fnSignIn(ctx context.Context, args []any, kw map[string]any) (a
 		return c.missing(ctx), nil
 	}
 	remember := flag(kw, "remember")
+	c.passCaptcha(ctx, kw)
 	res, err := c.pw.SignIn(ctx, password.SignInRequest{Identifier: str(args, kw, "identifier"), Password: password.Secret(str(nil, kw, "password")), Remember: &remember})
 	if err != nil {
 		return c.fail(ctx, err), nil
@@ -343,6 +345,7 @@ func (c *Client) fnSignUp(ctx context.Context, args []any, kw map[string]any) (a
 			r.Header.Set(terms.TermsHeader, c.tm.Version())
 		}
 	}
+	c.passCaptcha(ctx, kw)
 	res, err := c.pw.SignUp(ctx, password.SignUpRequest{Identifier: str(args, kw, "identifier"), Password: password.Secret(str(nil, kw, "password")), Name: str(nil, kw, "name")})
 	if err != nil {
 		return c.fail(ctx, err), nil
@@ -360,6 +363,7 @@ func (c *Client) fnForgot(ctx context.Context, args []any, kw map[string]any) (a
 	if c.pw == nil {
 		return c.missing(ctx), nil
 	}
+	c.passCaptcha(ctx, kw)
 	if _, err := c.pw.Forgot(ctx, str(args, kw, "identifier")); err != nil {
 		return c.fail(ctx, err), nil
 	}
@@ -407,6 +411,7 @@ func (c *Client) fnMagicSend(ctx context.Context, args []any, kw map[string]any)
 	if c.ml == nil {
 		return c.missing(ctx), nil
 	}
+	c.passCaptcha(ctx, kw)
 	if err := c.ml.Send(ctx, str(args, kw, "identifier")); err != nil {
 		return c.fail(ctx, err), nil
 	}

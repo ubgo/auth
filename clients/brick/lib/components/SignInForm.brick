@@ -41,7 +41,7 @@ def last_used():
 
 def login(state, props, fields = {}):
     identifier = fields.get("identifier", "").strip()
-    r = ubauth.sign_in(identifier = identifier, password = fields.get("password", ""), remember = fields.get("remember", ""))
+    r = ubauth.sign_in(identifier = identifier, password = fields.get("password", ""), remember = fields.get("remember", ""), captcha = fields.get("captcha", ""))
     if r["ok"]:
         return dict(state, identifier = identifier)
     return [dict(state, identifier = identifier), {"form": r["error"]}]
@@ -64,6 +64,7 @@ def login(state, props, fields = {}):
       <Checkbox name="remember" label="{{ $t.remember }}" checked />
       <a class="ab-link" href="{{ $p.forgotPassword }}">{{ $t.forgot }}</a>
     </div>
+    <Captcha op="password.sign-in" />
     <div class="ab-method"><Button type="submit" block>{{ $t.submit }}</Button>{{ if eq $last "password" }}<Badge tone="info" size="sm" class="ab-last-used">{{ $t.lastUsed }}</Badge>{{ end }}</div>
   </form>
   {{ if or (plugin "magiclink") (plugin "passkey") (plugin "oauth") }}

@@ -29,7 +29,7 @@ def sent():
     return ubauth.phone_sent()
 
 def send(state, props, fields = {}):
-    r = ubauth.phone_send_code(phone = fields.get("phone", "").strip())
+    r = ubauth.phone_send_code(phone = fields.get("phone", "").strip(), captcha = fields.get("captcha", ""))
     if r["ok"]:
         return state
     return [state, {"form": r["error"]}]
@@ -53,12 +53,13 @@ def verify(state, props, fields = {}):
     </Field>
     <Button type="submit" block>{{ $t.verify }}</Button>
   </form>
-  <form brick:submit="send" class="ab-inline"><input type="hidden" name="phone" value="{{ $sent }}"><Button type="submit" variant="ghost" size="sm">{{ $t.resend }}</Button></form>
+  <form brick:submit="send" class="ab-inline"><input type="hidden" name="phone" value="{{ $sent }}"><Captcha op="phone.send-code" /><Button type="submit" variant="ghost" size="sm">{{ $t.resend }}</Button></form>
   {{ else }}
   <form brick:submit="send" class="ab-form" data-slot="phone-number-step">
     <Field label="{{ $t.phone }}" for="ab-phone-number" hint="{{ $t.phoneHint }}" required>
       <Input id="ab-phone-number" type="tel" name="phone" autocomplete="tel" required />
     </Field>
+    <Captcha op="phone.send-code" />
     <Button type="submit" block>{{ $t.send }}</Button>
   </form>
   {{ end }}

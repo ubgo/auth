@@ -1,4 +1,4 @@
-# docsync ledger format=2 extract=6 repo=auth commit=9749ab0 scanned_at=2026-12-11T18:16:06Z
+# docsync ledger format=2 extract=6 repo=auth commit=636c0c4 scanned_at=2026-12-11T18:33:33Z
 id	repo	kind	file	symbol	lines	hash	owner	stability	env	args
 accesstokeniplimit-x4wn8kqt	auth	const	plugin/oauth/clientaccess.go	accessTokenIPLimit	98	624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4	@khanakia	stable		id=accesstokeniplimit-x4wn8kqt owner=@khanakia stability=stable
 accesstokenipwindow-m7qk2xwn	auth	const	plugin/oauth/clientaccess.go	accessTokenIPWindow	100	9a24c52b7c6f8eb74643956369aba5ed0c892980a341c700ccb98ca61a12c23e	@khanakia	stable		id=accesstokenipwindow-m7qk2xwn owner=@khanakia stability=stable
@@ -1764,7 +1764,7 @@ pagehtml-uw4mt4hz	auth	const	examples/passkeys/main.go	pageHTML	131-159	4450a19f
 paramrefresher-6qk3wn8x	auth	type	plugin/oauth/provider.go	ParamRefresher	639-642	3a53762e8f81e28c741d6168e341581c3f9c01b8f77ba66ade289ab9295c0c2b	@khanakia	stable		id=paramrefresher-6qk3wn8x owner=@khanakia stability=stable
 paramsallowlister-5nw8qk3x	auth	type	plugin/oauth/provider.go	ParamsAllowLister	304-308	ca6f695246444f25b221b50d38a66ea3efef27f438c970e678be53eb756b34a7	@khanakia	stable		id=paramsallowlister-5nw8qk3x owner=@khanakia stability=stable
 parseapplekey-f6dw2xpr	auth	func	plugin/oauth/apple.go	ParseAppleKey	132-146	c1916f5f53603b1d6fb95aa4f7bc2ca8c61c5e679e50cf820a3fd6eac58783bb	@khanakia	stable		id=parseapplekey-f6dw2xpr owner=@khanakia stability=stable
-passchallenge-captcha-7hm2wq4z	auth	func	plugin/captcha/captcha.go	Plugin.PassChallenge	450-459	6f37085b299e9b17bf793b44817833644be17ce3fb4498035f2d6860291b8178	@khanakia	stable		id=passchallenge-captcha-7hm2wq4z owner=@khanakia stability=stable
+passchallenge-captcha-7hm2wq4z	auth	func	plugin/captcha/captcha.go	Plugin.PassChallenge	456-465	6f37085b299e9b17bf793b44817833644be17ce3fb4498035f2d6860291b8178	@khanakia	stable		id=passchallenge-captcha-7hm2wq4z owner=@khanakia stability=stable
 passchallenge-pow-4wn7qk2z	auth	func	plugin/pow/pow.go	Plugin.PassChallenge	260-273	3a9add6bd6b6329f3a8c01dd9df2bdd24d00fd52df9cf4cbb6ea6ad112c811f3	@khanakia	stable		id=passchallenge-pow-4wn7qk2z owner=@khanakia stability=stable
 passkey-allowcredentialsforsession-9mr4xt2v	auth	func	plugin/passkey/passkey.go	AllowCredentialsForSession	352	21a4bb502f560cc3c27f1f13e0f3fcf7a501dabd9b255f0e7014a439e60d76b1	@khanakia	stable		id=passkey-allowcredentialsforsession-9mr4xt2v owner=@khanakia stability=stable
 passkey-authenticatorselection-3wk8qz5n	auth	func	plugin/passkey/passkey.go	AuthenticatorSelection	340	3dfd372dc3fea4c74af8e26257b9ee82c8d7f8f9fe6b4ccfb17d764e9f1f680d	@khanakia	stable		id=passkey-authenticatorselection-3wk8qz5n owner=@khanakia stability=stable
@@ -1871,7 +1871,7 @@ plugin-loginfinish-f3wwymqp	auth	func	plugin/passkey/passkey.go	Plugin.LoginFini
 plugin-makeprimary-7bpn7cqu	auth	func	plugin/email/email.go	Plugin.MakePrimary	1399-1402	76703efab5991a88d3f5d815589ba9a37c0fd76e46d45c08a9194a9bb6e68482		stable		id=plugin-makeprimary-7bpn7cqu
 plugin-markstep-sk2dyp6p	auth	func	plugin/referral/referral.go	Plugin.MarkStep	622-649	9b1ac0b4c73298b911f57a0e1c378f2cbb202d8d41b64aa618c8de62d60cd15c	@khanakia	stable		id=plugin-markstep-sk2dyp6p owner=@khanakia stability=stable
 plugin-of-5t8wn3qr	auth	func	plugin/lastlogin/lastlogin.go	Plugin.Of	370-379	1023a037527b00917091c8213bdd47ae874a2493f1441a7d2fbf81aac234fb4f	@khanakia	stable		id=plugin-of-5t8wn3qr owner=@khanakia stability=stable
-plugin-operationhooks-captcha-4qt7mw9n	auth	func	plugin/captcha/captcha.go	Plugin.OperationHooks	369-395	dadf3e19e4ea0defa31d508ff4f6822a3ccefbcb7cac44c4587bafa5487eed87	@khanakia	stable		id=plugin-operationhooks-captcha-4qt7mw9n owner=@khanakia stability=stable
+plugin-operationhooks-captcha-4qt7mw9n	auth	func	plugin/captcha/captcha.go	Plugin.OperationHooks	375-401	dadf3e19e4ea0defa31d508ff4f6822a3ccefbcb7cac44c4587bafa5487eed87	@khanakia	stable		id=plugin-operationhooks-captcha-4qt7mw9n owner=@khanakia stability=stable
 plugin-profile-a3zr7xpq	auth	func	plugin/oauth/oauth.go	Plugin.Profile	2557-2576	10a3a69732099958ce8baf0d6de7a742accf94fb0ca3e433d8a0d819b91a5c25	@khanakia	stable		id=plugin-profile-a3zr7xpq owner=@khanakia stability=stable
 plugin-providers-q4wm8xkn	auth	func	plugin/oauth/display.go	Plugin.Providers	84	9f62e4f5208a0fe74d28c70dec9a02134314116d51617d46d52480cff7769211	@khanakia	stable		id=plugin-providers-q4wm8xkn owner=@khanakia stability=stable
 plugin-publickeys-47hkqn9t	auth	func	plugin/jwt/jwt.go	Plugin.PublicKeys	409-421	2caa7207cfef704684c6c24c94c523730fc0d395f792bea9affcbcf1e9ff146e	@khanakia	stable		id=plugin-publickeys-47hkqn9t owner=@khanakia stability=stable

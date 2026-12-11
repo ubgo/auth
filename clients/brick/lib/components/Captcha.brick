@@ -1,0 +1,30 @@
+---
+props:
+  op: {type: string, default: "", doc: "The operation the form posts to, such as password.sign-in."}
+---
+{{/*
+Captcha: the captcha widget inside an auth form (the kit's CaptchaField,
+with Options.Captcha's provider and site key), drawn only when the
+captcha plugin guards the form's operation, or after the core asked for
+a token (ChallengeOnly's rate challenge). The widget posts its token in
+the form's captcha field; the client copies it into the header the
+plugin reads (captcha.Plugin.Header) before the call, and the plugin
+checks it as for any transport call. The widget needs JavaScript, as
+every captcha does. SignInForm, SignUpForm, ForgotPasswordForm,
+MagicLinkForm and PhoneSignIn carry it already; a form of the app's own
+puts it before its submit button.
+
+  <Captcha op="password.sign-in" />
+*/}}
+<brick:script>
+def captcha(op):
+    return ubauth.captcha(op = op)
+
+def texts():
+    return ubauth.texts("captcha")
+</brick:script>
+<div class="{{ cx `ab-captcha` .Attrs.class }}" data-slot="captcha" {{ attrs `class` }}>
+{{- $c := captcha .Props.op }}{{ if $c.show }}{{ $t := texts }}
+<CaptchaField :name="$c.name" :provider="$c.provider" :siteKey="$c.siteKey" :action="$c.action" :label="$t.label" :verifiedLabel="$t.verified" :loadFailedLabel="$t.loadFailed" :errorLabel="$t.error" :retryLabel="$t.retry" :checkboxLabel="$t.checkbox" />
+{{- end }}
+</div>
