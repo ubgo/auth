@@ -1,7 +1,6 @@
 package main
 
 import (
-	"database/sql"
 	"html"
 	"io"
 	"net/http"
@@ -14,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/plugin/password"
 )
 
@@ -93,11 +93,9 @@ func TestDemo(t *testing.T) {
 	srv := httptest.NewUnstartedServer(nil)
 	srv.StartTLS()
 	defer srv.Close()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "demo.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	// A guarded pool, as every example test opens (authtest.OpenGuardedDB):
+	// a second connection taken inside the library's transaction fails.
+	db := authtest.OpenGuardedDB(t, "sqlite", "file:"+filepath.Join(t.TempDir(), "demo.db"))
 	box := &outbox{}
 	a, err := newAuth(db, srv.URL, box, []password.Option{password.Argon2(password.Argon2Params{Memory: 64, Time: 1, Threads: 1})}, auth.WithSecret([]byte(demoSecret())))
 	if err != nil {

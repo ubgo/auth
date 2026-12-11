@@ -2,7 +2,7 @@
 import { chromium } from "playwright"
 import crypto from "node:crypto"
 
-const BASE = process.env.DEMO_URL ?? "http://localhost:8095"
+const BASE = process.env.DEMO_URL ?? "http://localhost:8081"
 const OUT = process.env.OUT
 const PASS = "Gravel-Lantern-Orbit-58"
 const EMAIL = "alice@example.com"

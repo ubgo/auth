@@ -6,8 +6,8 @@ It needs brick, which is not released yet ([clients/brick/README.md](../../clien
 
 ```bash
 export GOWORK=off GOPRIVATE=github.com/ubgo/brick
-go run .     # http://localhost:8095 (PORT, BASE_URL and AUTH_SECRET override)
+go run .     # http://localhost:8081 (PORT, BASE_URL and AUTH_SECRET override)
 go test .    # sign up, verify, sign out, reset, sign in, magic link, without JavaScript
 ```
 
-`scripts/shots.mjs` retakes the screenshots in `docs/assets/screenshots/brick-*.png` with Playwright against a running demo on an empty database (`DEMO_URL=http://localhost:8095 OUT=../../docs/assets/screenshots node scripts/shots.mjs`, after `npm i playwright` in a scratch folder).
+`scripts/shots.mjs` retakes the screenshots in `docs/assets/screenshots/brick-*.png` with Playwright against a running demo on an empty database (`DEMO_URL=http://localhost:8081 OUT=../../docs/assets/screenshots node scripts/shots.mjs`, after `npm i playwright` in a scratch folder).

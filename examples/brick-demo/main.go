@@ -4,7 +4,7 @@
 // it is printed to the log and listed at /outbox, so every link can be
 // followed by hand.
 //
-//	GOPRIVATE=github.com/ubgo/brick go run .   # then open http://localhost:8095
+//	GOPRIVATE=github.com/ubgo/brick go run .   # then open http://localhost:8081
 //
 // It needs brick, which is not released yet (clients/brick/README.md).
 package main
@@ -47,10 +47,11 @@ const (
 	readHeaderTimeout = 5 * time.Second
 )
 
-var (
-	port    = cmp.Or(os.Getenv("PORT"), "8095")
-	baseURL = cmp.Or(os.Getenv("BASE_URL"), "http://localhost:"+port)
-)
+// The port comes from $PORT with the examples' default 8081, so two
+// examples can listen side by side; BASE_URL follows it.
+var port = cmp.Or(os.Getenv("PORT"), "8081")
+
+var baseURL = cmp.Or(os.Getenv("BASE_URL"), "http://localhost:"+port)
 
 func main() {
 	db, err := sql.Open("sqlite", "file:"+dbFile+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)")
