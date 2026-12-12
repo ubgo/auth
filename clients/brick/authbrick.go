@@ -21,6 +21,7 @@
 package authbrick
 
 import (
+	"context"
 	"embed"
 	"io/fs"
 	"net/http"
@@ -259,7 +260,10 @@ func FS() fs.FS {
 // the kit after it when the host did not list the kit), ActionRequest (the
 // host's own options are kept and come first), and Sessions when the host
 // set none, binding each stateful instance to the signed-in user so an
-// instance rendered for one user is "not found" for another.
+// instance rendered for one user is "not found" for another. It also wraps
+// AllowRedirectHost (the host's own check is kept and asked first), so
+// SSOSignIn and OAuthConsent redirect to the identity provider or client
+// the plugin chose for this request, and to no other host.
 func (c *Client) Apply(o *brick.Options) {
 	hasKit := false
 	for _, l := range o.Libraries {
@@ -286,6 +290,17 @@ func (c *Client) Apply(o *brick.Options) {
 	}
 	if o.Sessions == nil {
 		o.Sessions = brick.SessionFunc(c.session)
+	}
+	// An identity provider or OAuth client is registered while the app
+	// runs, so no fixed RedirectHosts can name it: the host's own check
+	// runs first, then the one host an action of this request chose from
+	// the plugin's records (awayTo). Nothing the browser sent picks it.
+	prevAllow := o.AllowRedirectHost
+	o.AllowRedirectHost = func(ctx context.Context, host string) bool {
+		if prevAllow != nil && prevAllow(ctx, host) {
+			return true
+		}
+		return scratchOf(ctx).allowsAway(host)
 	}
 }
 

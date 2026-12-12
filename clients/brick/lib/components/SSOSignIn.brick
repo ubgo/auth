@@ -13,9 +13,11 @@ props:
 SSOSignIn: single sign-on through the sso plugin (OIDC or SAML). It asks
 for a work email and finds the provider by its domain (or uses the
 organization or provider the props name), then sends the browser to the
-identity provider through ContinueStep, a link or SAML's auto-posted
-form. The sign-in finishes on the plugin's callback, which lands on
-Options.AfterSignIn. Plain forms: it works without JavaScript (one more
+identity provider: a redirect (brick.redirect, allowed for the provider
+the plugin chose, see Client.Apply), or SAML's auto-posted form through
+ContinueStep. The sign-in finishes on the plugin's callback, which lands on
+Options.AfterSignIn. Plain forms: it works without JavaScript (the
+redirect is the form post's answer; SAML's POST binding is one more
 click). Renders nothing without the sso plugin.
 
   <SSOSignIn />
@@ -32,6 +34,8 @@ def start(state, props, fields = {}):
     email = fields.get("email", "").strip()
     r = ubauth.sso_sign_in(email = email, organization = props["organization"], provider = props["provider"], captcha = fields.get("captcha", ""))
     if r["ok"]:
+        if r.get("redirect"):
+            brick.redirect(r["redirect"])
         return dict(state, email = email)
     return [dict(state, email = email), {"form": r["error"]}]
 </brick:script>

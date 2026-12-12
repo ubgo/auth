@@ -42,6 +42,7 @@ var adminTexts = map[string]string{
 	"authbrick.adminUsers.pagination":    "Users pages",
 	"authbrick.adminUsers.previous":      "Previous",
 	"authbrick.adminUsers.next":          "Next",
+	"authbrick.adminUsers.morePages":     "More pages",
 
 	"authbrick.adminUser.back":              "All users",
 	"authbrick.adminUser.forbidden":         "You do not have access to this user.",
@@ -116,6 +117,7 @@ var adminTexts = map[string]string{
 	"authbrick.audit.pagination":     "Activity pages",
 	"authbrick.audit.previous":       "Previous",
 	"authbrick.audit.next":           "Next",
+	"authbrick.audit.morePages":      "More pages",
 
 	"authbrick.audit.type.user_signed_in":             "Signed in",
 	"authbrick.audit.type.user_signed_out":            "Signed out",

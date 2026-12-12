@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"html"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -50,17 +49,15 @@ func init() {
 	pages[pageChallengeOK] = "<!doctype html><html><body><EmailChallengeApprove />{{ assets }}</body></html>"
 }
 
-// continueRe finds the continue step's target: a link or a form action.
-var continueRe = regexp.MustCompile(`(?:href|action)="([^"]+)"[^>]*data-ab-continue`)
-
-// continueTarget is the address the continue step sends the browser to.
-func continueTarget(t *testing.T, p page) string {
+// awayTarget is the other site a form post redirected the browser to:
+// brick's redirect effect, answered 303 without JavaScript.
+func awayTarget(t *testing.T, p page) string {
 	t.Helper()
-	m := continueRe.FindStringSubmatch(p.body)
-	if p.status != http.StatusOK || m == nil {
-		t.Fatalf("no continue step: %d\n%s", p.status, p.body)
+	loc := p.header.Get("Location")
+	if p.status != http.StatusSeeOther || !strings.HasPrefix(loc, "http") || strings.Contains(p.body, "data-ab-continue") {
+		t.Fatalf("no redirect to another site: %d to %q\n%s", p.status, loc, p.body)
 	}
-	return html.UnescapeString(m[1])
+	return loc
 }
 
 // getURL opens an absolute address on this site in the browser.
@@ -89,23 +86,12 @@ func (s *site) otherBrowser() *site {
 // A return address posted with the form is ignored: where the sign-in
 // lands is the app's AfterSignIn, never a field (an open redirect).
 func TestSSOSignIn_OIDC(t *testing.T) {
-	idp := ssotest.NewOIDC(t)
-	s := newSiteWith(t, siteConfig{plugins: func(*authtest.Env, string, *http.Client) []auth.Plugin {
-		return []auth.Plugin{sso.New(sso.WithTrustedOrigins(idp.URL), sso.RouteUnverifiedDomains(), sso.ProvidersLimit(5))}
-	}})
-	admin := s.user(alice, alicePass)
-	sp, _ := auth.PluginOf[*sso.Plugin](s.env.Auth)
-	sess := s.env.SignIn(admin.ID)
-	ctx := s.env.Auth.WithRequest(context.Background(), auth.Request{Transport: auth.TransportHTTP, Client: auth.Client{IP: "203.0.113.7", Origin: s.srv.URL}, Credential: auth.CredentialCookie, Token: sess.Token})
-	if _, err := sp.RegisterProvider(ctx, sso.RegisterRequest{ProviderID: "acme-oidc", Issuer: idp.Issuer(), Domain: "acme.test",
-		OIDCConfig: &sso.OIDCConfig{ClientID: idp.ClientID, ClientSecret: idp.ClientSecret}}); err != nil {
-		t.Fatal(err)
-	}
+	s, idp := ssoSite(t)
 	if p := s.get(pageSSO); strings.Contains(p.body, "data-ab-continue") {
 		t.Fatalf("a continue step before any sign-in:\n%s", p.body)
 	}
 	wantRefused(t, s.submit(pageSSO, "start", map[string]string{"email": "ada@unknown.test"}), "an email no provider serves")
-	authURL := continueTarget(t, s.submit(pageSSO, "start", map[string]string{"email": "ada@acme.test", "callbackURL": "https://evil.example/landing"}))
+	authURL := awayTarget(t, s.submit(pageSSO, "start", map[string]string{"email": "ada@acme.test", "callbackURL": "https://evil.example/landing"}))
 	if !strings.HasPrefix(authURL, idp.URL+"/authorize") && !strings.HasPrefix(authURL, idp.URL) {
 		t.Fatalf("continue goes to %s, want the provider %s", authURL, idp.URL)
 	}
@@ -123,6 +109,25 @@ func TestSSOSignIn_OIDC(t *testing.T) {
 	if !s.signedIn() {
 		t.Fatal("not signed in after the provider's answer")
 	}
+}
+
+// ssoSite is a site with the sso plugin and one OIDC provider, a stand-in
+// identity provider registered for the domain acme.test.
+func ssoSite(t *testing.T) (*site, *ssotest.OIDC) {
+	t.Helper()
+	idp := ssotest.NewOIDC(t)
+	s := newSiteWith(t, siteConfig{plugins: func(*authtest.Env, string, *http.Client) []auth.Plugin {
+		return []auth.Plugin{sso.New(sso.WithTrustedOrigins(idp.URL), sso.RouteUnverifiedDomains(), sso.ProvidersLimit(5))}
+	}})
+	admin := s.user(alice, alicePass)
+	sp, _ := auth.PluginOf[*sso.Plugin](s.env.Auth)
+	sess := s.env.SignIn(admin.ID)
+	ctx := s.env.Auth.WithRequest(context.Background(), auth.Request{Transport: auth.TransportHTTP, Client: auth.Client{IP: "203.0.113.7", Origin: s.srv.URL}, Credential: auth.CredentialCookie, Token: sess.Token})
+	if _, err := sp.RegisterProvider(ctx, sso.RegisterRequest{ProviderID: "acme-oidc", Issuer: idp.Issuer(), Domain: "acme.test",
+		OIDCConfig: &sso.OIDCConfig{ClientID: idp.ClientID, ClientSecret: idp.ClientSecret}}); err != nil {
+		t.Fatal(err)
+	}
+	return s, idp
 }
 
 // SIWESignIn: begin answers the ERC-4361 message for this site (its
@@ -276,7 +281,7 @@ func TestOAuthConsent_AllowDenyChoose(t *testing.T) {
 		}
 	}
 	deny := s.post(pageConsent+"?"+q, formFor(t, p.body[strings.Index(p.body, `data-slot="consent-deny"`)-200:], "answer"), nil)
-	if to := continueTarget(t, deny); !strings.HasPrefix(to, consentRedirect) || !strings.Contains(to, "error=access_denied") {
+	if to := awayTarget(t, deny); !strings.HasPrefix(to, consentRedirect) || !strings.Contains(to, "error=access_denied") {
 		t.Fatalf("deny goes to %s", to)
 	}
 	q = s.consentQuery(reg.ClientID)
@@ -284,7 +289,7 @@ func TestOAuthConsent_AllowDenyChoose(t *testing.T) {
 	tampered := strings.Replace(q, "scope=openid", "scope=admin+openid", 1)
 	wantRefused(t, s.post(pageConsent+"?"+q, formFor(t, p.body, "answer"), map[string]string{"query": tampered}), "a changed query")
 	allow := s.post(pageConsent+"?"+q, formFor(t, p.body, "answer"), nil)
-	if to := continueTarget(t, allow); !strings.HasPrefix(to, consentRedirect+"?") || !strings.Contains(to, "code=") || !strings.Contains(to, "state=st") {
+	if to := awayTarget(t, allow); !strings.HasPrefix(to, consentRedirect+"?") || !strings.Contains(to, "code=") || !strings.Contains(to, "state=st") {
 		t.Fatalf("allow goes to %s", to)
 	}
 
@@ -296,7 +301,7 @@ func TestOAuthConsent_AllowDenyChoose(t *testing.T) {
 	if !strings.Contains(p.body, `name="scope_002"`) {
 		t.Fatalf("no scope boxes:\n%s", p.body)
 	}
-	to := continueTarget(t, s2.post(pageConsentPick+"?"+q, formFor(t, p.body, "answer"), map[string]string{"scope_000": "openid", "scope_002": "email"}))
+	to := awayTarget(t, s2.post(pageConsentPick+"?"+q, formFor(t, p.body, "answer"), map[string]string{"scope_000": "openid", "scope_002": "email"}))
 	if !strings.Contains(to, "code=") {
 		t.Fatalf("choose goes to %s", to)
 	}
