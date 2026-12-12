@@ -2,6 +2,12 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## plugin/organization, the active organization restored at sign-in (not released), 2026-12-12
+
+Use case. An app with workspaces lets each user belong to several organizations. A new session had no active organization, so after every sign-in the user landed with nothing selected and every page asked them to pick their workspace again, even when they belong to only one.
+
+- plugin/organization: `organization.RestoreActiveOnSignIn()`, off by default (a new session keeps starting with no active organization). With it, a session created with no selection gets the organization the user chose last (by set-active, create or set-active-team), or, with none recorded, their only organization when they belong to exactly one; otherwise nothing. The choice is written on the membership, in a new nullable `auth_org_members.last_active_at` declared only with the option (schema generation 3; auto mode adds the column), so an organization the user left or that was deleted is never restored. It runs in the sign-in's transaction after `JoinOnSignIn` and skips a session owing its second factor or a session task (the full session is restored) and an impersonation, which also records nothing. A `WithFields` member field may not be named `last_active_at` beside the option. Guide: [organization › Step 9](docs/plugins/organization.md#step-9--the-active-organization).
+
 ## clients/brick, site layer, invite codes and the organization noun (not released: needs brick), 2026-12-12
 
 Use case. An app that serves its pages with brick's site layer (folder URLs such as `/sign-in/`) paid a `301` on every auth link, could not answer a rate-limited sign-in with `429` or show a new key's secret once on its site pages, wanted to call organizations "workspaces", and had no page for the invite plugin's sign-up codes.

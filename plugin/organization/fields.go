@@ -71,7 +71,7 @@ type fieldSet struct {
 func (p *Plugin) fieldSets() []fieldSet {
 	return []fieldSet{
 		{"org", TableOrg, p.fields.Org, []string{ColOrgID, ColOrgSlug, ColOrgName, ColOrgCreatedAt, ColOrgLogo, ColOrgMetadata}},
-		{"member", TableMember, p.fields.Member, []string{ColMemberOrgID, ColMemberUserID, ColMemberRole, ColMemberJoinedAt}},
+		{"member", TableMember, p.fields.Member, p.memberOwnColumns()},
 		{"invitation", TableInvite, p.fields.Invitation, []string{ColInviteID, ColInviteOrgID, ColInviteEmail, ColInviteKind, ColInviteIdentifier, ColInviteRole, ColInviteInvitedBy, ColInviteExpiresAt, ColInviteAccepted, ColInviteCreatedAt, ColInviteStatus, ColInviteTeamID}},
 		{"team", TableTeam, p.fields.Team, []string{ColTeamID, ColTeamOrgID, ColTeamName, ColTeamCreatedAt, ColTeamUpdatedAt}},
 		{"role", TableRole, p.fields.Role, []string{ColRoleID, ColRoleOrgID, ColRoleName, ColRolePermission, ColRoleCreatedAt, ColRoleUpdatedAt}},

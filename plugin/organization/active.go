@@ -170,7 +170,9 @@ func (p *Plugin) readActive(ctx context.Context, s auth.Session) (org, team *str
 	return org, team, nil
 }
 
-// writeActive replaces the session's selection; both nil removes it. A
+// writeActive replaces the session's selection; both nil removes it. With
+// RestoreActiveOnSignIn a selected organization is also remembered on the
+// membership (rememberActive), so every way a selection is made counts. A
 // delete and an insert rather than an upsert, which has three spellings
 // across the engines; both run in the call's transaction.
 func (p *Plugin) writeActive(ctx context.Context, s auth.Session, org, team *string) error {
@@ -181,10 +183,15 @@ func (p *Plugin) writeActive(ctx context.Context, s auth.Session, org, team *str
 	if org == nil && team == nil {
 		return nil
 	}
-	_, err := p.core.Exec(ctx, sqlb.NewInsert(d).Into(TableActive).Row(
+	if _, err := p.core.Exec(ctx, sqlb.NewInsert(d).Into(TableActive).Row(
 		sqlb.Set(ActiveSessionID, s.ID), sqlb.Set(ActiveUserID, s.UserID), sqlb.Set(ActiveOrgID, org),
-		sqlb.Set(ActiveTeamID, team), sqlb.Set(ActiveExpiresAt, hardStop(s))))
-	return err
+		sqlb.Set(ActiveTeamID, team), sqlb.Set(ActiveExpiresAt, hardStop(s)))); err != nil {
+		return err
+	}
+	if org == nil {
+		return nil
+	}
+	return p.rememberActive(ctx, s, *org)
 }
 
 // hardStop is the latest moment the session can live, so auth sweep can

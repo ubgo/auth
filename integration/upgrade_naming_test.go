@@ -15,6 +15,7 @@ import (
 	"github.com/go-sql-driver/mysql"
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/plugin/oauthprovider"
+	"github.com/ubgo/auth/plugin/organization"
 	"github.com/ubgo/auth/plugin/referral"
 	"github.com/ubgo/sqlb"
 )
@@ -93,11 +94,21 @@ func fixtureRows(t *testing.T, ctx context.Context, db *sql.DB, d sqlb.Dialect, 
 	return out
 }
 
+// addedSinceFixture are the schema changes declared after v0.1.24 by an
+// option switchApp turns on, each "<owner>: <object>" as migrate.Change names
+// it: the organization member's last_active_at (RestoreActiveOnSignIn,
+// organization generation 3). The upgrade adds them beside the renames.
+func addedSinceFixture(a *auth.Auth) []string {
+	return []string{
+		a.PluginOwnerName(organization.PluginName) + `: table "` + a.TableName(organization.TableMember) + `" column "` + organization.ColMemberLastActiveAt + `"`,
+	}
+}
+
 // TestUpgrade_AutoModeSingularNamesAreRenamedInPlace is the next start of
 // this release on a database v0.1.24 made, on every engine, plain and
 // prefixed: it renames every table, index and unique constraint in place
-// and changes nothing else (every applied change is a rename or an owner's
-// state row), keeps every row, leaves the database exactly as a fresh
+// and changes nothing else (every applied change is a rename, an owner's
+// state row or a change declared since, addedSinceFixture), keeps every row, leaves the database exactly as a fresh
 // install of this release makes it (schemaOf: tables, columns, keys,
 // indexes and constraints under the same names), and a second start writes
 // nothing.
@@ -123,8 +134,9 @@ func TestUpgrade_AutoModeSingularNamesAreRenamedInPlace(t *testing.T) {
 				if err != nil {
 					t.Fatalf("the upgrade: %v", err)
 				}
+				added := addedSinceFixture(a)
 				for _, c := range res.Applied {
-					if !isRename(c, renames) && (c.Script != nil || !strings.HasPrefix(c.Object, "state")) {
+					if !isRename(c, renames) && !isRename(c, added) && (c.Script != nil || !strings.HasPrefix(c.Object, "state")) {
 						t.Errorf("the upgrade changed more than names: %s: %s", c.Owner, c.Object)
 					}
 				}

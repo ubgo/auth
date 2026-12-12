@@ -45,7 +45,7 @@ var ddlDialects = map[string]sqlb.Dialect{
 }
 
 // ddlApp wires the core with every built-in plugin that owns tables, each
-// with the options that add tables, so its MigrationSQL is the whole schema
+// with the options that add tables or columns, so its MigrationSQL is the whole schema
 // the library can create on an engine.
 func ddlApp(t *testing.T, d sqlb.Dialect, opts ...auth.Option) *auth.Auth {
 	t.Helper()
@@ -53,7 +53,7 @@ func ddlApp(t *testing.T, d sqlb.Dialect, opts ...auth.Option) *auth.Auth {
 	jw := jwt.New(jwt.WithSigningKey(key), jwt.Issuer(testBaseURL), jwt.SignOnly())
 	plugins := []auth.Plugin{
 		email.New(email.Login(), email.Recover(), email.WithMailer(&mailbox{})), password.New(password.History(3)),
-		organization.New(organization.Teams(organization.TeamsConfig{}), organization.DynamicRoles(organization.DynamicRolesConfig{})),
+		organization.New(organization.Teams(organization.TeamsConfig{}), organization.DynamicRoles(organization.DynamicRolesConfig{}), organization.RestoreActiveOnSignIn()),
 		apikey.New(apikey.Scopes("s")), twofactor.New(twofactor.WithEncryptionKey(twoFactorKey)),
 		oauth.New(oauth.WithProviders(oauth.GitHub("cid", "secret")), oauth.StoreTokens()),
 		passkey.New(), audit.New(), emailchallenge.New(), invite.New(), referral.New(), terms.New(terms.Current("v1")), sessiondata.New(),

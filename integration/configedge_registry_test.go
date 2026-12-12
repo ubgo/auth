@@ -630,6 +630,7 @@ var edgeRegistry = map[string]any{
 	"organization.RefuseRepeatInvites":               organization.RefuseRepeatInvites,
 	"organization.RejectExistingMembers":             organization.RejectExistingMembers,
 	"organization.ReplacePendingInvites":             organization.ReplacePendingInvites,
+	"organization.RestoreActiveOnSignIn":             organization.RestoreActiveOnSignIn,
 	"organization.Teams":                             organization.Teams,
 	"organization.WithAccessControl":                 organization.WithAccessControl,
 	"organization.WithAuthorizer":                    organization.WithAuthorizer,
