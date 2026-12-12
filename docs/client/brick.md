@@ -24,7 +24,7 @@ The components are brick components in a library named `ubgo-auth`. Each one is 
 | `SignInForm` | Email and password; under "or", the other ways in this app has (passkey, each OAuth provider, the magic link), with "Last used" on the one this browser used last (with the lastlogin plugin and `WithCookie`; add `WithResolver(lastlogin.ProviderResolver)` for the badge to name the provider); links to the reset and sign-up pages; lands on the two-step page when a second factor is pending, on the setup page when the session must set one up first | password |
 | `PasskeySignInButton` | Sign in with a passkey (WebAuthn in the browser); in `SignInForm` already | passkey |
 | `SocialButtons` | One "Continue with …" link per OAuth provider in use, with its icon; `providers` keeps only some; in `SignInForm` already | oauth |
-| `SignUpForm` | Name, email and a new password with a strength hint; a terms box with the terms plugin | password |
+| `SignUpForm` | Name, email and a new password with a strength hint; a terms box with the terms plugin; an invite code field with the invite plugin (filled from `?invite=`; `inviteRequired` marks it required, `:invite="false"` hides it) | password |
 | `ForgotPasswordForm` | Mails the reset link; answers the same whether the account exists or not | password |
 | `ResetPasswordForm` | The page the reset link opens: the new password; only the POST spends the token | password |
 | `VerifyEmail` | The page the verification link opens: one button confirms | email |
@@ -46,6 +46,7 @@ The components are brick components in a library named `ubgo-auth`. Each one is 
 | `AccountConnections` | The OAuth accounts linked to this one (the provider, the address, since when), Disconnect with an inline confirm; a provider not linked yet is a Connect link that links it. Named so because the kit's `ConnectedAccounts`, which it fills, keeps that name | oauth |
 
 | `ApiKeys` | The account's API keys (first characters, created, last used, expires), Revoke, and a form that creates one; the new secret is shown once, in the kit's `ApiKeyCard`, and never stored | apikey |
+| `InviteCodes` | The signed-in user's sign-up invite codes (uses, created, expires, Cancel while open) and a form that creates one with a number of uses and days; the new code and its link are shown once and never stored. Someone signs up with the code in `SignUpForm` | invite |
 | `OrganizationSwitcher` | The active organization on a menu button for a header: the other organizations (choosing one is a form post), the organization page, the create page | organization |
 | `CreateOrganizationForm` | Name and URL name of a new organization, which becomes the active one | organization |
 | `OrganizationSettings` | The organization page: its name and the three sections below; a session with no active organization chooses one here | organization |
@@ -188,11 +189,25 @@ The links in the verification, reset, magic-link and change-of-address mails ope
 
 The mails link to the paths the plugins are told; the defaults above match theirs.
 
+On brick's site layer a page `content/sign-in.brick` is served at the folder URL `/sign-in/`. Set `Options.TrailingSlash` and every default path ends in a slash (`/sign-in/`, `/account/`), so no link or redirect costs a `301`; paths you set in `Options.Paths` are kept as written. brick's folder redirect keeps the query, so a mailed `/reset-password?token=…` still reaches `/reset-password/?token=…`; point the plugins' links at the slashed pages (`email.Links`, `magiclink.Links`, `invite.Links`) to save that hop too.
+
 The organization components work with `organization.New()` as it is. Three options make them fuller: `organization.MemberEmails()` shows members' and invitees' addresses (without it a member is shown by name), `organization.MemberActions()` lets the plugin say which role changes and removals each viewer may make (without it the page decides from the viewer's role, and the plugin still checks every change), and `organization.Domains(organization.DomainsConfig{})` turns on verified domains, without which `OrganizationDomains` and the domain suggestions on the invitations page render nothing. `apikey.New` needs its scopes (`apikey.Scopes(...)`); `ApiKeys` creates keys with the plugin's default scopes; a key lasts the number of days the user types, and left empty it follows the plugin (no expiry, unless `apikey.WithExpiry` sets a default or a maximum). A finished sign-in lands on `Options.AfterSignIn` (default `/`), sign-out on `Options.AfterSignOut` (default the sign-in page). Both are fixed when the client is built and never read from a request, so no link can turn a form into an open redirect.
 
 The admin components need `admin.New` with who may do what: `admin.AdminEmails`, `admin.AdminIDs` or granted admins for the built-in roles, or `admin.WithAuthorizer` for your own. Each action is shown when the caller's roles grant its permission (`RolesOf` and `CheckRolePermission`, read on the page), and the plugin checks it again when it runs. `AuditLog` needs `audit.New()`. `PhoneSignIn` needs `phone.Login()` and `phone.SignInWithCode()`, and a texting service (`phone.WithSMS`). The captcha plugin keeps the secret and checks the token; `Options.Captcha` gives the widget its provider and site key, and the client copies the token the form posts into the header the plugin reads (`captcha.Plugin.Header`), so a brick form is checked like any HTTP call. `SSOSignIn` calls the sso plugin by its operation id, so `clients/brick` does not import `plugin/sso` and an app without SSO links none of its SAML packages. `OAuthConsent` needs the provider's `Handler` mounted (its authorize endpoint sends the browser to the consent page) and `auth.WithSecret`, which signs the page's query.
 
 An identity provider and an OAuth client are other sites, registered while the app runs, so no fixed `Options.RedirectHosts` can list them. `c.Apply` sets brick's `Options.AllowRedirectHost` (your own check, when you set one, is kept and asked first): it allows the one host an action of the same request chose from the plugin's records, and no other. A `native` OAuth client's redirect URI is on the app's own scheme (`com.example.app:/cb`, RFC 8252); `c.Apply` sets brick's `Options.AllowRedirectScheme` the same way (your own check kept and asked first): it allows the one scheme an action of the same request chose from the client's registration, so you list no app's scheme yourself. `SSOSignIn` and `OAuthConsent` then end in brick's redirect effect, checked by brick's open-redirect lock like every other redirect (no user part, an ASCII host, a reverse-domain scheme that is never `javascript:` or `data:`); without JavaScript it is the form post's `303`, and the browser asks the operating system to open the app. One step is no redirect and stays `ContinueStep`: SAML's POST binding (a form posted to the provider).
+
+### On brick's site layer
+
+A site built with `site.New` gets the same with `c.ApplySite(&siteOpts)` instead of `c.Apply`: it applies the engine options, adds `RenderOptions` to every page (`site.Options.Request`) and answers forms posted without JavaScript as `Page` does (`site.Options.OnFormPost`, below). Wrap the site's handler in `c.Handler`, and mark each page that shows a signed-in user's data `brick: {per_request: true}`, so it is rendered per visitor:
+
+```go
+so := site.Options{FS: os.DirFS("web"), Engine: brick.Options{Scripting: sc}}
+c := authbrick.New(a, authbrick.Options{TrailingSlash: true})
+c.ApplySite(&so)
+s, err := site.New(ctx, so)
+mux.Handle("/", c.Handler(s.Handler()))
+```
 
 ## Step 4 — Without JavaScript
 
@@ -200,7 +215,9 @@ Every form is a plain `<form method="post">` to its own page, so the flows work 
 
 - Success: `303` to the next page (POST-redirect-GET), the session cookie on that answer.
 - Failure: the page again with status `422`, the core's message for the error code above the fields, what was typed kept, and the password never echoed back. A call the core rate-limited answers `429` with `Retry-After`, as the HTTP API does.
-- Something to show once (a new authenticator's QR code, the recovery codes, a new API key's secret): the page itself with status `200`, because those are never stored anywhere a redirect could fetch them from.
+- Something to show once (a new authenticator's QR code, the recovery codes, a new API key's secret, a new invite code): the page itself with status `200`, because those are never stored anywhere a redirect could fetch them from.
+
+On the site layer `c.OnFormPost` gives brick these answers (`ApplySite` sets it, after your own hook: your `Status` wins).
 
 These need a browser: the inline confirm on a session's revoke button and on Disconnect, the password field's show button, and everything WebAuthn (passkey sign-in, adding a passkey or a security key), which is a browser API. The WebAuthn buttons stay hidden until the browser has it, so a page without scripts shows only what works. Signing out every other device ("Sign out everywhere"), renaming and removing a passkey, and removing a security key are plain forms. The provider buttons are links. A wallet (`SIWESignIn`) and a captcha widget need scripts, as everywhere; the button and the widget appear only when they can work. `ContinueStep` follows itself with scripts and is one more click without.
 
@@ -215,6 +232,8 @@ c := authbrick.New(a, authbrick.Options{Texts: auth.Messages{
 ```
 
 One `auth.Messages` map can hold both these keys and the error codes, and be passed to `auth.WithMessages` too, so the errors the forms show are translated the same way.
+
+An app that calls organizations something else sets one noun: `Options.OrganizationNoun: authbrick.Noun{One: "workspace"}` makes every organization text say "workspace" ("Create a workspace", "Workspace settings", "Workspaces that invited you"); `Many` and `A` override the plural and the article when `One+"s"` and "a"/"an" are wrong. It changes the English only; a translation in `Options.Texts` wins. The single sign-on text keeps "your organization's", which means the user's company there.
 
 ## Security
 
@@ -249,7 +268,7 @@ Write your own component with the same calls. Each function takes keyword argume
 | `session()` | `{signedIn, user: {id, name, email, image, initials}, tasks}`; `email` is the primary email address |
 | `texts(group)`, `paths()`, `app()`, `locale()`, `notice()`, `token()`, `terms_version()` | The words of a component, the paths, the app name, the request's locale, the notice a redirect carried, the token a mailed link carried, the current terms version |
 | `sign_in(identifier=, password=, remember=)` | Signs in; redirects to `AfterSignIn` or the two-step page |
-| `sign_up(name=, identifier=, password=, terms=)` | Creates the account |
+| `sign_up(name=, identifier=, password=, terms=, invite=)` | Creates the account; `invite=` is a code the invite plugin spends |
 | `forgot(identifier=)`, `reset(token=, password=)` | The two halves of a reset |
 | `verify_email(token=)`, `confirm_email_change(token=)` | The mailed confirmations |
 | `magic_send(identifier=)`, `magic_sign_in(token=)` | The magic link |
@@ -268,6 +287,7 @@ Write your own component with the same calls. Each function takes keyword argume
 | `org_domains()`, `org_add_domain(domain=, enrollment=, role=)`, `org_update_domain(id=, enrollment=, role=)`, `org_verify_domain(id=)`, `org_remove_domain(id=)`, `org_decide_request(id=, approve=)` | `{domains: [{id, domain, verified, recordName, recordValue, enrollment, role}], requests: [{id, name, domain}]}` |
 | `domain_suggestions()`, `accept_suggestion(id=)` | Organizations at the caller's email domain `{suggestions: [{id, org, domain, requested}]}`; join or ask to join (`{joined}`: true when the domain adds members at once) |
 | `api_keys()`, `api_key_create(name=, days=)`, `api_key_secret()`, `api_key_revoke(id=)` | `{keys: [{id, name, hint, createdSeconds, lastUsedSeconds, expiresSeconds, disabled}]}`; `api_key_secret()` gives the new key `{id, name, secret}` in the response that made it only |
+| `invites()`, `invite_create(uses=, days=)`, `invite_code()`, `invite_cancel(id=)`, `invite_query()` | `{invites: [{id, email, uses, maxUses, status, open, createdSeconds, expiresSeconds}]}` (status `pending`, `used`, `canceled`, `rejected` or `expired`); `invite_code()` gives the new code `{id, code, url}` in the response that made it only; `invite_query()` is the page's `?invite=`. `sign_up(…, invite=)` passes a code to the plugin |
 | `admin_can()`, `admin_users(size=)`, `admin_user(id=)`, `admin_notice()` | What the caller's role may do (`{list, get, ban, setRole, setPassword, impersonate, delete, sessions, revoke, twoFactor…}`), a page of users (from the query: `q`, `field`, `role`, `status`, `sort`, `page`), one user with identities, sessions and two-step, and the notice an admin action left |
 | `admin_ban(id=, reason=, hours=)`, `admin_unban(id=)`, `admin_set_role(id=, role=)`, `admin_revoke_session(id=, session=)`, `admin_revoke_sessions(id=)`, `admin_two_factor(id=, do=)`, `admin_set_password(id=, password=)`, `admin_remove(id=)`, `admin_impersonate(id=)` | The admin actions; `do` is `pause`, `resume` or `reset`; removing goes back to the list, impersonating to `AfterSignIn` |
 | `impersonation()`, `stop_impersonating()` | `{active, name}`; stop, back to the users list |

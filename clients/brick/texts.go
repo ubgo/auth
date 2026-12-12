@@ -304,6 +304,61 @@ var english = map[string]string{
 // translate into an auth.Messages map for Options.Texts.
 func DefaultTexts() map[string]string { return maps.Clone(english) }
 
+// Noun is the word the organization components use for an organization in
+// their English text, such as "workspace" or "team". One is the singular;
+// Many defaults to One+"s"; A, the singular with its article, defaults to
+// "a "+One, or "an "+One when One starts with a vowel letter. The
+// capitalized forms ("Workspace settings") are derived.
+type Noun struct {
+	One  string
+	Many string
+	A    string
+}
+
+// nounExempt are keys whose "organization" is the user's company, not the
+// plugin's organization: they keep the word.
+var nounExempt = map[string]bool{"authbrick.sso.description": true}
+
+// englishFor is the English text with n in place of "organization" in
+// every key the organization components show; the zero Noun keeps it.
+func englishFor(n Noun) map[string]string {
+	out := maps.Clone(english)
+	one := strings.TrimSpace(n.One)
+	if one == "" {
+		return out
+	}
+	many := strings.TrimSpace(n.Many)
+	if many == "" {
+		many = one + "s"
+	}
+	a := strings.TrimSpace(n.A)
+	if a == "" {
+		a = "a " + one
+		if strings.ContainsRune("aeiouAEIOU", rune(one[0])) {
+			a = "an " + one
+		}
+	}
+	r := strings.NewReplacer(
+		"an organization", a, "An organization", upperFirst(a),
+		"organizations", many, "Organizations", upperFirst(many),
+		"organization", one, "Organization", upperFirst(one),
+	)
+	for k, v := range out {
+		if !nounExempt[k] {
+			out[k] = r.Replace(v)
+		}
+	}
+	return out
+}
+
+// upperFirst capitalizes the first letter of s.
+func upperFirst(s string) string {
+	for i, c := range s {
+		return strings.ToUpper(string(c)) + s[i+len(string(c)):]
+	}
+	return s
+}
+
 // text is key in the request's locale.
 func (c *Client) text(ctx context.Context, key string) string {
 	if c.opts.Texts != nil {
@@ -311,7 +366,7 @@ func (c *Client) text(ctx context.Context, key string) string {
 			return s
 		}
 	}
-	return english[key]
+	return c.english[key]
 }
 
 // fnTexts answers ubauth.texts("signIn"): every key of that component, its

@@ -115,6 +115,11 @@ func (c *Client) funcs() map[string]fn {
 		"org_decide_request":      c.fnOrgDecideRequest,
 		"domain_suggestions":      c.fnDomainSuggestions,
 		"accept_suggestion":       c.fnAcceptSuggestion,
+		"invites":                 c.fnInvites,
+		"invite_create":           c.fnInviteCreate,
+		"invite_code":             c.fnInviteCode,
+		"invite_cancel":           c.fnInviteCancel,
+		"invite_query":            c.fnInviteQuery,
 		"api_keys":                c.fnAPIKeys,
 		"api_key_create":          c.fnAPIKeyCreate,
 		"api_key_secret":          c.fnAPIKeySecret,
@@ -359,6 +364,7 @@ func (c *Client) fnSignUp(ctx context.Context, args []any, kw map[string]any) (a
 			r.Header.Set(terms.TermsHeader, c.tm.Version())
 		}
 	}
+	c.setInviteHeader(ctx, str(nil, kw, "invite"))
 	c.passCaptcha(ctx, kw)
 	res, err := c.pw.SignUp(ctx, password.SignUpRequest{Identifier: str(args, kw, "identifier"), Password: password.Secret(str(nil, kw, "password")), Name: str(nil, kw, "name")})
 	if err != nil {

@@ -27,6 +27,7 @@ To move to a newer brick commit, replace the pseudo-version in `go.mod` here and
 | `authbrick.go` | `New`, `Options`, `Paths`; `Apply` (library, kit, locale, session binding), `Handler` (the HTTP pipeline and the origin check), `Page` and `Handle` (GET render and the form post without JavaScript) |
 | `globals.go` | The `ubauth` script global: its table of functions, and the ones for sign-in, sign-up, reset and the account page |
 | `twofactor.go`, `passkey.go`, `oauth.go`, `org.go`, `apikeys.go`, `admin.go`, `audit.go`, `identifiers.go`, `captcha.go`, `sso.go`, `siwe.go`, `device.go`, `consent.go`, `emailchallenge.go` | The functions for one plugin each (`identifiers.go`: phone, username and terms) |
+| `invites.go` | The invite plugin: the code `SignUpForm` passes on, and `InviteCodes`' functions and texts |
 | `continue.go` | Sending the browser to another site after an action: brick's redirect to the host or native app's scheme the plugin chose (`awayTo`, allowed by `Apply`), or the drawn form where no redirect can (`ContinueStep`, SAML's POST binding) |
 | `texts.go`, `texts_admin.go` | The English text of every component (`texts_admin.go`: batch 4's), `DefaultTexts`, the lookup through `Options.Texts` |
 | `lib/` | The brick library `ubgo-auth`: `brick-library.yaml` and the components |
