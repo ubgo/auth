@@ -316,6 +316,8 @@ type Auth struct {
 	// cache and cacheTTL are set by WithSessionCache.
 	cache    SessionCache
 	cacheTTL time.Duration
+	// requestReads is set by WithRequestReadCache; see requestread.go.
+	requestReads bool
 	// policy chooses each session's lifetime; nil means SessionConfig.
 	policy SessionPolicy
 	// revocations is the stateless revocation list; see
@@ -472,6 +474,7 @@ type settings struct {
 	statelessVersion int
 	cache            SessionCache
 	cacheTTL         time.Duration
+	requestReads     bool
 	policy           SessionPolicy
 	// revocations, statelessRead(Set) and deviceExtras are
 	// WithSessionRevocations, WithStatelessRefreshWithoutRead and
@@ -1092,5 +1095,6 @@ func (a *Auth) wireSessions(s *settings) error {
 		}
 		a.cache, a.cacheTTL = s.cache, clampCacheTTL(s.cacheTTL)
 	}
+	a.requestReads = s.requestReads
 	return a.wireSessionExtras(s)
 }

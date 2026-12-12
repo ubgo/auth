@@ -87,7 +87,7 @@ ws_caqrskty6q4wjjioioogfzjp|Acme|usr_ke4yfxv4xvpuqzzjdy5zcfmo
 An operation records effects (issue a session, clear it, redirect) rather than writing headers. The transport applies them after the call, but only once the data they describe is committed: a call inside your `a.Tx` hands its effects to the request when your transaction commits, and never when it rolls back. Without this, a rolled-back sign-up would still set a cookie naming a session that does not exist, replacing the browser's valid one. Messages behave the same way through `a.AfterCommit`.
 
 <!-- ds:block id=core-aftercommit-s8ap3vuj -->
-**Auth.AfterCommit** · [`tx.go:131-140`](../../tx.go#L131-L140)
+**Auth.AfterCommit** · [`tx.go:134-143`](../../tx.go#L134-L143)
 
 ```go
 func (a *Auth) AfterCommit(ctx context.Context, fn func(context.Context)) {
@@ -148,7 +148,7 @@ Check: the 409 for the duplicate workspace carries no `Set-Cookie`, and the sign
 Some writes must land even when the call fails: counting a wrong guess, where the failure is the thing to count. `a.AfterTx` runs a function when the transaction ends either way, with a context that has no transaction, so the function writes on the database handle. The core's one-time codes count attempts this way (and keep a concurrent guess at the same code from being compared until the count has landed), and `examples/plugin-hooks` counts sign-in attempts with it.
 
 <!-- ds:block id=core-aftertx-4qx8tmhm -->
-**Auth.AfterTx** · [`tx.go:149-158`](../../tx.go#L149-L158)
+**Auth.AfterTx** · [`tx.go:152-161`](../../tx.go#L152-L161)
 
 ```go
 func (a *Auth) AfterTx(ctx context.Context, fn func(context.Context)) {

@@ -2,6 +2,12 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## core, request read cache (not released), 2026-12-12
+
+Use case. A signed-in page built from several components (a workspace switcher, the members list, the caller's role) called the organization plugin once per component, and each call read the same rows again: one dashboard request made 17 database statements, 6 of them repeats, and under load the requests queued for a pool connection. With the cache the request reads each row once.
+
+- core: `auth.WithRequestReadCache()`, off by default (every read goes to the database, as before), and `auth.RequestRead(ctx, key, load)` for plugins: a read is answered once per request. A Mutation (succeeded or failed) or a transaction that ends clears the request's reads; a read inside a Mutation or a transaction always goes to the database, so the check an operation makes before it writes never uses a cached answer. Outside a request nothing is cached; errors are never cached.
+
 ## plugin/organization, the active organization restored at sign-in (not released), 2026-12-12
 
 Use case. An app with workspaces lets each user belong to several organizations. A new session had no active organization, so after every sign-in the user landed with nothing selected and every page asked them to pick their workspace again, even when they belong to only one.

@@ -190,6 +190,9 @@ type requestState struct {
 	// so a request asks the database once.
 	scopeFor string
 	inScope  bool
+	// reads are the request's cached reads (RequestRead,
+	// WithRequestReadCache).
+	reads requestReads
 }
 
 type requestKey struct{}
