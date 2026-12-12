@@ -302,6 +302,16 @@ func (c *Client) Apply(o *brick.Options) {
 		}
 		return scratchOf(ctx).allowsAway(host)
 	}
+	// A native OAuth client's redirect URI is on the app's own scheme
+	// (com.example.app:/cb): the same, for the one scheme an action of
+	// this request chose from the client's registration (awayTo).
+	prevScheme := o.AllowRedirectScheme
+	o.AllowRedirectScheme = func(ctx context.Context, scheme string) bool {
+		if prevScheme != nil && prevScheme(ctx, scheme) {
+			return true
+		}
+		return scratchOf(ctx).allowsAwayScheme(scheme)
+	}
 }
 
 // session is the Sessions binder: the signed-in user's id, "" when signed
