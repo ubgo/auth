@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-12T18:47:37.359Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "main",
+      "commit": "8b85ecd45ab76a10345268d8dcd5a0775bb628f3",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.92"
+  },
+  "body": "Decided 2026-12-12 by the agent for the volt-gaps brief (owner: fix the gaps a Volt app with a brick frontend found, as general features with settings). PR #150. (1) Options.TrailingSlash bool, default false: only DEFAULT paths get a slash; paths set in Options.Paths are kept as written (an app that set its own paths sees no change). Chosen over guessing from the site because authbrick has no view of the site's routes. (2) Client.OnFormPost returns site.FormPostAnswer (Show when the request's scratch holds something shown once; 429 + Retry-After for a rate-limited call); Page uses the same function, so the two paths cannot drift. ApplySite = Apply on o.Engine + RenderOptions appended to o.Request + OnFormPost chained after the host's own (host Status wins, Show is OR). (3) Options.OrganizationNoun Noun{One, Many, A}: replaces organization/organizations/an organization in the English texts only (translations win); authbrick.sso.description is exempt because there 'your organization' means the user's company. (4) Invite codes: SignUpForm shows an invite field when the invite plugin is registered (prop invite, inviteRequired; prefilled from ?invite=); the client passes the code as the Invite-Token request header (same pattern as the terms version), so the plugin's own DataHook spends it in the sign-up transaction; an empty field leaves an activate cookie in force. InviteCodes shows the new code as plain text (the kit's ApiKeyCard masks it without JavaScript) and never in state. No new dependency: plugin/invite is in the core module.",
+  "created_at": "2026-12-12T18:47:37.359000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a26b9501d97012a048a2095636849e",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "clients/brick: TrailingSlash, ApplySite/OnFormPost, OrganizationNoun, invite codes",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-12T18:47:37.359000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}
