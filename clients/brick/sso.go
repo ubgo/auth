@@ -68,7 +68,7 @@ func (c *Client) fnSSOSignIn(ctx context.Context, args []any, kw map[string]any)
 			{"name": "RelayState", "value": res.Form.RelayState},
 		}})
 	case res.URL != "":
-		return awayTo(ctx, res.URL), nil
+		return c.awayTo(ctx, res.URL), nil
 	default:
 		return c.fail(ctx, auth.ErrInternal), nil
 	}

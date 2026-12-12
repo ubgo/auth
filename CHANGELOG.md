@@ -2,6 +2,14 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## clients/brick, native app redirects (not released: needs brick), 2026-12-12
+
+Use case. A phone or desktop app registered as a `native` OAuth client, with a redirect URI on its own scheme (`com.example.app:/cb`, RFC 8252), could not finish sign-in through the brick consent page: the page drew a link to the app's address, and Go's `html/template` rendered it as `#ZgotmplZ`, so the code never reached the app. brick's redirect lock now takes a native app's scheme the program allows, and this client uses it.
+
+- **[security]** clients/brick: `OAuthConsent` sends the browser to a native client's redirect URI with brick's redirect effect, a `303` without JavaScript. `Apply` sets brick's new `Options.AllowRedirectScheme` to allow exactly the scheme the provider chose from the client's registration in the same request, after the app's own check (kept and asked first), so the app lists no scheme. brick still checks the address (a reverse-domain scheme, no user part, ASCII only). An address that is neither http(s) nor a native app's is now refused instead of drawn as a link.
+- clients/brick: `ContinueStep` keeps only SAML's POST binding: its link mode (`continue_step()`'s `href`) is gone, and `OAuthConsent` no longer places it.
+- brick pinned at `292a9aef` (ubgo/brick#121: `RedirectSchemes`, `AllowRedirectScheme`).
+
 ## clients/brick, kit gaps closed (not released: needs brick), 2026-12-12
 
 Use case. Batch 4 left three stand-ins in the brick client because brick and its kit lacked something. SSO and OAuth consent drew their own "continue" page to reach an identity provider or OAuth client, because brick's redirect lock could not name a site registered while the app runs. The admin pagers still read "More pages" in English. And without JavaScript, inviting a team took one post per person. brick now has all three, and this client uses them.
