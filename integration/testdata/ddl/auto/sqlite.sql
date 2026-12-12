@@ -62,7 +62,7 @@ CREATE INDEX "authoauthtoken_user_id" ON "auth_oauth_tokens" ("user_id");
 CREATE TABLE "auth_org_actives" ("session_id" TEXT NOT NULL, "user_id" TEXT NOT NULL, "org_id" TEXT, "team_id" TEXT, "expires_at" TIMESTAMP NOT NULL, PRIMARY KEY ("session_id"));
 CREATE INDEX "authorgactive_user_id" ON "auth_org_actives" ("user_id");
 CREATE TABLE "auth_org_invites" ("id" TEXT NOT NULL, "org_id" TEXT NOT NULL, "email" TEXT NOT NULL, "role" TEXT NOT NULL, "invited_by" TEXT NOT NULL, "expires_at" TIMESTAMP NOT NULL, "accepted_at" TIMESTAMP, "created_at" TIMESTAMP NOT NULL, "status" TEXT NOT NULL DEFAULT 'pending', "team_id" TEXT, "identifier_kind" TEXT NOT NULL DEFAULT 'email', "identifier" TEXT NOT NULL DEFAULT '', PRIMARY KEY ("id"));
-CREATE TABLE "auth_org_members" ("org_id" TEXT NOT NULL, "user_id" TEXT NOT NULL, "role" TEXT NOT NULL, "joined_at" TIMESTAMP NOT NULL, PRIMARY KEY ("org_id", "user_id"));
+CREATE TABLE "auth_org_members" ("org_id" TEXT NOT NULL, "user_id" TEXT NOT NULL, "role" TEXT NOT NULL, "joined_at" TIMESTAMP NOT NULL, "last_active_at" TIMESTAMP, PRIMARY KEY ("org_id", "user_id"));
 CREATE TABLE "auth_org_roles" ("id" TEXT NOT NULL, "org_id" TEXT NOT NULL, "role" TEXT NOT NULL, "permission" TEXT NOT NULL, "created_at" TIMESTAMP NOT NULL, "updated_at" TIMESTAMP NOT NULL, PRIMARY KEY ("id"));
 CREATE UNIQUE INDEX "authorgrole_org_id_role" ON "auth_org_roles" ("org_id", "role");
 CREATE TABLE "auth_org_team_members" ("team_id" TEXT NOT NULL, "user_id" TEXT NOT NULL, "created_at" TIMESTAMP NOT NULL, PRIMARY KEY ("team_id", "user_id"));

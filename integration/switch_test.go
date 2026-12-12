@@ -16,6 +16,7 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/plugin/oauthprovider"
+	"github.com/ubgo/auth/plugin/organization"
 	"github.com/ubgo/sqlb"
 	"github.com/ubgo/sqlb/catalog"
 	"github.com/ubgo/sqlb/contrib/migrate"
@@ -79,7 +80,8 @@ func switchApp(t *testing.T, db *sql.DB, d sqlb.Dialect, prefix string) *auth.Au
 // release, which the switch from that release's database makes (and the
 // dry run before it lists) on every engine: the oauthprovider client's
 // origin and last use (its generation 2), its registration source, the
-// lock table and the lock row it seeds (generation 3). Each is "<owner>: <object>" as migrate.Change
+// lock table and the lock row it seeds (generation 3), and the organization
+// member's last_active_at (RestoreActiveOnSignIn, its generation 3). Each is "<owner>: <object>" as migrate.Change
 // names it.
 func laterChanges(a *auth.Auth) []string {
 	op, client := a.PluginOwnerName(oauthprovider.PluginName), a.TableName(oauthprovider.TableClient)
@@ -94,6 +96,7 @@ func laterChanges(a *auth.Auth) []string {
 		op + `: table "` + client + `" index "` + index + oauthprovider.ColRegistrationSource + `"`,
 		op + `: table "` + a.TableName(oauthprovider.TableLock) + `"`,
 		op + `: statement "seed_lock_rows"`,
+		a.PluginOwnerName(organization.PluginName) + `: table "` + a.TableName(organization.TableMember) + `" column "` + organization.ColMemberLastActiveAt + `"`,
 	}
 }
 

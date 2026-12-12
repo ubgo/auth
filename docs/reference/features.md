@@ -268,6 +268,7 @@ Organizations, admin tools, audit, and the authorization seam every one of them 
 | Require a role on your own routes | `plugin/organization` | [organization › Step 6](../plugins/organization.md#step-6--require-a-role-on-your-own-routes) | [organizations](../../examples/organizations/) |
 | Your own workspace data beside the organization | `plugin/organization` | [organization › Step 7](../plugins/organization.md#step-7--your-own-workspace-data) | [org-workspace](../../examples/org-workspace/) |
 | The active organization | `plugin/organization` | [organization › Step 9](../plugins/organization.md#step-9--the-active-organization) | [org-teams](../../examples/org-teams/) |
+| A new session starts in the organization the user chose last, or their only one (`organization.RestoreActiveOnSignIn`) | `plugin/organization` | [organization › Step 9](../plugins/organization.md#step-9--the-active-organization) | — |
 | Permissions and roles of your own | `plugin/organization` | [organization › Step 11](../plugins/organization.md#step-11--permissions-and-your-own-roles) | [authorizer](../../examples/authorizer/) |
 | Teams | `plugin/organization` | [organization › Step 12](../plugins/organization.md#step-12--teams) | [org-teams](../../examples/org-teams/) |
 | Roles created at run time | `plugin/organization` | [organization › Step 13](../plugins/organization.md#step-13--roles-created-at-run-time) | [org-teams](../../examples/org-teams/) |
