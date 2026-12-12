@@ -542,6 +542,9 @@ type scratch struct {
 	// redirect to (awayTo): kept apart from values, so a redirect is not
 	// mistaken for something the page must show once.
 	away string
+	// awayScheme is the one native app's scheme an action of this request
+	// may redirect to (awayTo), lower case.
+	awayScheme string
 }
 
 type scratchKey struct{}
@@ -591,6 +594,27 @@ func (s *scratch) allowsAway(host string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.away == host
+}
+
+// allowAwayScheme lets this request's redirect go to a native app's
+// scheme (awayTo).
+func (s *scratch) allowAwayScheme(scheme string) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.awayScheme = strings.ToLower(scheme)
+}
+
+// allowsAwayScheme reports whether an action of this request chose scheme.
+func (s *scratch) allowsAwayScheme(scheme string) bool {
+	if s == nil || scheme == "" {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.awayScheme == scheme
 }
 
 // refused keeps the first refused call of this request and its status, so

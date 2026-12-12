@@ -14,8 +14,8 @@ for, and posts the answer with the signed query the page was given; the
 plugin checks that query's signature, expiry and session, so nothing the
 page posts is trusted. The browser then goes back to the client's
 redirect URI (with a code, or access_denied): a redirect (brick.redirect,
-allowed for that client's host, see Client.Apply), or ContinueStep's link
-for a native app's own scheme, which no web redirect takes. With
+allowed for that client's host, or for a native client's own scheme such
+as com.example.app:/cb, see Client.Apply). With
 choose, the person can untick scopes to grant only some. Plain forms: it
 works without JavaScript. Renders nothing without the oauthprovider
 plugin; a page reached without a valid query shows the error.
@@ -49,7 +49,6 @@ def answer(state, props, fields = {}):
 <div class="{{ cx `ab-consent` .Attrs.class }}" data-slot="oauth-consent" {{ attrs `class` }}>
 {{- if plugin "oauthprovider" }}{{ $t := texts }}{{ $c := consent }}
 <AuthCard title="{{ or .Props.title $t.title }}" width="{{ .Props.width }}" bare="{{ .Props.bare }}">
-  <ContinueStep />
   {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
   {{ if not $c.ok }}
   <AuthMessage tone="error">{{ $c.error }}</AuthMessage>

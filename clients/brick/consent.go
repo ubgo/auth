@@ -76,5 +76,5 @@ func (c *Client) fnConsentAnswer(ctx context.Context, args []any, kw map[string]
 	if err != nil {
 		return c.fail(ctx, err), nil
 	}
-	return awayTo(ctx, res.RedirectTo), nil
+	return c.awayTo(ctx, res.RedirectTo), nil
 }

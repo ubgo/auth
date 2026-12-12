@@ -28,7 +28,7 @@ func TestApply_RedirectOnlyToTheChosenHost(t *testing.T) {
 		t.Fatal("a host no action chose is allowed")
 	}
 	const to = "https://Login.IDP.example:8443/authorize?state=x"
-	if r := awayTo(ctx, to); r["redirect"] != to || r["ok"] != true {
+	if r := c.awayTo(ctx, to); r["redirect"] != to || r["ok"] != true {
 		t.Fatalf("awayTo: %v", r)
 	}
 	for host, want := range map[string]bool{
@@ -44,10 +44,49 @@ func TestApply_RedirectOnlyToTheChosenHost(t *testing.T) {
 	if allow(withScratch(context.Background()), "login.idp.example:8443") || allow(context.Background(), "login.idp.example:8443") {
 		t.Fatal("another request may redirect to the host this one chose")
 	}
-	// Another scheme (a native app's own) is no web redirect: the drawn step.
-	ctx = withScratch(context.Background())
-	if r := awayTo(ctx, "com.example.app:/cb?code=x"); r["redirect"] != nil || scratchOf(ctx).get(scratchContinue) == nil {
-		t.Fatalf("a native scheme: %v", r)
+}
+
+// Apply's AllowRedirectScheme allows the one native app's scheme an action
+// of this request chose from a client's registration (awayTo), and the
+// host's own check; never a scheme no action chose, nor one another
+// request chose. An address that is neither http(s) nor a native app's is
+// refused, never drawn as a link.
+func TestApply_RedirectOnlyToTheChosenScheme(t *testing.T) {
+	c := New(authtest.New(t, authtest.WithPlugins(func(e *authtest.Env) []auth.Plugin {
+		return []auth.Plugin{email.New(email.Login(), email.WithMailer(e.Mail)), password.New(password.WithoutRecovery())}
+	})).Auth, Options{})
+	o := brick.Options{AllowRedirectScheme: func(_ context.Context, s string) bool { return s == "org.widgets.app" }}
+	c.Apply(&o)
+	allow := o.AllowRedirectScheme
+	ctx := withScratch(context.Background())
+	if allow(ctx, "com.example.app") {
+		t.Fatal("a scheme no action chose is allowed")
+	}
+	const to = "Com.Example.App:/cb?code=x"
+	if r := c.awayTo(ctx, to); r["redirect"] != to || r["ok"] != true {
+		t.Fatalf("awayTo: %v", r)
+	}
+	for scheme, want := range map[string]bool{
+		"com.example.app":  true, // the chosen scheme, as brick asks it: lower case
+		"com.example.apps": false,
+		"com.evil.app":     false,
+		"org.widgets.app":  true, // the host's own check is kept
+	} {
+		if got := allow(ctx, scheme); got != want {
+			t.Errorf("allow(%q) = %v, want %v", scheme, got, want)
+		}
+	}
+	if allow(withScratch(context.Background()), "com.example.app") || allow(context.Background(), "com.example.app") {
+		t.Fatal("another request may redirect to the scheme this one chose")
+	}
+	if scratchOf(ctx).get(scratchContinue) != nil {
+		t.Fatal("a native app's address drew a continue step")
+	}
+	for _, bad := range []string{"javascript:alert(1)", "data:text/html,x", "myapp:/cb", "mailto:a@example.com", "/relative"} {
+		ctx := withScratch(context.Background())
+		if r := c.awayTo(ctx, bad); r["ok"] != false || r["redirect"] != nil || scratchOf(ctx).get(scratchContinue) != nil {
+			t.Errorf("awayTo(%q) = %v", bad, r)
+		}
 	}
 }
 

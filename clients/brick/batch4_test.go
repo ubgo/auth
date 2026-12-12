@@ -234,6 +234,12 @@ func TestDeviceVerify_Approve(t *testing.T) {
 // with one registered client.
 func consentSite(t *testing.T) (*site, oauthprovider.Registration) {
 	t.Helper()
+	return consentSiteFor(t, oauthprovider.ClientMetadata{Name: consentClient, RedirectURIs: []string{consentRedirect}})
+}
+
+// consentSiteFor is consentSite with the client registered as meta.
+func consentSiteFor(t *testing.T, meta oauthprovider.ClientMetadata) (*site, oauthprovider.Registration) {
+	t.Helper()
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
 	var op *oauthprovider.Plugin
 	s := newSiteWith(t, siteConfig{plugins: func(_ *authtest.Env, base string, _ *http.Client) []auth.Plugin {
@@ -243,7 +249,7 @@ func consentSite(t *testing.T) (*site, oauthprovider.Registration) {
 	}, mount: func(mux *http.ServeMux, _ string) {
 		mux.Handle(oauthprovider.DefaultBasePath+"/", op.Handler())
 	}})
-	reg, err := op.CreateClient(context.Background(), oauthprovider.ClientSpec{ClientMetadata: oauthprovider.ClientMetadata{Name: consentClient, RedirectURIs: []string{consentRedirect}}})
+	reg, err := op.CreateClient(context.Background(), oauthprovider.ClientSpec{ClientMetadata: meta})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,8 +260,15 @@ func consentSite(t *testing.T) (*site, oauthprovider.Registration) {
 // returns the consent page's signed query.
 func (s *site) consentQuery(clientID string) string {
 	s.t.Helper()
+	return s.consentQueryTo(clientID, consentRedirect)
+}
+
+// consentQueryTo is consentQuery for a client whose redirect URI is
+// redirect.
+func (s *site) consentQueryTo(clientID, redirect string) string {
+	s.t.Helper()
 	sum := sha256.Sum256([]byte(consentVerifier))
-	q := url.Values{"response_type": {"code"}, "client_id": {clientID}, "redirect_uri": {consentRedirect}, "scope": {"openid profile email"},
+	q := url.Values{"response_type": {"code"}, "client_id": {clientID}, "redirect_uri": {redirect}, "scope": {"openid profile email"},
 		"state": {"st"}, "code_challenge": {base64.RawURLEncoding.EncodeToString(sum[:])}, "code_challenge_method": {"S256"}}
 	p := s.get(oauthprovider.DefaultBasePath + "/authorize?" + q.Encode())
 	loc, _ := url.Parse(p.header.Get("Location"))
@@ -310,6 +323,31 @@ func TestOAuthConsent_AllowDenyChoose(t *testing.T) {
 	list, err := op.Consents(s2.env.Auth.WithRequest(context.Background(), auth.Request{Transport: auth.TransportHTTP, Client: auth.Client{Origin: s2.srv.URL}, Credential: auth.CredentialCookie, Token: sess.Token}))
 	if err != nil || len(list.Consents) != 1 || strings.Join(list.Consents[0].Scopes, " ") != "openid email" {
 		t.Fatalf("granted %+v %v, want openid email", list, err)
+	}
+}
+
+// OAuthConsent for a native client: Allow and Deny send the browser to the
+// app's own redirect URI (com.example.app:/cb, RFC 8252) through brick's
+// redirect, a 303 without JavaScript, with no continue link drawn. Before
+// this, the page drew a link that rendered as #ZgotmplZ, so the code never
+// reached the app.
+func TestOAuthConsent_NativeClient(t *testing.T) {
+	const native = "com.example.notes:/oauth2/cb"
+	s, reg := consentSiteFor(t, oauthprovider.ClientMetadata{Name: consentClient, ApplicationType: oauthprovider.ApplicationTypeNative,
+		AuthMethod: oauthprovider.AuthMethodNone, RedirectURIs: []string{native}})
+	s.user(alice, alicePass)
+	s.signIn(alice, alicePass)
+	q := s.consentQueryTo(reg.ClientID, native)
+	p := s.get(pageConsent + "?" + q)
+	deny := s.post(pageConsent+"?"+q, formFor(t, p.body[strings.Index(p.body, `data-slot="consent-deny"`)-200:], "answer"), nil)
+	if loc := deny.header.Get("Location"); deny.status != http.StatusSeeOther || !strings.HasPrefix(loc, native+"?") || !strings.Contains(loc, "error=access_denied") {
+		t.Fatalf("deny: %d to %q", deny.status, loc)
+	}
+	q = s.consentQueryTo(reg.ClientID, native)
+	p = s.get(pageConsent + "?" + q)
+	allow := s.post(pageConsent+"?"+q, formFor(t, p.body, "answer"), nil)
+	if loc := allow.header.Get("Location"); allow.status != http.StatusSeeOther || !strings.HasPrefix(loc, native+"?") || !strings.Contains(loc, "code=") || !strings.Contains(loc, "state=st") || strings.Contains(allow.body, "ZgotmplZ") {
+		t.Fatalf("allow: %d to %q\n%s", allow.status, loc, allow.body)
 	}
 }
 

@@ -5,13 +5,13 @@ props:
 {{/*
 ContinueStep: sends the browser on to another site once an action worked,
 where a redirect cannot: a form posted to an identity provider (SAML's
-POST binding), or a link to an OAuth client's redirect URI on a native
-app's own scheme (com.example.app:/cb). An http(s) address is a redirect
-instead (brick.redirect). The step is followed at once by its script when
+POST binding). Every other address, an http(s) site or a native app's
+redirect URI (com.example.app:/cb), is a redirect instead
+(brick.redirect). The form is submitted at once by its script when
 JavaScript runs; without JavaScript it is one button. The address is the
 one the plugin chose from its own registered configuration, never one the
-browser sent. SSOSignIn and OAuthConsent carry it; it renders nothing when
-no action stored a step.
+browser sent. SSOSignIn carries it; it renders nothing when no action
+stored a step.
 
   <ContinueStep />
 */}}
@@ -25,21 +25,15 @@ def texts():
 <brick:client>
 brick.mount("ContinueStep", (el) => {
   const form = el.querySelector("form[data-ab-continue]");
-  const link = el.querySelector("a[data-ab-continue], [data-ab-continue] a, a[href][data-ab-continue]");
   if (form) form.submit();
-  else if (link) window.location.assign(link.href);
 });
 </brick:client>
-{{- $s := step }}{{ if or $s.href $s.action }}{{ $t := texts }}
+{{- $s := step }}{{ if $s.action }}{{ $t := texts }}
 <div class="{{ cx `ab-continue` .Attrs.class }}" data-slot="continue-step" {{ attrs `class` }}>
   <p class="ab-continue__text">{{ replace `{host}` $s.host $t.message }}</p>
-  {{- if $s.action }}
   <form method="post" action="{{ $s.action }}" data-ab-continue>
     {{- range $s.fields }}<input type="hidden" name="{{ .name }}" value="{{ .value }}">{{ end }}
     <Button type="submit" block>{{ or .Props.label $t.button }}</Button>
   </form>
-  {{- else }}
-  <Button :href="$s.href" block data-ab-continue>{{ or .Props.label $t.button }}</Button>
-  {{- end }}
 </div>
 {{- end }}
