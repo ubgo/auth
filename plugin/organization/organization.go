@@ -2183,11 +2183,21 @@ func (p *Plugin) addMember(ctx context.Context, orgID, userID string, role Role,
 }
 
 func (p *Plugin) doList(ctx context.Context, c *auth.Call, _ struct{}) (ListResult, error) {
-	out := ListResult{Orgs: []OrgWithRole{}}
-	err := p.memberOrgs(ctx, sqlb.Eq(MemberUserID, c.User.ID), []sqlb.OrderTerm{sqlb.OrderBy(OrgName, sqlb.SortAsc)}, func(_ string, o OrgWithRole) {
-		out.Orgs = append(out.Orgs, o)
+	orgs, err := auth.RequestRead(ctx, listReadKey{c.User.ID}, func(ctx context.Context) ([]OrgWithRole, error) {
+		orgs := []OrgWithRole{}
+		err := p.memberOrgs(ctx, sqlb.Eq(MemberUserID, c.User.ID), []sqlb.OrderTerm{sqlb.OrderBy(OrgName, sqlb.SortAsc)}, func(_ string, o OrgWithRole) {
+			orgs = append(orgs, o)
+		})
+		return orgs, err
 	})
-	return out, err
+	if err != nil {
+		return ListResult{Orgs: []OrgWithRole{}}, err
+	}
+	out := make([]OrgWithRole, len(orgs))
+	for i, o := range orgs {
+		out[i] = OrgWithRole{Org: o.clone(), Role: o.Role}
+	}
+	return ListResult{Orgs: out}, nil
 }
 
 // memberOrgs reads the memberships matching where joined to their
@@ -2204,15 +2214,19 @@ func (p *Plugin) memberOrgs(ctx context.Context, where sqlb.Predicate, order []s
 }
 
 // RoleOf returns userID's role in orgID, or ErrNotMember.
+// Under auth.WithRequestReadCache it is read once per request; inside a
+// Mutation (every role check before a write) it always reads the database.
 func (p *Plugin) RoleOf(ctx context.Context, orgID, userID string) (Role, error) {
-	var r Role
-	if err := p.core.One(ctx, built(MembershipQuery(p.core, orgID, userID, &r))); err != nil {
-		if errors.Is(err, sqlb.ErrNoRows) {
-			return "", ErrNotMember
+	return auth.RequestRead(ctx, roleReadKey{orgID, userID}, func(ctx context.Context) (Role, error) {
+		var r Role
+		if err := p.core.One(ctx, built(MembershipQuery(p.core, orgID, userID, &r))); err != nil {
+			if errors.Is(err, sqlb.ErrNoRows) {
+				return "", ErrNotMember
+			}
+			return "", err
 		}
-		return "", err
-	}
-	return r, nil
+		return r, nil
+	})
 }
 
 func (p *Plugin) doMembers(ctx context.Context, c *auth.Call, in OrgRequest) (MembersResult, error) {
@@ -2578,14 +2592,20 @@ func (p *Plugin) acceptInvitation(ctx context.Context, inv Invite, user auth.Use
 }
 
 func (p *Plugin) org(ctx context.Context, id string) (Org, error) {
-	var o Org
-	cols, done := p.orgCols(&o)
-	q := p.core.Select().Columns(cols...).From(TableOrg).Where(sqlb.Eq(OrgID, id)).Limit(1)
-	if err := p.core.One(ctx, q); err != nil {
+	o, err := auth.RequestRead(ctx, orgReadKey{id}, func(ctx context.Context) (Org, error) {
+		var o Org
+		cols, done := p.orgCols(&o)
+		q := p.core.Select().Columns(cols...).From(TableOrg).Where(sqlb.Eq(OrgID, id)).Limit(1)
+		if err := p.core.One(ctx, q); err != nil {
+			return Org{}, err
+		}
+		done()
+		return o, nil
+	})
+	if err != nil {
 		return Org{}, err
 	}
-	done()
-	return o, nil
+	return o.clone(), nil
 }
 
 // owners counts the members holding the creator role.

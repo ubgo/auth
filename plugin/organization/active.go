@@ -158,16 +158,23 @@ func (p *Plugin) resolveOrg(ctx context.Context, c *auth.Call, id string) (strin
 
 // readActive returns the session's selection; nil ids for none. The user id
 // is in the WHERE, so another user's session id matches nothing.
+//
+// It is read once per request under auth.WithRequestReadCache (see
+// requestread.go): a page's switcher, members list and role all ask for it.
 func (p *Plugin) readActive(ctx context.Context, s auth.Session) (org, team *string, err error) {
-	q := p.core.Select().Columns(sqlb.Bind(ActiveOrgID, &org), sqlb.Bind(ActiveTeamID, &team)).From(TableActive).
-		Where(sqlb.Eq(ActiveSessionID, s.ID), sqlb.Eq(ActiveUserID, s.UserID)).Limit(1)
-	if err := p.core.One(ctx, q); err != nil {
-		if errors.Is(err, sqlb.ErrNoRows) {
-			return nil, nil, nil
+	sel, err := auth.RequestRead(ctx, activeReadKey{s.ID, s.UserID}, func(ctx context.Context) (activeSel, error) {
+		var sel activeSel
+		q := p.core.Select().Columns(sqlb.Bind(ActiveOrgID, &sel.org), sqlb.Bind(ActiveTeamID, &sel.team)).From(TableActive).
+			Where(sqlb.Eq(ActiveSessionID, s.ID), sqlb.Eq(ActiveUserID, s.UserID)).Limit(1)
+		if err := p.core.One(ctx, q); err != nil && !errors.Is(err, sqlb.ErrNoRows) {
+			return activeSel{}, err
 		}
+		return sel, nil
+	})
+	if err != nil {
 		return nil, nil, err
 	}
-	return org, team, nil
+	return cloneStr(sel.org), cloneStr(sel.team), nil
 }
 
 // writeActive replaces the session's selection; both nil removes it. With

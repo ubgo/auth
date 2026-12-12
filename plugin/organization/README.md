@@ -97,6 +97,8 @@ Tests: the `orgtest` package (`orgtest.New(env)`, `NewOrganization`, `SaveOrgani
 | `organization.WithHooks(Hooks{…})` | Typed Before/After hooks on organizations, members, invitations, teams and team members, inside the operation's transaction; a Before hook may change the row | none |
 | `organization.WithHooksFrom(func(a *auth.Auth) Hooks)` | The same hooks, built in `Init` with the `*auth.Auth`, so a hook writes the app's rows through `a.Conn(ctx)` in the operation's transaction; refused together with `WithHooks` | none |
 
+A page built from several components (a switcher, a header with the caller's role, a members list) asks the plugin the same things again; with `auth.WithRequestReadCache()` on the core, the active selection, an organization by id, a role and the caller's list of organizations are read once per request. Role checks inside an operation that writes always read the database. See the [core option](../../docs/concepts/configuration.md).
+
 `Validate` refuses `InviteLimit` with a limit below 1 or a non-positive window (`organization: InviteLimit needs a positive limit and window`), a `CreatorRole` that is not one static role, a `WithRoles` role whose permissions the access control does not declare, a nil access control, a nil authorizer (`auth.ErrNilOption` naming `organization.WithAuthorizer`, as for every option given nil), and a negative `InvitationLimit`, team limit or `MaxRoles`.
 
 ## Routes and Go API

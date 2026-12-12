@@ -213,6 +213,7 @@ var edgeRegistry = map[string]any{
 	"auth.WithRateLimit":                             auth.WithRateLimit,
 	"auth.WithRateRules":                             auth.WithRateRules,
 	"auth.WithRateStore":                             auth.WithRateStore,
+	"auth.WithRequestReadCache":                      auth.WithRequestReadCache,
 	"auth.WithSQLTypes":                              auth.WithSQLTypes,
 	"auth.WithSealer":                                auth.WithSealer,
 	"auth.WithSecondaryStorage":                      auth.WithSecondaryStorage,
