@@ -1,0 +1,94 @@
+---
+state: {}
+props:
+  expiry: {type: bool, default: true, doc: "Shows the field for how many days a new code lasts."}
+  uses: {type: bool, default: true, doc: "Shows the field for how many sign-ups a new code allows."}
+---
+{{/*
+InviteCodes: the signed-in user's invite codes (the invite plugin's List),
+each with its uses, when it was created and expires, and Cancel while it is
+open; then a form that creates a public code. A new code and its link are
+shown once, in the response that made it: the plugin keeps only a hash, so
+it is never component state and a reload no longer has it. Someone signs up
+with it in SignUpForm's invite field. Plain forms: it works without
+JavaScript. Renders nothing when signed out or without the invite plugin;
+who may create codes is the plugin's rule (CanCreate).
+
+  <InviteCodes />
+  <InviteCodes :uses="false" :expiry="false" />
+*/}}
+<brick:script>
+def plugin(name):
+    return ubauth.has(name)
+
+def texts():
+    return ubauth.texts("inviteCodes")
+
+def locale():
+    return ubauth.locale()
+
+def rows():
+    r = ubauth.invites()
+    if r["ok"]:
+        return r["invites"]
+    return None
+
+def fresh():
+    return ubauth.invite_code()
+
+def used(t, row):
+    if row["maxUses"]:
+        return t["used"].replace("{uses}", str(row["uses"])).replace("{max}", str(row["maxUses"]))
+    return t["usedNoMax"].replace("{uses}", str(row["uses"]))
+
+def status(t, row):
+    return {"pending": t["pending"], "used": t["usedUp"], "canceled": t["canceled"], "rejected": t["rejected"], "expired": t["expired"]}.get(row["status"], row["status"])
+
+def create(state, props, fields = {}):
+    r = ubauth.invite_create(uses = fields.get("uses", "").strip(), days = fields.get("days", "").strip())
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+
+def cancel(state, props, fields = {}):
+    r = ubauth.invite_cancel(id = fields.get("id", ""))
+    if r["ok"]:
+        return state
+    return [state, {"form": r["error"]}]
+</brick:script>
+<section class="{{ cx `ab-invite-codes` .Attrs.class }}" data-slot="invite-codes" {{ attrs `class` }}>
+{{- if plugin "invite" }}{{ $rows := rows }}{{ if ne $rows nil }}{{ $t := texts }}{{ $loc := locale }}
+<SettingsSection title="{{ $t.title }}" description="{{ $t.description }}">
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
+  {{ with fresh }}
+  <div class="ab-new-key" data-slot="new-invite-code">
+    <AuthMessage tone="success">{{ $t.newCode }}</AuthMessage>
+    <p><code class="ab-hint" data-slot="invite-code-value">{{ .code }}</code></p>
+    {{ with .url }}<p class="ab-muted">{{ $t.link }}: <code class="ab-hint" data-slot="invite-link">{{ . }}</code></p>{{ end }}
+  </div>
+  {{ end }}
+  {{ if $rows }}
+  <ul class="ab-keys">
+    {{- range $rows }}
+    <li class="ab-key" data-slot="invite-code" brick:key="{{ .id }}">
+      <div class="ab-key__main">
+        <span class="ab-key__name">{{ used $t . }} <Badge size="sm">{{ status $t . }}</Badge></span>
+        <span class="ab-key__meta">{{ $t.created }} <RelativeTime :offset=".createdSeconds" :locale="$loc" :live="false" />{{ if .open }} · {{ $t.expires }} <RelativeTime :offset=".expiresSeconds" :locale="$loc" :live="false" />{{ end }}</span>
+      </div>
+      {{ if .open }}<form brick:submit="cancel"><input type="hidden" name="id" value="{{ .id }}"><Button type="submit" size="sm" variant="ghost">{{ $t.cancel }}</Button></form>{{ end }}
+    </li>
+    {{- end }}
+  </ul>
+  {{ else }}<p class="ab-muted">{{ $t.empty }}</p>{{ end }}
+  <form brick:submit.reset="create" class="ab-form ab-invite">
+    {{ if .Props.uses }}<Field label="{{ $t.uses }}" for="ab-invite-uses" hint="{{ $t.usesHint }}">
+      <Input id="ab-invite-uses" name="uses" type="number" min="1" inputmode="numeric" />
+    </Field>{{ end }}
+    {{ if .Props.expiry }}<Field label="{{ $t.days }}" for="ab-invite-days" hint="{{ $t.daysHint }}">
+      <Input id="ab-invite-days" name="days" type="number" min="1" max="30" inputmode="numeric" />
+    </Field>{{ end }}
+    <Button type="submit" variant="outline">{{ $t.create }}</Button>
+  </form>
+</SettingsSection>
+{{- end }}{{ end }}
+</section>

@@ -2,23 +2,29 @@
 state:
   name: ""
   identifier: ""
+  invite: ""
 props:
   title: {type: string, default: ""}
   description: {type: string, default: ""}
   width: {type: string, default: "380px"}
   bare: {type: bool, default: false}
   showName: {type: bool, default: true, doc: "Asks for a display name."}
+  invite: {type: bool, default: true, doc: "Asks for an invite code when the invite plugin is registered."}
+  inviteRequired: {type: bool, default: false, doc: "Marks the invite code field required (with invite.Required(), which the plugin enforces either way)."}
 ---
 {{/*
 SignUpForm: name, email and a new password, through the password plugin's
 SignUp. With the terms plugin a box must be ticked; the version it shows is
-the one recorded. A finished sign-up lands on Options.AfterSignIn, or on the
+the one recorded. With the invite plugin it asks for an invite code (filled
+from ?invite= in the page's address), which the plugin spends when the
+account is created; a wrong one is the form's error. A finished sign-up lands on Options.AfterSignIn, or on the
 sign-in page with "check your inbox" when the address must be verified
 first. The password is a plain form field, never state. Renders nothing
 without the password plugin.
 
   <SignUpForm />
   <SignUpForm :showName="false" />
+  <SignUpForm inviteRequired />
 
 Blocks: header, footer (replaces the sign-in line).
 */}}
@@ -35,11 +41,15 @@ def paths():
 def terms():
     return ubauth.terms_version()
 
+def invite_query():
+    return ubauth.invite_query()
+
 def create(state, props, fields = {}):
     name = fields.get("name", "").strip()
     identifier = fields.get("identifier", "").strip()
-    r = ubauth.sign_up(name = name, identifier = identifier, password = fields.get("password", ""), terms = fields.get("terms", ""), captcha = fields.get("captcha", ""))
-    s = dict(state, name = name, identifier = identifier)
+    code = fields.get("invite", "").strip()
+    r = ubauth.sign_up(name = name, identifier = identifier, password = fields.get("password", ""), terms = fields.get("terms", ""), captcha = fields.get("captcha", ""), invite = code)
+    s = dict(state, name = name, identifier = identifier, invite = code)
     if r["ok"]:
         return s
     return [s, {"form": r["error"]}]
@@ -62,6 +72,11 @@ def create(state, props, fields = {}):
     <Field label="{{ $t.password }}" for="ab-signup-password" required>
       <PasswordInput id="ab-signup-password" name="password" autocomplete="new-password" required strength />
     </Field>
+    {{ if and .Props.invite (plugin "invite") }}
+    <Field label="{{ $t.invite }}" for="ab-signup-invite" :required=".Props.inviteRequired" :hint="cond .Props.inviteRequired `` $t.inviteHint">
+      <Input id="ab-signup-invite" name="invite" value="{{ or .State.invite (invite_query) }}" autocomplete="off" spellcheck="false" :required=".Props.inviteRequired" />
+    </Field>
+    {{ end }}
     {{ if $terms }}<Checkbox name="terms" value="{{ $terms }}" label="{{ $t.terms }}" required />{{ end }}
     <Captcha op="password.sign-up" />
     <Button type="submit" block>{{ $t.submit }}</Button>

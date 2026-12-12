@@ -28,6 +28,7 @@ import (
 	kitstarlark "github.com/ubgo/brick/contrib/kit-starlark"
 	scriptstarlark "github.com/ubgo/brick/contrib/script-starlark"
 	"github.com/ubgo/brick/live"
+	bricksite "github.com/ubgo/brick/site"
 	"github.com/ubgo/brick/state"
 )
 
@@ -53,6 +54,7 @@ var pages = map[string]string{
 	"/activity":          "<!doctype html><html><body><AuditLog />{{ assets }}</body></html>",
 	"/admin/audit":       "<!doctype html><html><body><AuditLog scope=\"all\" />{{ assets }}</body></html>",
 	"/":                  "<!doctype html><html><body><ImpersonationBanner /><UserButton /><p>home</p>{{ assets }}</body></html>",
+	"/invite-codes":      "<!doctype html><html><body><InviteCodes />{{ assets }}</body></html>",
 }
 
 // testSecret is a dummy 32-byte test key (the two-step plugin seals
@@ -114,6 +116,10 @@ type siteConfig struct {
 	// required enrolment).
 	twoFactor func(e *authtest.Env) auth.Plugin
 	mount     func(mux *http.ServeMux, base string)
+	// siteLayer serves the pages through brick's site layer (ApplySite,
+	// folder URLs such as /sign-in/, every page rendered per request)
+	// instead of one Handle route per page.
+	siteLayer bool
 }
 
 func newSiteWith(t *testing.T, cfg siteConfig, opts ...func(*Options)) *site {
@@ -153,6 +159,9 @@ func newSiteWith(t *testing.T, cfg siteConfig, opts ...func(*Options)) *site {
 		fsys[pageFile(path)] = &fstest.MapFile{Data: []byte(body)}
 	}
 	store := &recordingStore{Store: state.NewMemoryStore(0, 0)}
+	if cfg.siteLayer {
+		return startSiteLayer(t, srv, env, c, sc, store, cfg)
+	}
 	bo := brick.Options{FS: fsys, Mode: brick.Dev, Scripting: sc, State: state.Options{Store: store}}
 	c.Apply(&bo)
 	eng, err := brick.New(bo)
@@ -178,6 +187,34 @@ func newSiteWith(t *testing.T, cfg siteConfig, opts ...func(*Options)) *site {
 	b.Jar = jar
 	b.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	return &site{t: t, env: env, client: c, eng: eng, srv: srv, b: b, store: store}
+}
+
+// startSiteLayer serves pages as brick's site layer does: content files at
+// folder URLs, the site's own action endpoint, the client's ApplySite.
+func startSiteLayer(t *testing.T, srv *httptest.Server, env *authtest.Env, c *Client, sc brick.Scripting, store *recordingStore, cfg siteConfig) *site {
+	t.Helper()
+	fsys := fstest.MapFS{}
+	for path, body := range pages {
+		fsys[pageFile(path)] = &fstest.MapFile{Data: []byte("---\nbrick: {per_request: true}\n---\n" + body)}
+	}
+	so := bricksite.Options{FS: fsys, Engine: brick.Options{Scripting: sc, State: state.Options{Store: store}}}
+	c.ApplySite(&so)
+	st, err := bricksite.New(context.Background(), so)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	mux.Handle("/auth/", authhttp.Handler(env.Auth, authhttp.Prefix("/auth")))
+	if cfg.mount != nil {
+		cfg.mount(mux, srv.URL)
+	}
+	mux.Handle("/", c.Handler(st.Handler()))
+	srv.Config.Handler = mux
+	jar, _ := cookiejar.New(nil)
+	b := srv.Client()
+	b.Jar = jar
+	b.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &site{t: t, env: env, client: c, eng: st.Engine(), srv: srv, b: b, store: store}
 }
 
 func pageFile(path string) string {
