@@ -1,19 +1,25 @@
 ---
-state: {sent: false}
+state: {sent: 0, draft: "", problems: []}
 props:
   roles: {type: list, default: [member, admin, owner], doc: "The roles offered when inviting; the plugin refuses one the caller may not give."}
+  max: {type: int, default: 20, doc: "The most addresses one post may invite."}
 ---
 {{/*
-OrganizationInvitations: invite someone to the active organization by
+OrganizationInvitations: invite people to the active organization by
 email with a role (the plugin's Invite, which mails the link to
 Paths.Invitations) in the kit's InviteMembers, then the pending
-invitations with when each expires, Resend and Cancel. Plain forms: it
-works without JavaScript, and the invite form empties after it succeeds. Renders
+invitations with when each expires, Resend and Cancel. One post takes a
+list (new lines, commas or semicolons, up to max); every address is
+checked on the server first, and when one is not valid, already pending
+or over max, nothing is sent and each is listed under the field with its
+reason. An address the plugin then refuses (already a member, say) stays
+in the box with the plugin's message. Plain forms: it works without
+JavaScript, and the invite form empties after it succeeds. Renders
 nothing when signed out, without the organization plugin or without an
 active organization.
 
   <OrganizationInvitations />
-  <OrganizationInvitations :roles="list `member` `admin`" />
+  <OrganizationInvitations :roles="list `member` `admin`" :max="5" />
 */}}
 <brick:script>
 def plugin(name):
@@ -39,32 +45,51 @@ def role_options(roles):
     names = ubauth.texts("roles")
     return [{"value": r, "label": names.get(r, r)} for r in roles]
 
-# invite sends one invitation: InviteMembers posts the address box as
-# draft.
+# invite sends an invitation to every address in the box: InviteMembers
+# posts it as draft. authkit.invites checks the list first (an address
+# already pending counts as a duplicate); a list with a problem sends
+# nobody. An address the plugin refuses stays in the box with its message.
 def invite(state, props, fields = {}):
-    r = ubauth.org_invite(email = fields.get("draft", "").strip(), role = fields.get("role", ""))
-    if r["ok"]:
-        return {"sent": True}
-    return [{"sent": False}, {"form": r["error"]}]
+    t = ubauth.texts("invitations")
+    draft = fields.get("draft", "")
+    rows = pending() or []
+    p = authkit.invites(text = draft, existing = [r["email"] for r in rows], max = props["max"])
+    if p["problems"]:
+        return [dict(state, sent = 0, draft = draft, problems = p["problems"]), {"form": t["fix"]}]
+    if not p["valid"]:
+        return [dict(state, sent = 0, draft = draft, problems = []), {"form": t["none"]}]
+    sent = 0
+    refused = []
+    for email in p["valid"]:
+        r = ubauth.org_invite(email = email, role = fields.get("role", ""))
+        if r["ok"]:
+            sent += 1
+        else:
+            refused.append({"email": email, "state": "refused", "text": r["error"]})
+    if refused:
+        return [dict(state, sent = sent, draft = "\n".join([x["email"] for x in refused]), problems = refused), {"form": t["fix"]}]
+    return {"sent": sent, "draft": "", "problems": []}
 
 def resend(state, props, fields = {}):
     r = ubauth.org_resend_invitation(id = fields.get("id", ""))
     if r["ok"]:
-        return {"sent": True}
-    return [{"sent": False}, {"form": r["error"]}]
+        return dict(state, sent = 1, draft = "", problems = [])
+    return [dict(state, sent = 0), {"form": r["error"]}]
 
 def cancel(state, props, fields = {}):
     r = ubauth.org_cancel_invitation(id = fields.get("id", ""))
     if r["ok"]:
-        return {"sent": False}
-    return [{"sent": False}, {"form": r["error"]}]
+        return dict(state, sent = 0, draft = "", problems = [])
+    return [dict(state, sent = 0), {"form": r["error"]}]
 </brick:script>
 <section class="{{ cx `ab-invitations` .Attrs.class }}" data-slot="organization-invitations" {{ attrs `class` }}>
 {{- if plugin "organization" }}{{ $rows := pending }}{{ if ne $rows nil }}{{ $t := texts }}{{ $rn := role_names }}{{ $loc := locale }}
 <SettingsSection title="{{ $t.title }}" description="{{ $t.description }}">
-  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ else }}{{ if .State.sent }}<AuthMessage tone="success">{{ $t.sent }}</AuthMessage>{{ end }}{{ end }}
-  <InviteMembers forms send="invite" :roles="role_options .Props.roles" :role="index .Props.roles 0" :note="false"
-    :emailsLabel="$t.email" placeholder="" :roleLabel="$t.role" :sendLabel="$t.send" />
+  {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}{{ if gt .State.sent 1 }}<AuthMessage tone="success">{{ replace `{count}` (print .State.sent) $t.sentMany }}</AuthMessage>{{ else if eq .State.sent 1 }}<AuthMessage tone="success">{{ $t.sent }}</AuthMessage>{{ end }}
+  <InviteMembers forms send="invite" :roles="role_options .Props.roles" :role="index .Props.roles 0" :note="false" :max=".Props.max"
+    :draft=".State.draft" :problems=".State.problems"
+    :emailsLabel="$t.email" placeholder="" :roleLabel="$t.role" :sendLabel="$t.send"
+    :listHint="$t.listHint" :maxHint="$t.maxHint" :problemsLabel="$t.problemsLabel" :invalidText="$t.invalid" :duplicateText="$t.duplicate" :overText="$t.over" />
   {{ if $rows }}
   <ul class="ab-keys">
     {{- range $rows }}

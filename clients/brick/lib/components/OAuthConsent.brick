@@ -13,7 +13,9 @@ privacy links, from the client's public details) and the scopes it asks
 for, and posts the answer with the signed query the page was given; the
 plugin checks that query's signature, expiry and session, so nothing the
 page posts is trusted. The browser then goes back to the client's
-redirect URI (with a code, or access_denied) through ContinueStep. With
+redirect URI (with a code, or access_denied): a redirect (brick.redirect,
+allowed for that client's host, see Client.Apply), or ContinueStep's link
+for a native app's own scheme, which no web redirect takes. With
 choose, the person can untick scopes to grant only some. Plain forms: it
 works without JavaScript. Renders nothing without the oauthprovider
 plugin; a page reached without a valid query shows the error.
@@ -39,6 +41,8 @@ def answer(state, props, fields = {}):
     else:
         r = ubauth.consent_answer(query = fields.get("query", ""), accept = fields.get("accept", ""), scopes = scopes)
     if r["ok"]:
+        if r.get("redirect"):
+            brick.redirect(r["redirect"])
         return state
     return [state, {"form": r["error"]}]
 </brick:script>

@@ -86,7 +86,7 @@ def range_text(t, u):
   </div>
   <div class="ab-row ab-admin-pager">
     <p class="ab-muted" data-slot="admin-users-range">{{ range_text $t $u }}</p>
-    {{ if gt $u.pages 1 }}<Pagination :page="$u.page" :total="$u.total" :perPage="$u.limit" :href="$u.pageHref" :summary="false" size="sm" align="end" :label="$t.pagination" :prevLabel="$t.previous" :nextLabel="$t.next" />{{ end }}
+    {{ if gt $u.pages 1 }}<Pagination :page="$u.page" :total="$u.total" :perPage="$u.limit" :href="$u.pageHref" :summary="false" size="sm" align="end" :label="$t.pagination" :prevLabel="$t.previous" :nextLabel="$t.next" :moreLabel="$t.morePages" />{{ end }}
   </div>
   {{ else }}<p class="ab-muted" data-slot="admin-users-empty">{{ $t.empty }}</p>{{ end }}
 {{- end }}{{ end }}

@@ -76,6 +76,5 @@ func (c *Client) fnConsentAnswer(ctx context.Context, args []any, kw map[string]
 	if err != nil {
 		return c.fail(ctx, err), nil
 	}
-	setContinue(ctx, map[string]any{"href": res.RedirectTo})
-	return ok(nil), nil
+	return awayTo(ctx, res.RedirectTo), nil
 }
