@@ -2,6 +2,16 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## clients/brick, site layer, invite codes and the organization noun (not released: needs brick), 2026-12-12
+
+Use case. An app that serves its pages with brick's site layer (folder URLs such as `/sign-in/`) paid a `301` on every auth link, could not answer a rate-limited sign-in with `429` or show a new key's secret once on its site pages, wanted to call organizations "workspaces", and had no page for the invite plugin's sign-up codes.
+
+- clients/brick: `Options.TrailingSlash` ends every default path with a slash (`/sign-in/`), the folder URLs of brick's site layer; paths set in `Options.Paths` are kept. Default off, as before.
+- clients/brick: `ApplySite(*site.Options)` sets up a brick site (engine options, per-request render options, form-post answers) and `OnFormPost` answers a form posted without JavaScript as `Page` does: the page itself when something is shown once, `429` with `Retry-After` when the core rate-limited the call. `Page` uses it too.
+- clients/brick: `Options.OrganizationNoun` (`authbrick.Noun{One: "workspace"}`) puts the app's word in every organization text, with its plural and article; translations in `Options.Texts` still win.
+- clients/brick: `SignUpForm` asks for an invite code when the invite plugin is registered (filled from `?invite=`, props `invite` and `inviteRequired`); the plugin spends it when the account is created. New component `InviteCodes`: a signed-in user's codes with their uses, Cancel, and a form that creates one; the new code and link are shown once. New `ubauth` functions `invites`, `invite_create`, `invite_code`, `invite_cancel`, `invite_query`.
+- brick pinned at `ae7aa1bd` (ubgo/brick#128: the folder redirect keeps the query, `site.Options.OnFormPost`).
+
 ## clients/brick, native app redirects (not released: needs brick), 2026-12-12
 
 Use case. A phone or desktop app registered as a `native` OAuth client, with a redirect URI on its own scheme (`com.example.app:/cb`, RFC 8252), could not finish sign-in through the brick consent page: the page drew a link to the app's address, and Go's `html/template` rendered it as `#ZgotmplZ`, so the code never reached the app. brick's redirect lock now takes a native app's scheme the program allows, and this client uses it.

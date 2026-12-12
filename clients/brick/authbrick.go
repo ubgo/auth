@@ -36,6 +36,7 @@ import (
 	"github.com/ubgo/auth/plugin/deviceauth"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/emailchallenge"
+	"github.com/ubgo/auth/plugin/invite"
 	"github.com/ubgo/auth/plugin/magiclink"
 	"github.com/ubgo/auth/plugin/oauth"
 	"github.com/ubgo/auth/plugin/oauthprovider"
@@ -49,6 +50,7 @@ import (
 	"github.com/ubgo/auth/plugin/username"
 	"github.com/ubgo/brick"
 	"github.com/ubgo/brick/kit"
+	bricksite "github.com/ubgo/brick/site"
 )
 
 // LibraryName is the library's name: what brick.yaml picks it by and its
@@ -116,6 +118,16 @@ type Options struct {
 	AfterSignOut string
 	// Paths are the component pages; empty fields keep their defaults.
 	Paths Paths
+	// TrailingSlash ends every default path with a slash (/sign-in/), the
+	// folder URL at which brick's site layer serves content/sign-in, so a
+	// link or redirect to a page costs no extra 301. Paths you set are kept
+	// as written. Default false: /sign-in, for pages on their own routes
+	// (Handle).
+	TrailingSlash bool
+	// OrganizationNoun is what the organization components call an
+	// organization in their English text ("workspace", "team"); the zero
+	// value keeps "organization". Texts translations always win.
+	OrganizationNoun Noun
 	// Texts translates the components' text in the request's locale: every
 	// key of DefaultTexts is looked up in it, and a key it lacks shows its
 	// English. One auth.Messages map can hold the error codes and these
@@ -141,25 +153,28 @@ type Client struct {
 	a     *auth.Auth
 	opts  Options
 	paths Paths
-	pw    *password.Plugin
-	em    *email.Plugin
-	ml    *magiclink.Plugin
-	tf    *twofactor.Plugin
-	oa    *oauth.Plugin
-	pk    *passkey.Plugin
-	org   *organization.Plugin
-	ak    *apikey.Plugin
-	adm   *admin.Plugin
-	au    *audit.Plugin
-	ph    *phone.Plugin
-	un    *username.Plugin
-	cp    *captcha.Plugin
-	sw    *siwe.Plugin
-	dv    *deviceauth.Plugin
-	op    *oauthprovider.Plugin
-	ec    *emailchallenge.Plugin
-	tm    *terms.Plugin
-	mw    func(http.Handler) http.Handler
+	// english is the English text, with OrganizationNoun applied.
+	english map[string]string
+	pw      *password.Plugin
+	em      *email.Plugin
+	ml      *magiclink.Plugin
+	tf      *twofactor.Plugin
+	oa      *oauth.Plugin
+	pk      *passkey.Plugin
+	org     *organization.Plugin
+	ak      *apikey.Plugin
+	adm     *admin.Plugin
+	au      *audit.Plugin
+	ph      *phone.Plugin
+	un      *username.Plugin
+	cp      *captcha.Plugin
+	sw      *siwe.Plugin
+	dv      *deviceauth.Plugin
+	op      *oauthprovider.Plugin
+	ec      *emailchallenge.Plugin
+	tm      *terms.Plugin
+	inv     *invite.Plugin
+	mw      func(http.Handler) http.Handler
 }
 
 //go:embed all:lib
@@ -168,7 +183,7 @@ var files embed.FS
 // New returns the client of a. It looks the plugins up once: a component
 // whose plugin is missing renders nothing, so no plugin is required.
 func New(a *auth.Auth, opts Options) *Client {
-	c := &Client{a: a, opts: opts, paths: withDefaults(opts.Paths)}
+	c := &Client{a: a, opts: opts, paths: withDefaults(opts.Paths, opts.TrailingSlash), english: englishFor(opts.OrganizationNoun)}
 	if c.opts.AppName == "" {
 		c.opts.AppName = defaultAppName
 	}
@@ -183,6 +198,7 @@ func New(a *auth.Auth, opts Options) *Client {
 	c.ml, _ = auth.PluginOf[*magiclink.Plugin](a)
 	c.tf, _ = auth.PluginOf[*twofactor.Plugin](a)
 	c.tm, _ = auth.PluginOf[*terms.Plugin](a)
+	c.inv, _ = auth.PluginOf[*invite.Plugin](a)
 	c.oa, _ = auth.PluginOf[*oauth.Plugin](a)
 	c.pk, _ = auth.PluginOf[*passkey.Plugin](a)
 	c.org, _ = auth.PluginOf[*organization.Plugin](a)
@@ -209,10 +225,14 @@ func New(a *auth.Auth, opts Options) *Client {
 }
 
 // withDefaults fills the empty paths; a path that is not one same-site
-// path keeps its default, so a typo never sends people off the site.
-func withDefaults(p Paths) Paths {
+// path keeps its default, so a typo never sends people off the site. With
+// slash, each default ends in "/".
+func withDefaults(p Paths, slash bool) Paths {
 	pick := func(v, d string) string {
 		if v == "" || !auth.IsSameSitePath(v) {
+			if slash {
+				return d + "/"
+			}
 			return d
 		}
 		return v
@@ -397,19 +417,17 @@ func (c *Client) Page(eng *brick.Engine, page string) http.Handler {
 				eng.FormError(w, r, err)
 				return
 			}
-			if !out.Failed && !scratchOf(r.Context()).holdsOnce() && (out.Resume.Handle == "" || eng.SetFormResume(w, r, out.Resume)) {
+			ans := c.OnFormPost(w, r, out)
+			if !out.Failed && !ans.Show && (out.Resume.Handle == "" || eng.SetFormResume(w, r, out.Resume)) {
 				http.Redirect(w, r, out.Location, http.StatusSeeOther)
 				return
 			}
 			status := http.StatusOK
 			if out.Failed {
 				status = http.StatusUnprocessableEntity
-				// A rate-limited call answers as the JSON API does: 429 and
-				// when to try again, with the coded message in the form.
-				if err, st := scratchOf(r.Context()).refusal(); st == http.StatusTooManyRequests {
-					status = st
-					authhttp.SetRetryAfter(w, err)
-				}
+			}
+			if ans.Status != 0 {
+				status = ans.Status
 			}
 			write(w, r, status, brick.WithFormResume(out.Resume))
 		default:
@@ -417,6 +435,57 @@ func (c *Client) Page(eng *brick.Engine, page string) http.Handler {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}
 	})
+}
+
+// OnFormPost is how a form post without JavaScript is answered, for
+// brick's site layer (site.Options.OnFormPost; ApplySite sets it) and for
+// Page: the page itself when the action left something to show once (a
+// new authenticator's QR code, recovery codes, an API key's secret), and
+// 429 with Retry-After when the core rate-limited the call, as the JSON
+// API answers, with the coded message in the form. The request must have
+// passed through Handler.
+func (c *Client) OnFormPost(w http.ResponseWriter, r *http.Request, out *brick.FormPostResult) bricksite.FormPostAnswer {
+	sc := scratchOf(r.Context())
+	ans := bricksite.FormPostAnswer{Show: sc.holdsOnce()}
+	if out != nil && out.Failed {
+		if err, st := sc.refusal(); st == http.StatusTooManyRequests {
+			ans.Status = st
+			authhttp.SetRetryAfter(w, err)
+		}
+	}
+	return ans
+}
+
+// ApplySite is Apply for a site built with brick's site layer: Apply on
+// its engine options, the per-request render options (RenderOptions,
+// after the host's own Request), and OnFormPost (the host's own hook is
+// kept: its Status wins, and either may ask to show the page). The site's
+// handler must still be wrapped in Handler, and a page that shows a
+// signed-in user's data must be rendered per request (brick:
+// {per_request: true}).
+func (c *Client) ApplySite(o *bricksite.Options) {
+	c.Apply(&o.Engine)
+	prevReq := o.Request
+	o.Request = func(r *http.Request) []brick.RenderOption {
+		var out []brick.RenderOption
+		if prevReq != nil {
+			out = prevReq(r)
+		}
+		return append(out, c.RenderOptions(r)...)
+	}
+	prevPost := o.OnFormPost
+	o.OnFormPost = func(w http.ResponseWriter, r *http.Request, out *brick.FormPostResult) bricksite.FormPostAnswer {
+		var host bricksite.FormPostAnswer
+		if prevPost != nil {
+			host = prevPost(w, r, out)
+		}
+		ans := c.OnFormPost(w, r, out)
+		ans.Show = ans.Show || host.Show
+		if host.Status != 0 {
+			ans.Status = host.Status
+		}
+		return ans
+	}
 }
 
 // Handle is Handler(Page(eng, page)).
@@ -444,6 +513,8 @@ func (c *Client) has(name string) bool {
 		return c.org != nil
 	case apikey.PluginName:
 		return c.ak != nil
+	case invite.PluginName:
+		return c.inv != nil
 	}
 	for _, p := range c.a.Plugins() {
 		if p.Name() == name {
