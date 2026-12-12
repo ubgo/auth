@@ -42,3 +42,8 @@ node_modules/
 
 # lore
 .lore/data/**/.tmp-*
+
+# lore
+.lore/lore-cache.db
+.lore/lore-cache.db-shm
+.lore/lore-cache.db-wal

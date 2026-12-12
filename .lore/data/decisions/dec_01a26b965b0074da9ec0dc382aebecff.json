@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-12T18:49:05.726Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "main",
+      "commit": "8b85ecd45ab76a10345268d8dcd5a0775bb628f3",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.92"
+  },
+  "body": "organization.RestoreActiveOnSignIn() (off by default, PR #151): a session created with no active organization gets the user's last-used organization, else their only one, else nothing. Last-used is a nullable auth_org_members.last_active_at, declared only with the option (plugin Generation 2 -> 3), written whenever a session's active org is set (writeActive: set-active, create, set-active-team, SessionReplaced, the restore). Chosen over (a) the newest auth_org_actives row, because those rows are deleted at sign-out and swept with expired sessions, so nothing would survive a sign-out of the only session, and (b) a separate per-user table, which would need its own clean-up on leave, removal, org deletion and user deletion that the membership row already has. A left or deleted org is never restored by construction. Ordering uses IS NOT NULL (Postgres sorts NULLs first in DESC) with org_id as tie-break. Skips sessions JoinOnSignIn skips (second factor pending, session tasks, impersonation); an impersonation also records nothing. Runs after JoinOnSignIn in the same AfterCreate hook. Team is not restored. Decided by the agent for the volt-gaps brief 2026-12-12.",
+  "created_at": "2026-12-12T18:49:05.726000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a26b965b0074da9ec0dc382aebecff",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "Org active restore: last-used kept on the membership (last_active_at)",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-12T18:49:05.726000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}
