@@ -262,6 +262,7 @@ var areas = []area{
 			{Feature: "Require a role on your own routes", Package: "plugin/organization", Guide: "plugins/organization.md|Step 6", Example: "organizations", Uses: `\.RequireRole\(`},
 			{Feature: "Your own workspace data beside the organization", Package: "plugin/organization", Guide: "plugins/organization.md|Step 7", Example: "org-workspace", Uses: `AfterCreateOrg`},
 			{Feature: "The active organization", Package: "plugin/organization", Guide: "plugins/organization.md|Step 9", Example: "org-teams", Uses: `/auth/organization/active`},
+			{Feature: "A new session starts in the organization the user chose last, or their only one (`organization.RestoreActiveOnSignIn`)", Package: "plugin/organization", Guide: "plugins/organization.md|Step 9"},
 			{Feature: "Permissions and roles of your own", Package: "plugin/organization", Guide: "plugins/organization.md|Step 11", Example: "authorizer", Uses: `WithAuthorizer`},
 			{Feature: "Teams", Package: "plugin/organization", Guide: "plugins/organization.md|Step 12", Example: "org-teams", Uses: `set-active-team|CreateTeam|/auth/organization/(create-team|add-team-member)`},
 			{Feature: "Roles created at run time", Package: "plugin/organization", Guide: "plugins/organization.md|Step 13", Example: "org-teams", Uses: `DynamicRoles|dynamic|create-role|CreateRole`},

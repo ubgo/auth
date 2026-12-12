@@ -180,7 +180,7 @@ curl -s -b bob.txt localhost:8081/auth/organization/list
 Accepting as someone who is already a member changes nothing: an invitation never promotes or demotes. Invitations expire after [a week](ds:block?id=defaultinvitettl-q2vrh7rg) (`organization.WithInviteTTL` changes it); `auth sweep` deletes expired unaccepted ones through the plugin's `Sweep`, together with the active-organization selections of expired sessions, and accepted ones stay as a record of who invited whom.
 
 <!-- ds:block id=plugin-sweep-3qf5nypp -->
-**Plugin.Sweep** · [`plugin/organization/organization.go:2971-2980`](../../plugin/organization/organization.go#L2971-L2980)
+**Plugin.Sweep** · [`plugin/organization/organization.go:3012-3021`](../../plugin/organization/organization.go#L3012-L3021)
 
 ```go
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
@@ -209,7 +209,7 @@ Every operation checks a permission, `resource:action`, against the caller's rol
 Every member may read the organization, its members and its invitations, and leave. A member holding several roles (`"admin,billing"`, or `["admin","billing"]` in JSON) may do what any one of them allows. A member who manages members gives only roles within their own: `set-role`, `invite`, `add-member`, a domain's enrollment role and the approval of a membership request refuse a role holding any permission the caller's role lacks (`organization.forbidden`, or `organization.role_above_yours` under `PreciseRefusals`), the rule `create-role` already applies, so an admin cannot give themself a role an owner made with `organization:delete`. An owner is never limited; `AllowGrantingStrongerRoles()` turns the rule off. `Role.AtLeast` compares the built-in roles by rank, and requires a custom role itself (a custom role ranks 0, so a rank comparison would let every member pass):
 
 <!-- ds:block id=role-atleast-wxmtstyb -->
-**Role.AtLeast** · [`plugin/organization/organization.go:256-267`](../../plugin/organization/organization.go#L256-L267)
+**Role.AtLeast** · [`plugin/organization/organization.go:260-271`](../../plugin/organization/organization.go#L260-L271)
 
 ```go
 func (r Role) AtLeast(need Role) bool {
@@ -288,7 +288,7 @@ From Go: `org.SetRole(ctx, organization.SetRoleRequest{…})`, `org.RemoveMember
 `RequireRole` is middleware for the app's routes. It takes a function that finds the organization in the request (a path value, a header, a subdomain) and the least role allowed, and it must sit inside `authhttp.Middleware`. A stranger gets 404, a lower role 403. A custom role (`WithRoles`, dynamic roles) has no rank: `RequireRole(…, "billing")` admits only members holding `billing`; to admit whoever may do something, use `RequirePermission` (`TestOrganization_RequireRoleCustomRole`):
 
 <!-- ds:block id=plugin-requirerole-nk7tdwhr -->
-**Plugin.RequireRole** · [`plugin/organization/organization.go:2991-3006`](../../plugin/organization/organization.go#L2991-L3006)
+**Plugin.RequireRole** · [`plugin/organization/organization.go:3032-3047`](../../plugin/organization/organization.go#L3032-L3047)
 
 ```go
 func (p *Plugin) RequireRole(orgID func(r *http.Request) string, role Role) func(http.Handler) http.Handler {
@@ -362,7 +362,7 @@ Everything of yours that belongs to a workspace references `auth_orgs.id`, the w
 To bring one organization's membership into a composite user query, join with `UserJoin` and bind with `UserBindings`. The join is LEFT, so a non-member still comes back, with an empty role and a nil `JoinedAt`:
 
 <!-- ds:block id=userjoin-m9umxmfp -->
-**UserJoin** · [`plugin/organization/organization.go:2940-2949`](../../plugin/organization/organization.go#L2940-L2949)
+**UserJoin** · [`plugin/organization/organization.go:2981-2990`](../../plugin/organization/organization.go#L2981-L2990)
 
 ```go
 func UserJoin(orgID string) sqlb.Join {
@@ -379,7 +379,7 @@ func UserJoin(orgID string) sqlb.Join {
 <!-- /ds:block hash=5f6400 -->
 
 <!-- ds:block id=usermembership-2dd9ujgq -->
-**UserMembership** · [`plugin/organization/organization.go:2906-2920`](../../plugin/organization/organization.go#L2906-L2920)
+**UserMembership** · [`plugin/organization/organization.go:2947-2961`](../../plugin/organization/organization.go#L2947-L2961)
 
 ```go
 type UserMembership struct {
@@ -401,7 +401,7 @@ type UserMembership struct {
 <!-- /ds:block hash=7185a9 -->
 
 <!-- ds:block id=userbindings-dcvjmyv7 -->
-**UserBindings** · [`plugin/organization/organization.go:2959-2964`](../../plugin/organization/organization.go#L2959-L2964)
+**UserBindings** · [`plugin/organization/organization.go:3000-3005`](../../plugin/organization/organization.go#L3000-L3005)
 
 ```go
 func UserBindings(dst *UserMembership) []sqlb.Binding {
@@ -490,6 +490,8 @@ Each session may have an active organization (`activeOrganizationId`). Creating 
 Every operation that takes an `orgId` uses the active organization when it is left out, so a frontend that has selected a workspace can call `members`, `invite`, `list-invitations` and the rest without repeating it; with neither, the answer is `400 organization.no_active`. In your own handlers, `org.ActiveOrgID(ctx)` returns it.
 
 The selection lives in `auth_org_actives`, keyed by session id, not as a column of `auth_sessions`, so it works with every [session store](../concepts/sessions.md) (SQL, Redis, memory, stateless). Signing out drops it, a pending second-factor session hands it to the full session, removing a member drops theirs, and `auth sweep` removes the selections of expired sessions. An API-key request has no session and gets `409 auth.session_data_unavailable` from `set-active`.
+
+A new session starts with no active organization, so by default a user who signs in again must pick their workspace again. [`organization.RestoreActiveOnSignIn()`](ds:block?id=organization-restoreactiveonsignin-7mq3vx9k) gives a new session the organization the user chose last: every time a session's active organization is set (set-active, create, set-active-team), the moment is written on the membership (`auth_org_members.last_active_at`, a nullable column declared only with the option), and when a session is created with no selection, the organization of the latest one becomes active; with none recorded, the user's only organization when they belong to exactly one; otherwise nothing. Leaving an organization, being removed or its deletion takes the memory with the membership, so nobody lands in an organization they are no longer in. It runs in the sign-in's transaction, after `JoinOnSignIn` (an organization just joined counts), and skips the sessions that option skips: one owing its second factor or a session task (the full session is restored) and an impersonation, which also records nothing. The team is not restored. Check: `TestOrgRestoreActive_LastUsedOrganization`, `TestOrgRestoreActive_OnlyOrganization`, `TestOrgRestoreActive_NeverAnOrganizationLeftOrDeleted` and `TestOrgRestoreActive_OffByDefault` in the integration suite.
 
 An app route that scopes its own queries to the selection reads it from Go. The example's `/workspace` page answers the active organization and team:
 

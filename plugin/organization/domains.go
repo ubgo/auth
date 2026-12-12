@@ -1152,11 +1152,24 @@ func (p *Plugin) decideRequest(ctx context.Context, c *auth.Call, id string, sta
 
 // DataHooks are the plugin's hooks on the core tables: with JoinOnSignIn, a
 // created session accepts its user's pending invitations (joinPending);
-// with Domains, a verified email enrolls its user. None without either.
+// with RestoreActiveOnSignIn, it then gets the user's last-used organization
+// as its active one (restorePending), after the joins so an organization
+// just joined counts; with Domains, a verified email enrolls its user. None
+// without any of them.
 func (p *Plugin) DataHooks() auth.DataHooks {
 	var h auth.DataHooks
-	if p.joinOnSignIn {
+	switch {
+	case p.joinOnSignIn && p.restoreActive:
+		h.Session.AfterCreate = func(ctx context.Context, tx sqlb.DBTX, s *auth.Session) error {
+			if err := p.joinPending(ctx, tx, s); err != nil {
+				return err
+			}
+			return p.restorePending(ctx, tx, s)
+		}
+	case p.joinOnSignIn:
 		h.Session.AfterCreate = p.joinPending
+	case p.restoreActive:
+		h.Session.AfterCreate = p.restorePending
 	}
 	if p.domains != nil {
 		h.Identity = p.enrollHooks()

@@ -85,6 +85,10 @@ const (
 	ColMemberUserID   = "user_id"
 	ColMemberRole     = "role"
 	ColMemberJoinedAt = "joined_at"
+	// ColMemberLastActiveAt is when the member last made this organization
+	// a session's active one, the memory RestoreActiveOnSignIn restores
+	// from; the column exists only with that option.
+	ColMemberLastActiveAt = "last_active_at"
 )
 
 // Column names on auth_org_invites.
@@ -296,6 +300,8 @@ var (
 	MemberUserID   = sqlb.Col[string](TableMember, ColMemberUserID)
 	MemberRole     = sqlb.Col[Role](TableMember, ColMemberRole)
 	MemberJoinedAt = sqlb.Col[time.Time](TableMember, ColMemberJoinedAt)
+	// MemberLastActiveAt exists only with RestoreActiveOnSignIn.
+	MemberLastActiveAt = sqlb.Col[*time.Time](TableMember, ColMemberLastActiveAt)
 
 	InviteID        = sqlb.Col[string](TableInvite, ColInviteID)
 	InviteOrgID     = sqlb.Col[string](TableInvite, ColInviteOrgID)
@@ -684,6 +690,10 @@ type Plugin struct {
 	// log's write side, found at Init, nil when none is registered.
 	joinOnSignIn bool
 	recorder     eventRecorder
+	// restoreActive gives a new session the user's last-used organization,
+	// or their only one, and records each choice of an active organization
+	// on the membership (RestoreActiveOnSignIn).
+	restoreActive bool
 
 	// creatorRole is the role a creator gets, and the role the owner
 	// protections guard (CreatorRole); RoleOwner by default.
@@ -957,6 +967,36 @@ func WithoutInvitations() Option { return func(p *Plugin) { p.noInvitations = tr
 //
 //ds:def id=organization-joinonsignin-4kq7wn2x owner=@khanakia stability=stable
 func JoinOnSignIn() Option { return func(p *Plugin) { p.joinOnSignIn = true } }
+
+// RestoreActiveOnSignIn gives a new session an active organization when it
+// has none, so a user who signs in lands in the workspace they used last
+// rather than with nothing selected (alice, who worked in acme yesterday,
+// is in acme again after signing in today). Off by default: a new session
+// then starts with no active organization, as before, until set-active or
+// create picks one.
+//
+// With it, every time a session's active organization is set (set-active,
+// create, set-active-team, a pending session handing its selection on, and
+// this restore itself) the moment is written on the user's membership
+// (ColMemberLastActiveAt, a nullable column of auth_org_members declared
+// only with this option). When a session is created for the user and has
+// no selection, the organization whose membership was active most recently
+// becomes its active one; with none recorded yet, the user's only
+// organization when they belong to exactly one; otherwise nothing. The
+// memory lives on the membership, so leaving an organization, being removed
+// from it or its deletion forgets it with the membership, and a user never
+// lands in an organization they no longer belong to. The team is not
+// restored.
+//
+// It runs when JoinOnSignIn does (in the transaction that creates the
+// session, after JoinOnSignIn's joins, so an organization just joined
+// counts) and skips the same sessions: one still owing its second factor or
+// a session task (the session that replaces it is restored) and an
+// impersonation, which neither restores nor records: an admin's choice is
+// not the user's.
+//
+//ds:def id=organization-restoreactiveonsignin-7mq3vx9k owner=@khanakia stability=stable
+func RestoreActiveOnSignIn() Option { return func(p *Plugin) { p.restoreActive = true } }
 
 // CreatorRole sets the role the creator of an organization gets
 // (creatorRole). It is also the role the owner protections
@@ -1306,8 +1346,9 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 }
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
-// Raise it with every change to Schema.
-const Generation = 2
+// Raise it with every change to Schema. 3 declares auth_org_members'
+// last_active_at with RestoreActiveOnSignIn.
+const Generation = 3
 
 // Names of the plugin's data steps (migrate.Once), each the data work of the
 // numbered migration it is recorded as (IsMigration).
