@@ -252,7 +252,7 @@ Check: a second `auth migrate` prints `nothing to apply`. Add a column to `Schem
 Every statement a plugin runs goes through the core handle: `Exec` for writes, `One` for a read that expects one row, `Each` for a read over every row. All three take a sqlb builder, render it, and run it on the connection for `ctx` — the open transaction when there is one, so a write inside a mutation joins the mutation's transaction and a failure rolls everything back together.
 
 <!-- ds:block id=core-statement-bkwcgy25 -->
-**Statement** · [`tx.go:169-171`](../../tx.go#L169-L171)
+**Statement** · [`tx.go:172-174`](../../tx.go#L172-L174)
 
 ```go
 type Statement interface {
@@ -262,7 +262,7 @@ type Statement interface {
 <!-- /ds:block hash=9108ec -->
 
 <!-- ds:block id=core-exec-yaek8r9j -->
-**Auth.Exec** · [`tx.go:196-210`](../../tx.go#L196-L210)
+**Auth.Exec** · [`tx.go:199-213`](../../tx.go#L199-L213)
 
 ```go
 func (a *Auth) Exec(ctx context.Context, s Statement) (int64, error) {
@@ -284,7 +284,7 @@ func (a *Auth) Exec(ctx context.Context, s Statement) (int64, error) {
 <!-- /ds:block hash=737168 -->
 
 <!-- ds:block id=core-one-gc295a2p -->
-**Auth.One** · [`tx.go:217-227`](../../tx.go#L217-L227)
+**Auth.One** · [`tx.go:220-230`](../../tx.go#L220-L230)
 
 ```go
 func (a *Auth) One(ctx context.Context, s Statement) error {
@@ -302,7 +302,7 @@ func (a *Auth) One(ctx context.Context, s Statement) error {
 <!-- /ds:block hash=c426a7 -->
 
 <!-- ds:block id=core-each-h7cmxjbg -->
-**Auth.Each** · [`tx.go:242-251`](../../tx.go#L242-L251)
+**Auth.Each** · [`tx.go:245-254`](../../tx.go#L245-L254)
 
 ```go
 func (a *Auth) Each(ctx context.Context, s Statement, fn func() error) error {

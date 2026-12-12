@@ -41,7 +41,7 @@ func newAuth(db *sql.DB, m email.Mailer) (*auth.Auth, error) {
 | `auth.WithBaseURL(url)` | The app's public URL. Its origin is trusted for cookie-authenticated mutations, and plugins build the links they mail from it. | empty: no origin is trusted and links are relative | always, in production |
 
 <!-- ds:block id=opt-withdb-6nvjnp2w -->
-**WithDB** · [`auth.go:513-520`](../../auth.go#L513-L520)
+**WithDB** · [`auth.go:516-523`](../../auth.go#L516-L523)
 
 ```go
 func WithDB(db *sql.DB, d sqlb.Dialect) Option {
@@ -56,7 +56,7 @@ func WithDB(db *sql.DB, d sqlb.Dialect) Option {
 <!-- /ds:block hash=e383a8 -->
 
 <!-- ds:block id=opt-withplugins-37cf99g2 -->
-**WithPlugins** · [`auth.go:538-545`](../../auth.go#L538-L545)
+**WithPlugins** · [`auth.go:541-548`](../../auth.go#L541-L548)
 
 ```go
 func WithPlugins(ps ...Plugin) Option {
@@ -71,7 +71,7 @@ func WithPlugins(ps ...Plugin) Option {
 <!-- /ds:block hash=652572 -->
 
 <!-- ds:block id=opt-withbaseurl-zkfj99z8 -->
-**WithBaseURL** · [`auth.go:550`](../../auth.go#L550-L550)
+**WithBaseURL** · [`auth.go:553`](../../auth.go#L553-L553)
 
 ```go
 func WithBaseURL(u string) Option { return func(s *settings) { s.cfg.BaseURL = u } }
@@ -79,7 +79,7 @@ func WithBaseURL(u string) Option { return func(s *settings) { s.cfg.BaseURL = u
 <!-- /ds:block hash=592126 -->
 
 <!-- ds:block id=opt-withdialect-xuerha78 -->
-**WithDialect** · [`auth.go:525-532`](../../auth.go#L525-L532)
+**WithDialect** · [`auth.go:528-535`](../../auth.go#L528-L535)
 
 ```go
 func WithDialect(d sqlb.Dialect) Option {
@@ -249,7 +249,7 @@ func (a *Auth) BaseURL(ctx context.Context) string {
 <!-- /ds:block hash=b8092b -->
 
 <!-- ds:block id=opt-withtrustedorigins-78h3s8tt -->
-**WithTrustedOrigins** · [`auth.go:556-558`](../../auth.go#L556-L558)
+**WithTrustedOrigins** · [`auth.go:559-561`](../../auth.go#L559-L561)
 
 ```go
 func WithTrustedOrigins(origins ...string) Option {
@@ -259,7 +259,7 @@ func WithTrustedOrigins(origins ...string) Option {
 <!-- /ds:block hash=396633 -->
 
 <!-- ds:block id=opt-withfreshwindow-9d7339p8 -->
-**WithFreshWindow** · [`auth.go:565`](../../auth.go#L565-L565)
+**WithFreshWindow** · [`auth.go:568`](../../auth.go#L568-L568)
 
 ```go
 func WithFreshWindow(d time.Duration) Option { return func(s *settings) { s.cfg.FreshWindow = d } }
@@ -436,6 +436,7 @@ Check: `TestDisabledOperations` in `examples/core-options`: the route answers 40
 | [`auth.WithVerificationStore(s)`](#keep-verification-tokens-elsewhere-withverificationstore) | Where single-use verification tokens live (email and reset links, magic links, OAuth state, passkey ceremonies). `auth.NewStorageVerificationStore(kv)` puts them in any key-value store with an atomic `GetAndDelete` (`auth.GetAndDeleter`), contrib/redis `NewVerificationStore` over Redis `GETDEL`, `auth.NewMemoryVerificationStore` in the process. Keys carry the SHA-256 of the token and of the identifier, never either. A store outside the database joins no transaction: a token spent by an operation that then fails stays spent (the user asks for a new link), and `a.Sweep` has nothing to delete because records expire by themselves. `ConsumeAll` and user deletion write a per-identifier cutoff instant that expires after [seven days](ds:block?id=core-minverificationcutoffttl-5kq8wn3d) or the longest token lifetime the store issued, whichever is longer, so it outlives every token it ends. A store that refuses a duplicate token (`auth.ExclusiveVerificationStore`: the SQL table, and the key-value store over storage with an atomic `SetIfAbsent`, as memory and contrib/redis have) is what plugin/oauth's ID-token replay guard needs; `auth.New` refuses another while an ID-token provider is configured, unless the app swaps or turns off that guard. Check a custom store with `verificationtest.Run`. | the `auth_verifications` table | tokens should live where sessions already do, or the database should hold no short-lived rows |
 | `auth.WithStatelessSessions(key)` | No store: the token carries the session, sealed with a 32-byte key. Excludes `WithSessionStore`. Without `WithSessionRevocations` a sign-out only clears the cookie, and `auth.New` logs `auth.WarnStatelessWithoutRevocations` at every start. | off | you cannot or do not want to store sessions |
 | `auth.WithSessionCache(c, ttl)` | A cache in front of the session lookup; `ttl` 0 means [a minute](ds:block?id=defaultsessioncachettl-8knzqpgz), more than [fifteen](ds:block?id=maxsessioncachettl-2sh2x4n6) is clamped. Client-held copies: `auth.NewSnapshotCache` (encrypted), `auth.NewCompactSessionCache` (signed, readable), `jwt.NewSessionCache` (signed JWT, readable). | no cache | the session lookup is the hot path |
+| `auth.WithRequestReadCache()` | A plugin read made through `auth.RequestRead` (the organization plugin's active organization, organization, role and list) is answered once per request, so a page whose components each ask for the same thing costs one query for it. A Mutation or a transaction that ends clears the request's reads, and a read inside a Mutation or a transaction always goes to the database. | off: every read goes to the database | a page renders several components that read the same rows |
 | `auth.WithStatelessRefreshWithoutRead(interval)` | Stateless requests and refreshes use the user copy the token carries for `interval` after its last full read (0 means [five minutes](ds:block?id=defaultstatelessreadinterval-3kq8vz2m), more than [fifteen](ds:block?id=maxstatelessreadinterval-7wm2pq4x) is clamped): no query per request, and a ban or "sign out everywhere" waits up to `interval`. `FreshSignIn` operations always read. Needs `WithStatelessSessions`. | every request loads the user | stateless sessions and no database read on the hot path |
 | `auth.WithSessionRevocations(list)` | A revocation list for stateless sessions: sign-out, revoking by id, ending a device account and the second-factor promotion list the session id, and every stateless lookup refuses it. `auth.NewMemorySessionRevocations()` or contrib/redis `NewSessionRevocations`. Needs `WithStatelessSessions`. | a stateless sign-out clears only the cookie | a stateless sign-out must end the token everywhere |
 | [`auth.WithStatelessVersion(n)`](sessions.md#tune-stateless-sessions-withstatelessversion-withstatelessrefreshwithoutread-withdeferredsessionrefresh) | A number every stateless token carries and must match. Raising it signs everyone out without rotating the key. Needs `WithStatelessSessions`; negative is refused. | 0 | you want a global sign-out you can undo by lowering the number back before the tokens expire |
@@ -515,7 +516,7 @@ type MultiSessionConfig struct {
 <!-- /ds:block hash=5122b6 -->
 
 <!-- ds:block id=opt-withsession-3xdevfcb -->
-**WithSession** · [`auth.go:573`](../../auth.go#L573-L573)
+**WithSession** · [`auth.go:576`](../../auth.go#L576-L576)
 
 ```go
 func WithSession(c SessionConfig) Option { return func(s *settings) { s.cfg.Session = c } }
@@ -571,7 +572,7 @@ func WithStatelessVersion(n int) Option { return func(s *settings) { s.stateless
 <!-- /ds:block hash=f01bff -->
 
 <!-- ds:block id=opt-withpendingsessionttl-6ngzx4pw -->
-**WithPendingSessionTTL** · [`auth.go:581-583`](../../auth.go#L581-L583)
+**WithPendingSessionTTL** · [`auth.go:584-586`](../../auth.go#L584-L586)
 
 ```go
 func WithPendingSessionTTL(d time.Duration) Option {
@@ -677,7 +678,7 @@ type RateExemptFunc func(ctx context.Context, c *Call) bool
 <!-- /ds:block hash=42ec38 -->
 
 <!-- ds:block id=opt-withratestore-8wytkptr -->
-**WithRateStore** · [`auth.go:636-643`](../../auth.go#L636-L643)
+**WithRateStore** · [`auth.go:639-646`](../../auth.go#L639-L646)
 
 ```go
 func WithRateStore(r RateStore) Option {
@@ -899,7 +900,7 @@ type MessageCatalog interface {
 <!-- /ds:block hash=118215 -->
 
 <!-- ds:block id=opt-withcodelength-9rp4wvmt -->
-**WithCodeLength** · [`auth.go:593`](../../auth.go#L593-L593)
+**WithCodeLength** · [`auth.go:596`](../../auth.go#L596-L596)
 
 ```go
 func WithCodeLength(digits int) Option { return func(s *settings) { s.cfg.CodeLength = digits } }
@@ -907,7 +908,7 @@ func WithCodeLength(digits int) Option { return func(s *settings) { s.cfg.CodeLe
 <!-- /ds:block hash=1eea46 -->
 
 <!-- ds:block id=opt-withclock-7jfkrht9 -->
-**WithClock** · [`auth.go:598-605`](../../auth.go#L598-L605)
+**WithClock** · [`auth.go:601-608`](../../auth.go#L601-L608)
 
 ```go
 func WithClock(now func() time.Time) Option {
@@ -922,7 +923,7 @@ func WithClock(now func() time.Time) Option {
 <!-- /ds:block hash=bb63a1 -->
 
 <!-- ds:block id=opt-withids-cwqcmudc -->
-**WithIDs** · [`auth.go:611-618`](../../auth.go#L611-L618)
+**WithIDs** · [`auth.go:614-621`](../../auth.go#L614-L621)
 
 ```go
 func WithIDs(gen func(prefix string) (string, error)) Option {
