@@ -150,6 +150,11 @@ func executeCall[T any](ctx context.Context, a *Auth, op Operation, prepare func
 	if crossSiteForm {
 		c.Credential, c.Flow = CredentialNone, ""
 	}
+	// A Mutation may have written whatever it returns, so the request's
+	// cached reads (RequestRead) are dropped once it ends, failed or not.
+	if c.Op.Kind == Mutation {
+		defer dropRequestReads(ctx)
+	}
 	// Finally hooks see the final answer, whatever step produced it; the
 	// deferred call reads the named results after every return below.
 	defer func() {

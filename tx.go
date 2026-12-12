@@ -68,6 +68,9 @@ func (a *Auth) runTx(ctx context.Context, begin func(txCtx context.Context) (*sq
 	}
 	st.tx = tx
 	defer st.runAfterEnd(ctx)
+	// Whatever the transaction wrote, committed or not, the request's cached
+	// reads (RequestRead) may no longer match it.
+	defer dropRequestReads(ctx)
 	if err := fn(txCtx, tx); err != nil {
 		_ = tx.Rollback() // the fn error is the one worth reporting
 		return err

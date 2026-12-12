@@ -146,7 +146,7 @@ func New(opts ...Option) *Plugin {
 The `Call` is what the operation sees of who is calling, the same shape on every transport. `Session` and `User` are nil for a signed-out call; a `SignedIn` operation can rely on both being set.
 
 <!-- ds:block id=core-call-5mhhdsyk -->
-**Call** · [`call.go:513-551`](../../call.go#L513-L551)
+**Call** · [`call.go:516-554`](../../call.go#L516-L554)
 
 ```go
 type Call struct {
@@ -431,6 +431,10 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 Check: `TestTickets_MintIsLimitedPerUser` mints up to the limit and finds the next one refused with `auth.rate_limited` (429) and a `Retry-After` header.
 
 Check: the refused call is `auth.rate_limited` (429), and `auth.RetryAfter(err)` says how long to wait. Counters live in memory per process until the app passes `auth.WithRateStore` or `auth.WithDBRateStore`; the first counted call logs a warning until it does.
+
+## Reading the same rows from several operations
+
+A page often calls several of your Query operations in one request (a header, a list and a count), and each may read the same row: the caller's membership, the selected item. Read it through `auth.RequestRead(ctx, key, load)` and, when the app turns on `auth.WithRequestReadCache()`, the request reads it once. The key is a comparable value of an unexported type of your package holding every id the answer depends on, such as `memberKey{orgID, userID}`. Without the option, outside a request, inside a transaction and inside a Mutation, `load` runs every time, so the check a Mutation makes before it writes always sees the database. Every Mutation and every transaction clears the request's reads when it ends, so a read after a write sees the write. Errors are never kept. Use it only for reads whose answer is the same for the whole request; never for a value that must be read at the moment of a decision outside a Mutation.
 
 ## The pipeline, in order
 
