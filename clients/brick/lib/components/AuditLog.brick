@@ -61,7 +61,7 @@ def events(props):
     </li>
     {{- end }}
   </ul>
-  {{ if gt $e.pages 1 }}<div class="ab-admin-pager"><Pagination :page="$e.page" :total="$e.total" :perPage="$e.limit" :href="$e.pageHref" :summary="false" size="sm" align="end" :label="$t.pagination" :prevLabel="$t.previous" :nextLabel="$t.next" /></div>{{ end }}
+  {{ if gt $e.pages 1 }}<div class="ab-admin-pager"><Pagination :page="$e.page" :total="$e.total" :perPage="$e.limit" :href="$e.pageHref" :summary="false" size="sm" align="end" :label="$t.pagination" :prevLabel="$t.previous" :nextLabel="$t.next" :moreLabel="$t.morePages" /></div>{{ end }}
   {{ else }}<p class="ab-muted" data-slot="audit-empty">{{ $t.empty }}</p>{{ end }}
 {{- end }}
 </SettingsSection>

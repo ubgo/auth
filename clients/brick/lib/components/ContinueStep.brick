@@ -3,15 +3,15 @@ props:
   label: {type: string, default: ""}
 ---
 {{/*
-ContinueStep: sends the browser on to another site once an action worked
-(an SSO identity provider, an OAuth client's redirect URI): a link, or a
-form posted to it (SAML's POST binding). brick redirects only to paths and
-its Options.RedirectHosts, which cannot list the identity providers and
-OAuth clients an app registers at run time, so the step is drawn here and
-followed at once by its script when JavaScript runs; without JavaScript it
-is one button. The address is the one the plugin chose from its own
-registered configuration, never one the browser sent. SSOSignIn and
-OAuthConsent carry it; it renders nothing when no action stored a step.
+ContinueStep: sends the browser on to another site once an action worked,
+where a redirect cannot: a form posted to an identity provider (SAML's
+POST binding), or a link to an OAuth client's redirect URI on a native
+app's own scheme (com.example.app:/cb). An http(s) address is a redirect
+instead (brick.redirect). The step is followed at once by its script when
+JavaScript runs; without JavaScript it is one button. The address is the
+one the plugin chose from its own registered configuration, never one the
+browser sent. SSOSignIn and OAuthConsent carry it; it renders nothing when
+no action stored a step.
 
   <ContinueStep />
 */}}

@@ -2,6 +2,15 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## clients/brick, kit gaps closed (not released: needs brick), 2026-12-12
+
+Use case. Batch 4 left three stand-ins in the brick client because brick and its kit lacked something. SSO and OAuth consent drew their own "continue" page to reach an identity provider or OAuth client, because brick's redirect lock could not name a site registered while the app runs. The admin pagers still read "More pages" in English. And without JavaScript, inviting a team took one post per person. brick now has all three, and this client uses them.
+
+- **[security]** clients/brick: `SSOSignIn` and `OAuthConsent` redirect with brick's redirect effect instead of `ContinueStep`'s scripted link. `Apply` sets brick's new `Options.AllowRedirectHost` to allow exactly the host the plugin chose from its own records in the same request, after the app's own check (kept and asked first). The address therefore passes brick's open-redirect lock (no user part, no other scheme, an ASCII host) like every other redirect. Without JavaScript it is the form post's 303, not one more click. `ContinueStep` stays for the two steps that are no web redirect: SAML's POST binding and a native app's redirect URI on its own scheme (`com.example.app:/cb`), which the old link could not open either.
+- clients/brick: `OrganizationInvitations` takes a list in one post (new lines, commas or semicolons; new prop `max`, default 20). Every address is checked on the server first with brick's `authkit.invites`. If any address is not valid, is already pending or is over `max`, nothing is sent and each one is listed under the field with its reason, with the text kept. An address the plugin then refuses (already a member) stays in the box with the plugin's message while the rest are sent. New texts `authbrick.invitations.sentMany`, `listHint`, `maxHint`, `problemsLabel`, `invalid`, `duplicate`, `over`, `fix` and `none`; `email` now reads "Email addresses".
+- clients/brick: the admin users and audit pagers take "More pages" from the texts (`authbrick.adminUsers.morePages`, `authbrick.audit.morePages`), so no English is left in them.
+- brick pinned at `f79e7bd3` (ubgo/brick#120: `AllowRedirectHost`, the pagers' words, the invite list).
+
 ## clients/brick, batch 4 (not released: needs brick), 2026-12-11
 
 Use case. A brick app needs the rest of the screens a sign-in system has: its operators want to find a user, ban them, end their sessions, act as them to see a reported problem, and read the audit log; its users want to sign in with a texted code, a wallet, their company's SSO or an email link approved on their phone, set a username, accept new terms, approve a TV or command-line tool by its code, and grant an OAuth app access; and a busy sign-up form needs a captcha. Until now each of those was a page the app wrote itself against the Go API.

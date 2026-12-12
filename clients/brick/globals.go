@@ -538,6 +538,10 @@ type scratch struct {
 	values  map[string]any
 	failure error
 	status  int
+	// away is the one other site's host an action of this request may
+	// redirect to (awayTo): kept apart from values, so a redirect is not
+	// mistaken for something the page must show once.
+	away string
 }
 
 type scratchKey struct{}
@@ -567,6 +571,26 @@ func (s *scratch) get(k string) any {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.values[k]
+}
+
+// allowAway lets this request's redirect go to host (awayTo).
+func (s *scratch) allowAway(host string) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.away = host
+}
+
+// allowsAway reports whether an action of this request chose host.
+func (s *scratch) allowsAway(host string) bool {
+	if s == nil || host == "" {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.away == host
 }
 
 // refused keeps the first refused call of this request and its status, so

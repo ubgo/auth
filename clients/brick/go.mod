@@ -18,7 +18,7 @@ require (
 	github.com/ubgo/auth/plugin/siwe v0.1.7
 	github.com/ubgo/auth/plugin/sso v0.1.8
 	github.com/ubgo/brick v0.1.0
-	github.com/ubgo/brick/contrib/kit-starlark v0.0.0-20261211193110-3ce6f69e7d45
+	github.com/ubgo/brick/contrib/kit-starlark v0.0.0-20261212045442-f79e7bd3cf6b
 	github.com/ubgo/brick/contrib/script-starlark v0.1.0
 	go.starlark.net v0.0.0-20260908191801-89a6a09411d5
 	modernc.org/sqlite v1.58.0
@@ -59,6 +59,6 @@ require (
 // is not tagged yet (they build through replace lines inside brick). These
 // lines point every such requirement at the same commit of brick's main.
 replace (
-	github.com/ubgo/brick v0.1.0 => github.com/ubgo/brick v0.0.0-20261211193110-3ce6f69e7d45
-	github.com/ubgo/brick/contrib/script-starlark v0.1.0 => github.com/ubgo/brick/contrib/script-starlark v0.0.0-20261211193110-3ce6f69e7d45
+	github.com/ubgo/brick v0.1.0 => github.com/ubgo/brick v0.0.0-20261212045442-f79e7bd3cf6b
+	github.com/ubgo/brick/contrib/script-starlark v0.1.0 => github.com/ubgo/brick/contrib/script-starlark v0.0.0-20261212045442-f79e7bd3cf6b
 )

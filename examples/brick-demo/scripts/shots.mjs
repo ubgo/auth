@@ -116,10 +116,11 @@ for (const [name, slug] of [["Widgets Inc", "widgets"], ["Acme Labs", "acme-labs
 }
 await page.goto(`${BASE}/create-organization`); await page.setViewportSize({ width: 1280, height: 760 }); await shot("create-organization")
 await page.goto(`${BASE}/organization`)
-const inviteBox = "[data-slot=invite-members] input[name=draft]"
-await page.fill(inviteBox, "bob@example.com"); await page.selectOption("[data-slot=invite-members] select[name=role]", "admin")
+const inviteBox = "[data-slot=invite-members] textarea[name=draft]"
+// A list in one post: two addresses, one per line.
+await page.fill(inviteBox, "bob@example.com\ncarol@example.com"); await page.selectOption("[data-slot=invite-members] select[name=role]", "admin")
 await page.click("[data-slot=invite-members] button[type=submit]")
-await page.waitForSelector("[data-slot=invitation]", { timeout: 10000 })
+await page.waitForFunction(() => document.querySelectorAll("[data-slot=invitation]").length === 2, null, { timeout: 10000 })
 await cleared(inviteBox)
 await page.fill("#ab-domain", "example.com"); await page.selectOption("#ab-domain-enrollment", "automatic_suggestion")
 await page.click("[data-slot=organization-domains] form[brick\\:submit\\.reset=add_domain] button[type=submit]")
