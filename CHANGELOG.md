@@ -10,7 +10,7 @@ Use case: a user who signed up and lost or never got the verification mail had n
 - **[security]** `ubauth.email_resend_verification()` resends only to the session's own unverified addresses and takes no address, so a forged form field cannot make the app mail someone else; signed out it is refused. Past the core's limit (three an hour per address) it answers 429 with Retry-After and "try again later". `ubauth.email_addresses()` lists the user's addresses with `verified` and `primary`.
 - `AccountProfile` lists the account's email addresses, each marked Verified or Not verified.
 - Texts: `authbrick.verifyNotice.*` (title, description with `{email}`, resend, sent, none, tryLater), `authbrick.account.email`, `verified`, `notVerified`.
-- Requires brick at the head of brick PR #129 (also: `statesredis.NewReplay`, a replay guard shared by several servers).
+- Requires brick at `8a10bf014284`, the head of brick PR #129 (also: `statesredis.NewReplay`, a replay guard shared by several servers, and the kit `Tree` link moved beside its summary for screen readers).
 - Tests: `TestVerifyEmailNotice_ResendsToTheOwnAddress`, `TestVerifyEmailNotice_RateLimited`, `TestVerifyEmailNotice_VerifiedAndSignedOut`, `TestVerifyEmailNotice_OnTheVerifyPage`; the own-address rule and the rate-limit message break-verified.
 
 ## clients/brick, pages laid out like the kit's showcase (not released: needs brick), 2026-12-13
