@@ -11,6 +11,8 @@ VerifyEmail: the page the mailed verification link opens (Paths.VerifyEmail,
 ?token=). One button confirms through the email plugin's Verify, because
 mail scanners open links with GET and only the POST spends the token. It
 lands on the account page when signed in, else on sign-in, with "verified".
+When the link is incomplete or no longer works and the visitor is signed
+in with an unverified address, VerifyEmailNotice under it mails a new one.
 Renders nothing without the email plugin.
 
   <VerifyEmail />
@@ -44,6 +46,7 @@ def submit(state, props, fields = {}):
     <input type="hidden" name="token" value="{{ $tok }}">
     <Button type="submit" block size="lg">{{ $t.submit }}</Button>
   </form>{{ end }}
+  {{ if or (not $tok) .Errors.form }}<VerifyEmailNotice />{{ end }}
 </AuthCard>
 {{- end }}
 </div>

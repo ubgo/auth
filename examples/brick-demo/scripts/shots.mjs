@@ -33,6 +33,10 @@ await page.fill("#ab-signup-name", "Alice Doe"); await page.fill("#ab-signup-ide
 await page.check("input[name=terms]")
 await shot("sign-up")
 await page.click("form.ab-form button[type=submit]"); await page.waitForURL(/\/account/)
+// Before verifying: VerifyEmailNotice above the profile, whose email row
+// says Not verified.
+await page.waitForSelector("[data-slot=verify-email-notice]"); await page.waitForTimeout(250)
+await page.screenshot({ path: `${OUT}/brick-verify-email-notice.png`, clip: { x: 264, y: 96, width: 752, height: 440 } })
 // Verify the address through the outbox (the admin list below is for the
 // verified holder of ADMIN_EMAIL).
 const outboxLink = async (ctxPage, re) => {

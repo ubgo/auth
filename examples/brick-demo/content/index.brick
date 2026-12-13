@@ -6,6 +6,6 @@
 <body>
 <ImpersonationBanner />
 <header><a href="/">Acme</a><nav><a href="/outbox">Outbox</a> <UserButton /></nav></header>
-<main><div style="max-width:520px;text-align:center"><h1>Acme</h1><p>A brick app whose sign-in and account pages are ubgo/auth components.</p><p><a href="/sign-up">Create an account</a> · <a href="/sign-in">Sign in</a> · <a href="/account">Account</a></p></div></main>
+<main><div style="width:min(640px,100%);margin-bottom:24px"><VerifyEmailNotice compact /></div><div style="max-width:520px;text-align:center"><h1>Acme</h1><p>A brick app whose sign-in and account pages are ubgo/auth components.</p><p><a href="/sign-up">Create an account</a> · <a href="/sign-in">Sign in</a> · <a href="/account">Account</a></p></div></main>
 </body>
 </html>

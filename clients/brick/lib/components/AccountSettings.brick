@@ -6,7 +6,8 @@ props:
 {{/*
 AccountSettings: the account page under the kit's PageHeader (title and
 a line under it), its sections as evenly spaced cards, each form's
-action at its card's foot: profile, password (with the password
+action at its card's foot: the verification notice while an address is
+unverified (VerifyEmailNotice), profile, password (with the password
 plugin), two-step verification and security keys (with the twofactor
 plugin), passkeys (passkey), connected accounts (oauth) and sessions, each
 its own component (AccountProfile, AccountPassword, TwoFactorSetup,
@@ -35,6 +36,7 @@ def signin():
 {{- $t := texts }}{{ $s := session }}
 {{- if $s.signedIn }}
   {{ if .Props.heading }}<PageHeader :title="or .Props.title $t.title" :description="$t.description" />{{ end }}
+  <VerifyEmailNotice />
   <AccountProfile />
   <AccountPassword />
   <TwoFactorSetup />

@@ -79,6 +79,10 @@ func (c *Client) funcs() map[string]fn {
 		"sessions":             c.fnSessions,
 		"revoke_session":       c.fnRevokeSession,
 		"confirm_email_change": c.fnConfirmEmailChange,
+		// email_addresses and email_resend_verification serve
+		// VerifyEmailNotice (verifyemail.go).
+		"email_addresses":           c.fnEmailAddresses,
+		"email_resend_verification": c.fnEmailResendVerification,
 
 		"two_factor_verify":       c.fnTwoFactorVerify,
 		"providers":               c.fnProviders,

@@ -4,7 +4,9 @@ state:
 ---
 {{/*
 AccountProfile: the signed-in user's display name, saved through the core's
-UpdateProfile. Renders nothing when signed out.
+UpdateProfile, and their email addresses (with the email plugin), each
+marked Verified or Not verified; AccountSettings puts VerifyEmailNotice
+above it, whose button mails a new link. Renders nothing when signed out.
 
   <AccountProfile />
 */}}
@@ -14,6 +16,9 @@ def texts():
 
 def session():
     return ubauth.session()
+
+def addresses():
+    return ubauth.email_addresses()["addresses"]
 
 def save(state, props, fields = {}):
     r = ubauth.update_profile(name = fields.get("name", ""))
@@ -29,6 +34,14 @@ def save(state, props, fields = {}):
   {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
   <div class="ab-form">
     <Field label="{{ $t.name }}" for="ab-profile-name"><Input id="ab-profile-name" name="name" value="{{ $s.user.name }}" autocomplete="name" /></Field>
+    {{- with addresses }}
+    <div class="ab-profile-emails" data-slot="profile-emails">
+      <span class="ab-profile-emails__label">{{ $t.email }}</span>
+      {{- range . }}
+      <div class="ab-profile-email"><span class="ab-profile-email__address">{{ .email }}</span>{{ if .verified }}<Badge tone="success" size="sm">{{ $t.verified }}</Badge>{{ else }}<Badge tone="warning" size="sm">{{ $t.notVerified }}</Badge>{{ end }}</div>
+      {{- end }}
+    </div>
+    {{- end }}
   </div>
   <brick:prop name="footer"><Button type="submit" size="sm">{{ $t.save }}</Button></brick:prop>
 </SettingsSection>

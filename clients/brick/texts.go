@@ -84,6 +84,13 @@ var english = map[string]string{
 	"authbrick.verify.submit":      "Verify my email",
 	"authbrick.verify.noToken":     "This link is incomplete. Open the link from the email again.",
 
+	"authbrick.verifyNotice.title":       "Verify your email address",
+	"authbrick.verifyNotice.description": "Open the link we sent to {email} to confirm the address.",
+	"authbrick.verifyNotice.resend":      "Send the link again",
+	"authbrick.verifyNotice.sent":        "We sent a new link. It can take a minute to arrive.",
+	"authbrick.verifyNotice.none":        "Your email address is verified.",
+	"authbrick.verifyNotice.tryLater":    "You asked for a new link a few times already. Try again later.",
+
 	"authbrick.confirmChange.title":       "Confirm your new email",
 	"authbrick.confirmChange.description": "Confirm the change of your sign-in address.",
 	"authbrick.confirmChange.submit":      "Confirm the change",
@@ -132,6 +139,9 @@ var english = map[string]string{
 	"authbrick.account.name":            "Name",
 	"authbrick.account.save":            "Save",
 	"authbrick.account.profileSaved":    "Your profile was saved.",
+	"authbrick.account.email":           "Email",
+	"authbrick.account.verified":        "Verified",
+	"authbrick.account.notVerified":     "Not verified",
 	"authbrick.account.password":        "Password",
 	"authbrick.account.current":         "Current password",
 	"authbrick.account.new":             "New password",

@@ -53,6 +53,16 @@ sizes come only from the kit's tokens, so light and dark follow the app.
   .ab-key__meta { color: var(--bk-muted-fg); font-size: 12px; }
   .ab-key__rename, .ab-key__remove { display: flex; align-items: center; gap: 6px; }
   .ab-key-add { margin-top: 12px; }
+  /* The account's addresses (AccountProfile) and the verification notice
+     (VerifyEmailNotice): an address wraps anywhere rather than widen the
+     card on a phone; the notice's form holds only its button. */
+  .ab-profile-emails { display: grid; gap: 6px; }
+  .ab-profile-emails__label { font-size: 13px; font-weight: 500; color: var(--bk-fg); }
+  .ab-profile-email { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .ab-profile-email__address { overflow-wrap: anywhere; min-width: 0; color: var(--bk-fg); }
+  .ab-verify-notice__form { display: contents; }
+  .ab-verify-notice__sent, .ab-verify-notice__error { margin: 6px 0 0; font-size: 12.5px; }
+  .ab-verify-notice__error { color: var(--bk-danger-text, var(--bk-danger)); }
   .ab-admin-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin-bottom: 12px; }
   .ab-admin-filters > .bk-field { margin: 0; flex: 0 1 9rem; }
   .ab-admin-filters > .ab-admin-filters__q { flex: 1 1 14rem; }

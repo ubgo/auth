@@ -1,0 +1,51 @@
+---
+state:
+  notice: ""
+props:
+  title: {type: string, default: "", doc: "Replaces the notice's title (authbrick.verifyNotice.title)."}
+  compact: {type: bool, default: false, doc: "The kit Alert's compact layout: everything on one line, the button at its end (for a shell's top bar or a dashboard strip)."}
+---
+{{/*
+VerifyEmailNotice: a kit Alert for a signed-in user whose email address is
+not verified yet, with "Send the link again", which mails a new link to
+the user's own unverified addresses (ubauth.email_resend_verification:
+the addresses come from the session, never from the form). It works
+without JavaScript through the client's form post; a fourth resend within
+the hour answers "try again later" (429). It renders nothing for a
+signed-out visitor, a verified account or an app without the email
+plugin, so an app can place it in a shell or dashboard as it is.
+
+  <VerifyEmailNotice />
+  <VerifyEmailNotice compact />
+*/}}
+<brick:script>
+def texts():
+    return ubauth.texts("verifyNotice")
+
+def pending():
+    return ubauth.email_addresses()["unverified"]
+
+def describe(text, addrs):
+    return text.replace("{email}", ", ".join(addrs))
+
+def resend_verification(state, props, fields = {}):
+    r = ubauth.email_resend_verification()
+    if r["ok"]:
+        return dict(state, notice = r["notice"])
+    return [dict(state, notice = ""), {"form": r["error"]}]
+</brick:script>
+{{- $t := texts }}{{ $todo := pending }}
+{{- if or $todo .State.notice }}
+<div class="{{ cx `ab-verify-notice` .Attrs.class }}" data-slot="verify-email-notice" {{ attrs `class` }}>
+  {{- if and .State.notice (not $todo) }}
+  <Alert variant="success" compact>{{ .State.notice }}</Alert>
+  {{- else }}
+  <Alert variant="warning" :title="or .Props.title $t.title" :compact=".Props.compact">
+    {{ describe $t.description $todo }}
+    {{- with .State.notice }}<p class="ab-verify-notice__sent" role="status">{{ . }}</p>{{ end }}
+    {{- with .Errors.form }}<p class="ab-verify-notice__error" role="alert">{{ . }}</p>{{ end }}
+    <brick:prop name="actions"><form brick:submit="resend_verification" class="ab-verify-notice__form"><Button type="submit" size="sm" variant="outline">{{ $t.resend }}</Button></form></brick:prop>
+  </Alert>
+  {{- end }}
+</div>
+{{- end }}

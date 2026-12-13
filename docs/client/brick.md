@@ -27,7 +27,8 @@ The components are brick components in a library named `ubgo-auth`. Each one is 
 | `SignUpForm` | Name, email and a new password with a strength hint; a terms box with the terms plugin; an invite code field with the invite plugin (filled from `?invite=`; `inviteRequired` marks it required, `:invite="false"` hides it) | password |
 | `ForgotPasswordForm` | Mails the reset link; answers the same whether the account exists or not | password |
 | `ResetPasswordForm` | The page the reset link opens: the new password; only the POST spends the token | password |
-| `VerifyEmail` | The page the verification link opens: one button confirms | email |
+| `VerifyEmail` | The page the verification link opens: one button confirms; with no token, or one that no longer works, a signed-in visitor gets `VerifyEmailNotice` under the message | email |
+| `VerifyEmailNotice` | The kit's `Alert` while the signed-in user's address is unverified, with "Send the link again": mails a new link to the user's own unverified addresses (never one from the form), works without JavaScript, answers "try again later" (`429`) past the core's three resends an hour per address; renders nothing signed out, verified or without the email plugin, so it can sit in a shell or dashboard as it is (`compact` puts it on one line, `title` replaces the title). `AccountSettings` shows it above the profile | email |
 | `ConfirmEmailChange` | The page the change-of-address link opens: one button confirms | email |
 | `MagicLinkForm` | Mails a sign-in link | magiclink |
 | `MagicLinkCallback` | The page the sign-in link opens: one button signs in | magiclink |
@@ -38,8 +39,8 @@ The components are brick components in a library named `ubgo-auth`. Each one is 
 | `WebAuthnButton` | The browser half of a WebAuthn ceremony, for your own components: calls a begin action, the browser's passkey prompt, then a finish action with the credential and the fields around it | (none) |
 | `UserButton` | The avatar menu for a header, on the kit's `AccountMenu` (name and email as its header): account page and sign-out, plus your own items in its `items` block; `showName` (default on) writes the name beside the avatar; a sign-in button when signed out | (core) |
 | `SignOutButton` | One button: sign out here, or everywhere | (core) |
-| `AccountSettings` | The account page: the kit's `PageHeader` (`heading=false` leaves the header to your page, `title` replaces its title), then the sections below as evenly spaced cards, each form's action at its card's foot, each section also usable alone; a section whose plugin is missing does not appear | (core) |
-| `AccountProfile` | The display name | (core) |
+| `AccountSettings` | The account page: the kit's `PageHeader` (`heading=false` leaves the header to your page, `title` replaces its title), then the sections below as evenly spaced cards, each form's action at its card's foot, each section also usable alone (the first, `VerifyEmailNotice`, only while an address is unverified); a section whose plugin is missing does not appear | (core) |
+| `AccountProfile` | The display name, and the email addresses each marked Verified or Not verified (with the email plugin) | (core) |
 | `AccountPassword` | Change the password (needs the current one) | password |
 | `AccountSessions` | Signed-in devices, revoke one, sign out everywhere | (core) |
 | `PasskeyList` | The account's passkeys: rename, remove, add one (`add` hides the form) | passkey |
@@ -105,9 +106,9 @@ The members and invitations sections are the kit's `MembersTable` and `InviteMem
 |---|---|---|
 | ![EmailChallengeSignIn after the email: check your mail, the number to pick, and a box for the code](../assets/screenshots/brick-email-challenge.png) | ![EmailChallengeApprove in another browser: who asked, from which browser and address, when it expires, and the number the asking page shows](../assets/screenshots/brick-email-challenge-approve.png) | ![DeviceVerify: acme-tv asks to sign in, with its scopes and the code, and Deny and Approve](../assets/screenshots/brick-device.png) |
 
-| Wallet |
-|---|
-| ![SignInForm with Sign in with Ethereum under "or", shown because the browser has a wallet](../assets/screenshots/brick-sign-in-wallet.png) |
+| Wallet | Address not verified yet |
+|---|---|
+| ![SignInForm with Sign in with Ethereum under "or", shown because the browser has a wallet](../assets/screenshots/brick-sign-in-wallet.png) | ![AccountSettings for an account whose address is not verified: VerifyEmailNotice (a warning Alert, "Verify your email address", the address, and Send the link again) above the profile, whose email row is marked Not verified](../assets/screenshots/brick-verify-email-notice.png) |
 
 ## Step 1 — Add the module
 
@@ -282,6 +283,7 @@ Write your own component with the same calls. Each function takes keyword argume
 | `sign_up(name=, identifier=, password=, terms=, invite=)` | Creates the account; `invite=` is a code the invite plugin spends |
 | `forgot(identifier=)`, `reset(token=, password=)` | The two halves of a reset |
 | `verify_email(token=)`, `confirm_email_change(token=)` | The mailed confirmations |
+| `email_addresses()`, `email_resend_verification()` | The signed-in user's addresses `{addresses: [{email, verified, primary}], unverified: [email]}` (empty signed out); mail a new verification link to each of the user's own unverified addresses `{sent: [email], notice}`: it takes no address, so a form cannot point it at someone else's, and a rate-limited call answers `status` 429 with a "try again later" `error` |
 | `magic_send(identifier=)`, `magic_sign_in(token=)` | The magic link |
 | `two_factor_status()`, `two_factor_enroll()`, `two_factor_pending()`, `two_factor_confirm(code=)`, `two_factor_disable(code=)`, `two_factor_regenerate(code=)`, `two_factor_verify(code=)`, `recovery_codes()` | Two-step verification; `two_factor_pending` and `recovery_codes` answer only in the request that made them |
 | `update_profile(name=)`, `change_password(current=, new=)` | The account page |
