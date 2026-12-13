@@ -5,6 +5,9 @@
 # shards that run at once (scripts/test-shard.sh). It runs on the exact commit being merged or
 # tagged; a developer machine runs per-package tests only.
 #
+# GitHub registers a workflow from a push that changes its file; after the
+# repository is recreated, a change here is what makes it dispatchable again.
+#
 # Manual only: start it with `task ci REF=<branch>` or the "Run workflow"
 # button. To run on every push to main and every pull request, put these
 # lines back under `on:` (only with the owner's yes):
