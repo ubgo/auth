@@ -2,21 +2,27 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
-## plugin/organization, reads once per request (not released), 2026-12-12
+## v0.1.26 (core) and plugin/organization v0.1.19, 2026-12-13
+
+The core is tagged v0.1.26 (the request read cache, #153) and `plugin/organization` v0.1.19 (the active organization restored at sign-in, #151, and reads once per request, #154), which requires core v0.1.26. Every other module is unchanged and keeps its version; `clients/brick` stays untagged until brick ships.
+
+Use case. A brick app with workspaces (a dashboard with a workspace switcher, a members list and the caller's role) pinned the core and the organization plugin at untagged commits to get these features. With the tags it requires released versions from the module proxy, and a build outside this repository's workspace gets the core API the organization plugin now calls.
+
+## plugin/organization, reads once per request (plugin/organization v0.1.19), 2026-12-12
 
 Use case. A brick app's signed-in dashboard (workspace switcher, header, members list) made 17 database statements per request, 6 of them the same reads of the active workspace, the workspace and the caller's role. With the core's request read cache on, each is read once.
 
 - plugin/organization: the active selection, an organization by id, `RoleOf` and `List` read through `auth.RequestRead`, so `auth.WithRequestReadCache()` reads each once per request. Without the option nothing changes. Values handed to callers are copies, so a caller that changes one in place never changes what the next component reads. Role checks inside a Mutation always read the database (adversarial test: a member removed while their page renders is refused the invite the page then posts).
-- plugin/organization requires the core at `v0.1.26-0.20261212204822-93763e05d0f7` (#153) until the next core tag.
+- plugin/organization requires core v0.1.26 (#153).
 - integration: the config-edge registry lists `auth.WithRequestReadCache` (missed in #153).
 
-## core, request read cache (not released), 2026-12-12
+## core, request read cache (v0.1.26), 2026-12-12
 
 Use case. A signed-in page built from several components (a workspace switcher, the members list, the caller's role) called the organization plugin once per component, and each call read the same rows again: one dashboard request made 17 database statements, 6 of them repeats, and under load the requests queued for a pool connection. With the cache the request reads each row once.
 
 - core: `auth.WithRequestReadCache()`, off by default (every read goes to the database, as before), and `auth.RequestRead(ctx, key, load)` for plugins: a read is answered once per request. A Mutation (succeeded or failed) or a transaction that ends clears the request's reads; a read inside a Mutation or a transaction always goes to the database, so the check an operation makes before it writes never uses a cached answer. Outside a request nothing is cached; errors are never cached.
 
-## plugin/organization, the active organization restored at sign-in (not released), 2026-12-12
+## plugin/organization, the active organization restored at sign-in (plugin/organization v0.1.19), 2026-12-12
 
 Use case. An app with workspaces lets each user belong to several organizations. A new session had no active organization, so after every sign-in the user landed with nothing selected and every page asked them to pick their workspace again, even when they belong to only one.
 
