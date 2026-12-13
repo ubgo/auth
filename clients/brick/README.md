@@ -8,7 +8,7 @@ The guide: [docs/client/brick.md](../../docs/client/brick.md). The demo: [exampl
 
 ## It needs brick, which is not released yet
 
-brick is a private repository with no release tag. This folder is therefore its own Go module (`github.com/ubgo/auth/clients/brick`), so the core and every other module never depend on brick, and it is left out of the repository's `go.work`, the CI workflow and the Taskfile loops until brick ships. It requires brick at a pseudo-version of brick's main branch, and two `replace` lines in `go.mod` point the `v0.1.0` that brick's contrib modules require at that same commit.
+brick is a private repository with no release tag. This folder is therefore its own Go module (`github.com/ubgo/auth/clients/brick`), so the core and every other module never depend on brick, and it is left out of the repository's `go.work`, the CI workflow and the Taskfile loops until brick ships. It is tagged like every other module (`clients/brick/vX.Y.Z`, from v0.1.0) and requires the core and the plugins at their tags, but brick at a pseudo-version of brick's main branch, and two `replace` lines in `go.mod` point the `v0.1.0` that brick's contrib modules require at that same commit. An app that requires a tag of this module needs read access to brick and the same two `replace` lines in its own `go.mod` (the guide's Step 1).
 
 To build and test it you need read access to brick's repository:
 

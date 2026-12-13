@@ -6,7 +6,7 @@ You will have sign-in, sign-up, password reset, email verification, magic link, 
 
 ## Status: brick is not released yet
 
-brick (`github.com/ubgo/brick`) is not public and has no release yet, so this client is its own Go module, [`clients/brick`](../../clients/brick/), outside the repository's `go.work`, CI and Taskfile loops. It builds only with access to brick's repository. Everything else in this library is unaffected: the core never imports brick. When brick ships, the module gets tagged like every other one.
+brick (`github.com/ubgo/brick`) is not public and has no release yet, so this client is its own Go module, [`clients/brick`](../../clients/brick/), outside the repository's `go.work`, CI and Taskfile loops. It builds only with access to brick's repository. Everything else in this library is unaffected: the core never imports brick. The module is tagged like every other one (`clients/brick/v0.1.0` is the first tag); until brick has tags of its own, an app that requires it also needs the two `replace` lines from Step 1.
 
 ## What it is, and when you want it
 
@@ -112,12 +112,12 @@ The members and invitations sections are the kit's `MembersTable` and `InviteMem
 
 ## Step 1 — Add the module
 
+brick's contrib modules require v0.1.0 of brick, which has no tag yet, so first copy the two `replace` lines [`clients/brick/go.mod`](../../clients/brick/go.mod) carries at the tag you require into your `go.mod` (they point that v0.1.0 at the brick commit the client requires); without them `go get` stops at `github.com/ubgo/brick@v0.1.0: unknown revision`. Then:
+
 ```bash
 export GOPRIVATE=github.com/ubgo/brick   # brick is a private repository for now
-go get github.com/ubgo/auth/clients/brick
+go get github.com/ubgo/auth/clients/brick@latest
 ```
-
-brick's contrib modules require v0.1.0 of brick, which has no tag yet, so your `go.mod` needs the same two `replace` lines [`clients/brick/go.mod`](../../clients/brick/go.mod) carries, pointing them at the brick commit the client requires.
 
 ## Step 2 — Wire the engine
 

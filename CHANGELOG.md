@@ -2,7 +2,7 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
-## clients/brick, resend the verification mail (not released: needs brick), 2026-12-13
+## clients/brick, resend the verification mail (clients/brick v0.1.0), 2026-12-13
 
 Use case: a user who signed up and lost or never got the verification mail had no way, in an app built from these components, to ask for it again: the core's `email.resend` existed, but no component called it, so the user was stuck unverified.
 
@@ -10,10 +10,11 @@ Use case: a user who signed up and lost or never got the verification mail had n
 - **[security]** `ubauth.email_resend_verification()` resends only to the session's own unverified addresses and takes no address, so a forged form field cannot make the app mail someone else; signed out it is refused. Past the core's limit (three an hour per address) it answers 429 with Retry-After and "try again later". `ubauth.email_addresses()` lists the user's addresses with `verified` and `primary`.
 - `AccountProfile` lists the account's email addresses, each marked Verified or Not verified.
 - Texts: `authbrick.verifyNotice.*` (title, description with `{email}`, resend, sent, none, tryLater), `authbrick.account.email`, `verified`, `notVerified`.
+- First tag of the module, `clients/brick/v0.1.0`, so an app requires a version instead of a commit of a pull request. It requires the core at v0.1.28 and `plugin/organization` at v0.1.19 (before: a pseudo-version of the core and v0.1.18); brick has no tag yet, so an app that requires it still needs read access to brick and the two `replace` lines from `clients/brick/go.mod` ([Step 1](docs/client/brick.md#step-1--add-the-module)).
 - Requires brick at `8a10bf014284`, the head of brick PR #129 (also: `statesredis.NewReplay`, a replay guard shared by several servers, and the kit `Tree` link moved beside its summary for screen readers).
 - Tests: `TestVerifyEmailNotice_ResendsToTheOwnAddress`, `TestVerifyEmailNotice_RateLimited`, `TestVerifyEmailNotice_VerifiedAndSignedOut`, `TestVerifyEmailNotice_OnTheVerifyPage`; the own-address rule and the rate-limit message break-verified.
 
-## clients/brick, pages laid out like the kit's showcase (not released: needs brick), 2026-12-13
+## clients/brick, pages laid out like the kit's showcase (clients/brick v0.1.0), 2026-12-13
 
 Use case: an app's members, invitations and account pages built from these components looked unlike the brick kit's showcase (a role select plus a Change button on every row, a bare "Remove…" link, a tall textarea above a full-width role select, full-width Save bars, a big gap between account sections), and a role the app added (`viewer`) showed in lower case beside "Admin".
 
