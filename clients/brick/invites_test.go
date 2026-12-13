@@ -34,7 +34,7 @@ func TestOrganizationInvitations_List(t *testing.T) {
 
 	p := invite("carol@example.com, nope; Carol@Example.com")
 	wantRefused(t, p, "a list with a bad address")
-	for _, want := range []string{"Nothing was sent. Fix the addresses below.", `data-slot="invite-problems"`, `<li data-state="invalid"><b>nope</b>: Not a valid email address</li>`, `aria-invalid="true"`, "carol@example.com, nope; Carol@Example.com</textarea>"} {
+	for _, want := range []string{"Nothing was sent. Fix the addresses below.", `data-slot="invite-problems"`, `<li data-state="invalid"><b>nope</b>: Not a valid email address</li>`, `aria-invalid="true"`, `value="carol@example.com, nope; Carol@Example.com"`} {
 		if !strings.Contains(p.body, want) {
 			t.Fatalf("the refused list lacks %q:\n%s", want, p.body)
 		}
@@ -65,7 +65,7 @@ func TestOrganizationInvitations_List(t *testing.T) {
 
 	p = invite(alice + ", frank@example.com")
 	wantRefused(t, p, "a member's address")
-	if !strings.Contains(p.body, `<li data-state="refused"><b>`+alice+`</b>: `) || !strings.Contains(p.body, ">"+alice+"</textarea>") || pendingCount() != 3 {
+	if !strings.Contains(p.body, `<li data-state="refused"><b>`+alice+`</b>: `) || !strings.Contains(p.body, `name="draft" value="`+alice+`"`) || pendingCount() != 3 {
 		t.Fatalf("the member was not refused with frank sent:\n%s", p.body)
 	}
 }

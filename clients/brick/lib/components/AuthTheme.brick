@@ -14,6 +14,20 @@ sizes come only from the kit's tokens, so light and dark follow the app.
   .ab-muted { color: var(--bk-muted-fg); font-size: 12.5px; margin: 0; }
   .ab-title { font-size: 20px; font-weight: 600; margin: 0 0 16px; color: var(--bk-fg); }
   .ab-account { display: grid; gap: 16px; max-width: 640px; }
+  /* A settings page (account, organization, invitations): the kit's
+     PageHeader, then cards spaced evenly, as the showcase's settings app
+     lays them out; a section whose plugin is off renders an empty element,
+     which must not add a gap of its own. */
+  .ab-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: 100%; min-width: 0; max-width: none; }
+  .ab-page.ab-account { max-width: 720px; }
+  .ab-page > .bk-page-header { margin-bottom: 0; }
+  .ab-page > :not(:has(*)) { display: none; }
+  .ab-card-form { display: block; margin: 0; }
+  /* A form's action sits at its own width (the card's foot holds the
+     settings forms' Save); full-width actions say so with block. */
+  .ab-form > .bk-btn:not(.bk-btn--block) { justify-self: start; }
+  .ab-actions { display: flex; align-items: center; gap: 8px; }
+  .ab-choose { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 8px; }
   .ab-methods { display: grid; gap: 8px; }
   .ab-social { display: grid; gap: 8px; }
   .ab-method { position: relative; }

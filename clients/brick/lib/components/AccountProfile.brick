@@ -23,13 +23,15 @@ def save(state, props, fields = {}):
 </brick:script>
 <section class="{{ cx `ab-account-profile` .Attrs.class }}" data-slot="account-profile" {{ attrs `class` }}>
 {{- $t := texts }}{{ $s := session }}{{ if $s.signedIn }}
+<form brick:submit="save" class="ab-card-form">
 <SettingsSection title="{{ $t.profile }}">
   {{ with .State.notice }}<AuthMessage tone="success">{{ . }}</AuthMessage>{{ end }}
   {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
-  <form brick:submit="save" class="ab-form">
+  <div class="ab-form">
     <Field label="{{ $t.name }}" for="ab-profile-name"><Input id="ab-profile-name" name="name" value="{{ $s.user.name }}" autocomplete="name" /></Field>
-    <Button type="submit">{{ $t.save }}</Button>
-  </form>
+  </div>
+  <brick:prop name="footer"><Button type="submit" size="sm">{{ $t.save }}</Button></brick:prop>
 </SettingsSection>
+</form>
 {{- end }}
 </section>

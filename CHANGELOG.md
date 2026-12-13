@@ -2,6 +2,19 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## clients/brick, pages laid out like the kit's showcase (not released: needs brick), 2026-12-13
+
+Use case: an app's members, invitations and account pages built from these components looked unlike the brick kit's showcase (a role select plus a Change button on every row, a bare "Remove…" link, a tall textarea above a full-width role select, full-width Save bars, a big gap between account sections), and a role the app added (`viewer`) showed in lower case beside "Admin".
+
+- `OrganizationMembers`: the kit's forms mode as the showcase draws it: a role saves as soon as it is picked (Change only without JavaScript), Remove or Leave in the row's "⋯" menu, asked in a confirm dialog (the strip stays the no-JS path), each row with its own question.
+- `OrganizationInvitations`: the invite on one row (addresses, role, button); pending invitations as a list with Resend and Cancel in each row's menu, every item a form of its own. A refused address comes back comma-separated.
+- Role labels: `ubauth.role_label(role)` and every component that shows a role read `authbrick.roles.<id>` from `Options.Texts` for any id, else a built-in role's English, else the id capitalised (`viewer` is "Viewer"). Before, only owner, admin and member had labels and an app's own role showed raw.
+- `OrganizationSettings`, `AccountSettings`, `UserInvitations`: the kit's `PageHeader` (new texts `organization.description`, `account.description`), a `heading` prop (false leaves the header to the page), cards spaced evenly with no gap for a section whose plugin is off; `OrganizationSettings`' "choose" and "none" states and `UserInvitations`' empty list are the kit's `EmptyState`; invitations as list rows with Decline and Accept on the right. `CreateOrganizationForm` takes `heading=false` to drop its own title.
+- Account forms (`AccountProfile`, `AccountPassword`) put their action at the card's foot, right-aligned, and an `.ab-form` action is no longer stretched full width unless it says `block`.
+- Sign-in, sign-up, forgot, reset, magic link: email and password fields carry the kit's mail and lock icons, the submit is the large block button, and "Forgot your password?" sits beside the Password label, as in the showcase's auth kit.
+- Requires brick at `8901c3abecda` (brick PR #129: DropdownMenu placement in WebKit and without JavaScript, `MembersTable` forms rework, `InviteMembers inline`).
+- Tests: `TestOrganization_MembersFormsAndRoleLabels`, `TestRoleLabel`, `TestPages_HeadersCardsAndEmptyStates`.
+
 ## v0.1.26 (core) and plugin/organization v0.1.19, 2026-12-13
 
 The core is tagged v0.1.26 (the request read cache, #153) and `plugin/organization` v0.1.19 (the active organization restored at sign-in, #151, and reads once per request, #154), which requires core v0.1.26. Every other module is unchanged and keeps its version; `clients/brick` stays untagged until brick ships.

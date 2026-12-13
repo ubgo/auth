@@ -51,11 +51,13 @@ func (c *Client) funcs() map[string]fn {
 		"has":     c.fnHas,
 		"session": c.fnSession,
 		"texts":   c.fnTexts,
-		"paths":   c.fnPaths,
-		"notice":  c.fnNotice,
-		"token":   c.fnToken,
-		"app":     func(context.Context, []any, map[string]any) (any, error) { return c.opts.AppName, nil },
-		"locale":  func(ctx context.Context, _ []any, _ map[string]any) (any, error) { return c.a.Locale(ctx), nil },
+		// role_label is one role id's label (texts.go roleLabel).
+		"role_label": c.fnRoleLabel,
+		"paths":      c.fnPaths,
+		"notice":     c.fnNotice,
+		"token":      c.fnToken,
+		"app":        func(context.Context, []any, map[string]any) (any, error) { return c.opts.AppName, nil },
+		"locale":     func(ctx context.Context, _ []any, _ map[string]any) (any, error) { return c.a.Locale(ctx), nil },
 		"terms_version": func(context.Context, []any, map[string]any) (any, error) {
 			if c.tm == nil {
 				return "", nil

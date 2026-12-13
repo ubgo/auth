@@ -42,7 +42,7 @@ def submit(state, props, fields = {}):
   {{ if $tok }}<form brick:submit="submit" class="ab-form">
     {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
     <input type="hidden" name="token" value="{{ $tok }}">
-    <Button type="submit" block>{{ $t.submit }}</Button>
+    <Button type="submit" block size="lg">{{ $t.submit }}</Button>
   </form>{{ end }}
 </AuthCard>
 {{- end }}

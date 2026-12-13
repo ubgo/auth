@@ -56,17 +56,15 @@ def login(state, props, fields = {}):
   <form brick:submit="login" class="ab-form">
     {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
     <Field label="{{ $t.identifier }}" for="ab-signin-identifier" required>
-      <Input id="ab-signin-identifier" type="email" name="identifier" value="{{ .State.identifier }}" autocomplete="username" required :invalid="ne .Errors.form nil" />
+      <Input id="ab-signin-identifier" type="email" name="identifier" value="{{ .State.identifier }}" autocomplete="username" icon="mail" required :invalid="ne .Errors.form nil" />
     </Field>
     <Field label="{{ $t.password }}" for="ab-signin-password" required>
-      <PasswordInput id="ab-signin-password" name="password" autocomplete="current-password" required />
+      <brick:prop name="aside"><a href="{{ $p.forgotPassword }}">{{ $t.forgot }}</a></brick:prop>
+      <PasswordInput id="ab-signin-password" name="password" autocomplete="current-password" icon="lock" required />
     </Field>
-    <div class="ab-row">
-      <Checkbox name="remember" label="{{ $t.remember }}" checked />
-      <a class="ab-link" href="{{ $p.forgotPassword }}">{{ $t.forgot }}</a>
-    </div>
+    <Checkbox name="remember" label="{{ $t.remember }}" checked />
     <Captcha op="password.sign-in" />
-    <div class="ab-method"><Button type="submit" block>{{ $t.submit }}</Button>{{ if eq $last "password" }}<Badge tone="info" size="sm" class="ab-last-used">{{ $t.lastUsed }}</Badge>{{ end }}</div>
+    <div class="ab-method"><Button type="submit" block size="lg">{{ $t.submit }}</Button>{{ if eq $last "password" }}<Badge tone="info" size="sm" class="ab-last-used">{{ $t.lastUsed }}</Badge>{{ end }}</div>
   </form>
   {{ if or (plugin "magiclink") (plugin "passkey") (plugin "oauth") (plugin "siwe") }}
   <AuthDivider label="{{ $t.or }}" />

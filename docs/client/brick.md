@@ -38,7 +38,7 @@ The components are brick components in a library named `ubgo-auth`. Each one is 
 | `WebAuthnButton` | The browser half of a WebAuthn ceremony, for your own components: calls a begin action, the browser's passkey prompt, then a finish action with the credential and the fields around it | (none) |
 | `UserButton` | The avatar menu for a header, on the kit's `AccountMenu` (name and email as its header): account page and sign-out, plus your own items in its `items` block; `showName` (default on) writes the name beside the avatar; a sign-in button when signed out | (core) |
 | `SignOutButton` | One button: sign out here, or everywhere | (core) |
-| `AccountSettings` | The account page: the sections below, each also usable alone; a section whose plugin is missing does not appear | (core) |
+| `AccountSettings` | The account page: the kit's `PageHeader` (`heading=false` leaves the header to your page, `title` replaces its title), then the sections below as evenly spaced cards, each form's action at its card's foot, each section also usable alone; a section whose plugin is missing does not appear | (core) |
 | `AccountProfile` | The display name | (core) |
 | `AccountPassword` | Change the password (needs the current one) | password |
 | `AccountSessions` | Signed-in devices, revoke one, sign out everywhere | (core) |
@@ -48,12 +48,12 @@ The components are brick components in a library named `ubgo-auth`. Each one is 
 | `ApiKeys` | The account's API keys (first characters, created, last used, expires), Revoke, and a form that creates one; the new secret is shown once, in the kit's `ApiKeyCard`, and never stored | apikey |
 | `InviteCodes` | The signed-in user's sign-up invite codes (uses, created, expires, Cancel while open) and a form that creates one with a number of uses and days; the new code and its link are shown once and never stored. Someone signs up with the code in `SignUpForm` | invite |
 | `OrganizationSwitcher` | The active organization on a menu button for a header: the other organizations (choosing one is a form post), the organization page, the create page | organization |
-| `CreateOrganizationForm` | Name and URL name of a new organization, which becomes the active one | organization |
-| `OrganizationSettings` | The organization page: its name and the three sections below; a session with no active organization chooses one here | organization |
-| `OrganizationMembers` | Members with their role and when they joined (the kit's `MembersTable`); change a role, remove a member or leave, each removal asked first. What the viewer may do comes from the plugin (`MemberActions`) or from their role; the plugin checks every change. Addresses show with `organization.MemberEmails()` | organization |
-| `OrganizationInvitations` | Invite a list of addresses in one post with a role (the kit's `InviteMembers`; `max`, default 20); the pending invitations with Resend and Cancel | organization |
+| `CreateOrganizationForm` | Name and URL name of a new organization, which becomes the active one; `heading=false` drops the card's own title for a page with its own `PageHeader` | organization |
+| `OrganizationSettings` | The organization page: its name as the kit's `PageHeader` (`heading=false` leaves it to your page) and the three sections below; a session with no active organization chooses one here, someone in none is offered the create page (both the kit's `EmptyState`) | organization |
+| `OrganizationMembers` | Members with their role and when they joined (the kit's `MembersTable` in forms mode): a role saves as soon as it is picked (a Change button appears only without JavaScript), Remove or Leave sits in the row's "⋯" menu and asks first in a confirm dialog (a strip above the table without JavaScript). What the viewer may do comes from the plugin (`MemberActions`) or from their role; the plugin checks every change. Addresses show with `organization.MemberEmails()` | organization |
+| `OrganizationInvitations` | Invite a list of addresses in one post with a role, on one row (the kit's `InviteMembers`; `max`, default 20); the pending invitations as a list, each with its role, its expiry and Resend and Cancel in its "⋯" menu | organization |
 | `OrganizationDomains` | The organization's email domains with the DNS TXT record that proves each, Verify, the enrollment mode (nothing, an invitation, a suggestion to ask to join, membership) and the role, and the requests to join with Approve and Reject. Needs `organization.Domains(...)` | organization |
-| `UserInvitations` | The page invitation mails link to: the invitations waiting for the user, Accept (joins and opens the organization) and Decline, and the organizations at the user's email domain to join | organization |
+| `UserInvitations` | The page invitation mails link to, under the kit's `PageHeader` (`heading=false` leaves it to your page): the invitations waiting for the user as a list, Decline and Accept (joins and opens the organization) on each row, the kit's `EmptyState` when there are none, and the organizations at the user's email domain to join | organization |
 | `AdminUsersTable` | Every account: search by email or name, filter by role and status, sort, pages; each row opens `AdminUserDetail`. Shown to a caller whose role may list users | admin |
 | `AdminUserDetail` | One account (`?id=`): details and role, sign-in identifiers, sessions (revoke one or all), two-step (pause, resume, reset), impersonate, ban (a reason, for some hours or until unbanned) and unban, set a password, delete with a confirm box. Each action shows only when the caller's role may do it, and the plugin checks it again | admin |
 | `ImpersonationBanner` | A bar while an admin acts as someone else, with Stop impersonating (back to the users list) | admin |
@@ -87,7 +87,7 @@ The members and invitations sections are the kit's `MembersTable` and `InviteMem
 
 | Organization | Organization switcher |
 |---|---|
-| ![OrganizationSettings: the members with their role, an invitation form above bob's pending invitation with Resend and Cancel, and a domain not yet verified with its DNS TXT record, enrollment mode, role, Verify and Remove](../assets/screenshots/brick-organization.png) | ![OrganizationSwitcher open in the header: the other organization, organization settings and create organization](../assets/screenshots/brick-organization-switcher.png) |
+| ![OrganizationSettings: its name and a line under it, the members with their role and a row menu, the invite on one row (addresses, role, button) above bob's and carol's pending invitations, each with a menu holding Resend and Cancel, and a domain not yet verified with its DNS TXT record, enrollment mode, role, Verify and Remove](../assets/screenshots/brick-organization.png) | ![OrganizationSwitcher open in the header: the other organization, organization settings and create organization](../assets/screenshots/brick-organization-switcher.png) |
 
 | New organization | API keys |
 |---|---|
@@ -233,6 +233,17 @@ c := authbrick.New(a, authbrick.Options{Texts: auth.Messages{
 
 One `auth.Messages` map can hold both these keys and the error codes, and be passed to `auth.WithMessages` too, so the errors the forms show are translated the same way.
 
+A role's label, wherever a component shows one (members, invitations, domains, the invitations page), is the text `authbrick.roles.<role id>`. Owner, Admin and Member have English defaults; a role your app adds (`organization.WithRoles`) gets its label the same way, for any id and in every locale, and one nobody labelled shows as its id capitalised, `_` and `-` read as spaces (`viewer` is "Viewer", `billing_admin` "Billing admin"), never as the raw id:
+
+```go
+c := authbrick.New(a, authbrick.Options{Texts: auth.Messages{
+	"en": {"authbrick.roles.viewer": "Read only"},
+	"de": {"authbrick.roles.viewer": "Nur lesen", "authbrick.roles.admin": "Verwaltung"},
+}})
+```
+
+Your own component reads the same label with `ubauth.role_label(role)`.
+
 An app that calls organizations something else sets one noun: `Options.OrganizationNoun: authbrick.Noun{One: "workspace"}` makes every organization text say "workspace" ("Create a workspace", "Workspace settings", "Workspaces that invited you"); `Many` and `A` override the plural and the article when `One+"s"` and "a"/"an" are wrong. It changes the English only; a translation in `Options.Texts` wins. The single sign-on text keeps "your organization's", which means the user's company there.
 
 ## Security
@@ -266,7 +277,7 @@ Write your own component with the same calls. Each function takes keyword argume
 |---|---|
 | `has(name)` | Whether the plugin named is registered |
 | `session()` | `{signedIn, user: {id, name, email, image, initials}, tasks}`; `email` is the primary email address |
-| `texts(group)`, `paths()`, `app()`, `locale()`, `notice()`, `token()`, `terms_version()` | The words of a component, the paths, the app name, the request's locale, the notice a redirect carried, the token a mailed link carried, the current terms version |
+| `texts(group)`, `role_label(role)`, `paths()`, `app()`, `locale()`, `notice()`, `token()`, `terms_version()` | The words of a component, a role's label (`authbrick.roles.<id>`, else the id capitalised), the paths, the app name, the request's locale, the notice a redirect carried, the token a mailed link carried, the current terms version |
 | `sign_in(identifier=, password=, remember=)` | Signs in; redirects to `AfterSignIn` or the two-step page |
 | `sign_up(name=, identifier=, password=, terms=, invite=)` | Creates the account; `invite=` is a code the invite plugin spends |
 | `forgot(identifier=)`, `reset(token=, password=)` | The two halves of a reset |

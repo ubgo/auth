@@ -116,9 +116,9 @@ for (const [name, slug] of [["Widgets Inc", "widgets"], ["Acme Labs", "acme-labs
 }
 await page.goto(`${BASE}/create-organization`); await page.setViewportSize({ width: 1280, height: 760 }); await shot("create-organization")
 await page.goto(`${BASE}/organization`)
-const inviteBox = "[data-slot=invite-members] textarea[name=draft]"
-// A list in one post: two addresses, one per line.
-await page.fill(inviteBox, "bob@example.com\ncarol@example.com"); await page.selectOption("[data-slot=invite-members] select[name=role]", "admin")
+const inviteBox = "[data-slot=invite-members] input[name=draft]"
+// A list in one post: two addresses, comma-separated on the one-line field.
+await page.fill(inviteBox, "bob@example.com, carol@example.com"); await page.selectOption("[data-slot=invite-members] select[name=role]", "admin")
 await page.click("[data-slot=invite-members] button[type=submit]")
 await page.waitForFunction(() => document.querySelectorAll("[data-slot=invitation]").length === 2, null, { timeout: 10000 })
 await cleared(inviteBox)

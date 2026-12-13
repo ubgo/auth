@@ -26,8 +26,8 @@ def plugin(name):
 def texts():
     return ubauth.texts("domains")
 
-def role_names():
-    return ubauth.texts("roles")
+def role_label(role):
+    return ubauth.role_label(role)
 
 def update(state, props, fields = {}):
     r = ubauth.org_update_domain(id = fields.get("id", ""), enrollment = fields.get("enrollment", ""), role = fields.get("role", ""))
@@ -66,7 +66,7 @@ def decide(state, props, fields = {}):
     return [state, {"form": r["error"]}]
 </brick:script>
 <section class="{{ cx `ab-domains` .Attrs.class }}" data-slot="organization-domains" {{ attrs `class` }}>
-{{- if plugin "organization" }}{{ $d := domains }}{{ if ne $d nil }}{{ $t := texts }}{{ $rn := role_names }}{{ $modes := .Props.modes }}{{ $roles := .Props.roles }}
+{{- if plugin "organization" }}{{ $d := domains }}{{ if ne $d nil }}{{ $t := texts }}{{ $modes := .Props.modes }}{{ $roles := .Props.roles }}
 <SettingsSection title="{{ $t.title }}" description="{{ $t.description }}">
   {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
   {{ if $d.domains }}
@@ -84,7 +84,7 @@ def decide(state, props, fields = {}):
       <form brick:submit="update" class="ab-domain__settings">
         <input type="hidden" name="id" value="{{ .id }}">
         <Select name="enrollment" size="sm" :label="print $t.enrollment `: ` .domain">{{ range $modes }}<option value="{{ . }}"{{ if eq . $dom.enrollment }} selected{{ end }}>{{ index $t . }}</option>{{ end }}</Select>
-        <Select name="role" size="sm" :label="print $t.role `: ` .domain">{{ range $roles }}<option value="{{ . }}"{{ if eq . $dom.role }} selected{{ end }}>{{ or (index $rn .) . }}</option>{{ end }}</Select>
+        <Select name="role" size="sm" :label="print $t.role `: ` .domain">{{ range $roles }}<option value="{{ . }}"{{ if eq . $dom.role }} selected{{ end }}>{{ role_label . }}</option>{{ end }}</Select>
         <Button type="submit" size="sm" variant="outline">{{ $t.save }}</Button>
       </form>
       {{- if not .verified }}<form brick:submit="verify"><input type="hidden" name="id" value="{{ .id }}"><Button type="submit" size="sm" variant="outline">{{ $t.verify }}</Button></form>{{ end }}
@@ -101,7 +101,7 @@ def decide(state, props, fields = {}):
       <Select id="ab-domain-enrollment" name="enrollment">{{ range $modes }}<option value="{{ . }}">{{ index $t . }}</option>{{ end }}</Select>
     </Field>
     <Field label="{{ $t.role }}" for="ab-domain-role">
-      <Select id="ab-domain-role" name="role">{{ range $roles }}<option value="{{ . }}">{{ or (index $rn .) . }}</option>{{ end }}</Select>
+      <Select id="ab-domain-role" name="role">{{ range $roles }}<option value="{{ . }}">{{ role_label . }}</option>{{ end }}</Select>
     </Field>
     <Button type="submit" variant="outline">{{ $t.add }}</Button>
   </form>
