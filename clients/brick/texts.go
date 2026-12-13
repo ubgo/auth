@@ -84,6 +84,13 @@ var english = map[string]string{
 	"authbrick.verify.submit":      "Verify my email",
 	"authbrick.verify.noToken":     "This link is incomplete. Open the link from the email again.",
 
+	"authbrick.verifyNotice.title":       "Verify your email address",
+	"authbrick.verifyNotice.description": "Open the link we sent to {email} to confirm the address.",
+	"authbrick.verifyNotice.resend":      "Send the link again",
+	"authbrick.verifyNotice.sent":        "We sent a new link. It can take a minute to arrive.",
+	"authbrick.verifyNotice.none":        "Your email address is verified.",
+	"authbrick.verifyNotice.tryLater":    "You asked for a new link a few times already. Try again later.",
+
 	"authbrick.confirmChange.title":       "Confirm your new email",
 	"authbrick.confirmChange.description": "Confirm the change of your sign-in address.",
 	"authbrick.confirmChange.submit":      "Confirm the change",
@@ -127,10 +134,14 @@ var english = map[string]string{
 	"authbrick.signOut.everywhere": "Sign out everywhere",
 
 	"authbrick.account.title":           "Account",
+	"authbrick.account.description":     "Your profile, how you sign in, and where you are signed in.",
 	"authbrick.account.profile":         "Profile",
 	"authbrick.account.name":            "Name",
 	"authbrick.account.save":            "Save",
 	"authbrick.account.profileSaved":    "Your profile was saved.",
+	"authbrick.account.email":           "Email",
+	"authbrick.account.verified":        "Verified",
+	"authbrick.account.notVerified":     "Not verified",
 	"authbrick.account.password":        "Password",
 	"authbrick.account.current":         "Current password",
 	"authbrick.account.new":             "New password",
@@ -181,11 +192,13 @@ var english = map[string]string{
 	"authbrick.createOrg.slugHint":    "Lowercase letters, numbers and dashes.",
 	"authbrick.createOrg.submit":      "Create organization",
 
-	"authbrick.organization.title":  "Organization",
-	"authbrick.organization.none":   "You are not in an organization yet.",
-	"authbrick.organization.choose": "Choose the organization to open.",
-	"authbrick.organization.open":   "Open",
-	"authbrick.organization.create": "Create organization",
+	"authbrick.organization.title":       "Organization",
+	"authbrick.organization.description": "Its members, invitations and settings.",
+	"authbrick.organization.noneHint":    "Create one to invite your team, or ask for an invitation.",
+	"authbrick.organization.none":        "You are not in an organization yet.",
+	"authbrick.organization.choose":      "Choose the organization to open.",
+	"authbrick.organization.open":        "Open",
+	"authbrick.organization.create":      "Create organization",
 
 	"authbrick.members.title":          "Members",
 	"authbrick.members.description":    "People who belong to this organization.",
@@ -197,6 +210,7 @@ var english = map[string]string{
 	"authbrick.members.joined":         "Joined",
 	"authbrick.members.member":         "Member",
 	"authbrick.members.actions":        "Actions",
+	"authbrick.members.actionsFor":     "Actions for",
 	"authbrick.members.roleFor":        "Role for",
 	"authbrick.members.ask":            "Remove…",
 	"authbrick.members.cancel":         "Cancel",
@@ -212,7 +226,7 @@ var english = map[string]string{
 	"authbrick.invitations.send":          "Send invitation",
 	"authbrick.invitations.sent":          "Invitation sent.",
 	"authbrick.invitations.sentMany":      "{count} invitations sent.",
-	"authbrick.invitations.listHint":      "One address per line, or separate them with commas or semicolons.",
+	"authbrick.invitations.listHint":      "Separate several addresses with commas.",
 	"authbrick.invitations.maxHint":       "Up to {max} at a time.",
 	"authbrick.invitations.problemsLabel": "Not sent:",
 	"authbrick.invitations.invalid":       "Not a valid email address",
@@ -224,6 +238,8 @@ var english = map[string]string{
 	"authbrick.invitations.resend":        "Resend",
 	"authbrick.invitations.cancel":        "Cancel",
 	"authbrick.invitations.empty":         "No pending invitations.",
+	"authbrick.invitations.pending":       "Pending invitations",
+	"authbrick.invitations.actionsFor":    "Actions for",
 
 	"authbrick.myInvitations.title":       "Invitations",
 	"authbrick.myInvitations.description": "Organizations that invited you.",
@@ -231,6 +247,7 @@ var english = map[string]string{
 	"authbrick.myInvitations.accept":      "Accept",
 	"authbrick.myInvitations.decline":     "Decline",
 	"authbrick.myInvitations.empty":       "No invitations are waiting for you.",
+	"authbrick.myInvitations.emptyHint":   "When an organization invites you, it shows up here.",
 	"authbrick.myInvitations.suggested":   "Organizations at your email domain",
 	"authbrick.myInvitations.join":        "Join",
 	"authbrick.myInvitations.requested":   "Requested",
@@ -367,6 +384,37 @@ func (c *Client) text(ctx context.Context, key string) string {
 		}
 	}
 	return c.english[key]
+}
+
+// rolePrefix is the text key of a role's label: authbrick.roles.<role id>.
+const rolePrefix = textPrefix + "roles."
+
+// roleLabel is a role id as people read it, wherever a component shows
+// one (members, invitations, domains, the invitations page): the app's
+// own text for authbrick.roles.<id> in the request's locale (Options.Texts,
+// any id, so a role the app added gets its own label and translations),
+// else the English of a built-in role, else the id itself with its first
+// letter capitalised and _ or - read as spaces ("viewer" is "Viewer",
+// "billing_admin" "Billing admin"), so a role nobody labelled never shows
+// as a raw lower-case id beside "Admin".
+func (c *Client) roleLabel(ctx context.Context, id string) string {
+	if id == "" {
+		return ""
+	}
+	if c.opts.Texts != nil {
+		if s, ok := c.opts.Texts.Message(c.a.Locale(ctx), rolePrefix+id); ok {
+			return s
+		}
+	}
+	if s, ok := c.english[rolePrefix+id]; ok {
+		return s
+	}
+	return upperFirst(strings.NewReplacer("_", " ", "-", " ").Replace(id))
+}
+
+// fnRoleLabel answers ubauth.role_label("viewer").
+func (c *Client) fnRoleLabel(ctx context.Context, args []any, kw map[string]any) (any, error) {
+	return c.roleLabel(ctx, str(args, kw, "role")), nil
 }
 
 // fnTexts answers ubauth.texts("signIn"): every key of that component, its

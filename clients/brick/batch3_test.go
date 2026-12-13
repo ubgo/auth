@@ -95,7 +95,7 @@ func TestOrganizations_CreateSwitchInviteAccept(t *testing.T) {
 	if p := s.submit(defaultCreateOrg, "create", map[string]string{"name": "Acme again", "slug": "acme"}); p.status < 400 || !strings.Contains(p.body, `value="Acme again"`) {
 		t.Fatalf("a taken slug: %d\n%s", p.status, p.body)
 	}
-	if body := s.get(defaultOrganization).body; !strings.Contains(body, `<h1 class="ab-title">Widgets</h1>`) {
+	if body := s.get(defaultOrganization).body; !regexp.MustCompile(`<h1[^>]*>Widgets</h1>`).MatchString(body) {
 		t.Fatalf("the new organization is not the active one:\n%s", body)
 	}
 	body := s.get(defaultOrganization).body
@@ -105,7 +105,7 @@ func TestOrganizations_CreateSwitchInviteAccept(t *testing.T) {
 	}
 	s.in(defaultOrganization, "organization-switcher", "switch", map[string]string{"id": acme[1]})
 	body = s.get(defaultOrganization).body
-	if !strings.Contains(body, `<h1 class="ab-title">Acme</h1>`) || !strings.Contains(body, `bk-members__name">Alice Doe<span class="bk-members__you"`) {
+	if !regexp.MustCompile(`<h1[^>]*>Acme</h1>`).MatchString(body) || !strings.Contains(body, `bk-members__name">Alice Doe<span class="bk-members__you"`) {
 		t.Fatalf("not switched to Acme, or alice is not listed:\n%s", body)
 	}
 
@@ -123,7 +123,7 @@ func TestOrganizations_CreateSwitchInviteAccept(t *testing.T) {
 	}
 	wantRedirect(t, "step", s.in(defaultInvitations, "user-invitations", "accept", map[string]string{"id": inv[1]}), defaultOrganization)
 	body = s.get(defaultOrganization).body
-	if !strings.Contains(body, `<h1 class="ab-title">Acme</h1>`) || strings.Count(body, ` data-member="`) != 2 {
+	if !regexp.MustCompile(`<h1[^>]*>Acme</h1>`).MatchString(body) || strings.Count(body, ` data-member="`) != 2 {
 		t.Fatalf("bob is not in Acme:\n%s", body)
 	}
 	// bob is an admin, not an owner: he cannot change alice, the owner.
@@ -200,7 +200,7 @@ func (s *site) open(name string) {
 	if i < 0 {
 		s.t.Fatalf("no organizations to choose from:\n%s", body)
 	}
-	m := regexp.MustCompile(`>` + regexp.QuoteMeta(name) + `</span></div>\s*<form[^>]*>\s*<input type="hidden" name="id" value="([^"]+)"`).FindStringSubmatch(body[i:])
+	m := regexp.MustCompile(`<input type="hidden" name="id" value="([^"]+)">\s*<button[^>]*>\s*Open ` + regexp.QuoteMeta(name) + `\s*</button>`).FindStringSubmatch(body[i:])
 	if m == nil {
 		s.t.Fatalf("%s is not offered:\n%s", name, body[i:])
 	}

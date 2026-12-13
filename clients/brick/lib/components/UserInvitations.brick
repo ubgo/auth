@@ -1,19 +1,23 @@
 ---
 state: {}
-props: {}
+props:
+  heading: {type: bool, default: true, doc: "The page header (title and description); false when the page draws its own PageHeader."}
 ---
 {{/*
 UserInvitations: the page an invitation mail links to (Paths.Invitations,
 the organization plugin's DefaultInvitePage): the invitations waiting for
-the signed-in user, each with the organization, the role and when it
-expires, Accept (which joins, makes it the active organization and goes
-to Paths.Organization) and Decline. Then the organizations that verified
+the signed-in user, under the kit's PageHeader, as a list: each row the
+organization, the role and when it expires, with Accept (which joins,
+makes it the active organization and goes to Paths.Organization) and
+Decline on the right; with none, the kit's EmptyState. Then the
+organizations that verified
 the user's email domain, with Join (or a request, by the domain's
 enrollment mode). Plain forms: it works without JavaScript. Signed out, it
 links to the sign-in page. Renders nothing without the organization
 plugin.
 
   <UserInvitations />
+  <UserInvitations :heading="false" />   under the page's own PageHeader
 */}}
 <brick:script>
 def plugin(name):
@@ -22,8 +26,8 @@ def plugin(name):
 def texts():
     return ubauth.texts("myInvitations")
 
-def role_names():
-    return ubauth.texts("roles")
+def role_label(role):
+    return ubauth.role_label(role)
 
 def locale():
     return ubauth.locale()
@@ -67,37 +71,31 @@ def join_org(state, props, fields = {}):
         return state
     return [state, {"form": r["error"]}]
 </brick:script>
-<section class="{{ cx `ab-my-invitations` .Attrs.class }}" data-slot="user-invitations" {{ attrs `class` }}>
+<section class="{{ cx `ab-page ab-my-invitations` .Attrs.class }}" data-slot="user-invitations" {{ attrs `class` }}>
 {{- if plugin "organization" }}{{ $t := texts }}
-{{- $s := session }}{{ if $s.signedIn }}{{ $rows := invitations }}{{ $rn := role_names }}{{ $loc := locale }}{{ $sug := suggestions }}
-<SettingsSection title="{{ $t.title }}" description="{{ $t.description }}">
+{{- $s := session }}{{ if $s.signedIn }}{{ $rows := invitations }}{{ $loc := locale }}{{ $sug := suggestions }}
+  {{ if .Props.heading }}<PageHeader :title="$t.title" :description="$t.description" />{{ end }}
   {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
   {{ if $rows }}
-  <ul class="ab-keys">
+  <List variant="bordered" :label="$t.title">
     {{- range $rows }}
-    <li class="ab-key" data-slot="my-invitation" brick:key="{{ .id }}">
-      <div class="ab-key__main">
-        <span class="ab-key__name">{{ .org }}</span>
-        <span class="ab-key__meta">{{ $t.as }} {{ or (index $rn .role) .role }} · <RelativeTime :offset=".expiresSeconds" :locale="$loc" :live="false" /></span>
-      </div>
-      <form brick:submit="accept"><input type="hidden" name="id" value="{{ .id }}"><Button type="submit" size="sm">{{ $t.accept }}</Button></form>
-      <form brick:submit="decline"><input type="hidden" name="id" value="{{ .id }}"><Button type="submit" size="sm" variant="ghost">{{ $t.decline }}</Button></form>
-    </li>
+    <ListItem :title=".org" :avatar=".org" brick:key="{{ .id }}" data-slot="my-invitation">
+      <span class="ab-key__meta">{{ $t.as }} {{ role_label .role }} · <RelativeTime :offset=".expiresSeconds" :locale="$loc" :live="false" /></span>
+      <brick:prop name="trailing"><span class="ab-actions"><form brick:submit="decline"><input type="hidden" name="id" value="{{ .id }}"><Button type="submit" size="sm" variant="ghost">{{ $t.decline }}</Button></form><form brick:submit="accept"><input type="hidden" name="id" value="{{ .id }}"><Button type="submit" size="sm">{{ $t.accept }}</Button></form></span></brick:prop>
+    </ListItem>
     {{- end }}
-  </ul>
-  {{ else }}<p class="ab-muted">{{ $t.empty }}</p>{{ end }}
+  </List>
+  {{ else }}<EmptyState icon="mail-open" :title="$t.empty" :description="$t.emptyHint" bordered />{{ end }}
   {{ if $sug }}
   <h3 class="ab-subtitle">{{ $t.suggested }}</h3>
-  <ul class="ab-keys">
+  <List variant="bordered" :label="$t.suggested">
     {{- range $sug }}
-    <li class="ab-key" data-slot="domain-suggestion" brick:key="{{ .id }}">
-      <div class="ab-key__main"><span class="ab-key__name">{{ .org }}</span><span class="ab-key__meta">{{ .domain }}</span></div>
-      {{ if .requested }}<Badge size="sm">{{ $t.requested }}</Badge>{{ else }}<form brick:submit="join_org"><input type="hidden" name="id" value="{{ .id }}"><Button type="submit" size="sm" variant="outline">{{ $t.join }}</Button></form>{{ end }}
-    </li>
+    <ListItem :title=".org" :avatar=".org" :description=".domain" brick:key="{{ .id }}" data-slot="domain-suggestion">
+      <brick:prop name="trailing">{{ if .requested }}<Badge size="sm">{{ $t.requested }}</Badge>{{ else }}<form brick:submit="join_org"><input type="hidden" name="id" value="{{ .id }}"><Button type="submit" size="sm" variant="outline">{{ $t.join }}</Button></form>{{ end }}</brick:prop>
+    </ListItem>
     {{- end }}
-  </ul>
+  </List>
   {{ end }}
-</SettingsSection>
 {{- else }}
   <Button href="{{ (paths).signIn }}" variant="outline">{{ signin }}</Button>
 {{- end }}

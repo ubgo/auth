@@ -33,6 +33,10 @@ await page.fill("#ab-signup-name", "Alice Doe"); await page.fill("#ab-signup-ide
 await page.check("input[name=terms]")
 await shot("sign-up")
 await page.click("form.ab-form button[type=submit]"); await page.waitForURL(/\/account/)
+// Before verifying: VerifyEmailNotice above the profile, whose email row
+// says Not verified.
+await page.waitForSelector("[data-slot=verify-email-notice]"); await page.waitForTimeout(250)
+await page.screenshot({ path: `${OUT}/brick-verify-email-notice.png`, clip: { x: 264, y: 96, width: 752, height: 440 } })
 // Verify the address through the outbox (the admin list below is for the
 // verified holder of ADMIN_EMAIL).
 const outboxLink = async (ctxPage, re) => {
@@ -116,9 +120,9 @@ for (const [name, slug] of [["Widgets Inc", "widgets"], ["Acme Labs", "acme-labs
 }
 await page.goto(`${BASE}/create-organization`); await page.setViewportSize({ width: 1280, height: 760 }); await shot("create-organization")
 await page.goto(`${BASE}/organization`)
-const inviteBox = "[data-slot=invite-members] textarea[name=draft]"
-// A list in one post: two addresses, one per line.
-await page.fill(inviteBox, "bob@example.com\ncarol@example.com"); await page.selectOption("[data-slot=invite-members] select[name=role]", "admin")
+const inviteBox = "[data-slot=invite-members] input[name=draft]"
+// A list in one post: two addresses, comma-separated on the one-line field.
+await page.fill(inviteBox, "bob@example.com, carol@example.com"); await page.selectOption("[data-slot=invite-members] select[name=role]", "admin")
 await page.click("[data-slot=invite-members] button[type=submit]")
 await page.waitForFunction(() => document.querySelectorAll("[data-slot=invitation]").length === 2, null, { timeout: 10000 })
 await cleared(inviteBox)

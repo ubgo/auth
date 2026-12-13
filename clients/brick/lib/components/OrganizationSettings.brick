@@ -2,16 +2,20 @@
 state: {}
 props:
   domains: {type: bool, default: true, doc: "Shows OrganizationDomains."}
+  heading: {type: bool, default: true, doc: "The page header (the organization's name and a line under it); false when the page draws its own PageHeader."}
 ---
 {{/*
-OrganizationSettings: the active organization's page: its name, then
-OrganizationMembers, OrganizationInvitations and OrganizationDomains, each
-also usable alone. A session starts with no active organization: then it
-lists the caller's organizations to choose one (a form post, the plugin's
-SetActive), or, for someone in none, says so and links to the create page. Renders nothing when signed out or without the
-organization plugin.
+OrganizationSettings: the active organization's page: its name and a line
+under it as the kit's PageHeader, then OrganizationMembers,
+OrganizationInvitations and OrganizationDomains as cards spaced like a
+settings page, each also usable alone. A session starts with no active
+organization: then the kit's EmptyState asks to choose one of the
+caller's organizations (each a form post, the plugin's SetActive), or,
+for someone in none, says so and links to the create page. Renders
+nothing when signed out or without the organization plugin.
 
   <OrganizationSettings />
+  <OrganizationSettings :heading="false" />   under the page's own PageHeader
 */}}
 <brick:script>
 def plugin(name):
@@ -33,28 +37,29 @@ def choose(state, props, fields = {}):
         return state
     return [state, {"form": r["error"]}]
 </brick:script>
-<div class="{{ cx `ab-account ab-organization` .Attrs.class }}" data-slot="organization-settings" {{ attrs `class` }}>
+<div class="{{ cx `ab-page ab-organization` .Attrs.class }}" data-slot="organization-settings" {{ attrs `class` }}>
 {{- if plugin "organization" }}{{ $c := current }}{{ if $c.ok }}{{ $t := texts }}
   {{- with $c.active }}
-  <h1 class="ab-title">{{ .name }}</h1>
+  {{ if $.Props.heading }}<PageHeader :title=".name" :description="$t.description" />{{ end }}
   <OrganizationMembers />
   <OrganizationInvitations />
   {{ if $.Props.domains }}<OrganizationDomains />{{ end }}
   {{- else }}
-  <h1 class="ab-title">{{ $t.title }}</h1>
+  {{ if $.Props.heading }}<PageHeader :title="$t.title" />{{ end }}
   {{ with $.Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
   {{- if $c.orgs }}
-  <p class="ab-muted">{{ $t.choose }}</p>
-  <ul class="ab-keys" data-slot="choose-organization">
-    {{- range $c.orgs }}
-    <li class="ab-key" brick:key="{{ .id }}"><Avatar size="sm" :name=".name" tint /><div class="ab-key__main"><span class="ab-key__name">{{ .name }}</span></div>
-      <form brick:submit="choose"><input type="hidden" name="id" value="{{ .id }}"><Button type="submit" size="sm" variant="outline">{{ $t.open }}</Button></form></li>
-    {{- end }}
-  </ul>
-  <Button href="{{ (paths).createOrganization }}" variant="ghost">{{ $t.create }}</Button>
+  <EmptyState icon="building" :title="$t.choose" bordered data-slot="choose-organization">
+    <div class="ab-choose">
+      {{- range $c.orgs }}
+      <form brick:submit="choose" brick:key="{{ .id }}"><input type="hidden" name="id" value="{{ .id }}"><Button type="submit" variant="outline">{{ $t.open }} {{ .name }}</Button></form>
+      {{- end }}
+    </div>
+    <Button href="{{ (paths).createOrganization }}" variant="ghost" icon="plus">{{ $t.create }}</Button>
+  </EmptyState>
   {{- else }}
-  <p class="ab-muted">{{ $t.none }}</p>
-  <Button href="{{ (paths).createOrganization }}">{{ $t.create }}</Button>
+  <EmptyState icon="users" :title="$t.none" :description="$t.noneHint" bordered>
+    <Button href="{{ (paths).createOrganization }}" icon="plus">{{ $t.create }}</Button>
+  </EmptyState>
   {{- end }}
   {{- end }}
 {{- end }}{{ end }}

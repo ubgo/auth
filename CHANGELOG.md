@@ -2,6 +2,31 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## clients/brick, resend the verification mail (clients/brick v0.1.0), 2026-12-13
+
+Use case: a user who signed up and lost or never got the verification mail had no way, in an app built from these components, to ask for it again: the core's `email.resend` existed, but no component called it, so the user was stuck unverified.
+
+- `VerifyEmailNotice`: the kit's `Alert` while the signed-in user's address is unverified, with "Send the link again" (a form, so it works without JavaScript); renders nothing signed out, verified or without the email plugin, so an app can drop it in a shell or dashboard. Props `title`, `compact`. `AccountSettings` shows it above the profile; `VerifyEmail` shows it when its link has no token or one that no longer works.
+- **[security]** `ubauth.email_resend_verification()` resends only to the session's own unverified addresses and takes no address, so a forged form field cannot make the app mail someone else; signed out it is refused. Past the core's limit (three an hour per address) it answers 429 with Retry-After and "try again later". `ubauth.email_addresses()` lists the user's addresses with `verified` and `primary`.
+- `AccountProfile` lists the account's email addresses, each marked Verified or Not verified.
+- Texts: `authbrick.verifyNotice.*` (title, description with `{email}`, resend, sent, none, tryLater), `authbrick.account.email`, `verified`, `notVerified`.
+- First tag of the module, `clients/brick/v0.1.0`, so an app requires a version instead of a commit of a pull request. It requires the core at v0.1.28 and `plugin/organization` at v0.1.19 (before: a pseudo-version of the core and v0.1.18); brick has no tag yet, so an app that requires it still needs read access to brick and the two `replace` lines from `clients/brick/go.mod` ([Step 1](docs/client/brick.md#step-1--add-the-module)).
+- Requires brick at `8a10bf014284`, the head of brick PR #129 (also: `statesredis.NewReplay`, a replay guard shared by several servers, and the kit `Tree` link moved beside its summary for screen readers).
+- Tests: `TestVerifyEmailNotice_ResendsToTheOwnAddress`, `TestVerifyEmailNotice_RateLimited`, `TestVerifyEmailNotice_VerifiedAndSignedOut`, `TestVerifyEmailNotice_OnTheVerifyPage`; the own-address rule and the rate-limit message break-verified.
+
+## clients/brick, pages laid out like the kit's showcase (clients/brick v0.1.0), 2026-12-13
+
+Use case: an app's members, invitations and account pages built from these components looked unlike the brick kit's showcase (a role select plus a Change button on every row, a bare "Remove…" link, a tall textarea above a full-width role select, full-width Save bars, a big gap between account sections), and a role the app added (`viewer`) showed in lower case beside "Admin".
+
+- `OrganizationMembers`: the kit's forms mode as the showcase draws it: a role saves as soon as it is picked (Change only without JavaScript), Remove or Leave in the row's "⋯" menu, asked in a confirm dialog (the strip stays the no-JS path), each row with its own question.
+- `OrganizationInvitations`: the invite on one row (addresses, role, button); pending invitations as a list with Resend and Cancel in each row's menu, every item a form of its own. A refused address comes back comma-separated.
+- Role labels: `ubauth.role_label(role)` and every component that shows a role read `authbrick.roles.<id>` from `Options.Texts` for any id, else a built-in role's English, else the id capitalised (`viewer` is "Viewer"). Before, only owner, admin and member had labels and an app's own role showed raw.
+- `OrganizationSettings`, `AccountSettings`, `UserInvitations`: the kit's `PageHeader` (new texts `organization.description`, `account.description`), a `heading` prop (false leaves the header to the page), cards spaced evenly with no gap for a section whose plugin is off; `OrganizationSettings`' "choose" and "none" states and `UserInvitations`' empty list are the kit's `EmptyState`; invitations as list rows with Decline and Accept on the right. `CreateOrganizationForm` takes `heading=false` to drop its own title.
+- Account forms (`AccountProfile`, `AccountPassword`) put their action at the card's foot, right-aligned, and an `.ab-form` action is no longer stretched full width unless it says `block`.
+- Sign-in, sign-up, forgot, reset, magic link: email and password fields carry the kit's mail and lock icons, the submit is the large block button, and "Forgot your password?" sits beside the Password label, as in the showcase's auth kit.
+- Requires brick at `8901c3abecda` (brick PR #129: DropdownMenu placement in WebKit and without JavaScript, `MembersTable` forms rework, `InviteMembers inline`).
+- Tests: `TestOrganization_MembersFormsAndRoleLabels`, `TestRoleLabel`, `TestPages_HeadersCardsAndEmptyStates`.
+
 ## v0.1.28 (core), provider calls guarded for an issuer someone else sets, 2026-12-13
 
 Use case. An app installed for one company lets the install's owner set up single sign-on on a settings page: they type their company's issuer, client id and secret, and the server then calls that issuer's discovery, token, key-set and userinfo endpoints. Those calls had no address guard, so whoever could write the setting could make the server call its own network: the cloud metadata address `169.254.169.254`, `localhost`, a private range, or a name that resolves to one. With the new option every provider call reaches public addresses over https only.

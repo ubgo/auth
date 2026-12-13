@@ -67,10 +67,10 @@ def create(state, props, fields = {}):
     </Field>
     {{ end }}
     <Field label="{{ $t.identifier }}" for="ab-signup-identifier" required>
-      <Input id="ab-signup-identifier" type="email" name="identifier" value="{{ .State.identifier }}" autocomplete="email" required />
+      <Input id="ab-signup-identifier" type="email" name="identifier" value="{{ .State.identifier }}" autocomplete="email" icon="mail" required />
     </Field>
     <Field label="{{ $t.password }}" for="ab-signup-password" required>
-      <PasswordInput id="ab-signup-password" name="password" autocomplete="new-password" required strength />
+      <PasswordInput id="ab-signup-password" name="password" autocomplete="new-password" icon="lock" required strength />
     </Field>
     {{ if and .Props.invite (plugin "invite") }}
     <Field label="{{ $t.invite }}" for="ab-signup-invite" :required=".Props.inviteRequired" :hint="cond .Props.inviteRequired `` $t.inviteHint">
@@ -79,7 +79,7 @@ def create(state, props, fields = {}):
     {{ end }}
     {{ if $terms }}<Checkbox name="terms" value="{{ $terms }}" label="{{ $t.terms }}" required />{{ end }}
     <Captcha op="password.sign-up" />
-    <Button type="submit" block>{{ $t.submit }}</Button>
+    <Button type="submit" block size="lg">{{ $t.submit }}</Button>
   </form>
   <brick:prop name="footer">{{ if hasNode "footer" }}{{ node "footer" }}{{ else }}{{ $t.haveAccount }} <a class="ab-link" href="{{ $p.signIn }}">{{ $t.signIn }}</a>{{ end }}</brick:prop>
 </AuthCard>

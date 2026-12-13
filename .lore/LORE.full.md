@@ -3,7 +3,7 @@
 
 # Project knowledge (full)
 
-_Pinned rows as of 2026-12-07 04:31 UTC; a row's current text: `lore show --id <id>`._
+_Pinned rows as of 2026-12-11 13:45 UTC; a row's current text: `lore show --id <id>`._
 
 ## Must rules
 
@@ -61,5 +61,9 @@ A security-relevant change (who a caller is, what a session/token/key may do, a 
 
 <rule id="rul_01a24ec567127555ac1da5a0af81fcbe" severity="must" trust="0.25" review="agent-written, not approved">
 A test under examples/ gets its database pool from authtest.New, authtest.OpenGuardedDB (in place of sql.Open) or authtest.GuardDB (for a connector the test built), never sql.Open or sql.OpenDB; sql.Open is allowed only as a probe for its driver (.Driver(), .Close()). TestExamples_TestPoolsAreGuarded enforces it. Why: an unguarded test pool hid two examples (invite-only CanCreate, sso-domains BySlug) that read the app's own *sql.DB inside the library's transaction, the pool deadlock of docs/concepts/transactions.md Step 6 (found 2026-12-07, PR examples-pool-guard).
+</rule>
+
+<rule id="rul_01a2655a46f9705485b9c902ce3e136a" severity="must" trust="0.25" review="agent-written, not approved">
+Brick client work lands on one branch feat/brick-client, one squash PR at the end. Owner 2026-12-11, verbatim: 'for now yo ucan build on auth searpate branch lol and thwe we shoudl have squans and merge instead of polution full auth'. Every ubgo/auth brick-client change (clients/brick, examples/brick-demo, docs/client/brick.md, the brick pin, batches 2-4, follow-ups) is committed and pushed often on branch feat/brick-client (cut from origin/main at 34368f5) and becomes ONE pull request squash-merged into main at the very end. No per-batch auth PRs and no merges into auth main meanwhile. #143, #144 and #145 were merged before this rule; whether to revert them is the owner's decision. brick kit PRs (private ubgo/brick) still merge one by one as before.
 </rule>
 

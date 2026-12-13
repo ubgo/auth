@@ -6,7 +6,7 @@ You will have sign-in, sign-up, password reset, email verification, magic link, 
 
 ## Status: brick is not released yet
 
-brick (`github.com/ubgo/brick`) is not public and has no release yet, so this client is its own Go module, [`clients/brick`](../../clients/brick/), outside the repository's `go.work`, CI and Taskfile loops. It builds only with access to brick's repository. Everything else in this library is unaffected: the core never imports brick. When brick ships, the module gets tagged like every other one.
+brick (`github.com/ubgo/brick`) is not public and has no release yet, so this client is its own Go module, [`clients/brick`](../../clients/brick/), outside the repository's `go.work`, CI and Taskfile loops. It builds only with access to brick's repository. Everything else in this library is unaffected: the core never imports brick. The module is tagged like every other one (`clients/brick/v0.1.0` is the first tag); until brick has tags of its own, an app that requires it also needs the two `replace` lines from Step 1.
 
 ## What it is, and when you want it
 
@@ -27,7 +27,8 @@ The components are brick components in a library named `ubgo-auth`. Each one is 
 | `SignUpForm` | Name, email and a new password with a strength hint; a terms box with the terms plugin; an invite code field with the invite plugin (filled from `?invite=`; `inviteRequired` marks it required, `:invite="false"` hides it) | password |
 | `ForgotPasswordForm` | Mails the reset link; answers the same whether the account exists or not | password |
 | `ResetPasswordForm` | The page the reset link opens: the new password; only the POST spends the token | password |
-| `VerifyEmail` | The page the verification link opens: one button confirms | email |
+| `VerifyEmail` | The page the verification link opens: one button confirms; with no token, or one that no longer works, a signed-in visitor gets `VerifyEmailNotice` under the message | email |
+| `VerifyEmailNotice` | The kit's `Alert` while the signed-in user's address is unverified, with "Send the link again": mails a new link to the user's own unverified addresses (never one from the form), works without JavaScript, answers "try again later" (`429`) past the core's three resends an hour per address; renders nothing signed out, verified or without the email plugin, so it can sit in a shell or dashboard as it is (`compact` puts it on one line, `title` replaces the title). `AccountSettings` shows it above the profile | email |
 | `ConfirmEmailChange` | The page the change-of-address link opens: one button confirms | email |
 | `MagicLinkForm` | Mails a sign-in link | magiclink |
 | `MagicLinkCallback` | The page the sign-in link opens: one button signs in | magiclink |
@@ -38,8 +39,8 @@ The components are brick components in a library named `ubgo-auth`. Each one is 
 | `WebAuthnButton` | The browser half of a WebAuthn ceremony, for your own components: calls a begin action, the browser's passkey prompt, then a finish action with the credential and the fields around it | (none) |
 | `UserButton` | The avatar menu for a header, on the kit's `AccountMenu` (name and email as its header): account page and sign-out, plus your own items in its `items` block; `showName` (default on) writes the name beside the avatar; a sign-in button when signed out | (core) |
 | `SignOutButton` | One button: sign out here, or everywhere | (core) |
-| `AccountSettings` | The account page: the sections below, each also usable alone; a section whose plugin is missing does not appear | (core) |
-| `AccountProfile` | The display name | (core) |
+| `AccountSettings` | The account page: the kit's `PageHeader` (`heading=false` leaves the header to your page, `title` replaces its title), then the sections below as evenly spaced cards, each form's action at its card's foot, each section also usable alone (the first, `VerifyEmailNotice`, only while an address is unverified); a section whose plugin is missing does not appear | (core) |
+| `AccountProfile` | The display name, and the email addresses each marked Verified or Not verified (with the email plugin) | (core) |
 | `AccountPassword` | Change the password (needs the current one) | password |
 | `AccountSessions` | Signed-in devices, revoke one, sign out everywhere | (core) |
 | `PasskeyList` | The account's passkeys: rename, remove, add one (`add` hides the form) | passkey |
@@ -48,12 +49,12 @@ The components are brick components in a library named `ubgo-auth`. Each one is 
 | `ApiKeys` | The account's API keys (first characters, created, last used, expires), Revoke, and a form that creates one; the new secret is shown once, in the kit's `ApiKeyCard`, and never stored | apikey |
 | `InviteCodes` | The signed-in user's sign-up invite codes (uses, created, expires, Cancel while open) and a form that creates one with a number of uses and days; the new code and its link are shown once and never stored. Someone signs up with the code in `SignUpForm` | invite |
 | `OrganizationSwitcher` | The active organization on a menu button for a header: the other organizations (choosing one is a form post), the organization page, the create page | organization |
-| `CreateOrganizationForm` | Name and URL name of a new organization, which becomes the active one | organization |
-| `OrganizationSettings` | The organization page: its name and the three sections below; a session with no active organization chooses one here | organization |
-| `OrganizationMembers` | Members with their role and when they joined (the kit's `MembersTable`); change a role, remove a member or leave, each removal asked first. What the viewer may do comes from the plugin (`MemberActions`) or from their role; the plugin checks every change. Addresses show with `organization.MemberEmails()` | organization |
-| `OrganizationInvitations` | Invite a list of addresses in one post with a role (the kit's `InviteMembers`; `max`, default 20); the pending invitations with Resend and Cancel | organization |
+| `CreateOrganizationForm` | Name and URL name of a new organization, which becomes the active one; `heading=false` drops the card's own title for a page with its own `PageHeader` | organization |
+| `OrganizationSettings` | The organization page: its name as the kit's `PageHeader` (`heading=false` leaves it to your page) and the three sections below; a session with no active organization chooses one here, someone in none is offered the create page (both the kit's `EmptyState`) | organization |
+| `OrganizationMembers` | Members with their role and when they joined (the kit's `MembersTable` in forms mode): a role saves as soon as it is picked (a Change button appears only without JavaScript), Remove or Leave sits in the row's "⋯" menu and asks first in a confirm dialog (a strip above the table without JavaScript). What the viewer may do comes from the plugin (`MemberActions`) or from their role; the plugin checks every change. Addresses show with `organization.MemberEmails()` | organization |
+| `OrganizationInvitations` | Invite a list of addresses in one post with a role, on one row (the kit's `InviteMembers`; `max`, default 20); the pending invitations as a list, each with its role, its expiry and Resend and Cancel in its "⋯" menu | organization |
 | `OrganizationDomains` | The organization's email domains with the DNS TXT record that proves each, Verify, the enrollment mode (nothing, an invitation, a suggestion to ask to join, membership) and the role, and the requests to join with Approve and Reject. Needs `organization.Domains(...)` | organization |
-| `UserInvitations` | The page invitation mails link to: the invitations waiting for the user, Accept (joins and opens the organization) and Decline, and the organizations at the user's email domain to join | organization |
+| `UserInvitations` | The page invitation mails link to, under the kit's `PageHeader` (`heading=false` leaves it to your page): the invitations waiting for the user as a list, Decline and Accept (joins and opens the organization) on each row, the kit's `EmptyState` when there are none, and the organizations at the user's email domain to join | organization |
 | `AdminUsersTable` | Every account: search by email or name, filter by role and status, sort, pages; each row opens `AdminUserDetail`. Shown to a caller whose role may list users | admin |
 | `AdminUserDetail` | One account (`?id=`): details and role, sign-in identifiers, sessions (revoke one or all), two-step (pause, resume, reset), impersonate, ban (a reason, for some hours or until unbanned) and unban, set a password, delete with a confirm box. Each action shows only when the caller's role may do it, and the plugin checks it again | admin |
 | `ImpersonationBanner` | A bar while an admin acts as someone else, with Stop impersonating (back to the users list) | admin |
@@ -87,7 +88,7 @@ The members and invitations sections are the kit's `MembersTable` and `InviteMem
 
 | Organization | Organization switcher |
 |---|---|
-| ![OrganizationSettings: the members with their role, an invitation form above bob's pending invitation with Resend and Cancel, and a domain not yet verified with its DNS TXT record, enrollment mode, role, Verify and Remove](../assets/screenshots/brick-organization.png) | ![OrganizationSwitcher open in the header: the other organization, organization settings and create organization](../assets/screenshots/brick-organization-switcher.png) |
+| ![OrganizationSettings: its name and a line under it, the members with their role and a row menu, the invite on one row (addresses, role, button) above bob's and carol's pending invitations, each with a menu holding Resend and Cancel, and a domain not yet verified with its DNS TXT record, enrollment mode, role, Verify and Remove](../assets/screenshots/brick-organization.png) | ![OrganizationSwitcher open in the header: the other organization, organization settings and create organization](../assets/screenshots/brick-organization-switcher.png) |
 
 | New organization | API keys |
 |---|---|
@@ -105,18 +106,18 @@ The members and invitations sections are the kit's `MembersTable` and `InviteMem
 |---|---|---|
 | ![EmailChallengeSignIn after the email: check your mail, the number to pick, and a box for the code](../assets/screenshots/brick-email-challenge.png) | ![EmailChallengeApprove in another browser: who asked, from which browser and address, when it expires, and the number the asking page shows](../assets/screenshots/brick-email-challenge-approve.png) | ![DeviceVerify: acme-tv asks to sign in, with its scopes and the code, and Deny and Approve](../assets/screenshots/brick-device.png) |
 
-| Wallet |
-|---|
-| ![SignInForm with Sign in with Ethereum under "or", shown because the browser has a wallet](../assets/screenshots/brick-sign-in-wallet.png) |
+| Wallet | Address not verified yet |
+|---|---|
+| ![SignInForm with Sign in with Ethereum under "or", shown because the browser has a wallet](../assets/screenshots/brick-sign-in-wallet.png) | ![AccountSettings for an account whose address is not verified: VerifyEmailNotice (a warning Alert, "Verify your email address", the address, and Send the link again) above the profile, whose email row is marked Not verified](../assets/screenshots/brick-verify-email-notice.png) |
 
 ## Step 1 — Add the module
 
+brick's contrib modules require v0.1.0 of brick, which has no tag yet, so first copy the two `replace` lines [`clients/brick/go.mod`](../../clients/brick/go.mod) carries at the tag you require into your `go.mod` (they point that v0.1.0 at the brick commit the client requires); without them `go get` stops at `github.com/ubgo/brick@v0.1.0: unknown revision`. Then:
+
 ```bash
 export GOPRIVATE=github.com/ubgo/brick   # brick is a private repository for now
-go get github.com/ubgo/auth/clients/brick
+go get github.com/ubgo/auth/clients/brick@latest
 ```
-
-brick's contrib modules require v0.1.0 of brick, which has no tag yet, so your `go.mod` needs the same two `replace` lines [`clients/brick/go.mod`](../../clients/brick/go.mod) carries, pointing them at the brick commit the client requires.
 
 ## Step 2 — Wire the engine
 
@@ -233,6 +234,17 @@ c := authbrick.New(a, authbrick.Options{Texts: auth.Messages{
 
 One `auth.Messages` map can hold both these keys and the error codes, and be passed to `auth.WithMessages` too, so the errors the forms show are translated the same way.
 
+A role's label, wherever a component shows one (members, invitations, domains, the invitations page), is the text `authbrick.roles.<role id>`. Owner, Admin and Member have English defaults; a role your app adds (`organization.WithRoles`) gets its label the same way, for any id and in every locale, and one nobody labelled shows as its id capitalised, `_` and `-` read as spaces (`viewer` is "Viewer", `billing_admin` "Billing admin"), never as the raw id:
+
+```go
+c := authbrick.New(a, authbrick.Options{Texts: auth.Messages{
+	"en": {"authbrick.roles.viewer": "Read only"},
+	"de": {"authbrick.roles.viewer": "Nur lesen", "authbrick.roles.admin": "Verwaltung"},
+}})
+```
+
+Your own component reads the same label with `ubauth.role_label(role)`.
+
 An app that calls organizations something else sets one noun: `Options.OrganizationNoun: authbrick.Noun{One: "workspace"}` makes every organization text say "workspace" ("Create a workspace", "Workspace settings", "Workspaces that invited you"); `Many` and `A` override the plural and the article when `One+"s"` and "a"/"an" are wrong. It changes the English only; a translation in `Options.Texts` wins. The single sign-on text keeps "your organization's", which means the user's company there.
 
 ## Security
@@ -266,11 +278,12 @@ Write your own component with the same calls. Each function takes keyword argume
 |---|---|
 | `has(name)` | Whether the plugin named is registered |
 | `session()` | `{signedIn, user: {id, name, email, image, initials}, tasks}`; `email` is the primary email address |
-| `texts(group)`, `paths()`, `app()`, `locale()`, `notice()`, `token()`, `terms_version()` | The words of a component, the paths, the app name, the request's locale, the notice a redirect carried, the token a mailed link carried, the current terms version |
+| `texts(group)`, `role_label(role)`, `paths()`, `app()`, `locale()`, `notice()`, `token()`, `terms_version()` | The words of a component, a role's label (`authbrick.roles.<id>`, else the id capitalised), the paths, the app name, the request's locale, the notice a redirect carried, the token a mailed link carried, the current terms version |
 | `sign_in(identifier=, password=, remember=)` | Signs in; redirects to `AfterSignIn` or the two-step page |
 | `sign_up(name=, identifier=, password=, terms=, invite=)` | Creates the account; `invite=` is a code the invite plugin spends |
 | `forgot(identifier=)`, `reset(token=, password=)` | The two halves of a reset |
 | `verify_email(token=)`, `confirm_email_change(token=)` | The mailed confirmations |
+| `email_addresses()`, `email_resend_verification()` | The signed-in user's addresses `{addresses: [{email, verified, primary}], unverified: [email]}` (empty signed out); mail a new verification link to each of the user's own unverified addresses `{sent: [email], notice}`: it takes no address, so a form cannot point it at someone else's, and a rate-limited call answers `status` 429 with a "try again later" `error` |
 | `magic_send(identifier=)`, `magic_sign_in(token=)` | The magic link |
 | `two_factor_status()`, `two_factor_enroll()`, `two_factor_pending()`, `two_factor_confirm(code=)`, `two_factor_disable(code=)`, `two_factor_regenerate(code=)`, `two_factor_verify(code=)`, `recovery_codes()` | Two-step verification; `two_factor_pending` and `recovery_codes` answer only in the request that made them |
 | `update_profile(name=)`, `change_password(current=, new=)` | The account page |

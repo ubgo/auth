@@ -3,6 +3,7 @@ state: {name: "", slug: ""}
 props:
   title: {type: string, default: "", doc: "Replaces the title text (authbrick.createOrg.title)."}
   width: {type: string, default: "420px"}
+  heading: {type: bool, default: true, doc: "The card's own title and description; false when the page puts a PageHeader above it, so the title is not said twice."}
 ---
 {{/*
 CreateOrganizationForm: a name and a URL name (slug) for a new
@@ -12,6 +13,7 @@ A plain form: it works without JavaScript, and a refusal keeps what was
 typed. Renders nothing when signed out or without the organization plugin.
 
   <CreateOrganizationForm />
+  <CreateOrganizationForm :heading="false" />   under the page's own PageHeader
 */}}
 <brick:script>
 def plugin(name):
@@ -33,7 +35,7 @@ def create(state, props, fields = {}):
 </brick:script>
 <div class="{{ cx `ab-create-org` .Attrs.class }}" data-slot="create-organization" {{ attrs `class` }}>
 {{- $s := session }}{{ if and (plugin "organization") $s.signedIn }}{{ $t := texts }}
-<AuthCard :title="or .Props.title $t.title" :description="$t.description" :width=".Props.width">
+<AuthCard :title="cond .Props.heading (or .Props.title $t.title) ``" :description="cond .Props.heading $t.description ``" :width=".Props.width">
   <form brick:submit="create" class="ab-form">
     {{ with .Errors.form }}<AuthMessage tone="error">{{ . }}</AuthMessage>{{ end }}
     <Field label="{{ $t.name }}" for="ab-org-name" required>
