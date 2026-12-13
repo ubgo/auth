@@ -459,6 +459,7 @@ var edgeRegistry = map[string]any{
 	"oauth.NoSignUp":                                 oauth.NoSignUp,
 	"oauth.OnResolved":                               oauth.OnResolved,
 	"oauth.PostLogoutURL":                            oauth.PostLogoutURL,
+	"oauth.PublicNetworkOnly":                        oauth.PublicNetworkOnly,
 	"oauth.RequireEmail":                             oauth.RequireEmail,
 	"oauth.RequireSameEmailOnLink":                   oauth.RequireSameEmailOnLink,
 	"oauth.RequireVerifiedEmail":                     oauth.RequireVerifiedEmail,

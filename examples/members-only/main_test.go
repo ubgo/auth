@@ -2,12 +2,14 @@ package main
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -445,4 +447,39 @@ func TestSignInSettings_OwnerSetsUpAProviderWithoutRestart(t *testing.T) {
 		t.Fatalf("after removal: %q", got)
 	}
 	a.env.Browser(a.h).Get(authPrefix + "/oauth/google/start").Expect(http.StatusNotFound)
+}
+
+// TestSignInSettings_InternalIssuerIsNeverCalled: an owner saves single
+// sign-on whose issuer is on the app's own network (a listener on this
+// machine, the cloud metadata address) or plain http; the network guard
+// refuses each before connecting, so the start fails as a provider failure
+// and the listener never sees a connection.
+func TestSignInSettings_InternalIssuerIsNeverCalled(t *testing.T) {
+	a := newApp(t)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	var accepted atomic.Int64
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			accepted.Add(1)
+			_ = c.Close()
+		}
+	}()
+	for _, issuer := range []string{"https://" + ln.Addr().String(), "https://169.254.169.254", "http://login.example.com"} {
+		sso := signInRequest{OrgID: a.acme, Kind: oauth.KindOIDC, Issuer: issuer, ClientID: "cid", ClientSecret: "secret"}
+		a.as(aliceEmail).Post(signInPath, sso).Expect(http.StatusOK)
+		if code := a.env.Browser(a.h).Get(authPrefix + "/oauth/sso/start").Expect(http.StatusBadGateway).ErrorCode(); code != oauth.ErrProviderFailed.Code {
+			t.Fatalf("%s: start answered %q, want %q", issuer, code, oauth.ErrProviderFailed.Code)
+		}
+	}
+	if n := accepted.Load(); n != 0 {
+		t.Fatalf("the issuer on this machine was connected to %d times", n)
+	}
 }

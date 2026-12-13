@@ -164,13 +164,17 @@ func newAudit() *audit.Plugin {
 // (WithProviderSource), so one saved on the settings page is a way in at
 // once and one removed is gone at once. origin is CALLBACK_ORIGIN, given to
 // the plugin as to NewCallbacks so both name the same redirect addresses.
+// An owner types the issuer, so every call to a provider goes through the
+// library's network guard (PublicNetworkOnly): public addresses over https
+// only, checked after DNS, so an issuer on the app's own network, such as
+// the cloud metadata address, is never called.
 func plugins(m email.Mailer, signIn *signInSettings, origin string) []auth.Plugin {
 	return []auth.Plugin{
 		email.New(email.Login(), email.WithMailer(m)),
 		magiclink.New(),
 		newOrganizations(),
 		newAudit(),
-		oauth.New(oauth.WithProviderSource(signIn, signIn.names()...), oauth.NoSignUp(), oauth.CallbackOrigin(origin)),
+		oauth.New(oauth.WithProviderSource(signIn, signIn.names()...), oauth.NoSignUp(), oauth.CallbackOrigin(origin), oauth.PublicNetworkOnly()),
 	}
 }
 

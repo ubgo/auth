@@ -54,12 +54,13 @@ Checking a URL when it is saved is a convenience, not the defence: `hooks.exampl
 | `plugin/oauthprovider` | client ID metadata documents, a client's `jwks_uri` | yes, with a timeout and a size cap (`CIMDFetchLimits`, `ClientJWKSFetchLimits`) | `CIMDFetch(f)`, `ClientJWKSFetch(f)`: your own fetcher, which then owns the guard |
 | `plugin/agentauth` | a host's or agent's JWKS URL | only fetched under `AllowJWKSURLs()`; https only, guarded, 1 MiB in 5 seconds | `agentauth.JWKSClient(c)` |
 | `plugin/sso` | an identity provider's discovery, metadata, token and key URLs | yes, also at registration | `sso.WithTrustedOrigins(origins...)` for named on-premises IdPs; `sso.WithHTTPClient(hc)` replaces the client and its guard |
+| `plugin/oauth` | each provider's discovery, token, refresh, revocation, key-set, userinfo and profile URLs | no: providers are usually the app's own configuration. Since v0.1.28 `oauth.PublicNetworkOnly()` guards every call (public addresses after DNS, https only); turn it on when an owner or administrator sets the issuer (`FromSettings`, `WithProviderSource`) | leave `PublicNetworkOnly` off, in development only |
 
-Each switch is opt-in and names what it removes. Prefer the narrowest: a trusted origin over a replaced client, a client of your own that keeps a timeout and refuses redirects over none. The oauthprovider back-channel guard is the one default that changed in v0.1.17; [Upgrading to v0.1.17](../start/upgrading-to-v0.1.17.md) lists it with its opt-back.
+Each switch is opt-in and names what it removes; `plugin/oauth` is the one fetcher whose guard is the opt-in, because its URLs are normally written by the app's developer. Prefer the narrowest: a trusted origin over a replaced client, a client of your own that keeps a timeout and refuses redirects over none. The oauthprovider back-channel guard is the one default that changed in v0.1.17; [Upgrading to v0.1.17](../start/upgrading-to-v0.1.17.md) lists it with its opt-back.
 
 ## Step 4 — Guard a fetch of your own
 
-An app feature that fetches a URL a user typed (a picture, an import, a "test my endpoint" button) builds its client the same way:
+An app feature that fetches a URL a user typed (a picture, an import, a "test my endpoint" button) can take a client it already has and guard it with [`auth.PublicOnlyClient(hc)`](ds:block?id=core-publiconlyclient-7kq2wn5m) (since v0.1.28): a copy whose transport dials through `DialPublicOnly` and takes no proxy from the environment, keeping the client's timeout, redirect policy and TLS settings; every redirect hop it follows is checked again at its connect. A client whose transport is not an `*http.Transport`, or has its own TLS dialer, cannot be guarded (`auth.ErrUnguardableTransport`). Or build the client by hand, as the example does:
 
 <!-- ds:block id=ssrfguard-newpublicclient-6kw3nq8d -->
 **newPublicClient** · [`examples/ssrf-guard/main.go:127-136`](../../examples/ssrf-guard/main.go#L127-L136)
@@ -186,6 +187,7 @@ ok  	github.com/ubgo/auth/examples/ssrf-guard	0.260s
 | A client registration is refused with `invalid_client_metadata` for its `backchannel_logout_uri` | It is http, names `localhost`, or is a literal private address | Register an https URI on a public name |
 | Webhooks to `http://localhost:9000` fail in development | The guard refuses loopback and plain http | `webhook.AllowPrivateNetworks()` in development only |
 | An on-premises identity provider cannot be reached by `sso` | Its address is private | `sso.WithTrustedOrigins("https://idp.internal:8443")` |
+| An OIDC sign-in answers `502 oauth.provider_failed` and the log says `refused to connect to a non-public address` or `provider URL is not https` | `oauth.PublicNetworkOnly()` refused an issuer or endpoint on a private address or over http | An issuer the app reaches on its own network needs the option off (development), or a public https address |
 | Your own fetch still reaches an internal address | It follows redirects, uses a proxy from the environment, or checks the URL only when saved | Build the client as in Step 4: the dial hook, no redirects, no environment proxy |
 
 ## Next
