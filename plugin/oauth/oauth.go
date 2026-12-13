@@ -408,8 +408,11 @@ type Plugin struct {
 	providers []Provider
 	// sources are the WithProviderSource calls: names whose provider is
 	// asked of a source while the app runs (source.go).
-	sources    []sourceSlot
-	hc         *http.Client
+	sources []sourceSlot
+	hc      *http.Client
+	// publicOnly is PublicNetworkOnly: New guards hc once every option ran,
+	// so the order of it and WithHTTPClient does not matter.
+	publicOnly bool
 	stateTTL   time.Duration
 	callback   func(provider string) string
 	tokenKey   []byte
@@ -564,6 +567,60 @@ func WithProviders(ps ...Provider) Option {
 //
 //ds:def id=withhttpclient-yfjw32mp owner=@khanakia stability=stable
 func WithHTTPClient(hc *http.Client) Option { return func(p *Plugin) { p.hc = refuseRedirects(hc) } }
+
+// PublicNetworkOnly makes every server-side provider call (OpenID Connect
+// discovery, token, key set, userinfo, refresh, revocation and every
+// provider's profile endpoint) reach public addresses over https only. The
+// plugin's client, the default or the one given to WithHTTPClient, is used
+// through auth.PublicOnlyClient: each connection is checked after DNS
+// resolution, so an issuer or endpoint that names or resolves to loopback,
+// a private range or the cloud metadata address 169.254.169.254 is refused
+// at the connect (auth.ErrNonPublicAddress), a name that changes its answer
+// between two calls (DNS rebinding) included, and no proxy is taken from the
+// environment. A provider URL that is not https is refused before any
+// connection (ErrInsecureProviderURL). The flow then fails like any provider
+// call (502 oauth.provider_failed), and the reason is logged.
+//
+// Off by default: the providers are usually the app's own configuration,
+// and development points them at a local issuer. Turn it on when someone
+// other than the app's developer chooses an issuer or endpoint, such as an
+// install owner typing their company's issuer into a settings page
+// (FromSettings, WithProviderSource), and leave it off in development. A
+// WithHTTPClient client whose transport is not an *http.Transport, or sets
+// its own TLS dialer, cannot be guarded: auth.New fails with
+// auth.ErrUnguardableTransport.
+//
+//ds:def id=oauth-publicnetworkonly-4qw8nk2m owner=@khanakia stability=stable
+func PublicNetworkOnly() Option { return func(p *Plugin) { p.publicOnly = true } }
+
+// ErrInsecureProviderURL is what a provider call fails with under
+// PublicNetworkOnly when its URL is not https.
+var ErrInsecureProviderURL = errors.New("oauth: provider URL is not https; PublicNetworkOnly calls providers over https only")
+
+// guardProviderCalls puts PublicNetworkOnly's guard on the plugin's client:
+// public addresses after DNS (auth.PublicOnlyClient) and https only.
+func (p *Plugin) guardProviderCalls() {
+	hc, err := auth.PublicOnlyClient(p.hc)
+	if err != nil {
+		p.optErrs.JoinOptionErr(fmt.Errorf("oauth.PublicNetworkOnly: %w", err))
+		return
+	}
+	hc.Transport = httpsOnly{hc.Transport.(*http.Transport)}
+	p.hc = hc
+}
+
+// httpsOnly refuses a request that is not https before it is sent, a
+// redirect hop included. The embedded transport keeps CloseIdleConnections.
+type httpsOnly struct{ *http.Transport }
+
+// RoundTrip sends r when it is https and refuses it otherwise, naming only
+// its scheme and host (a query may carry a credential).
+func (t httpsOnly) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Scheme != "https" {
+		return nil, fmt.Errorf("%w: %s://%s", ErrInsecureProviderURL, r.URL.Scheme, r.URL.Host)
+	}
+	return t.Transport.RoundTrip(r)
+}
 
 // ErrRedirectRefused is the error a provider call fails with when the
 // provider answered with an HTTP redirect: the token, profile, discovery,
@@ -1137,6 +1194,9 @@ func New(opts ...Option) *Plugin {
 	p := &Plugin{hc: refuseRedirects(&http.Client{Timeout: DefaultHTTPTimeout}), stateTTL: DefaultStateTTL, nonceTTL: DefaultIDTokenNonceTTL, skipped: map[string]error{}}
 	for _, o := range opts {
 		o(p)
+	}
+	if p.publicOnly {
+		p.guardProviderCalls()
 	}
 	for _, prov := range p.providers {
 		name := prov.Name()

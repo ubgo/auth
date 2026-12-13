@@ -2,6 +2,15 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## v0.1.28 (core), provider calls guarded for an issuer someone else sets, 2026-12-13
+
+Use case. An app installed for one company lets the install's owner set up single sign-on on a settings page: they type their company's issuer, client id and secret, and the server then calls that issuer's discovery, token, key-set and userinfo endpoints. Those calls had no address guard, so whoever could write the setting could make the server call its own network: the cloud metadata address `169.254.169.254`, `localhost`, a private range, or a name that resolves to one. With the new option every provider call reaches public addresses over https only.
+
+- **[security]** plugin/oauth: `oauth.PublicNetworkOnly()`, off by default (providers are usually the app's own configuration, and development points them at a local issuer). With it, every server-side provider call (OIDC discovery, token, refresh, revocation, key set, userinfo and every profile endpoint) goes through `auth.PublicOnlyClient`: each connection is checked after DNS by `auth.DialPublicOnly`, so DNS rebinding is refused too, no proxy is taken from the environment, and a URL that is not https is refused before any connection (`oauth.ErrInsecureProviderURL`). A refused call fails the flow as `502 oauth.provider_failed`, with the reason logged. It guards the default client or the `WithHTTPClient` one, in either order, keeping its timeout and TLS settings; a client it cannot guard fails `auth.New` with `auth.ErrUnguardableTransport`. Guide: [oauth › Step 22](docs/plugins/oauth.md#step-22--let-an-administrator-set-up-providers-while-the-app-runs), [the SSRF guard](docs/concepts/ssrf-guard.md).
+- core: `auth.PublicOnlyClient(hc)`, a copy of a client whose every connection is checked by `DialPublicOnly` and which takes no proxy from the environment, and `auth.ErrUnguardableTransport`. For a fetch of an app's own (Step 4 of the SSRF guard).
+- examples/members-only: the owner-set providers use `oauth.PublicNetworkOnly()`; `TestSignInSettings_InternalIssuerIsNeverCalled` saves an issuer on the machine itself, the metadata address and a plain-http one, and sees each start fail with nothing connected to.
+- docs: the SSRF guard's fetcher table lists plugin/oauth; the security checklist names the option; the feature index has both new features.
+
 ## v0.1.26 (core) and plugin/organization v0.1.19, 2026-12-13
 
 The core is tagged v0.1.26 (the request read cache, #153) and `plugin/organization` v0.1.19 (the active organization restored at sign-in, #151, and reads once per request, #154), which requires core v0.1.26. Every other module is unchanged and keeps its version; `clients/brick` stays untagged until brick ships.

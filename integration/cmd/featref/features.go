@@ -61,6 +61,7 @@ var areas = []area{
 			{Feature: "Secrets at rest sealed by a KMS (`WithSealer`)", Package: "auth", Guide: "concepts/security.md|Keys in a KMS", Example: "kms-sealer", Uses: `WithSealer`},
 			{Feature: "Uniform answers and timing (no account enumeration)", Package: "auth", Guide: "concepts/security.md|Step 3"},
 			{Feature: "One SSRF guard for every fetch of a URL someone else chose, checked after DNS on every connection (`PublicAddr`, `DialPublicOnly`), and each fetcher's switch", Package: "auth", Guide: "concepts/ssrf-guard.md|Step 3", Example: "ssrf-guard", Uses: `auth\.DialPublicOnly`},
+			{Feature: "Guard a client of your own: public addresses only, after DNS, no proxy from the environment (`PublicOnlyClient`)", Package: "auth", Guide: "concepts/ssrf-guard.md|Step 4"},
 		},
 	},
 	{
@@ -180,6 +181,7 @@ var areas = []area{
 			{Feature: "Redirect addresses and the callback relay with no provider configured yet (`oauth.NewCallbacks`)", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 21", Example: "members-only", Uses: `oauth\.NewCallbacks`},
 			{Feature: "The auth handler mounted elsewhere than `/auth`, with the redirect URIs, the callback relay and the development stand-in following it (`oauth.MountPrefix`, `oauth.NewCallbacksAt`, `oauthdev.Mount`, `oauthdev.AuthPrefix`)", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 23", Example: "dash-mount", Uses: `oauth\.MountPrefix`},
 			{Feature: "Providers an administrator sets up, switches off and removes while the app runs, with no restart (`oauth.WithProviderSource`, `ProviderSource`, `ErrProviderNotSetUp`)", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 22", Example: "members-only", Uses: `oauth\.WithProviderSource`},
+			{Feature: "Provider calls to public addresses over https only, for an issuer an owner types (`oauth.PublicNetworkOnly`)", Package: "plugin/oauth", Guide: "plugins/oauth.md|Step 22", Example: "members-only", Uses: `oauth\.PublicNetworkOnly`},
 			{Feature: "Sign in in a popup", Package: "plugin/oauthproxy/oauthpopup", Guide: "plugins/oauthpopup.md|Step 1", Example: "oauth-popup", Uses: `oauthpopup\.`},
 			{Feature: "OAuth on preview deployments through production's callback", Package: "plugin/oauthproxy", Guide: "plugins/oauthproxy.md|Step 1", Example: "oauth-preview", Uses: `oauthproxy\.`},
 			{Feature: "Guest sessions that become an account", Package: "plugin/anonymous", Guide: "plugins/anonymous.md|Step 2", Example: "guest-sessions", Uses: `anonymous\.New`},

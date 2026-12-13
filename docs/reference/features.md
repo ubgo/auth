@@ -61,6 +61,7 @@ The `auth` package: users, identities, verification, the operation pipeline, the
 | Secrets at rest sealed by a KMS (`WithSealer`) | `auth` | [security › Keys in a KMS: the Sealer](../concepts/security.md#keys-in-a-kms-the-sealer) | [kms-sealer](../../examples/kms-sealer/) |
 | Uniform answers and timing (no account enumeration) | `auth` | [security › Step 3](../concepts/security.md#step-3--enumeration-uniform-answers-and-uniform-timing) | — |
 | One SSRF guard for every fetch of a URL someone else chose, checked after DNS on every connection (`PublicAddr`, `DialPublicOnly`), and each fetcher's switch | `auth` | [ssrf-guard › Step 3](../concepts/ssrf-guard.md#step-3--every-fetcher-of-the-library-and-its-switch) | [ssrf-guard](../../examples/ssrf-guard/) |
+| Guard a client of your own: public addresses only, after DNS, no proxy from the environment (`PublicOnlyClient`) | `auth` | [ssrf-guard › Step 4](../concepts/ssrf-guard.md#step-4--guard-a-fetch-of-your-own) | — |
 
 ## Sessions
 
@@ -183,6 +184,7 @@ Every way in is a plugin; wire the ones you want.
 | Redirect addresses and the callback relay with no provider configured yet (`oauth.NewCallbacks`) | `plugin/oauth` | [oauth › Step 21](../plugins/oauth.md#step-21--show-redirect-addresses-and-relay-callbacks-before-any-provider-exists) | [members-only](../../examples/members-only/) |
 | The auth handler mounted elsewhere than `/auth`, with the redirect URIs, the callback relay and the development stand-in following it (`oauth.MountPrefix`, `oauth.NewCallbacksAt`, `oauthdev.Mount`, `oauthdev.AuthPrefix`) | `plugin/oauth` | [oauth › Step 23](../plugins/oauth.md#step-23--mount-the-auth-handler-somewhere-else) | [dash-mount](../../examples/dash-mount/) |
 | Providers an administrator sets up, switches off and removes while the app runs, with no restart (`oauth.WithProviderSource`, `ProviderSource`, `ErrProviderNotSetUp`) | `plugin/oauth` | [oauth › Step 22](../plugins/oauth.md#step-22--let-an-administrator-set-up-providers-while-the-app-runs) | [members-only](../../examples/members-only/) |
+| Provider calls to public addresses over https only, for an issuer an owner types (`oauth.PublicNetworkOnly`) | `plugin/oauth` | [oauth › Step 22](../plugins/oauth.md#step-22--let-an-administrator-set-up-providers-while-the-app-runs) | [members-only](../../examples/members-only/) |
 | Sign in in a popup | `plugin/oauthproxy/oauthpopup` | [oauthpopup › Step 1](../plugins/oauthpopup.md#step-1--mount-the-handler-and-trust-the-embedding-origin) | [oauth-popup](../../examples/oauth-popup/) |
 | OAuth on preview deployments through production's callback | `plugin/oauthproxy` | [oauthproxy › Step 1](../plugins/oauthproxy.md#step-1--wrap-the-providers-and-register-the-plugin) | [oauth-preview](../../examples/oauth-preview/) |
 | Guest sessions that become an account | `plugin/anonymous` | [anonymous › Step 2](../plugins/anonymous.md#step-2--start-a-guest-session) | [guest-sessions](../../examples/guest-sessions/) |

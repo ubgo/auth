@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"net/netip"
 	"syscall"
+	"time"
 )
 
 // The one SSRF address guard every fetcher of the library and its plugins
@@ -81,4 +83,59 @@ func DialPublicOnly(_, address string, _ syscall.RawConn) error {
 		return fmt.Errorf("%w: %s", ErrNonPublicAddress, host)
 	}
 	return nil
+}
+
+// ErrUnguardableTransport is what PublicOnlyClient answers for a client whose
+// transport it cannot guard: a RoundTripper other than *http.Transport (the
+// dial is out of its reach), or an *http.Transport with DialTLSContext or
+// DialTLS set (an https connection would be made without its dialer).
+var ErrUnguardableTransport = errors.New("auth: the client's transport cannot be guarded: give an *http.Transport without its own TLS dialer, or none")
+
+// publicDialTimeout and publicDialKeepAlive are the guarded dialer's
+// settings, the ones http.DefaultTransport uses.
+const (
+	publicDialTimeout   = 30 * time.Second
+	publicDialKeepAlive = 30 * time.Second
+)
+
+// PublicOnlyClient returns a copy of hc whose every connection is checked by
+// DialPublicOnly after DNS resolution, so the client reaches public
+// addresses only: a host that names or resolves to loopback, a private
+// range, the cloud metadata address 169.254.169.254 or any other address
+// PublicAddr refuses fails at the connect with ErrNonPublicAddress, before a
+// byte is sent, on every connection (a name that changes its answer, DNS
+// rebinding, included) and on every redirect hop the client follows. The
+// copy takes no proxy from the environment (the proxy would be the address
+// dialled). hc's timeout, redirect policy, cookie jar and TLS settings are
+// kept; hc itself is never changed. A nil hc is a zero client (no timeout:
+// set one on the result).
+//
+// The transport is a clone of hc's *http.Transport, or of
+// http.DefaultTransport when it has none, with its DialContext replaced. A
+// client whose transport is another RoundTripper, or sets its own TLS
+// dialer, cannot be guarded and gets ErrUnguardableTransport.
+//
+//ds:def id=core-publiconlyclient-7kq2wn5m owner=@khanakia stability=stable
+func PublicOnlyClient(hc *http.Client) (*http.Client, error) {
+	c := http.Client{}
+	if hc != nil {
+		c = *hc
+	}
+	var tr *http.Transport
+	switch t := c.Transport.(type) {
+	case nil:
+		tr = http.DefaultTransport.(*http.Transport).Clone()
+	case *http.Transport:
+		if t.DialTLSContext != nil || t.DialTLS != nil { //nolint:staticcheck // DialTLS is deprecated but still honoured by net/http
+			return nil, ErrUnguardableTransport
+		}
+		tr = t.Clone()
+	default:
+		return nil, fmt.Errorf("%w (%T)", ErrUnguardableTransport, c.Transport)
+	}
+	tr.Proxy = nil
+	tr.Dial = nil //nolint:staticcheck // cleared so only the guarded DialContext is used
+	tr.DialContext = (&net.Dialer{Timeout: publicDialTimeout, KeepAlive: publicDialKeepAlive, Control: DialPublicOnly}).DialContext
+	c.Transport = tr
+	return &c, nil
 }
