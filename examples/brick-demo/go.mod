@@ -40,7 +40,7 @@ require (
 	github.com/ubgo/auth/plugin/access v0.1.5 // indirect
 	github.com/ubgo/auth/plugin/oauthprovider v0.1.19 // indirect
 	github.com/ubgo/sqlb/contrib/migrate v0.1.25 // indirect
-	github.com/ubgo/textdata v0.1.6 // indirect
+	github.com/ubgo/textdata v0.1.9 // indirect
 	github.com/ubgo/textdata/jsonc v0.1.10 // indirect
 	github.com/x448/float16 v0.8.4 // indirect
 	go.starlark.net v0.0.0-20260908191801-89a6a09411d5 // indirect

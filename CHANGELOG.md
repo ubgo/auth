@@ -2,6 +2,12 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## clients/brick v0.1.1, installs without the Go proxy, 2026-12-13
+
+Use case: an app that fetches its modules straight from GitHub (`GOPROXY=direct`, or `GOPRIVATE` covering `github.com/ubgo/*`) could not add v0.1.0: brick, at the commit the client requires, asks for `github.com/ubgo/textdata` v0.1.6, a tag that no longer exists in textdata's repository (the public proxy still serves it), so `go get` stopped at `reading github.com/ubgo/textdata/go.mod at revision v0.1.6: unknown revision v0.1.6`.
+
+- `clients/brick` (and `examples/brick-demo`) require `github.com/ubgo/textdata` v0.1.9, so the build selects a tag that exists and never asks for v0.1.6. No code change; the module's tests pass on it.
+
 ## clients/brick, resend the verification mail (clients/brick v0.1.0), 2026-12-13
 
 Use case: a user who signed up and lost or never got the verification mail had no way, in an app built from these components, to ask for it again: the core's `email.resend` existed, but no component called it, so the user was stuck unverified.

@@ -46,7 +46,7 @@ require (
 	github.com/tinylib/msgp v1.6.4 // indirect
 	github.com/ubgo/sqlb v0.1.11 // indirect
 	github.com/ubgo/sqlb/contrib/migrate v0.1.25 // indirect
-	github.com/ubgo/textdata v0.1.6 // indirect
+	github.com/ubgo/textdata v0.1.9 // indirect
 	github.com/ubgo/textdata/jsonc v0.1.10 // indirect
 	github.com/x448/float16 v0.8.4 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
