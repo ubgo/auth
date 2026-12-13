@@ -2,7 +2,9 @@
 # https://ubgo.github.io/auth/: every registry component live against a mock
 # server, and the shadcn registry under r/. The repository is public, so
 # Actions minutes are free; it runs on a push to main that touches the kit,
-# the TypeScript client or this file, and by hand.
+# the TypeScript client or this file, and by hand. A push that changes this
+# file is also how GitHub registers the workflows of a freshly created copy
+# of the repository.
 name: pages
 
 on:
