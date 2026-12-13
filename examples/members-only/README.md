@@ -148,6 +148,7 @@ first owners: made [], already users [alice@example.com], not put back []
 | The daily sweep | `sweepOnce` | `auth.WithSweepSchedule` and `SweepIfDue`: once a day whichever process looks |
 | Redirect addresses with no provider | `redirects`, `newHandler` | `oauth.NewCallbacks`: the redirect URI of any provider name, the relay, and the start-up check of the callback origin |
 | Providers an owner sets up while the app runs | `signInSettings`, `saveSignIn`, `plugins` | `oauth.WithProviderSource`: the routes of `google` and `sso` exist from the start and ask `signInSettings` for the provider at every request; `oauth.FromSettings` checks what the owner typed; `oauth.NoSignUp` keeps sign-up closed |
+| An issuer the owner typed is never on the app's own network | `plugins` | `oauth.PublicNetworkOnly`: every call to a provider reaches public addresses over https only, checked after DNS; `TestSignInSettings_InternalIssuerIsNeverCalled` saves an issuer on this machine, the cloud metadata address and a plain-http one, and sees each start fail with `oauth.provider_failed` and nothing connected to |
 
 Sign-up stays closed because nothing opens it: the mailed link signs in and never signs up (`magiclink.New()` without `magiclink.SignUp()`), the providers are built with `oauth.NoSignUp()`, and there is no password plugin.
 
@@ -155,5 +156,6 @@ Sign-up stays closed because nothing opens it: the mailed link signs in and neve
 
 - A mistyped address in `add-member` or `OWNER_EMAILS` makes a user for whoever holds that address. There is no confirmation step; the form must say so.
 - The example keeps the sign-in settings in memory, so a restart forgets them and a second process does not see them. A real app keeps them in its database with the client secret sealed, and its `ProviderSource` builds a provider again only when the row changed.
+- In development, with an identity provider running on your own machine, the network guard refuses it: leave `oauth.PublicNetworkOnly()` out of a development build only.
 - `UsersNeedMembership` deletes accounts. In an app where people sign up for themselves, leave it off.
 - `SweepIfDue` without `auth.WithSweepSchedule()` answers `auth.ErrSweepScheduleOff`; `EnsureOwners` without `organization.FirstOwners()` answers `organization.ErrFirstOwnersOff`.

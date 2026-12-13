@@ -982,7 +982,7 @@ Check: `TestOrgPeople_RemovalEndsAccess`, `TestOrgPeople_RemovalIsOneTransaction
 Use this when the first people of an app are configuration: the operator sets `OWNER_EMAILS=alice@example.com` and, with sign-up closed, alice must exist before anyone can sign in. [`organization.FirstOwners()`](ds:block?id=organization-firstowners-3q9tk5nw) turns on [`EnsureOwners`](ds:block?id=organization-ensureowners-4w6kt9nm), a Go-only call for the app's start, and creates the table it needs:
 
 <!-- ds:block id=membersonly-bringownersin-7k4wm2xq -->
-**bringOwnersIn** · [`examples/members-only/main.go:210-216`](../../examples/members-only/main.go#L210-L216)
+**bringOwnersIn** · [`examples/members-only/main.go:214-220`](../../examples/members-only/main.go#L214-L220)
 
 ```go
 func bringOwnersIn(ctx context.Context, a *auth.Auth, addresses []string) (organization.EnsureOwnersResult, error) {
