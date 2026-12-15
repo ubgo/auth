@@ -694,7 +694,7 @@ func newAuth(db *sql.DB, m email.Mailer, dns email.MXResolver, allowed []string)
 - `email.AllowDomains(list...)` is the allow-list, for an internal tool or an app open to one university: it refuses every domain the list does not name. It is an option of its own beside `CheckAddresses`, not a check inside it, so a bad list can fail `auth.New`: an empty list or an entry naming no domain (`""`, `*.`, one holding `@`) is `email.ErrBadDomainList`, naming the option and the entry, rather than a check that would refuse every sign-up. Its check joins the others and runs where it stands among the options, so the example gives it before `CheckAddresses` and an outside address is refused without a DNS lookup (`ALLOWED_DOMAINS=acme.com,*.acme.com go run ./email-rules`). An entry matches exactly, so `acme.com` allows `pat@acme.com` and neither `pat@eu.acme.com` nor `pat@notacme.com`; an entry starting `*.` allows every subdomain and not the domain itself (`*.acme.com` allows `pat@eu.acme.com`, not `pat@acme.com`), so list both to allow both. Exact by default because an allow-list grants access, and a subdomain is often run by someone else. Case and a trailing dot never matter.
 - `email.RequireMX(resolver, timeout)` refuses a domain that does not exist, that publishes the null MX record (RFC 7505), or that has neither an MX record nor an address to fall back to (RFC 5321). `nil` is the system resolver and `0` is [`DefaultMXTimeout`](ds:block?id=email-defaultmxtimeout-p3q7mx2v), because the check runs inside the writing transaction. A lookup that fails for any other reason (a timeout, a resolver that is down) lets the address through: the verify mail is the real test, and a DNS outage must not stop every sign-up.
 
-Every refusal is `email.address_rejected` (400), the same answer whatever the reason, and nothing is mailed. The run below used the real DNS resolver: `example.com` has no MX record but has an address record, so mail falls back to it and the address is accepted, while a domain that does not exist is refused:
+Every refusal is `email.address_rejected` (400), the same answer whatever the reason, and nothing is mailed. The run below used the real DNS resolver when `example.com` had no MX record but an address record, so mail fell back to it and the address was accepted, while a domain that does not exist was refused. `example.com` publishes the null MX record (RFC 7505) today, so a run now refuses `alice@example.com` too:
 
 ```sh
 O='Origin: http://localhost:8081'
@@ -711,6 +711,30 @@ done
 ```
 
 Check: `TestEmailRules_AllowList` signs up only the listed domain and refuses another domain that receives mail, the listed domain's subdomain and a domain with no mail; `TestEmailRules_RefusedAddresses` in the example answers DNS from a table (`fakeDNS` implements `email.MXResolver`), so it covers the null MX record and a missing domain without the network, and checks that nothing was mailed.
+
+### Tell the person which part they mistyped: `email.AddressChecker`
+
+`RequireMX` answers every refusal with the same sentence, which is right at sign-up but leaves an owner who types a colleague's address on a Members page guessing what is wrong. [`email.AddressChecker`](ds:block?id=email-addresschecker-7kd2wq9m) checks an address in three steps and refuses with one sentence that names the part to fix:
+
+1. One plain address, trimmed and in lower case: a dot-atom local part, one `@`, a domain of two or more labels. A display name (`Pat <pat@example.com>`), a quoted local part, a domain literal, a space, an empty label or a trailing dot is `400 email.address_format`, "Write one email address, like name@example.com."
+2. A top-level domain that exists, when `KnownTopLevelDomain` is set: [`publicsuffix.KnownTopLevelDomain`](ds:block?id=publicsuffix-knowntopleveldomain-9r4mz7qk) from the module [`contrib/publicsuffix`](../../contrib/publicsuffix) reads the public suffix list, so `pat@acme.exmaple` is refused with no lookup.
+3. A domain that receives mail: an MX record, else an address record (RFC 5321), not the null MX record (RFC 7505), one lookup through `Resolver` (nil is the system resolver) bounded by `Timeout` (0 is [`DefaultMXTimeout`](ds:block?id=email-defaultmxtimeout-p3q7mx2v)). `NoDNS` skips it, for a check at start-up.
+
+Steps 2 and 3 refuse with `400 email.address_unreachable`; the error is an `*email.AddressError`, whose `Sentence()` (and `Error()`) names the domain, "No email can reach acme.exmaple: check the spelling.", and whose `Reason` says which check refused (`ReasonFormat`, `ReasonTopLevelDomain`, `ReasonNoMailHost`, `ReasonNullMX`) for a page that words each one itself. The answer names only what the person typed, never whether an account exists. When DNS does not answer (a timeout, a resolver that is down) the address is let through, as with `RequireMX`, and reported: `Check` returns it with `Unchecked` set, and `AddressCheck()`, the checker as an `AddressCheck`, notes it on the request's `email.WithCheckNotes(ctx)` so the caller of an operation can still say "we could not check that address".
+
+`AddressCheck()` fits `email.CheckAddresses` (sign-up, `add`, `change`) and the organization plugin's [`CheckAddresses`](organization.md#step-18--add-a-member-by-address-with-no-invitation), which checks the addresses of add-member and invite. The members-only example wires it there; its `CHECK_MAIL_DOMAIN=off` turns the DNS step off for the walkthrough, because example.com publishes the null MX record:
+
+<!-- ds:block id=membersonly-addresscheck-6p3wq8zn -->
+**addressCheck** · [`examples/members-only/main.go:139-141`](../../examples/members-only/main.go#L139-L141)
+
+```go
+func addressCheck(noDNS bool) email.AddressCheck {
+	return email.AddressChecker{KnownTopLevelDomain: publicsuffix.KnownTopLevelDomain, NoDNS: noDNS}.AddressCheck()
+}
+```
+<!-- /ds:block hash=4b01ac -->
+
+Check: `TestAddressChecker_Format`, `TestAddressChecker_TopLevelDomain`, `TestAddressChecker_DNS` and `TestAddressChecker_DNSDownLetsThroughUnchecked` answer DNS from a table, never the network; `TestAddMember_RefusesAnAddressNoMailCanReach` in [examples/members-only](../../examples/members-only) posts mistyped addresses to add-member and reads the codes.
 
 ## Step 8 — Word the mail: your templates, the reader's language, a welcome
 
@@ -774,7 +798,7 @@ Two Go-only helpers for your own screens and seeds. Neither is an operation: the
 **Which address to show for a person.** A page that lists people (members, an audit log's "who did it") needs one address each. `email.PrimaryOf(ctx, a, userIDs...)` returns it for all of them in one query, keyed by user id:
 
 <!-- ds:block id=membersonly-history-3k9wn5xt -->
-**history** · [`examples/members-only/main.go:369-395`](../../examples/members-only/main.go#L369-L395)
+**history** · [`examples/members-only/main.go:388-414`](../../examples/members-only/main.go#L388-L414)
 
 ```go
 func history(ctx context.Context, a *auth.Auth, orgs *organization.Plugin, events *audit.Plugin, orgID string) ([]historyLine, error) {
@@ -858,6 +882,7 @@ Check: `TestEmail_PrimaryOf` builds a person for each step of the rule and compa
 | `email.Links(fn)` | Your own page URLs, built from the purpose and the token. |
 | `email.WithNormalizer(fn)` | Fold dots or `+tags`. The default keeps them: `a.b+x@example.com` and `ab@example.com` are two addresses. |
 | `email.CheckAddresses(checks...)` | Refuse some new addresses: `email.BlockDomains(list...)` turns down a domain and its subdomains, for example a disposable-domain list read with `email.ParseDomainList`; the `email.AllowDomains(list...)` option turns down every domain the list does not name (exact entries, `*.acme.com` for subdomains); `email.RequireMX(resolver, timeout)` turns down a domain that does not exist, publishes the null MX record or has neither an MX nor an address record; your own `func(ctx, address) error` can do anything else. Checks run when an address is created (sign-up, add, change, an OAuth sign-up) and before a change's confirm mail, never at sign-in, so an account made before a check was added keeps working. A refusal is `email.address_rejected` (400), the same answer for every reason. A failed DNS lookup lets the address through, because the verify mail is the real test and a DNS outage must not stop every sign-up. The library ships no domain list: pick one, such as the disposable-email-domains project's. See [Step 7](#step-7--refuse-some-addresses-disposable-domains-and-domains-without-mail). |
+| `email.AddressChecker{…}` | A check that says which part of an address is wrong: one plain address (`email.address_format`), a top-level domain that exists when `KnownTopLevelDomain` is set (`contrib/publicsuffix`), a domain that receives mail through `Resolver` within `Timeout` unless `NoDNS` (`email.address_unreachable`, its `*email.AddressError` naming the domain). `Check(ctx, raw)` returns the address trimmed and in lower case with `Unchecked` when DNS did not answer; `AddressCheck()` plugs it into `CheckAddresses` or `organization.CheckAddresses` and notes unchecked addresses on `email.WithCheckNotes(ctx)`. The zero value checks the format and asks the system resolver within `DefaultMXTimeout`, with no top-level-domain list. See [Step 7](#tell-the-person-which-part-they-mistyped-emailaddresschecker). |
 
 Wording. `Templates` replaces the English subjects and bodies; `TemplatesByLocale` adds translations picked by the request's language, falling back to `Templates` and then to the defaults; [Step 8](#step-8--word-the-mail-your-templates-the-readers-language-a-welcome) runs both. A template is a function of the message:
 
@@ -1033,12 +1058,14 @@ Every method with its route and types: [TypeScript client reference › email](.
 | `email.single_address` (409, "This account can have one email address. Change it instead.") | `add` without `Multiple()`. | Use `change`, or pass `Multiple()`. |
 | `email.too_many_addresses` (409, "This account has as many email addresses as it can hold. Remove one first.") | `add` under `Multiple()` past `MaxAddresses` (10 by default). | Remove an address first, or raise `email.MaxAddresses`. |
 | `email.address_rejected` (400, "This email address cannot be used. Use another one.") | A `CheckAddresses` check refused a new address on sign-up, `add` or `change`. | Ask for another address. |
+| `email.address_format` (400, "Write one email address, like name@example.com.") | An `AddressChecker` refused text that is not one plain address (a display name, a trailing dot, an empty label). | Show the sentence; the address is the field to fix. |
+| `email.address_unreachable` (400, "No email can reach this address: check the spelling.") | An `AddressChecker` found no mail can reach the domain: an unknown top-level domain, no MX and no address record, or the null MX record. The `*email.AddressError`'s `Sentence()` names the domain. | Show `Sentence()`; ask for the spelling to be checked. |
 | `auth.fresh_session_required` (403, "Sign in again to continue.") | `add`, `make-primary`, `remove` or `change` on a session older than the fresh window. `add` is fresh-only since v0.1.17 (`email.AddWithoutFreshSignIn()` restores the old requirement). | Have the user sign in again, then retry. |
 | `auth.rate_limited` (429, "Too many attempts. Wait a moment and try again.") | More than 3 resends or codes, 5 changes or 10 guesses per address in the window. | Wait; the limits are per address. |
 
 Known limits:
 
-- `Validate` checks the shape of an address only; delivery of the verify link is the real validation. `CheckAddresses` adds a domain blocklist, a domain allow-list or an MX check for new addresses.
+- `Validate` checks the shape of an address only; delivery of the verify link is the real validation. `CheckAddresses` adds a domain blocklist, a domain allow-list, an MX check or an `AddressChecker` for new addresses.
 - A resend revokes every earlier verify link of the address; a user who clicks the link in an older mail gets `auth.token_invalid` and uses the newest one.
 - An address another account has verified gets the duplicate sign-up notice instead of a verify or confirm mail, so neither the requester nor the inbox is told anything a password reset would not already tell the inbox. A link mailed before the other account verified the address still answers `auth.identity_taken` when opened.
 

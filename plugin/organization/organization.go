@@ -713,6 +713,9 @@ type Plugin struct {
 	// rejectMembers refuses to invite or add an existing member
 	// (RejectExistingMembers).
 	rejectMembers bool
+	// addressChecks check the addresses add-member and invite are given
+	// (CheckAddresses).
+	addressChecks []email.AddressCheck
 	// memberEmails fills MemberView.Email in every members result
 	// (MemberEmails).
 	memberEmails bool
@@ -2305,6 +2308,11 @@ func (p *Plugin) doInvite(ctx context.Context, c *auth.Call, in InviteRequest) (
 	kind, addr, err := p.inviteAddress(c, in)
 	if err != nil {
 		return auth.Done{}, err
+	}
+	if kind == email.KindEmail {
+		if err := p.checkAddress(ctx, addr); err != nil {
+			return auth.Done{}, err
+		}
 	}
 	invFields := p.invitationFields()
 	if in.Fields, err = invFields.merge(in.Fields, in.top); err != nil {

@@ -381,7 +381,7 @@ Check: after a day with sign-ins and a few expired sessions, `myapp auth sweep` 
 An app without cron (a single binary, several copies of it behind a load balancer) wants the sweep to run once a day whichever copy looks first, and to know when it last ran. [`auth.WithSweepSchedule()`](ds:block?id=opt-withsweepschedule-7n4kx2qm) keeps the last run in the one-row table `auth_sweep_runs`, and `a.SweepIfDue(ctx, every, retention)` runs `Sweep` when the last run was `every` ago or longer, or never, and records it:
 
 <!-- ds:block id=membersonly-sweeponce-9q3tk6wm -->
-**sweepOnce** · [`examples/members-only/main.go:227-229`](../../examples/members-only/main.go#L227-L229)
+**sweepOnce** · [`examples/members-only/main.go:246-248`](../../examples/members-only/main.go#L246-L248)
 
 ```go
 func sweepOnce(ctx context.Context, a *auth.Auth) (auth.SweepOutcome, error) {
@@ -432,7 +432,7 @@ func migrationLock() auth.Option {
 Several copies where one that finds another sweeping skips its turn instead of waiting (from `examples/members-only`):
 
 <!-- ds:block id=membersonly-sweeplock-4w9kq2xd -->
-**sweepLock** · [`examples/members-only/main.go:195-197`](../../examples/members-only/main.go#L195-L197)
+**sweepLock** · [`examples/members-only/main.go:214-216`](../../examples/members-only/main.go#L214-L216)
 
 ```go
 func sweepLock() auth.Option {

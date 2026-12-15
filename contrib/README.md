@@ -22,6 +22,7 @@ Every adapter mounts the same operations the core defines and calls them through
 | [`contrib/redis`](redis) | `redisrate` | State shared by every instance of an app, in Redis: `New` (a rate store, for `auth.WithRateStore`), `NewSessionStore` (sessions, for `auth.WithSessionStore`) and `NewSessionCache` (a session cache, for `auth.WithSessionCache`) |
 | [`contrib/otel`](otel) | `authotel` | OpenTelemetry for every operation: `Tracer` (a span per call and per hook, for `auth.WithTracer`), `Observer` (a call counter by outcome and a duration histogram, for `auth.WithObserver`) and `Options` for both; the standard otel API only |
 | [`contrib/phonenumbers`](phonenumbers) | `phonenums` | Phone numbers typed the local way, such as "0412 345 678": `Normalizer(region)` and `Validator()`, plugged into the phone plugin through libphonenumber |
+| [`contrib/publicsuffix`](publicsuffix) | `publicsuffix` | Top-level domains from the public suffix list: `KnownTopLevelDomain(tld)`, for `email.AddressChecker`, so an address at an invented top-level domain (`pat@acme.exmaple`) is refused with no DNS lookup; on `golang.org/x/net/publicsuffix` |
 | [`contrib/goth`](goth) | `authgoth` | Any [goth](https://github.com/markbates/goth) provider as an `oauth.Provider`: `Wrap(gothProvider)`, for the OAuth plugin; no PKCE, declared and tested with `oauthtest` |
 
 ## Install
@@ -30,11 +31,12 @@ Every adapter mounts the same operations the core defines and calls them through
 go get github.com/ubgo/auth/contrib/gin      # or echo, fiber, gqlgen
 go get github.com/ubgo/auth/contrib/redis
 go get github.com/ubgo/auth/contrib/phonenumbers
+go get github.com/ubgo/auth/contrib/publicsuffix
 go get github.com/ubgo/auth/contrib/otel
 go get github.com/ubgo/auth/contrib/goth
 ```
 
-Runnable programs: [examples/gin](../examples/gin), [examples/echo](../examples/echo), [examples/fiber](../examples/fiber), [examples/multi-instance](../examples/multi-instance) and [examples/session-strategies](../examples/session-strategies) for Redis; [`phonenumbers`](phonenumbers)' own README shows it wired into the phone plugin.
+Runnable programs: [examples/gin](../examples/gin), [examples/echo](../examples/echo), [examples/fiber](../examples/fiber), [examples/multi-instance](../examples/multi-instance) and [examples/session-strategies](../examples/session-strategies) for Redis; [`phonenumbers`](phonenumbers)' own README shows it wired into the phone plugin; [examples/members-only](../examples/members-only) wires [`publicsuffix`](publicsuffix) into the address check of add-member.
 
 ## Adding a module
 

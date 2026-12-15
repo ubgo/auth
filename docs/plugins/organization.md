@@ -180,7 +180,7 @@ curl -s -b bob.txt localhost:8081/auth/organization/list
 Accepting as someone who is already a member changes nothing: an invitation never promotes or demotes. Invitations expire after [a week](ds:block?id=defaultinvitettl-q2vrh7rg) (`organization.WithInviteTTL` changes it); `auth sweep` deletes expired unaccepted ones through the plugin's `Sweep`, together with the active-organization selections of expired sessions, and accepted ones stay as a record of who invited whom.
 
 <!-- ds:block id=plugin-sweep-3qf5nypp -->
-**Plugin.Sweep** · [`plugin/organization/organization.go:3032-3041`](../../plugin/organization/organization.go#L3032-L3041)
+**Plugin.Sweep** · [`plugin/organization/organization.go:3040-3049`](../../plugin/organization/organization.go#L3040-L3049)
 
 ```go
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
@@ -288,7 +288,7 @@ From Go: `org.SetRole(ctx, organization.SetRoleRequest{…})`, `org.RemoveMember
 `RequireRole` is middleware for the app's routes. It takes a function that finds the organization in the request (a path value, a header, a subdomain) and the least role allowed, and it must sit inside `authhttp.Middleware`. A stranger gets 404, a lower role 403. A custom role (`WithRoles`, dynamic roles) has no rank: `RequireRole(…, "billing")` admits only members holding `billing`; to admit whoever may do something, use `RequirePermission` (`TestOrganization_RequireRoleCustomRole`):
 
 <!-- ds:block id=plugin-requirerole-nk7tdwhr -->
-**Plugin.RequireRole** · [`plugin/organization/organization.go:3052-3067`](../../plugin/organization/organization.go#L3052-L3067)
+**Plugin.RequireRole** · [`plugin/organization/organization.go:3060-3075`](../../plugin/organization/organization.go#L3060-L3075)
 
 ```go
 func (p *Plugin) RequireRole(orgID func(r *http.Request) string, role Role) func(http.Handler) http.Handler {
@@ -362,7 +362,7 @@ Everything of yours that belongs to a workspace references `auth_orgs.id`, the w
 To bring one organization's membership into a composite user query, join with `UserJoin` and bind with `UserBindings`. The join is LEFT, so a non-member still comes back, with an empty role and a nil `JoinedAt`:
 
 <!-- ds:block id=userjoin-m9umxmfp -->
-**UserJoin** · [`plugin/organization/organization.go:3001-3010`](../../plugin/organization/organization.go#L3001-L3010)
+**UserJoin** · [`plugin/organization/organization.go:3009-3018`](../../plugin/organization/organization.go#L3009-L3018)
 
 ```go
 func UserJoin(orgID string) sqlb.Join {
@@ -379,7 +379,7 @@ func UserJoin(orgID string) sqlb.Join {
 <!-- /ds:block hash=5f6400 -->
 
 <!-- ds:block id=usermembership-2dd9ujgq -->
-**UserMembership** · [`plugin/organization/organization.go:2967-2981`](../../plugin/organization/organization.go#L2967-L2981)
+**UserMembership** · [`plugin/organization/organization.go:2975-2989`](../../plugin/organization/organization.go#L2975-L2989)
 
 ```go
 type UserMembership struct {
@@ -401,7 +401,7 @@ type UserMembership struct {
 <!-- /ds:block hash=7185a9 -->
 
 <!-- ds:block id=userbindings-dcvjmyv7 -->
-**UserBindings** · [`plugin/organization/organization.go:3020-3025`](../../plugin/organization/organization.go#L3020-L3025)
+**UserBindings** · [`plugin/organization/organization.go:3028-3033`](../../plugin/organization/organization.go#L3028-L3033)
 
 ```go
 func UserBindings(dst *UserMembership) []sqlb.Binding {
@@ -860,16 +860,17 @@ Check: `auth.New` refuses the option beside `WithoutInvitations` (`organization:
 
 ## Step 18 — Add a member by address, with no invitation
 
-Use this in an app installed for one company, where nobody signs up: an owner types bob@example.com on the Members page and Bob is a member at once, and a user if he was not one. No mail is sent and nothing waits to be accepted. [`organization.AddByAddress()`](ds:block?id=organization-addbyaddress-5n8kq3wt) registers the route `POST /auth/organization/add-member`; it is off by default, and without it the route does not exist. The same example wires the four options of the next three steps:
+Use this in an app installed for one company, where nobody signs up: an owner types bob@example.com on the Members page and Bob is a member at once, and a user if he was not one. No mail is sent and nothing waits to be accepted. [`organization.AddByAddress()`](ds:block?id=organization-addbyaddress-5n8kq3wt) registers the route `POST /auth/organization/add-member`; it is off by default, and without it the route does not exist. The same example wires the four options of the next three steps, and `CheckAddresses` with the address check it is given (below):
 
 <!-- ds:block id=membersonly-neworganizations-5t8kq3wn -->
-**newOrganizations** · [`examples/members-only/main.go:138-149`](../../examples/members-only/main.go#L138-L149)
+**newOrganizations** · [`examples/members-only/main.go:155-167`](../../examples/members-only/main.go#L155-L167)
 
 ```go
-func newOrganizations() *organization.Plugin {
+func newOrganizations(check email.AddressCheck) *organization.Plugin {
 	return organization.New(
 		organization.WithoutInvitations(),
 		organization.AddByAddress(),
+		organization.CheckAddresses(check),
 		organization.MemberEmails(),
 		organization.MemberActions(),
 		organization.PreciseRefusals(),
@@ -879,7 +880,7 @@ func newOrganizations() *organization.Plugin {
 	)
 }
 ```
-<!-- /ds:block hash=a83dda -->
+<!-- /ds:block hash=91a2cc -->
 
 ```sh
 curl -s -b alice.txt -X POST localhost:8081/auth/organization/add-member -H "$O" \
@@ -898,10 +899,11 @@ What it does, exactly:
 - A person who is a member already is `409 organization.already_member`. `MaxMembers` and the member hooks apply, and a refusal after the user was made (a full organization, a hook) rolls the user back with everything else.
 - The [audit log](audit.md) records it as `organization_member_added` with the caller as actor, the new member as subject and the address as identifier; a refused try is recorded as refused, with its code.
 - From Go the same operation is `orgs.AddMemberByAddress(ctx, organization.AddByAddressRequest{…})`, called with the request's context so the caller is the signed-in user.
+- With [`organization.CheckAddresses(checks...)`](ds:block?id=organization-checkaddresses-3m8wq2kd) the address goes through each check after the caller's permission and before anything is written, here and in `invite`. The example passes [`email.AddressChecker`](email.md#tell-the-person-which-part-they-mistyped-emailaddresschecker) with the public suffix list, so `dsfaf@dsfa.sdfasdascom` is `400 email.address_unreachable`, its error naming the domain ("No email can reach dsfa.sdfasdascom: check the spelling."), a domain with no mail server the same, and `pat@example.com.` `400 email.address_format`. The address is checked whether or not it is a user's already, so the answer tells nothing about accounts; a caller who may not add is refused before any DNS lookup. When DNS does not answer, the person is added and the address is noted on `email.WithCheckNotes(ctx)`. Off by default.
 
 > **It makes users with a verified address on someone's word.** Whoever can later sign in as that address (a provider that vouches for it, a link mailed to it) is that member. A mistyped address lets a stranger in, and no confirmation mail catches the mistake. Use it where members are trusted to name their colleagues, say so on the form, and keep invitations (Step 3), which the invitee must accept with the address verified, where they are not. It needs the email plugin, and it only makes sense with a sign-in method that signs a person in by a verified address (a mailed link or code, a provider): a person made this way has no password.
 
-Check: `TestOrgPeople_AddByAddress` runs every refusal on the three engines and counts the users before and after; `TestAddMember_MakesAPersonWhoCanSignIn` in [examples/members-only](../../examples/members-only) adds bob over the route and signs him in with a mailed link.
+Check: `TestOrgPeople_AddByAddress` runs every refusal on the three engines and counts the users before and after; `TestAddMember_MakesAPersonWhoCanSignIn` in [examples/members-only](../../examples/members-only) adds bob over the route and signs him in with a mailed link. `TestOrgAddressCheck_AddMember`, `TestOrgAddressCheck_Invite` and `TestOrgAddressCheck_NoLookupBeforePermission` run the address checks against a table of DNS answers, and `TestAddMember_RefusesAnAddressNoMailCanReach` posts mistyped addresses to the example's route.
 
 ## Step 19 — Tell the page what the caller may do to each member
 
@@ -982,7 +984,7 @@ Check: `TestOrgPeople_RemovalEndsAccess`, `TestOrgPeople_RemovalIsOneTransaction
 Use this when the first people of an app are configuration: the operator sets `OWNER_EMAILS=alice@example.com` and, with sign-up closed, alice must exist before anyone can sign in. [`organization.FirstOwners()`](ds:block?id=organization-firstowners-3q9tk5nw) turns on [`EnsureOwners`](ds:block?id=organization-ensureowners-4w6kt9nm), a Go-only call for the app's start, and creates the table it needs:
 
 <!-- ds:block id=membersonly-bringownersin-7k4wm2xq -->
-**bringOwnersIn** · [`examples/members-only/main.go:214-220`](../../examples/members-only/main.go#L214-L220)
+**bringOwnersIn** · [`examples/members-only/main.go:233-239`](../../examples/members-only/main.go#L233-L239)
 
 ```go
 func bringOwnersIn(ctx context.Context, a *auth.Auth, addresses []string) (organization.EnsureOwnersResult, error) {
@@ -1085,6 +1087,7 @@ Check: `TestOrg_ReservedSlugs`, `TestOrg_ReservedSlugsEnsureOwners`, `TestOrg_Sl
 | `organization.RejectExistingMembers()` | Refuse to invite or add someone already in the organization | off: the invitation goes out and accepting keeps the role |
 | `organization.MemberEmails()` | Every members list (`members`, `get-full-organization`, `MembersFor`) carries each member's email address in `email`, for a Members page that shows "alice@example.com" beside the name and role: the primary address, else the earliest verified one, else the earliest ([`email.PrimaryOf`](email.md#step-9--the-address-to-show-and-the-user-behind-an-address)), else none. Every member who may list the members sees the addresses | off: no `email` key |
 | `organization.AddByAddress()` | `POST /organization/add-member`: a member with `member:create` adds a person by email address, who becomes a user at once when they are not one (Step 18). It makes users with a verified address on the caller's word | off: no route |
+| `organization.CheckAddresses(checks...)` | Every address given to add-member and invite (email kind) goes through the checks, after the caller's permission, before anything is written or mailed; the first refusal is the operation's error (Step 18). `email.AddressChecker{…}.AddressCheck()` refuses a malformed address, an unknown top-level domain and a domain that receives no mail with a sentence naming the domain. Not checked: `EnsureOwners` (the operator's setting) and domain auto-invitations | off: any address the email plugin accepts |
 | `organization.MemberActions()` | Every member row a signed-in member reads carries `actions`: the roles the caller may give, whether they may remove, and the code of the rule that locks the row; the result carries `caller`, the roles the caller may give a new member by invitation and by address (Step 19) | off: no `actions` and no `caller` key |
 | `organization.PreciseRefusals()` | `remove-member`, `set-role` and `add-member` answer `organization.owners_only`, `organization.role_above_yours`, `organization.members_role` and `organization.member_gone` instead of `organization.forbidden` and `organization.not_member` (Step 19) | off: the two general codes |
 | `organization.AllowGrantingStrongerRoles()` | A member who may manage members gives any non-creator role, also one holding permissions their own role lacks (the behaviour before the ceiling) | off: only roles within the caller's own permissions |

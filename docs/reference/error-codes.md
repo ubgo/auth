@@ -168,7 +168,9 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `device.polling_too_frequently` | 400 | Polling too often. Wait longer between requests. | device |
 | `device.server_error` | 500 | The request could not be completed. | device |
 | `device.unsupported_grant_type` | 400 | The grant type is not supported. | device |
+| `email.address_format` | 400 | Write one email address, like name@example.com. | email |
 | `email.address_rejected` | 400 | This email address cannot be used. Use another one. | email |
+| `email.address_unreachable` | 400 | No email can reach this address: check the spelling. | email |
 | `email.callback_invalid` | 400 | This page cannot be opened after verifying. | email |
 | `email.single_address` | 409 | This account can have one email address. Change it instead. | email |
 | `email.too_many_addresses` | 409 | This account has as many email addresses as it can hold. Remove one first. | email |

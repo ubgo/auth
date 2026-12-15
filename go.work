@@ -12,6 +12,7 @@ use (
 	./contrib/gqlgen/example
 	./contrib/otel
 	./contrib/phonenumbers
+	./contrib/publicsuffix
 	./contrib/redis
 	./contrib/smtpmail
 	./examples
@@ -78,6 +79,8 @@ replace github.com/ubgo/auth/contrib/gqlgen v0.1.0 => ./contrib/gqlgen
 replace github.com/ubgo/auth/contrib/otel v0.1.0 => ./contrib/otel
 
 replace github.com/ubgo/auth/contrib/phonenumbers v0.1.0 => ./contrib/phonenumbers
+
+replace github.com/ubgo/auth/contrib/publicsuffix v0.1.0 => ./contrib/publicsuffix
 
 replace github.com/ubgo/auth/contrib/redis v0.1.0 => ./contrib/redis
 

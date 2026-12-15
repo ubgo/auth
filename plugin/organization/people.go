@@ -52,6 +52,47 @@ import (
 //ds:def id=organization-addbyaddress-5n8kq3wt owner=@khanakia stability=stable
 func AddByAddress() Option { return func(p *Plugin) { p.addByAddress = true } }
 
+// CheckAddresses checks every email address a member types to bring
+// someone in: add-member (AddByAddress) and invite, before anything is
+// written or sent and after the caller's permission is checked, so a
+// caller who may not add or invite never makes the server look a domain
+// up. The checks run in order and the first refusal is the operation's
+// error, unchanged. email.AddressChecker{...}.AddressCheck() is the usual
+// one: a plain address, a top-level domain that exists, a domain that
+// receives mail, refused with one sentence naming the domain
+// (email.address_format, email.address_unreachable); the email plugin's
+// RequireMX and BlockDomains, or the app's own func, fit too. Giving it
+// twice runs both lists.
+//
+// The address is checked whether or not it already belongs to a user, so
+// the answer tells nothing about which accounts exist. An invitation by
+// another identifier kind (InviteBy) is not checked; neither are
+// EnsureOwners' addresses, the operator's own setting (check that at start
+// with the same checker if you want), nor domain auto-invitations, whose
+// address a provider or a verify mail already proved. Off by default:
+// add-member and invite take any address the email plugin's normalizer
+// accepts, as before.
+//
+//ds:def id=organization-checkaddresses-3m8wq2kd owner=@khanakia stability=stable
+func CheckAddresses(checks ...email.AddressCheck) Option {
+	return func(p *Plugin) {
+		if auth.RefuseNilEach(&p.optErrs, "organization.CheckAddresses", checks) {
+			return
+		}
+		p.addressChecks = append(p.addressChecks, checks...)
+	}
+}
+
+// checkAddress runs the CheckAddresses checks on a normalized address.
+func (p *Plugin) checkAddress(ctx context.Context, address string) error {
+	for _, check := range p.addressChecks {
+		if err := check(ctx, address); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // MemberActions fills MemberView.Actions, and the Caller of a members result
 // (CallerActions: the roles the caller may give a new member, by invitation
 // and by address), in the results a signed-in member
@@ -296,6 +337,9 @@ func (p *Plugin) doAddByAddress(ctx context.Context, c *auth.Call, in AddByAddre
 		return out, err
 	}
 	if err := p.guardCeiling(ctx, c, orgID, mine, in.Role); err != nil {
+		return out, err
+	}
+	if err := p.checkAddress(ctx, addr); err != nil {
 		return out, err
 	}
 	userID, created, err := email.EnsureUser(ctx, c.Auth, addr)

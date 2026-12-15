@@ -17,6 +17,7 @@ import (
 // takes a func or an interface is missing from this table.
 func TestOptions_RefuseNil(t *testing.T) {
 	for name, opt := range map[string]organization.Option{
+		"organization.CheckAddresses": organization.CheckAddresses(nil),
 		"organization.CreateGate":     organization.CreateGate(nil),
 		"organization.InviteLink":     organization.InviteLink(nil),
 		"organization.InviteMessage":  organization.InviteMessage(nil),

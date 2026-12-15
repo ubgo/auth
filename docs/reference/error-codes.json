@@ -984,9 +984,21 @@
     "plugin": "device"
   },
   {
+    "code": "email.address_format",
+    "status": 400,
+    "message": "Write one email address, like name@example.com.",
+    "plugin": "email"
+  },
+  {
     "code": "email.address_rejected",
     "status": 400,
     "message": "This email address cannot be used. Use another one.",
+    "plugin": "email"
+  },
+  {
+    "code": "email.address_unreachable",
+    "status": 400,
+    "message": "No email can reach this address: check the spelling.",
     "plugin": "email"
   },
   {

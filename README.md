@@ -261,6 +261,7 @@ A package that needs a third-party module is its own module, so an app downloads
 | [`github.com/ubgo/auth/contrib/redis`](contrib/redis) | a rate store for several instances, on the Redis client |
 | [`github.com/ubgo/auth/contrib/smtpmail`](contrib/smtpmail) | an `email.Mailer` over any SMTP server (STARTTLS, implicit TLS, a loopback relay), standard library only |
 | [`github.com/ubgo/auth/contrib/phonenumbers`](contrib/phonenumbers) | numbers typed without the country code, on libphonenumber |
+| [`github.com/ubgo/auth/contrib/publicsuffix`](contrib/publicsuffix) | top-level domains from the public suffix list, for `email.AddressChecker`, on `golang.org/x/net` |
 | [`github.com/ubgo/auth/contrib/goth`](contrib/goth) | any [goth](https://github.com/markbates/goth) provider as an `oauth.Provider`, on goth and `golang.org/x/oauth2` |
 
 `examples/` and `integration/` are modules too, so their database drivers never reach an app's go.sum.
