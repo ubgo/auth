@@ -111,6 +111,15 @@ type OpInfo struct {
 	//
 	//ds:def id=core-opinfo-signin-5vt8kq2m owner=@khanakia stability=stable
 	SignIn bool
+	// NoAPIKey marks an operation a request signed in with an API key never
+	// runs, even when WithAPIKeyAccess names its plugin: one that ends or
+	// lists the user's sessions, or manages the user's API keys. A key acts
+	// for its user in the app's work, never on how the user signs in. Without
+	// WithAPIKeyAccess every SignedIn operation refuses a key anyway, so the
+	// mark changes nothing there.
+	//
+	//ds:def id=core-opinfo-noapikey-6tq3wd8h owner=@khanakia stability=stable
+	NoAPIKey bool
 }
 
 // Operation is one feature, as every transport sees it.

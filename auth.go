@@ -214,6 +214,9 @@ type Auth struct {
 	// scopedSessions is set by WithScopedSessions: a session counts only in
 	// a tenant where its user has an identity.
 	scopedSessions bool
+	// apiKeyAccess are WithAPIKeyAccess's rules, wired: the operations an
+	// API key may run as its user.
+	apiKeyAccess []apiKeyAllowed
 	// loopbackReturn is set by WithLoopbackReturn: TrustsReturnURL accepts
 	// http on the loopback address, any port. TrustsOrigin never reads it.
 	loopbackReturn bool
@@ -421,6 +424,8 @@ type settings struct {
 	fetchMetadata bool
 	// scopedSessions binds sessions to tenants; see WithScopedSessions.
 	scopedSessions bool
+	// apiKeyAccess are WithAPIKeyAccess's rules.
+	apiKeyAccess []APIKeyAccess
 	// loopbackReturn allows loopback return URLs; see WithLoopbackReturn.
 	loopbackReturn bool
 	// noCSRFCheck and noOriginCheck are WithoutCSRFCheck and
@@ -812,6 +817,9 @@ func New(opts ...Option) (*Auth, error) {
 		return nil, err
 	}
 	if err := a.wireOperations(s.disabled, s.opHooks); err != nil {
+		return nil, err
+	}
+	if err := a.wireAPIKeyAccess(s.apiKeyAccess); err != nil {
 		return nil, err
 	}
 	if err := a.wireSessionTasks(); err != nil {

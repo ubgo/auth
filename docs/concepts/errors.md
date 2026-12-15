@@ -433,7 +433,7 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `auth.reauthentication_ticket_invalid` | 400 | Confirm your password or passkey again. | the second step of a re-authentication with a wrong, spent or expired ticket, or one issued to another session |
 | `auth.reauthentication_unsupported` | 501 | Confirming your identity is not available here. Sign in again to continue. | a re-authentication on a custom `SessionStore` without `auth.SessionReauthStore` |
 | `auth.impersonation_refused` | 403 | This cannot be done while acting as another user. | a `FreshSignIn` operation on an impersonation session |
-| `auth.api_key_refused` | 403 | This cannot be done with an API key. | an auth operation (sign-out, password change, session list) called with an API key |
+| `auth.api_key_refused` | 403 | This cannot be done with an API key. | an auth operation (sign-out, password change, session list) called with an API key; `auth.WithAPIKeyAccess` lets keys run chosen `SignedIn` operations |
 | `auth.session_task_pending` | 403 | Finish setting up your account to continue. | an operation or `RequireUser` route called by a session whose [session tasks](session-tasks.md) do not allow it |
 | `auth.origin_not_trusted` | 403 | This request came from a site that is not trusted. | a cookie-authenticated mutation from an untrusted origin, or with no `Origin` |
 | `auth.bad_request` | 400 | The request is not valid. | the input did not decode |
