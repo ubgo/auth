@@ -8,7 +8,7 @@ module github.com/ubgo/auth/plugin/organization
 go 1.24.0
 
 require (
-	github.com/ubgo/auth v0.1.26
+	github.com/ubgo/auth v0.1.33
 	github.com/ubgo/auth/plugin/access v0.1.5
 	github.com/ubgo/sqlb v0.1.11
 	github.com/ubgo/sqlb/contrib/migrate v0.1.25
