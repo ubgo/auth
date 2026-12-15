@@ -1,0 +1,10 @@
+func newPublicClient() *http.Client {
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.Proxy = nil
+	tr.DialContext = (&net.Dialer{Timeout: fetchTimeout, Control: auth.DialPublicOnly}).DialContext
+	return &http.Client{
+		Transport:     tr,
+		Timeout:       fetchTimeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return errRedirect },
+	}
+}

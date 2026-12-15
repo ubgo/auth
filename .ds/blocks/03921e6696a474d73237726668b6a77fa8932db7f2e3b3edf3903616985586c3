@@ -1,0 +1,14 @@
+func TestMCPRemote_MCPNeedsAToken(t *testing.T) {
+	a := newTestApp(t)
+	for _, message := range []string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"whoami","arguments":{}}}`,
+		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
+	} {
+		ans := rpc(t, a.docs, docs, "", message)
+		if ans.status != http.StatusUnauthorized || !strings.Contains(ans.challenge, `resource_metadata="`+docs.metadataURL()+`"`) || ans.Error == nil || ans.Result != nil {
+			t.Fatalf("%s without a token = %d %q %s", message, ans.status, ans.challenge, ans.raw)
+		}
+	}
+}

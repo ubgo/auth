@@ -823,6 +823,37 @@ curl -s -X POST localhost:8081/api/refunds -H "Authorization: Bearer $LIVE_KEY"
 
 Check: `TestR36_OrganizationKeys`, `TestR36_OrganizationKeyDistinct`, `TestR36_KeyPermissions`; `TestLifecycle_PermissionsAndARemovedAction` in the example builds the app a second time on the same database with `refund` removed from the statements, sees the old key refused, and gives it new permissions with `SetPermissions` (an undeclared action is `apikey.ErrBadPermissions`).
 
+## Step 11 — Let a key do the person's work in chosen plugins (`auth.WithAPIKeyAccess`)
+
+By default a key acts for its user in your own routes only: every `/auth` operation that needs a person (`SignedIn`, `SignedInOrPending`) answers `403 auth.api_key_refused`. That is right for a script with a narrow scope, and wrong for your own command-line tool: acme's CLI signs in once through the device flow (plugin `deviceauth`) and keeps a key of the person, and acme wants the CLI to do whatever the dashboard does with workspaces (list them, create one, invite, change a role).
+
+Name the plugins (or single operations) a key may run, and the scope the key must carry for it:
+
+```go
+a, err := auth.New(
+	auth.WithDB(db, dialect),
+	auth.WithPlugins(em, pw, keys, org),
+	auth.WithAPIKeyAccess(auth.APIKeyAccess{
+		Plugins: []string{organization.PluginName}, // every SignedIn operation of the plugin
+		Scope:   "cli",                              // only keys that carry "cli"; "" allows every key
+	}),
+)
+```
+
+A key with the scope now runs `/auth/organization/list`, `create`, `invite`, `members`, `update` and the rest as its user, with every check the plugin makes for a person: roles, permissions, the organization's own rules. `Operations: []auth.EndpointID{organization.EndpointList}` names single operations instead of a whole plugin. `a.APIKeyMayRun(id)` says whether a rule names an operation, for a page that lists what keys can do.
+
+What a key never runs, whatever the rules say:
+
+- a `FreshSignIn` operation (a password or address change, deleting the account, creating or updating an API key): a key is not a recent sign-in;
+- a `PendingSecondFactor` operation and finishing a session task;
+- an operation marked `OpInfo.NoAPIKey`: the core's session operations (sign-out, sign-out-all, the session list, revoking a session, the device's accounts, refreshing) and every operation of this plugin (`list`, `get`, `revoke` too), so a key never ends its user's sessions or manages keys. A plugin of your own sets `NoAPIKey: true` on an operation the same way.
+
+The organization plugin keeps the active organization on the session row, and a key has none: `set-active` answers `auth.session_data_unavailable`, `active` answers none, and `create` leaves no active organization behind; pass `orgId` to the other operations.
+
+`auth.New` refuses a rule that names nothing, a plugin or an operation nothing registered, and an operation a key never runs (`auth.New: ... never runs (fresh-sign-in)`), so a typo cannot leave the CLI refused or promise what the pipeline refuses.
+
+Check: with the rule above, `curl -s localhost:8081/auth/organization/list -H 'Authorization: Bearer ubk_…'` with a key that carries `cli` lists the user's organizations; a key without `cli`, and `curl -s -X POST localhost:8081/auth/sign-out-all -H 'Authorization: Bearer ubk_…'` with either key, answer `403 auth.api_key_refused`. The proof is `TestAPIKeyAccess_Lifecycle` (integration): made after a sign-in, the key lists, creates, reads members, invites and renames; sessions, keys and the password stay refused; a key without the scope is refused; revoked, it is signed out.
+
 ## Options you may want
 
 | Option | Use it when |
@@ -847,6 +878,7 @@ Check: `TestR36_OrganizationKeys`, `TestR36_OrganizationKeyDistinct`, `TestR36_K
 | `expiresInDays` in the request, or `expiresIn` in seconds (not both, `400 apikey.expiry_conflict`) | Keys for a contractor or a migration should stop by themselves |
 | `authhttp.RequireScope` per route | The route is for keys only |
 | `authhttp.RequireUser` + `auth.HasScope` | People and keys share the route |
+| `auth.WithAPIKeyAccess(auth.APIKeyAccess{Plugins: …, Scope: …})` | Your own CLI's key should do the person's work in chosen plugins, such as organizations (Step 11) |
 
 Limits with defaults: an account holds at most [50](ds:block?id=maxkeysperuser-fkhrbvpa) keys (`409 apikey.too_many`; `apikey.MaxKeys` changes it), and a name is cut to [64](ds:block?id=maxnamelength-89a3u4k8) characters (`apikey.NameLength` changes it).
 
@@ -912,7 +944,7 @@ Every method with its route and types: [TypeScript client reference › apikey](
 
 - `401 auth.signed_out` on your API — no `Authorization: Bearer` header, a key that was revoked or expired, a key whose owner was banned, or a key sent in the session cookie (not trusted there).
 - `403 auth.missing_scope` "This key does not allow this." — the key lacks the route's scope, or the caller is a browser session on a `RequireScope` route.
-- `403 auth.api_key_refused` "This cannot be done with an API key." — a key called an `/auth` operation.
+- `403 auth.api_key_refused` "This cannot be done with an API key." — a key called an `/auth` operation that no `auth.WithAPIKeyAccess` rule names (or one with a scope the key does not carry), or one a key never runs (Step 11).
 - `403 auth.fresh_session_required` on create — the session is older than the fresh window; the person signs in again.
 - `400 apikey.unknown_scope` "A scope in this request does not exist." — a scope not declared with `Scopes`.
 - `409 apikey.too_many` "This account has too many keys. Revoke one first."

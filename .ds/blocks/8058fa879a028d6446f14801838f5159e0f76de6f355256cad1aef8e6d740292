@@ -1,0 +1,1 @@
+func WithRequestReadCache() Option { return func(s *settings) { s.requestReads = true } }

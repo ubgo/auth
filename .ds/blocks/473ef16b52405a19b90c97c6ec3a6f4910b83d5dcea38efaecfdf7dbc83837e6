@@ -1,0 +1,3 @@
+func (p *Plugin) ClientLinked(ctx context.Context, clientID, identifier string) (bool, error) {
+	return p.linked(ctx, clientID, identifier)
+}

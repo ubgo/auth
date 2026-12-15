@@ -332,11 +332,11 @@ func New(opts ...Option) *Plugin {
 		o(p)
 	}
 	p.buildConfigs()
-	p.create = auth.Define(auth.OpInfo{ID: EndpointCreate, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/create"}, p.doCreate)
-	p.list = auth.Define(auth.OpInfo{ID: EndpointList, Kind: auth.Query, Require: auth.SignedIn, Path: "/list"}, p.doList)
-	p.revoke = auth.Define(auth.OpInfo{ID: EndpointRevoke, Kind: auth.Mutation, Require: auth.SignedIn, Path: "/revoke"}, p.doRevoke)
-	p.update = auth.Define(auth.OpInfo{ID: EndpointUpdate, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/update"}, p.doUpdate)
-	p.get = auth.Define(auth.OpInfo{ID: EndpointGet, Kind: auth.Query, Require: auth.SignedIn, Path: "/get"}, p.doGet)
+	p.create = auth.Define(auth.OpInfo{ID: EndpointCreate, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/create", NoAPIKey: true}, p.doCreate)
+	p.list = auth.Define(auth.OpInfo{ID: EndpointList, Kind: auth.Query, Require: auth.SignedIn, Path: "/list", NoAPIKey: true}, p.doList)
+	p.revoke = auth.Define(auth.OpInfo{ID: EndpointRevoke, Kind: auth.Mutation, Require: auth.SignedIn, Path: "/revoke", NoAPIKey: true}, p.doRevoke)
+	p.update = auth.Define(auth.OpInfo{ID: EndpointUpdate, Kind: auth.Mutation, Require: auth.FreshSignIn, Path: "/update", NoAPIKey: true}, p.doUpdate)
+	p.get = auth.Define(auth.OpInfo{ID: EndpointGet, Kind: auth.Query, Require: auth.SignedIn, Path: "/get", NoAPIKey: true}, p.doGet)
 	return p
 }
 

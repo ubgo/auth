@@ -1,0 +1,72 @@
+func TestMCPRemote_AnswersMCP(t *testing.T) {
+	a := newTestApp(t)
+	alice := a.person(t, "Alice", aliceEmail)
+	tok := alice.token(docs.url, clientScope).AccessToken
+
+	var init struct {
+		ProtocolVersion string `json:"protocolVersion"`
+		Capabilities    struct {
+			Tools *struct{} `json:"tools"`
+		} `json:"capabilities"`
+		ServerInfo struct {
+			Name string `json:"name"`
+		} `json:"serverInfo"`
+	}
+	ans := rpc(t, a.docs, docs, tok, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"tool","version":"1"}}}`)
+	if ans.status != http.StatusOK || string(ans.ID) != "1" || json.Unmarshal(ans.Result, &init) != nil || init.ProtocolVersion != "2025-03-26" || init.Capabilities.Tools == nil || init.ServerInfo.Name != "acme-docs" {
+		t.Fatalf("initialize = %d %s", ans.status, ans.raw)
+	}
+	ans = rpc(t, a.docs, docs, tok, `{"jsonrpc":"2.0","id":"a","method":"initialize","params":{"protocolVersion":"1999-01-01"}}`)
+	if json.Unmarshal(ans.Result, &init) != nil || init.ProtocolVersion != latestProtocol || string(ans.ID) != `"a"` {
+		t.Fatalf("initialize with an unknown version = %s", ans.raw)
+	}
+	if ans := rpc(t, a.docs, docs, tok, `{"jsonrpc":"2.0","method":"notifications/initialized"}`); ans.status != http.StatusAccepted || ans.raw != "" {
+		t.Fatalf("notifications/initialized = %d %q", ans.status, ans.raw)
+	}
+	if ans := rpc(t, a.docs, docs, tok, `{"jsonrpc":"2.0","id":2,"method":"ping"}`); ans.status != http.StatusOK || string(ans.Result) != "{}" {
+		t.Fatalf("ping = %d %s", ans.status, ans.raw)
+	}
+
+	var list struct {
+		Tools []mcpTool `json:"tools"`
+	}
+	ans = rpc(t, a.docs, docs, tok, `{"jsonrpc":"2.0","id":3,"method":"tools/list"}`)
+	if json.Unmarshal(ans.Result, &list) != nil || len(list.Tools) != 2 || list.Tools[0].Name != toolWhoami || list.Tools[1].Name != toolEcho || list.Tools[1].InputSchema["type"] != "object" {
+		t.Fatalf("tools/list = %s", ans.raw)
+	}
+	if who := whoami(t, a.docs, docs, tok); who.Server != "Docs" || who.Subject != alice.user.ID || who.Client != alice.client.ClientID || !slices.Contains(who.Scopes, scopeMCPTools) {
+		t.Fatalf("whoami = %+v", who)
+	}
+	if res := callTool(t, a.docs, docs, tok, toolEcho, `{"text":"hello"}`); res.IsError || res.Content[0].Text != "hello" {
+		t.Fatalf("echo = %+v", res)
+	}
+	if res := callTool(t, a.docs, docs, tok, toolEcho, `{}`); !res.IsError {
+		t.Fatalf("echo without text = %+v", res)
+	}
+	if res := callTool(t, a.docs, docs, tok, "delete_everything", `{}`); !res.IsError {
+		t.Fatalf("an unknown tool = %+v", res)
+	}
+	if ans := rpc(t, a.docs, docs, tok, `{"jsonrpc":"2.0","id":4,"method":"resources/list"}`); ans.Error == nil || ans.Error.Code != rpcMethodNotFound || string(ans.ID) != "4" {
+		t.Fatalf("an unknown method = %s", ans.raw)
+	}
+	if ans := rpc(t, a.docs, docs, tok, `not json`); ans.Error == nil || ans.Error.Code != rpcParseError || string(ans.ID) != "null" {
+		t.Fatalf("a body that is not JSON = %s", ans.raw)
+	}
+	if ans := rpc(t, a.docs, docs, tok, `{"id":5,"method":"ping"}`); ans.Error == nil || ans.Error.Code != rpcInvalidRequest {
+		t.Fatalf("a message without jsonrpc 2.0 = %s", ans.raw)
+	}
+
+	req, err := http.NewRequest(http.MethodGet, a.docs.URL+mcpPath, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+tok)
+	res, err := a.docs.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusMethodNotAllowed || res.Header.Get("Allow") != http.MethodPost {
+		t.Fatalf("GET = %d, Allow %q", res.StatusCode, res.Header.Get("Allow"))
+	}
+}

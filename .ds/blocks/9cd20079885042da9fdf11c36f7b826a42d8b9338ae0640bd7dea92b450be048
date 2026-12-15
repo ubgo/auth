@@ -1,0 +1,21 @@
+func TestFresh_AddNeedsARecentSignIn(t *testing.T) {
+	e, b := newEnv(t, plugins)
+	signUp(t, e, b)
+
+	b.Post("/auth/email/add", map[string]string{"email": aliceWork}).Expect(http.StatusOK)
+
+	e.Clock.Advance(past)
+	stale := b.Post("/auth/email/add", map[string]string{"email": bob}).Expect(http.StatusForbidden)
+	if stale.ErrorCode() != auth.ErrFreshSessionRequired.Code {
+		t.Fatalf("a stale session adding an address = %s", stale.Body)
+	}
+	if b.Post("/auth/phone/add", map[string]string{"phone": bobPhone}).Expect(http.StatusForbidden).ErrorCode() != auth.ErrFreshSessionRequired.Code {
+		t.Fatal("a stale session must not add a number either")
+	}
+	if len(e.Mail.To(bob)) != 0 || len(e.SMS.To(bobPhone)) != 0 {
+		t.Fatal("a refused add must send nothing")
+	}
+
+	b.Post("/auth/password/reauthenticate", map[string]string{"password": secret}).Expect(http.StatusOK)
+	b.Post("/auth/phone/add", map[string]string{"phone": alicePhone}).Expect(http.StatusOK)
+}

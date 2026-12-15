@@ -1,0 +1,1 @@
+var ErrNotWorkspaceAccount = auth.NewError(CodeNotWorkspaceAccount, http.StatusForbidden, "This address belongs to an organization that signs in with its Google Workspace accounts, and this Google account is not one of them. Sign in with your organization account.")

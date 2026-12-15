@@ -930,7 +930,7 @@ func newCoreOps(a *Auth) *coreOps {
 				}
 				return out, nil
 			}),
-		signOut: Define(OpInfo{ID: EndpointSignOut, Kind: Mutation, Require: SignedIn, Path: "/sign-out"},
+		signOut: Define(OpInfo{ID: EndpointSignOut, Kind: Mutation, Require: SignedIn, Path: "/sign-out", NoAPIKey: true},
 			func(ctx context.Context, c *Call, _ struct{}) (Done, error) {
 				if err := a.EndSession(ctx, c.User.ID, c.Session.ID, SessionEndSignOut); err != nil {
 					return Done{}, err
@@ -944,7 +944,7 @@ func newCoreOps(a *Auth) *coreOps {
 				c.Effects.ClearSession()
 				return Done{OK: true}, nil
 			}),
-		signOutAll: Define(OpInfo{ID: EndpointSignOutAll, Kind: Mutation, Require: SignedIn, Path: "/sign-out-all"},
+		signOutAll: Define(OpInfo{ID: EndpointSignOutAll, Kind: Mutation, Require: SignedIn, Path: "/sign-out-all", NoAPIKey: true},
 			func(ctx context.Context, c *Call, _ struct{}) (Done, error) {
 				if err := a.EndUserSessions(ctx, c.User.ID, "", SessionEndRevokedAll); err != nil {
 					return Done{}, err
@@ -955,7 +955,7 @@ func newCoreOps(a *Auth) *coreOps {
 				c.Effects.ClearSession()
 				return Done{OK: true}, nil
 			}),
-		sessions: Define(OpInfo{ID: EndpointSessions, Kind: Query, Require: SignedIn, Path: "/sessions"},
+		sessions: Define(OpInfo{ID: EndpointSessions, Kind: Query, Require: SignedIn, Path: "/sessions", NoAPIKey: true},
 			func(ctx context.Context, c *Call, _ struct{}) (SessionsResult, error) {
 				list, err := a.Sessions(ctx, c.User.ID)
 				if err != nil {
@@ -970,7 +970,7 @@ func newCoreOps(a *Auth) *coreOps {
 				}
 				return out, nil
 			}),
-		revoke: Define(OpInfo{ID: EndpointRevokeSession, Kind: Mutation, Require: SignedIn, Path: "/sessions/revoke"},
+		revoke: Define(OpInfo{ID: EndpointRevokeSession, Kind: Mutation, Require: SignedIn, Path: "/sessions/revoke", NoAPIKey: true},
 			func(ctx context.Context, c *Call, in RevokeSessionRequest) (Done, error) {
 				if err := a.EndSession(ctx, c.User.ID, in.ID, revokeReason(c, in.ID)); err != nil {
 					return Done{}, err
@@ -1012,16 +1012,16 @@ func newCoreOps(a *Auth) *coreOps {
 		// be a browser with no session; the single-use token is the proof.
 		confirmDelete: Define(OpInfo{ID: EndpointConfirmDeleteAccount, Kind: Mutation, Require: Public, Path: "/account/delete/confirm"},
 			a.confirmDeleteAccount),
-		deviceSessions: Define(OpInfo{ID: EndpointDeviceSessions, Kind: Query, Require: SignedIn, Path: deviceSessionsPath},
+		deviceSessions: Define(OpInfo{ID: EndpointDeviceSessions, Kind: Query, Require: SignedIn, Path: deviceSessionsPath, NoAPIKey: true},
 			func(ctx context.Context, c *Call, _ struct{}) (DeviceSessionsResult, error) {
 				return a.listDeviceSessions(ctx, c)
 			}),
-		switchDevice: Define(OpInfo{ID: EndpointSwitchDeviceSession, Kind: Mutation, Require: SignedIn, Path: switchDeviceSessionPath}, a.switchDeviceSession),
-		revokeDevice: Define(OpInfo{ID: EndpointRevokeDeviceSession, Kind: Mutation, Require: SignedIn, Path: revokeDeviceSessionPath}, a.revokeDeviceSession),
+		switchDevice: Define(OpInfo{ID: EndpointSwitchDeviceSession, Kind: Mutation, Require: SignedIn, Path: switchDeviceSessionPath, NoAPIKey: true}, a.switchDeviceSession),
+		revokeDevice: Define(OpInfo{ID: EndpointRevokeDeviceSession, Kind: Mutation, Require: SignedIn, Path: revokeDeviceSessionPath, NoAPIKey: true}, a.revokeDeviceSession),
 		// A mutation, so the pipeline resolved the session with mayRefresh
 		// and the slide, when due, already happened in the lookup; the
 		// result is the session as it stands now.
-		refresh: Define(OpInfo{ID: EndpointRefreshSession, Kind: Mutation, Require: SignedIn, Path: refreshSessionPath},
+		refresh: Define(OpInfo{ID: EndpointRefreshSession, Kind: Mutation, Require: SignedIn, Path: refreshSessionPath, NoAPIKey: true},
 			func(ctx context.Context, c *Call, _ struct{}) (SessionResult, error) {
 				return SessionResult{User: ViewOf(*c.User), ExpiresAt: c.Session.ExpiresAt, Tasks: c.Session.Tasks}, nil
 			}),

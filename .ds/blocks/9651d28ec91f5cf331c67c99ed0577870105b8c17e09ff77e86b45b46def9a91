@@ -1,0 +1,20 @@
+func (a *app) providerOptions(policy oauthprovider.RegistrationPolicyFunc) []oauthprovider.Option {
+	return []oauthprovider.Option{
+		oauthprovider.Issuer(baseURL),
+		oauthprovider.LoginPage("/login"),
+		oauthprovider.ConsentPage("/consent"),
+		oauthprovider.MCP(),
+		oauthprovider.RegistrationPolicy(policy),
+		oauthprovider.MaxUnusedRegistrationsPerSource(perSource),
+		oauthprovider.MaxUnusedRegistrations(total),
+		oauthprovider.SweepNeverUsedClients(neverUsedTTL),
+		oauthprovider.SweepIdleClients(idleTTL),
+		oauthprovider.OnClientSwept(func(_ context.Context, c oauthprovider.SweptClient) {
+			if a.swept != nil {
+				a.swept(c)
+				return
+			}
+			log.Printf("client %s (%q, %s) deleted: %s", c.ClientID, c.Name, c.Origin, c.Rule)
+		}),
+	}
+}

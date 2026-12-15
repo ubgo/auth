@@ -1,0 +1,1 @@
+	ErrRenameLimited = auth.NewError("username.rename_limited", http.StatusTooManyRequests, "You have changed your username too often. Try again later.")

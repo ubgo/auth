@@ -1,0 +1,8 @@
+func TestFresh_LegacyOptionsRestoreTheOldRule(t *testing.T) {
+	e, b := newEnv(t, legacyPlugins)
+	signUp(t, e, b)
+
+	e.Clock.Advance(past)
+	b.Post("/auth/email/add", map[string]string{"email": aliceWork}).Expect(http.StatusOK)
+	b.Post("/auth/phone/add", map[string]string{"phone": alicePhone}).Expect(http.StatusOK)
+}

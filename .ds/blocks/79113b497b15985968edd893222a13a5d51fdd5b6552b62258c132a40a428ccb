@@ -1,0 +1,32 @@
+func TestConnectors_TheSweepClearsWhatNobodyUses(t *testing.T) {
+	x := newTestApp(t)
+	ctx := context.Background()
+	idle := x.register(t, "Idle tool")
+	x.use(t, idle.ClientID)
+	never := x.register(t, "Never used")
+
+	x.env.Clock.Advance(neverUsedTTL + time.Minute)
+	dry, err := x.provider.SweepClients(ctx, oauthprovider.ClientSweepOptions{DryRun: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(dry.Deleted) != 1 || dry.Deleted[0].ClientID != never.ClientID || len(x.swept) != 0 {
+		t.Fatalf("dry run = %+v, swept = %+v", dry, x.swept)
+	}
+	if _, err := x.env.Auth.Sweep(ctx, sweepRetention); err != nil {
+		t.Fatal(err)
+	}
+	if len(x.swept) != 1 || x.swept[0].ClientID != never.ClientID || x.swept[0].Rule != oauthprovider.ClientSweepNeverUsed {
+		t.Fatalf("swept = %+v, want the never-used client", x.swept)
+	}
+
+	x.env.Clock.Advance(idleTTL)
+	busy := x.register(t, "Busy tool")
+	x.use(t, busy.ClientID)
+	if _, err := x.env.Auth.Sweep(ctx, sweepRetention); err != nil {
+		t.Fatal(err)
+	}
+	if len(x.swept) != 2 || x.swept[1].ClientID != idle.ClientID || x.swept[1].Rule != oauthprovider.ClientSweepIdle {
+		t.Fatalf("swept = %+v, want the idle client next", x.swept)
+	}
+}

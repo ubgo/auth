@@ -1,0 +1,5 @@
+func GoogleIDTokensOwned(owned []string, audiences ...string) IDTokenConfig {
+	cfg := GoogleIDTokens(audiences...)
+	cfg.OwnedDomains = slices.Clone(owned)
+	return cfg
+}

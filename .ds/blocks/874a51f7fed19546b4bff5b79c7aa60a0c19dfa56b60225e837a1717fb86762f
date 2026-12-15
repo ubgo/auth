@@ -1,0 +1,8 @@
+func EnsureOwnersLock(c auth.LockConfig) Option {
+	return func(p *Plugin) {
+		if c.Name == "" && c.Locker == nil {
+			c.Name = FirstOwnersLockName
+		}
+		p.firstOwnersLock = &c
+	}
+}

@@ -354,7 +354,7 @@ func (a *Auth) checkRequirement(c *Call) error {
 		if c.Session == nil || c.Session.SecondFactorPending {
 			return ErrSignedOut
 		}
-		if c.Session.APIKeyID != "" {
+		if c.Session.APIKeyID != "" && !a.apiKeyMayRun(c) {
 			return ErrAPIKeyRefused
 		}
 		return nil
@@ -367,7 +367,7 @@ func (a *Auth) checkRequirement(c *Call) error {
 		if c.Session == nil {
 			return ErrSignedOut
 		}
-		if c.Session.APIKeyID != "" {
+		if c.Session.APIKeyID != "" && !a.apiKeyMayRun(c) {
 			return ErrAPIKeyRefused
 		}
 		return nil

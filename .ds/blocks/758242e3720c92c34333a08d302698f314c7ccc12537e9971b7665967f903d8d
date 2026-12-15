@@ -1,0 +1,27 @@
+func TestSSRF_RedirectsAndSizeAreBounded(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/moved":
+			http.Redirect(w, r, "http://169.254.169.254/latest/meta-data/", http.StatusFound)
+		case "/huge":
+			_, _ = w.Write(make([]byte, maxPictureBytes+1))
+		default:
+			_, _ = w.Write([]byte("picture"))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	dev := newDevClient()
+
+	if _, err := fetchPicture(context.Background(), dev, srv.URL+"/moved"); !errors.Is(err, errRedirect) {
+		t.Errorf("redirect: %v, want errRedirect", err)
+	}
+	if _, err := fetchPicture(context.Background(), dev, srv.URL+"/huge"); !errors.Is(err, errTooLarge) {
+		t.Errorf("huge: %v, want errTooLarge", err)
+	}
+	if _, err := fetchPicture(context.Background(), dev, "file:///etc/passwd"); !errors.Is(err, errScheme) {
+		t.Errorf("file URL: %v, want errScheme", err)
+	}
+	if body, err := fetchPicture(context.Background(), dev, srv.URL+"/"); err != nil || string(body) != "picture" {
+		t.Fatalf("the development client = %q, %v", body, err)
+	}
+}

@@ -1,0 +1,7 @@
+var connectorRules = oauthprovider.ConnectorRegistration{
+	RedirectHosts:      []string{toolHost},
+	AllowLoopback:      true,
+	ReservedNames:      []string{appName},
+	FoldConfusables:    true,
+	RefuseMixedScripts: true,
+}

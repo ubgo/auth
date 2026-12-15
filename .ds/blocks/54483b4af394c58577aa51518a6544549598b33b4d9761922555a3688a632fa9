@@ -1,0 +1,12 @@
+func KnownTopLevelDomain(tld string) bool {
+	tld = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(tld)), ".")
+	if tld == "" || strings.Contains(tld, ".") {
+		return false
+	}
+	ascii, err := idna.Lookup.ToASCII(tld)
+	if err != nil || ascii == "" || strings.Contains(ascii, ".") {
+		return false
+	}
+	_, icann := xpublicsuffix.PublicSuffix(ascii)
+	return icann
+}

@@ -1,0 +1,6 @@
+func (a *Auth) TableNameAs(t sqlb.Table, label string) string {
+	if a.renamedTables[t.Name] {
+		return a.TableName(t)
+	}
+	return a.tablePrefix + label
+}

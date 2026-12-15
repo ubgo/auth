@@ -1,0 +1,1 @@
+var ErrSweepTimeout = errors.New("auth: the sweep ran out of its time (WithSweepTimeout)")

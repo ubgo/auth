@@ -1,0 +1,20 @@
+func (a *app) signInLog() auth.OperationHook {
+	return auth.OperationHook{
+		Match: []auth.EndpointID{password.EndpointSignIn},
+		After: func(ctx context.Context, _ *auth.Call, _ any) error {
+			conn, err := a.auth.Conn(ctx)
+			if err != nil {
+				return err
+			}
+			rows, err := conn.QueryContext(ctx, countSignIns)
+			if err != nil {
+				return err
+			}
+			if err := rows.Close(); err != nil {
+				return err
+			}
+			_, err = conn.ExecContext(ctx, insertSignIn, a.auth.Now())
+			return err
+		},
+	}
+}

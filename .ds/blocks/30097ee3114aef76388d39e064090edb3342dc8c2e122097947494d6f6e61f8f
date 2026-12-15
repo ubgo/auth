@@ -1,0 +1,9 @@
+func GoogleProfileOwned(u string, owned ...string) func(ctx context.Context, hc *http.Client, accessToken string) (Profile, error) {
+	list, err := ParseOwnedDomains(owned...)
+	if err != nil {
+		return func(context.Context, *http.Client, string) (Profile, error) {
+			return Profile{}, fmt.Errorf("%w: %w", ErrExchange, err)
+		}
+	}
+	return userInfoProfile(u, "", ownedCheck(list))
+}

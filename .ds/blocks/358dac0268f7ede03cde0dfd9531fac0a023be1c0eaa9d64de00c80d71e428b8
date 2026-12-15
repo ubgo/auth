@@ -1,0 +1,48 @@
+func TestClientAdopt_AnOldClientJoinsTheSweep(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		log := &sweptLog{}
+		x := newClientUseEnv(t, e, log)
+		ctx := context.Background()
+		now := e.clock.Now()
+		x.legacyClient(t, "cl_old_never", now.Add(-30*24*time.Hour))
+		x.legacyClient(t, "cl_old_idle", now.Add(-30*24*time.Hour))
+		x.legacyClient(t, "cl_old_recent", now.Add(-30*24*time.Hour))
+		// A client in use keeps the dormancy guard open, so the idle rule runs.
+		x.use(t, x.register(t))
+		if res := must[oauthprovider.ClientSweepResult](t)(x.op.SweepClients(ctx, oauthprovider.ClientSweepOptions{})); len(res.Deleted) != 0 {
+			t.Fatalf("the sweep deleted clients of unknown origin: %+v", res.Deleted)
+		}
+
+		idleAt, recentAt := now.Add(-10*24*time.Hour), now.Add(-time.Hour)
+		for id, last := range map[string]*time.Time{"cl_old_never": nil, "cl_old_idle": &idleAt, "cl_old_recent": &recentAt} {
+			changed, err := x.op.AdoptClient(ctx, id, oauthprovider.ClientAdoption{Origin: oauthprovider.ClientOriginRegistration, LastUsedAt: last})
+			if err != nil || !changed {
+				t.Fatalf("AdoptClient(%s) = %v, %v; want true, nil", id, changed, err)
+			}
+			c := x.clientOf(t, id)
+			if c.Origin != oauthprovider.ClientOriginRegistration {
+				t.Fatalf("%s: origin %q after adoption", id, c.Origin)
+			}
+			if (last == nil) != (c.LastUsedAt == nil) || (last != nil && !c.LastUsedAt.Equal(*last)) {
+				t.Fatalf("%s: last use %v, want %v", id, c.LastUsedAt, last)
+			}
+		}
+		page := must[oauthprovider.ClientPage](t)(x.op.ListClients(ctx, oauthprovider.ClientQuery{Origins: oauthprovider.SelfRegisteredOrigins, NeverUsed: true}))
+		if len(page.Clients) != 1 || page.Clients[0].ClientID != "cl_old_never" {
+			t.Fatalf("never-used self-registered clients = %+v, want cl_old_never", page.Clients)
+		}
+
+		res := must[oauthprovider.ClientSweepResult](t)(x.op.SweepClients(ctx, oauthprovider.ClientSweepOptions{}))
+		got := []string{}
+		for _, c := range res.Deleted {
+			got = append(got, fmt.Sprintf("%s:%s", c.ClientID, c.Rule))
+		}
+		slices.Sort(got)
+		if want := []string{"cl_old_idle:idle", "cl_old_never:never_used"}; !slices.Equal(got, want) {
+			t.Fatalf("swept %v, want %v", got, want)
+		}
+		x.gone(t, "cl_old_never")
+		x.gone(t, "cl_old_idle")
+		x.clientOf(t, "cl_old_recent")
+	})
+}

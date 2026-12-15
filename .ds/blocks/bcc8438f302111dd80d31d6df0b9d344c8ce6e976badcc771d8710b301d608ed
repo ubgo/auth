@@ -1,0 +1,23 @@
+func PublicOnlyClient(hc *http.Client) (*http.Client, error) {
+	c := http.Client{}
+	if hc != nil {
+		c = *hc
+	}
+	var tr *http.Transport
+	switch t := c.Transport.(type) {
+	case nil:
+		tr = http.DefaultTransport.(*http.Transport).Clone()
+	case *http.Transport:
+		if t.DialTLSContext != nil || t.DialTLS != nil { //nolint:staticcheck // DialTLS is deprecated but still honoured by net/http
+			return nil, ErrUnguardableTransport
+		}
+		tr = t.Clone()
+	default:
+		return nil, fmt.Errorf("%w (%T)", ErrUnguardableTransport, c.Transport)
+	}
+	tr.Proxy = nil
+	tr.Dial = nil //nolint:staticcheck // cleared so only the guarded DialContext is used
+	tr.DialContext = (&net.Dialer{Timeout: publicDialTimeout, KeepAlive: publicDialKeepAlive, Control: DialPublicOnly}).DialContext
+	c.Transport = tr
+	return &c, nil
+}

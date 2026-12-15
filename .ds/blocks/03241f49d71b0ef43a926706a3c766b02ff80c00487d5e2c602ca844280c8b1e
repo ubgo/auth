@@ -1,0 +1,7 @@
+func plugins(m email.Mailer, sms phone.SMSSender) []auth.Plugin {
+	return []auth.Plugin{
+		email.New(email.Login(), email.Recover(), email.Multiple(), email.WithMailer(m)),
+		password.New(),
+		phone.New(phone.WithSMS(sms)),
+	}
+}

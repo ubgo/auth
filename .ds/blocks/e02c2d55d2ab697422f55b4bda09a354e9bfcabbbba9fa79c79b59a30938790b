@@ -1,0 +1,11 @@
+func TestConnectors_ThePolicyDecidesWhatRegisters(t *testing.T) {
+	x := newTestApp(t)
+	b := x.env.Browser(x.h)
+	b.Post("/oauth2/register", oauthprovider.ClientMetadata{Name: "Tool", RedirectURIs: []string{"https://evil.example/callback"}}).Expect(http.StatusBadRequest)
+	b.Post("/oauth2/register", oauthprovider.ClientMetadata{Name: "Acme", RedirectURIs: []string{"https://" + toolHost + "/callback"}}).Expect(http.StatusBadRequest)
+	b.Post("/oauth2/register", oauthprovider.ClientMetadata{Name: "Аcme", RedirectURIs: []string{"https://" + toolHost + "/callback"}}).Expect(http.StatusBadRequest) // a Cyrillic А
+	reg := x.register(t, "Tool")
+	if !reg.Public || reg.Secret != "" || !reg.RequirePKCE {
+		t.Fatalf("connector = %+v, want a public client with PKCE", reg)
+	}
+}

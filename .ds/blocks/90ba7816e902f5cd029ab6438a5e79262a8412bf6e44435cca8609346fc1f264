@@ -1,0 +1,1 @@
+func RevokeOnRuleError() Option { return func(p *Plugin) { p.revokeOnRuleError = true } }

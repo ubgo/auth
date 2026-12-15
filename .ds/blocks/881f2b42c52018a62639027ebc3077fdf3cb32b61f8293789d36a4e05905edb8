@@ -1,0 +1,21 @@
+func TestRegistrationWindow_UsedClientsCountAndRefuse(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		log := &sweptLog{}
+		x := newBudgetEnv(t, e, log, oauthprovider.MaxNewRegistrations(2, day))
+		a := x.mustRegisterFrom(t, "198.51.100.1")
+		x.use(t, a)
+		b := x.mustRegisterFrom(t, "198.51.100.2")
+		x.use(t, b)
+		if _, err := x.registerFrom(t, "198.51.100.3"); !errors.Is(err, oauthprovider.ErrRegistrationLimit) {
+			t.Fatalf("a registration with only used clients in the window: %v, want ErrRegistrationLimit", err)
+		}
+		if !x.exists(t, a.ClientID) || !x.exists(t, b.ClientID) || len(log.ids()) != 0 {
+			t.Fatalf("a used client was evicted: %v", log.ids())
+		}
+		// A day later both are outside the window: registration opens again.
+		e.clock.Advance(day + time.Minute)
+		if _, err := x.registerFrom(t, "198.51.100.3"); err != nil {
+			t.Fatalf("a day later: %v", err)
+		}
+	})
+}

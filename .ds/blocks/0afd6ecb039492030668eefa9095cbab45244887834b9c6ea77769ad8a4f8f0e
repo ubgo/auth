@@ -1,0 +1,1 @@
+func PublicNetworkOnly() Option { return func(p *Plugin) { p.publicOnly = true } }

@@ -1,0 +1,12 @@
+type APIKeyAccess struct {
+	// Plugins names whole plugins by their name (organization.PluginName,
+	// CorePluginName): every SignedIn and SignedInOrPending operation of
+	// each, except the ones an API key never runs (see WithAPIKeyAccess).
+	Plugins []string
+	// Operations names single operations by id.
+	Operations []EndpointID
+	// Scope, when set, is a scope the key must carry (CurrentScopes): a key
+	// without it is refused these operations as before. Empty allows every
+	// key of every configuration.
+	Scope string
+}

@@ -1,0 +1,36 @@
+func TestOAuthProvider_RevokeOnRuleError(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		s := &scriptedDecision{}
+		x := newAccessEnv(t, e, oauthprovider.AccessRule(func(context.Context, oauthprovider.AccessRequest) error { return s.decide() }), oauthprovider.RevokeOnRuleError())
+		ctx := context.Background()
+		agent := x.register(t)
+		alice := must[oauthprovider.TokenResponse](t)(x.exchange(agent, x.codeFor(t, x.token, agent, acmeDocs), "")).AccessToken
+		bob := must[oauthprovider.TokenResponse](t)(x.exchange(agent, x.codeFor(t, x.bobToken, agent, acmeDocs), "")).AccessToken
+		pass := func(answers ...error) (oauthprovider.RevokeRefusedResult, error) {
+			s.script(answers...)
+			defer s.off()
+			return x.op.RevokeRefused(ctx, oauthprovider.RevokeRefusedRequest{})
+		}
+		live := func() int {
+			t.Helper()
+			n := 0
+			for _, tk := range []string{alice, bob} {
+				if _, err := x.op.VerifyAccessToken(ctx, tk); err == nil {
+					n++
+				}
+			}
+			return n
+		}
+
+		// A plain error then ErrUndecided in one batch: still nothing.
+		res, err := pass(errors.New("banned"), fmt.Errorf("directory down: %w", oauthprovider.ErrUndecided))
+		if !errors.Is(err, oauthprovider.ErrUndecided) || res.Revoked != 0 || live() != 2 {
+			t.Fatalf("RevokeOnRuleError with an undecided answer = %+v, %v, %d live; want ErrUndecided and nothing revoked", res, err, live())
+		}
+		// Plain errors only: each is a refusal and revokes.
+		res, err = pass(errors.New("banned"), errors.New("banned"))
+		if err != nil || res.Revoked != 2 || live() != 0 {
+			t.Fatalf("RevokeOnRuleError with plain errors = %+v, %v, %d live; want both revoked", res, err, live())
+		}
+	})
+}

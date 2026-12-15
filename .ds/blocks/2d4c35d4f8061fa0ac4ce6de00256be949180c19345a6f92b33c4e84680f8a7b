@@ -1,0 +1,10 @@
+func TestScopedSessions_WithoutTheOption(t *testing.T) {
+	_, b := newEnv(t, false)
+	up := signUp(t, b, "acme")
+
+	var ws workspaceResponse
+	b.Get("/t/globex/workspace").Expect(http.StatusOK).Decode(&ws)
+	if ws.Tenant != "globex" || ws.UserID != up.User.ID {
+		t.Fatalf("without the option globex's workspace = %+v, want alice's acme user", ws)
+	}
+}

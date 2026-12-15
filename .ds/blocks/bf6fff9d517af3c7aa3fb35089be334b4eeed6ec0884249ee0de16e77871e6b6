@@ -1,0 +1,7 @@
+func (a *Auth) FormerTableName(t sqlb.Table) string {
+	former, ok := coreFormerLabels[t.Name]
+	if !ok {
+		return a.TableName(t)
+	}
+	return a.TableNameAs(t, former)
+}

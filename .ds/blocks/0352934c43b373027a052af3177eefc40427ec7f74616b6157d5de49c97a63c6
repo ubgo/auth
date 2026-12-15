@@ -1,0 +1,19 @@
+func (a *Auth) Users(ctx context.Context, ids ...string) (map[string]User, error) {
+	want := make([]string, 0, len(ids))
+	seen := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		if id != "" && !seen[id] {
+			seen[id] = true
+			want = append(want, id)
+		}
+	}
+	out := make(map[string]User, len(want))
+	for chunk := range slices.Chunk(want, UsersReadAtOnce) {
+		var u User
+		q := a.Select().Columns(UserBindings(&u)...).From(TableUser).Where(sqlb.In(UserID, chunk...))
+		if err := a.Each(ctx, q, func() error { out[u.ID] = u; return nil }); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}

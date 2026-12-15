@@ -24,9 +24,9 @@ type OpInfo struct {
 	// "/<plugin>/sign-in"; a core operation's path has no plugin segment.
 	Path string
 ```
-<!-- /ds:block hash=4ad937 -->
+<!-- /ds:block hash=5e78f2 -->
 
-The struct goes on with three flags: [`CrossSiteForm`](ds:block?id=core-opinfo-crosssiteform-7qn3kx8m), [`SelfServed`](ds:block?id=core-opinfo-selfserved-m4q8xk2w) (an operation whose wire format a standard fixes, such as an OAuth token endpoint: the plugin serves it from its own handler, which still calls the typed operation through the whole pipeline, and no transport mounts a JSON copy; also the flag for an operation only your own handler or Go API calls, which then stays out of the OpenAPI document and the generated TypeScript client) and [`SignIn`](ds:block?id=core-opinfo-signin-5vt8kq2m).
+The struct goes on with four flags: [`CrossSiteForm`](ds:block?id=core-opinfo-crosssiteform-7qn3kx8m), [`SelfServed`](ds:block?id=core-opinfo-selfserved-m4q8xk2w) (an operation whose wire format a standard fixes, such as an OAuth token endpoint: the plugin serves it from its own handler, which still calls the typed operation through the whole pipeline, and no transport mounts a JSON copy; also the flag for an operation only your own handler or Go API calls, which then stays out of the OpenAPI document and the generated TypeScript client), [`SignIn`](ds:block?id=core-opinfo-signin-5vt8kq2m) and [`NoAPIKey`](ds:block?id=core-opinfo-noapikey-6tq3wd8h) (an operation a request signed in with an API key never runs, even when the app lets keys run its plugin with `auth.WithAPIKeyAccess`: one that ends or lists the user's sessions or manages their keys).
 
 <!-- ds:block id=devices-endpoints-jkuxfrv8 -->
 **EndpointAdd** · [`examples/plugin-tables/devices/devices.go:46-50`](../../examples/plugin-tables/devices/devices.go#L46-L50)
@@ -117,7 +117,7 @@ Check: the code is prefixed with the plugin's name (`devices.name_taken`), so tw
 `auth.Define` binds the description to the function that holds the feature's logic. The function receives the context, the `Call` and the typed input, and returns the typed output. It is the only place the logic exists.
 
 <!-- ds:block id=core-define-jrndwtbj -->
-**Define** · [`operation.go:172-174`](../../operation.go#L172-L174)
+**Define** · [`operation.go:181-183`](../../operation.go#L181-L183)
 
 ```go
 func Define[In, Out any](info OpInfo, run func(ctx context.Context, c *Call, in In) (Out, error)) *Op[In, Out] {

@@ -1,0 +1,18 @@
+type AddressChecker struct {
+	// Resolver answers the DNS lookups; nil is net.DefaultResolver.
+	Resolver MXResolver
+	// Timeout bounds the lookups of one Check; 0 is DefaultMXTimeout. A
+	// check often runs inside a writing transaction, so a slow resolver
+	// must not hold it open.
+	Timeout time.Duration
+	// NoDNS skips the lookups: the format and the top-level domain are
+	// still checked. For a check at start-up, where a DNS outage must not
+	// stop the process, and for tests.
+	NoDNS bool
+	// KnownTopLevelDomain reports whether tld (the last label of the
+	// domain, lower case, as typed) is a top-level domain that exists. Nil
+	// checks no list: an invented top-level domain is then refused by the
+	// DNS lookup instead (the domain does not exist), and let through when
+	// NoDNS is set.
+	KnownTopLevelDomain func(tld string) bool
+}

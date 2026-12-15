@@ -1,0 +1,8 @@
+func OnWorkspaceRefused(fn WorkspaceRefusalHook) Option {
+	return func(p *Plugin) {
+		if p.optErrs.RefuseNil("oauth.OnWorkspaceRefused", fn) {
+			return
+		}
+		p.onWorkspace = append(p.onWorkspace, fn)
+	}
+}

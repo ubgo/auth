@@ -1,0 +1,49 @@
+func TestClientAdopt_ARecordedOriginNeverChanges(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		x := newClientUseEnv(t, e, &sweptLog{})
+		ctx := context.Background()
+		op := x.client(t, oauthprovider.ClientSpec{})
+		reg := x.register(t)
+		last := e.clock.Now().Add(-time.Hour)
+		for _, c := range []struct {
+			id   string
+			as   oauthprovider.ClientOrigin
+			want oauthprovider.ClientOrigin
+		}{
+			{op.ClientID, oauthprovider.ClientOriginRegistration, oauthprovider.ClientOriginOperator},
+			{op.ClientID, oauthprovider.ClientOriginDocument, oauthprovider.ClientOriginOperator},
+			{reg.ClientID, oauthprovider.ClientOriginOperator, oauthprovider.ClientOriginRegistration},
+		} {
+			changed, err := x.op.AdoptClient(ctx, c.id, oauthprovider.ClientAdoption{Origin: c.as, LastUsedAt: &last})
+			if !errors.Is(err, oauthprovider.ErrClientOriginSet) || changed {
+				t.Fatalf("AdoptClient(%s as %s) = %v, %v; want ErrClientOriginSet", c.id, c.as, changed, err)
+			}
+			if got := x.clientOf(t, c.id); got.Origin != c.want || got.LastUsedAt != nil {
+				t.Fatalf("%s after a refused adoption: origin %q, last use %v", c.id, got.Origin, got.LastUsedAt)
+			}
+		}
+		// The same origin again: nothing to write without a last use, the
+		// last use with one.
+		if changed, err := x.op.AdoptClient(ctx, reg.ClientID, oauthprovider.ClientAdoption{Origin: oauthprovider.ClientOriginRegistration}); err != nil || changed {
+			t.Fatalf("AdoptClient(same origin) = %v, %v; want false, nil", changed, err)
+		}
+		if changed, err := x.op.AdoptClient(ctx, reg.ClientID, oauthprovider.ClientAdoption{Origin: oauthprovider.ClientOriginRegistration, LastUsedAt: &last}); err != nil || !changed {
+			t.Fatalf("AdoptClient(same origin, a last use) = %v, %v; want true, nil", changed, err)
+		}
+		if got := x.clientOf(t, reg.ClientID); got.LastUsedAt == nil || !got.LastUsedAt.Equal(last) {
+			t.Fatalf("last use %v, want %v", got.LastUsedAt, last)
+		}
+		// An adopted client is not adopted again as something else.
+		x.legacyClient(t, "cl_old", e.clock.Now())
+		must[bool](t)(x.op.AdoptClient(ctx, "cl_old", oauthprovider.ClientAdoption{Origin: oauthprovider.ClientOriginDocument}))
+		if changed, err := x.op.AdoptClient(ctx, "cl_old", oauthprovider.ClientAdoption{Origin: oauthprovider.ClientOriginRegistration}); !errors.Is(err, oauthprovider.ErrClientOriginSet) || changed {
+			t.Fatalf("a second adoption as another origin = %v, %v; want ErrClientOriginSet", changed, err)
+		}
+		if changed, err := x.op.AdoptClient(ctx, "cl_old", oauthprovider.ClientAdoption{Origin: oauthprovider.ClientOriginDocument}); err != nil || changed {
+			t.Fatalf("the same adoption again = %v, %v; want false, nil", changed, err)
+		}
+		if got := x.clientOf(t, "cl_old").Origin; got != oauthprovider.ClientOriginDocument {
+			t.Fatalf("origin %q, want cimd", got)
+		}
+	})
+}

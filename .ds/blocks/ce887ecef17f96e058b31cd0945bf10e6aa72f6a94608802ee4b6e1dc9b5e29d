@@ -1,0 +1,30 @@
+func mcpHandler(s mcpSite) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", http.MethodPost)
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		var msg rpcMessage
+		body, err := io.ReadAll(io.LimitReader(r.Body, maxMCPBody))
+		if err != nil || json.Unmarshal(body, &msg) != nil {
+			writeRPC(w, nil, nil, &rpcError{rpcParseError, "one JSON-RPC message expected"})
+			return
+		}
+		if msg.JSONRPC != "2.0" || msg.Method == "" {
+			if len(msg.ID) == 0 && msg.Method == "" { // a client's answer to a request: none is ever sent
+				w.WriteHeader(http.StatusAccepted)
+				return
+			}
+			writeRPC(w, msg.ID, nil, &rpcError{rpcInvalidRequest, "a JSON-RPC 2.0 request expected"})
+			return
+		}
+		if len(msg.ID) == 0 { // a notification: no answer
+			w.WriteHeader(http.StatusAccepted)
+			return
+		}
+		tok, _ := oauthprovider.GuardedTokenFrom(r.Context()) // always set behind the guard
+		result, rerr := s.dispatch(msg, tok)
+		writeRPC(w, msg.ID, result, rerr)
+	})
+}

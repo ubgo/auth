@@ -1,0 +1,11 @@
+const (
+	// perSource is how many never-used clients one registering address (an
+	// IPv6 address by its /64) may have waiting for their first sign-in.
+	perSource = 3
+	// total is how many may wait in all, from every address.
+	total = 500
+	// neverUsedTTL is how long a client may wait for its first token.
+	neverUsedTTL = 24 * time.Hour
+	// idleTTL is how long after its last token a client is kept.
+	idleTTL = 90 * 24 * time.Hour
+)

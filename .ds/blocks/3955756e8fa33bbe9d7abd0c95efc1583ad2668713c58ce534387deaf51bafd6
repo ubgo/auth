@@ -1,0 +1,8 @@
+func newAuth(db *sql.DB) (*auth.Auth, *apikey.Plugin, *organization.Plugin, error) {
+	ak := apikey.New(apikey.Scopes(scopeCLI, scopeReports))
+	org := organization.New()
+	a, err := auth.New(auth.WithDB(db, sqlb.SQLiteDialect{}), auth.WithBaseURL(baseURL),
+		auth.WithPlugins(email.New(email.Login(), email.NoMail()), password.New(password.WithoutRecovery()), ak, org),
+		auth.WithAPIKeyAccess(auth.APIKeyAccess{Plugins: []string{organization.PluginName}, Scope: scopeCLI}))
+	return a, ak, org, err
+}

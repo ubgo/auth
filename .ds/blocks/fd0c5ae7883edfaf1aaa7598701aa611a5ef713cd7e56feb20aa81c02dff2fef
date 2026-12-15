@@ -1,0 +1,7 @@
+func (a *Auth) RateAddressKey(ip string) string {
+	bits := DefaultIPv6Prefix
+	if a.limiter != nil {
+		bits = a.limiter.ipv6Prefix
+	}
+	return addressKey(ip, bits)
+}
