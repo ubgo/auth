@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -1275,4 +1276,35 @@ func TestSignedInOrPending_RefusesAnAPIKey(t *testing.T) {
 	if _, err := op.Call(keyCtx, struct{}{}); !errors.Is(err, auth.ErrAPIKeyRefused) {
 		t.Fatalf("an API key on a SignedInOrPending operation: %v, want ErrAPIKeyRefused", err)
 	}
+}
+
+// TestRequest_TwoOperationsAtOnce: one request whose operations run at the
+// same time (a GraphQL request with two root fields, each checking the
+// session) shares one request state. Under -race this failed while every
+// call wrote whether its lookup may slide the expiry into that state; the
+// first operation decides it now, once.
+func TestRequest_TwoOperationsAtOnce(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		a := coreAuth(t, e, nil, auth.WithDeferredSessionRefresh())
+		_, tok := coreSignedIn(t, a)
+		ctx := freshRequest(a, tok)
+		const n = 8
+		errs := make(chan error, n)
+		var wg sync.WaitGroup
+		for range n {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				_, err := a.Session(ctx)
+				errs <- err
+			}()
+		}
+		wg.Wait()
+		close(errs)
+		for err := range errs {
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
 }
