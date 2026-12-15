@@ -2,12 +2,15 @@ package integration
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
+	"net/http"
 	"sync"
 	"testing"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/authhttp"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/organization"
 )
@@ -109,15 +112,20 @@ func TestOrgAddressCheck_AddMember(t *testing.T) {
 			t.Fatalf("users %d -> %d: a refused address was made a user", before, after)
 		}
 
-		if res, err := add(w.as(w.olive), " Dan@Widgets.test "); err != nil || !res.Created || res.Member.Email != "dan@widgets.test" {
+		if res, err := add(w.as(w.olive), " Dan@Widgets.test "); err != nil || !res.Created || res.Member.Email != "dan@widgets.test" || res.AddressUnchecked {
 			t.Fatalf("a good address: %+v %v", res, err)
 		}
 
-		// DNS down: added, and the caller can read that it was not checked.
+		// DNS down: added, and both the answer and the caller's own notes
+		// say it was not checked.
 		dns.setDown(true)
 		ctx, notes := email.WithCheckNotes(w.as(w.olive))
-		if _, err := add(ctx, "eve@nowhere.example"); err != nil {
+		res, err := add(ctx, "eve@nowhere.example")
+		if err != nil {
 			t.Fatalf("an outage refused the address: %v", err)
+		}
+		if !res.AddressUnchecked {
+			t.Fatalf("an outage: the answer does not say the address was not checked: %+v", res)
 		}
 		if got := notes.Unchecked(); len(got) != 1 || got[0] != "eve@nowhere.example" {
 			t.Fatalf("unchecked notes %v", got)
@@ -177,8 +185,8 @@ func TestOrgAddressCheck_Invite(t *testing.T) {
 		if pending := must[[]organization.Invitation](t)(w.org.ListInvitations(owner, w.o.ID)); len(pending) != 0 {
 			t.Fatalf("a refused address was invited: %+v", pending)
 		}
-		if err := invite(owner, "kim@widgets.test"); err != nil {
-			t.Fatalf("a good address: %v", err)
+		if res, err := w.org.InviteWithResult(owner, organization.InviteRequest{OrgID: w.o.ID, Email: "kim@widgets.test", Role: organization.RoleMember}); err != nil || !res.OK || res.AddressUnchecked {
+			t.Fatalf("a good address: %+v %v", res, err)
 		}
 		// A user who may not invite is refused before any lookup.
 		u := w.orgUser(t, e, "lee@example.com")
@@ -203,6 +211,94 @@ func TestOrgAddressCheck_OffByDefault(t *testing.T) {
 		o := orgSetup(t, e)
 		if err := o.org.Invite(request(o.a, o.owner.Token), organization.InviteRequest{OrgID: o.o.ID, Email: "kim@dsfa.sdfasdascom", Role: organization.RoleMember}); err != nil {
 			t.Fatalf("invite without the option: %v", err)
+		}
+	})
+}
+
+// TestOrgAddressCheck_UncheckedInTheAnswer: when DNS does not answer, invite
+// and add-member let the address through and their answers say so
+// (addressUnchecked), in Go and over HTTP, for a first invitation and a
+// resend alike; notes a caller put on the context still hear it; with DNS
+// answering the field is false.
+func TestOrgAddressCheck_UncheckedInTheAnswer(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		dns := &addrDNS{}
+		w := orgSetup(t, e, organization.CheckAddresses(addrChecker(dns)))
+		owner := func() context.Context { return request(w.a, w.owner.Token) }
+		inv := func(ctx context.Context, addr string, resend bool) organization.InviteResult {
+			t.Helper()
+			res, err := w.org.InviteWithResult(ctx, organization.InviteRequest{OrgID: w.o.ID, Email: addr, Role: organization.RoleMember, Resend: resend})
+			if err != nil || !res.OK {
+				t.Fatalf("invite %s: %+v %v", addr, res, err)
+			}
+			return res
+		}
+
+		dns.setDown(true)
+		ctx, notes := email.WithCheckNotes(owner())
+		if res := inv(ctx, "kim@nowhere.example", false); !res.AddressUnchecked {
+			t.Fatalf("an outage: the invite answer does not say the address was not checked: %+v", res)
+		}
+		if got := notes.Unchecked(); len(got) != 1 || got[0] != "kim@nowhere.example" {
+			t.Fatalf("the caller's notes %v", got)
+		}
+		if pending := must[[]organization.Invitation](t)(w.org.ListInvitations(owner(), w.o.ID)); len(pending) != 1 {
+			t.Fatalf("the invitation was not recorded: %+v", pending)
+		}
+		// Resending the same invitation during the outage says so too.
+		if res := inv(owner(), "kim@nowhere.example", true); !res.AddressUnchecked {
+			t.Fatalf("a resend during an outage: %+v", res)
+		}
+
+		// Over HTTP the JSON carries the field.
+		h := authhttp.Handler(w.a, authhttp.Prefix("/auth"))
+		hdr := http.Header{"Cookie": {authhttp.CookieName + "=" + w.owner.Token.Reveal()}, "Origin": {testBaseURL}}
+		post := func(path, body string) map[string]any {
+			t.Helper()
+			rec := c1Do(h, http.MethodPost, path, "application/json", body, hdr)
+			var out map[string]any
+			if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &out) != nil {
+				t.Fatalf("%s: %d %s", path, rec.Code, rec.Body.String())
+			}
+			return out
+		}
+		if got := post("/auth/organization/invite", `{"orgId":"`+w.o.ID+`","email":"lee@nowhere.example","role":"member"}`); got["ok"] != true || got["addressUnchecked"] != true {
+			t.Fatalf("invite over HTTP during an outage: %v", got)
+		}
+
+		dns.setDown(false)
+		if res := inv(owner(), "pat@widgets.test", false); res.AddressUnchecked {
+			t.Fatalf("a checked address reads unchecked: %+v", res)
+		}
+		if got := post("/auth/organization/invite", `{"orgId":"`+w.o.ID+`","email":"sam@widgets.test","role":"member"}`); got["ok"] != true || got["addressUnchecked"] != false {
+			t.Fatalf("invite over HTTP with DNS answering: %v", got)
+		}
+	})
+	eachEngine(t, func(t *testing.T, e *env) {
+		dns := &addrDNS{}
+		w := newPeopleWorld(t, e, peopleOptions(organization.CheckAddresses(addrChecker(dns)))...)
+		_, tok, err := w.a.CreateSession(context.Background(), w.olive, auth.Client{IP: "203.0.113.7", UserAgent: "test"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		h := authhttp.Handler(w.a, authhttp.Prefix("/auth"))
+		hdr := http.Header{"Cookie": {authhttp.CookieName + "=" + tok.Reveal()}, "Origin": {testBaseURL}}
+		add := func(addr string) map[string]any {
+			t.Helper()
+			rec := c1Do(h, http.MethodPost, "/auth/organization/add-member", "application/json", `{"orgId":"`+w.acme+`","email":"`+addr+`","role":"member"}`, hdr)
+			var out map[string]any
+			if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &out) != nil {
+				t.Fatalf("add-member %s: %d %s", addr, rec.Code, rec.Body.String())
+			}
+			return out
+		}
+		dns.setDown(true)
+		if got := add("kim@nowhere.example"); got["addressUnchecked"] != true {
+			t.Fatalf("add-member over HTTP during an outage: %v", got)
+		}
+		dns.setDown(false)
+		if got := add("lee@widgets.test"); got["addressUnchecked"] != false {
+			t.Fatalf("add-member over HTTP with DNS answering: %v", got)
 		}
 	})
 }

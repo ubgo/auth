@@ -208,15 +208,25 @@ func (c AddressChecker) AddressCheck() AddressCheck {
 type CheckNotes struct {
 	mu        sync.Mutex
 	unchecked []string
+	// outer is the CheckNotes the context carried when this one was made
+	// (WithCheckNotes): every note is passed on to it, so an operation
+	// that notes for its own answer never hides an address from a caller
+	// who asked first.
+	outer *CheckNotes
 }
 
 // checkNotesKey is the context key of a request's CheckNotes.
 type checkNotesKey struct{}
 
 // WithCheckNotes returns a context whose AddressCheck calls note on the
-// returned CheckNotes; pass it to the operation, then read Unchecked.
+// returned CheckNotes; pass it to the operation, then read Unchecked. When
+// ctx already carries CheckNotes, every address noted on the new ones is
+// noted on those too, so notes taken further in (the organization plugin
+// reads its own to answer addressUnchecked) and notes the caller took
+// around the call both see it.
 func WithCheckNotes(ctx context.Context) (context.Context, *CheckNotes) {
 	n := &CheckNotes{}
+	n.outer, _ = ctx.Value(checkNotesKey{}).(*CheckNotes)
 	return context.WithValue(ctx, checkNotesKey{}, n), n
 }
 
@@ -228,8 +238,15 @@ func (n *CheckNotes) Unchecked() []string {
 	return append([]string(nil), n.unchecked...)
 }
 
-// add notes address once.
+// add notes address once, here and on every outer CheckNotes.
 func (n *CheckNotes) add(address string) {
+	for ; n != nil; n = n.outer {
+		n.addOne(address)
+	}
+}
+
+// addOne notes address once on n alone.
+func (n *CheckNotes) addOne(address string) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	for _, a := range n.unchecked {

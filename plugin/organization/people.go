@@ -57,7 +57,11 @@ func AddByAddress() Option { return func(p *Plugin) { p.addByAddress = true } }
 // written or sent and after the caller's permission is checked, so a
 // caller who may not add or invite never makes the server look a domain
 // up. The checks run in order and the first refusal is the operation's
-// error, unchanged. email.AddressChecker{...}.AddressCheck() is the usual
+// error, unchanged. An address an AddressChecker lets through because DNS
+// did not answer is still added or invited, and the answer says so:
+// AddByAddressResult.AddressUnchecked, InviteResult.AddressUnchecked
+// (addressUnchecked in the JSON), and the caller's own email.CheckNotes
+// on the context, when it put some there, note the address too. email.AddressChecker{...}.AddressCheck() is the usual
 // one: a plain address, a top-level domain that exists, a domain that
 // receives mail, refused with one sentence naming the domain
 // (email.address_format, email.address_unreachable); the email plugin's
@@ -299,6 +303,13 @@ type AddByAddressResult struct {
 	// Created is true when the address belonged to no user: the person was
 	// made a user by this call.
 	Created bool `json:"created"`
+	// AddressUnchecked is true when an AddressChecker given to
+	// CheckAddresses let the address through because DNS did not answer
+	// (email.CheckedAddress.Unchecked): the person was added without
+	// knowing whether the address's domain receives mail, so a page can
+	// say it could not be checked and ask for the spelling to be looked
+	// at. False when the check ran and passed, and when no check is given.
+	AddressUnchecked bool `json:"addressUnchecked"`
 }
 
 // AddMemberByAddress adds the person with an email address to an
@@ -339,9 +350,13 @@ func (p *Plugin) doAddByAddress(ctx context.Context, c *auth.Call, in AddByAddre
 	if err := p.guardCeiling(ctx, c, orgID, mine, in.Role); err != nil {
 		return out, err
 	}
+	// notes hears whether the address check let it through without a DNS
+	// answer; a caller's own CheckNotes around the call hear it too.
+	ctx, notes := email.WithCheckNotes(ctx)
 	if err := p.checkAddress(ctx, addr); err != nil {
 		return out, err
 	}
+	unchecked := len(notes.Unchecked()) > 0
 	userID, created, err := email.EnsureUser(ctx, c.Auth, addr)
 	if err != nil {
 		return out, err
@@ -362,7 +377,7 @@ func (p *Plugin) doAddByAddress(ctx context.Context, c *auth.Call, in AddByAddre
 		// database that lost it between two statements of one transaction.
 		return out, fmt.Errorf("organization: add-member: the new member %s is not listed", userID)
 	}
-	out.Member, out.Created = views[0], created
+	out.Member, out.Created, out.AddressUnchecked = views[0], created, unchecked
 	out.Member.Email = addr
 	return out, p.withActions(ctx, c, orgID, mine, nil, &out.Member)
 }

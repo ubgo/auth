@@ -1133,6 +1133,7 @@ export interface OrganizationAddByAddressRequest {
 export interface OrganizationAddByAddressResult {
   member: OrganizationMemberView;
   created: boolean;
+  addressUnchecked: boolean;
 }
 
 /** The JSON of Go type organization.AddDomainRequest. */
@@ -1277,6 +1278,12 @@ export interface OrganizationInviteRequest {
   teamId?: string;
   resend?: boolean;
   fields?: { [key: string]: unknown } | null;
+}
+
+/** The JSON of Go type organization.InviteResult. */
+export interface OrganizationInviteResult {
+  ok: boolean;
+  addressUnchecked: boolean;
 }
 
 /** The JSON of Go type organization.InvitesResult. */
@@ -2581,7 +2588,7 @@ export type OrganizationOps = {
   /** `GET /organization/invite` (organization.invitation), requires signed_in. */
   readonly invitation: Op<OrganizationAcceptRequest, OrganizationInvite>;
   /** `POST /organization/invite` (organization.invite), requires signed_in. */
-  readonly invite: Op<OrganizationInviteRequest, AuthDone>;
+  readonly invite: Op<OrganizationInviteRequest, OrganizationInviteResult>;
   /** `GET /organization/invites` (organization.invites), requires signed_in. */
   readonly invites: Op<EmptyInput, OrganizationInvitesResult>;
   /** `GET /organization/list` (organization.list), requires signed_in. */
