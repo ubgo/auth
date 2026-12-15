@@ -5,7 +5,7 @@
 // user. Sign-in is a mailed link, and Google or the company's own single
 // sign-on once an owner sets one up on the settings page, with no restart.
 //
-//	OWNER_EMAILS=alice@example.com go run ./members-only
+//	OWNER_EMAILS=alice@example.com CHECK_MAIL_DOMAIN=off go run ./members-only
 //
 // Mail is printed to the log instead of sent.
 package main
@@ -25,6 +25,7 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/contrib/publicsuffix"
 	"github.com/ubgo/auth/plugin/audit"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/magiclink"
@@ -99,7 +100,7 @@ func main() {
 		log.Fatal(err)
 	}
 	signIn := newSignInSettings()
-	a, err := newAuth(db, logMailer{}, signIn, origin)
+	a, err := newAuth(db, logMailer{}, signIn, origin, addressCheck(os.Getenv("CHECK_MAIL_DOMAIN") == "off"))
 	if err != nil {
 		log.Fatal(err) // a broken plugin combination fails here, not in production
 	}
@@ -124,9 +125,25 @@ func main() {
 	log.Fatal(srv.ListenAndServe())
 }
 
+// addressCheck is the check every address an owner or admin types goes
+// through before the person is added: one plain address, a top-level
+// domain on the public suffix list, and a domain that receives mail (a DNS
+// lookup through the system resolver, at most DefaultMXTimeout). A typo is
+// refused with a sentence naming the domain, "No email can reach
+// acme.exmaple: check the spelling."; when DNS does not answer the person
+// is added anyway. noDNS (CHECK_MAIL_DOMAIN=off) keeps the first two
+// steps only: the walkthrough adds people at example.com, which publishes
+// the null MX record, so no mail can reach it.
+//
+//ds:def id=membersonly-addresscheck-6p3wq8zn owner=@khanakia stability=stable
+func addressCheck(noDNS bool) email.AddressCheck {
+	return email.AddressChecker{KnownTopLevelDomain: publicsuffix.KnownTopLevelDomain, NoDNS: noDNS}.AddressCheck()
+}
+
 // newOrganizations builds the organization plugin for an app whose users
 // exist only as members. No invitations: AddByAddress adds a person by
-// address and makes them a user when they are not one. MemberEmails and
+// address and makes them a user when they are not one, after check
+// (CheckAddresses) said the address can receive mail. MemberEmails and
 // MemberActions give the Members page each member's address and what the
 // caller may do to them; PreciseRefusals makes a refusal say which rule
 // refused. UsersNeedMembership deletes the user of a person left in no
@@ -135,10 +152,11 @@ func main() {
 // another, so none fails on an owner another copy is making.
 //
 //ds:def id=membersonly-neworganizations-5t8kq3wn owner=@khanakia stability=stable
-func newOrganizations() *organization.Plugin {
+func newOrganizations(check email.AddressCheck) *organization.Plugin {
 	return organization.New(
 		organization.WithoutInvitations(),
 		organization.AddByAddress(),
+		organization.CheckAddresses(check),
 		organization.MemberEmails(),
 		organization.MemberActions(),
 		organization.PreciseRefusals(),
@@ -167,12 +185,13 @@ func newAudit() *audit.Plugin {
 // An owner types the issuer, so every call to a provider goes through the
 // library's network guard (PublicNetworkOnly): public addresses over https
 // only, checked after DNS, so an issuer on the app's own network, such as
-// the cloud metadata address, is never called.
-func plugins(m email.Mailer, signIn *signInSettings, origin string) []auth.Plugin {
+// the cloud metadata address, is never called. check is addressCheck (the
+// test's harness passes the same checker with a stand-in resolver).
+func plugins(m email.Mailer, signIn *signInSettings, origin string, check email.AddressCheck) []auth.Plugin {
 	return []auth.Plugin{
 		email.New(email.Login(), email.WithMailer(m)),
 		magiclink.New(),
-		newOrganizations(),
+		newOrganizations(check),
 		newAudit(),
 		oauth.New(oauth.WithProviderSource(signIn, signIn.names()...), oauth.NoSignUp(), oauth.CallbackOrigin(origin), oauth.PublicNetworkOnly()),
 	}
@@ -197,11 +216,11 @@ func sweepLock() auth.Option {
 }
 
 // newAuth wires the library.
-func newAuth(db *sql.DB, m email.Mailer, signIn *signInSettings, origin string) (*auth.Auth, error) {
+func newAuth(db *sql.DB, m email.Mailer, signIn *signInSettings, origin string, check email.AddressCheck) (*auth.Auth, error) {
 	return auth.New(append(options(),
 		auth.WithDB(db, sqlb.SQLiteDialect{}),
 		auth.WithBaseURL(baseURL),
-		auth.WithPlugins(plugins(m, signIn, origin)...),
+		auth.WithPlugins(plugins(m, signIn, origin, check)...),
 	)...)
 }
 

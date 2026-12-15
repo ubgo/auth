@@ -1,0 +1,3 @@
+func addressCheck(noDNS bool) email.AddressCheck {
+	return email.AddressChecker{KnownTopLevelDomain: publicsuffix.KnownTopLevelDomain, NoDNS: noDNS}.AddressCheck()
+}

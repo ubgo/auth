@@ -615,6 +615,7 @@ var edgeRegistry = map[string]any{
 	"oauthtest.PublicClient":                         oauthtest.PublicClient,
 	"oauthtest.Route":                                oauthtest.Route,
 	"oauthtest.WantScopes":                           oauthtest.WantScopes,
+	"organization.CheckAddresses":                    organization.CheckAddresses,
 	"organization.CreateGate":                        organization.CreateGate,
 	"organization.CreatorRole":                       organization.CreatorRole,
 	"organization.Domains":                           organization.Domains,

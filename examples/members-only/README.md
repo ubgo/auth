@@ -8,8 +8,10 @@ The guides: [organization › Steps 18 to 21](../../docs/plugins/organization.md
 
 ```sh
 cd examples
-OWNER_EMAILS=alice@example.com go run ./members-only
+OWNER_EMAILS=alice@example.com CHECK_MAIL_DOMAIN=off go run ./members-only
 ```
+
+`CHECK_MAIL_DOMAIN=off` is there for the walkthrough: every address an owner adds is checked (`addressCheck`), and the last step asks DNS whether the domain receives mail; example.com publishes the null MX record, so without the setting adding bob@example.com is refused with "No email can reach example.com: check the spelling.". With it the format and the top-level domain are still checked.
 
 It creates `members-only.db` (SQLite), makes alice@example.com a user and the owner of a new organization "Acme", and listens on `http://localhost:8081`. Mail is printed to the log instead of sent. Run the tests with `go test ./members-only`.
 
@@ -140,7 +142,8 @@ first owners: made [], already users [alice@example.com], not put back []
 
 | Piece | In `main.go` | What the library does |
 |---|---|---|
-| The options | `newOrganizations` | `WithoutInvitations`, `AddByAddress`, `MemberEmails`, `MemberActions`, `PreciseRefusals`, `UsersNeedMembership`, `FirstOwners` |
+| The options | `newOrganizations` | `WithoutInvitations`, `AddByAddress`, `CheckAddresses`, `MemberEmails`, `MemberActions`, `PreciseRefusals`, `UsersNeedMembership`, `FirstOwners` |
+| A mistyped address is refused | `addressCheck` | `email.AddressChecker` with `publicsuffix.KnownTopLevelDomain`: one plain address, a top-level domain that exists, a domain that receives mail, refused with `email.address_format` or `email.address_unreachable` and a sentence naming the domain; `TestAddMember_RefusesAnAddressNoMailCanReach` answers DNS from a table |
 | First owners | `bringOwnersIn` | `EnsureOwners` at every start; the record in `auth_org_first_owners` keeps a removed owner from coming back |
 | The app's own action in the audit log | `rename` | `audit.RecordRequest` fills the actor, session, impersonator, client address and user agent from the request; `audit.ImpersonatedSeverity` ranks what an admin does as someone else |
 | Sign-ins of an organization | `signIns` | `audit.Query.UserIDs`, `Identifiers` and `AboutNobody`: the events about any of several people, and the tries of strangers |
@@ -154,7 +157,7 @@ Sign-up stays closed because nothing opens it: the mailed link signs in and neve
 
 ## What can go wrong
 
-- A mistyped address in `add-member` or `OWNER_EMAILS` makes a user for whoever holds that address. There is no confirmation step; the form must say so.
+- A mistyped address in `add-member` or `OWNER_EMAILS` makes a user for whoever holds that address. The address check catches a domain no mail can reach (`acme.exmaple`, `acme.com.`), not a wrong name at a real domain (`bbo@example.com`), and `OWNER_EMAILS` is not checked. There is no confirmation step; the form must say so.
 - The example keeps the sign-in settings in memory, so a restart forgets them and a second process does not see them. A real app keeps them in its database with the client secret sealed, and its `ProviderSource` builds a provider again only when the row changed.
 - In development, with an identity provider running on your own machine, the network guard refuses it: leave `oauth.PublicNetworkOnly()` out of a development build only.
 - `UsersNeedMembership` deletes accounts. In an app where people sign up for themselves, leave it off.

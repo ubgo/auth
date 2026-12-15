@@ -222,23 +222,8 @@ func RequireMX(r MXResolver, timeout time.Duration) AddressCheck {
 	return func(ctx context.Context, address string) error {
 		ctx, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
-		domain := domainOf(address)
-		mxs, err := r.LookupMX(ctx, domain)
-		switch {
-		case err == nil && len(mxs) > 0:
-			if len(mxs) == 1 && (mxs[0].Host == "." || mxs[0].Host == "") {
-				return ErrAddressRejected // null MX: the domain accepts no mail
-			}
-			return nil
-		case err != nil && !notFound(err):
-			return nil
-		}
-		// No MX record: mail goes to the domain's own address, if it has one.
-		_, err = r.LookupHost(ctx, domain)
-		switch {
-		case err == nil:
-			return nil
-		case notFound(err):
+		// Only a DNS answer refuses; mailUnknown (no answer) lets it through.
+		if reach := lookupMail(ctx, r, domainOf(address)); reach == mailNullMX || reach == mailNoHost {
 			return ErrAddressRejected
 		}
 		return nil

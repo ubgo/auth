@@ -29,7 +29,7 @@ done
 {"error":{"code":"email.address_rejected","message":"This email address cannot be used. Use another one."}}
 ```
 
-`example.com` has no MX record, but mail falls back to its address record (RFC 5321), so it is accepted. Every refusal has the same code and message, whatever the reason.
+The run was recorded when `example.com` had no MX record, so mail fell back to its address record (RFC 5321) and it was accepted; it publishes the null MX record (RFC 7505) today, so a run now refuses it too. Every refusal has the same code and message, whatever the reason.
 
 A reader whose browser asks for Canadian French signs up and verifies. The verify mail and the welcome are in French, because `fr-CA` falls back to the `fr` templates:
 

@@ -15,6 +15,7 @@ import (
 
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authtest"
+	"github.com/ubgo/auth/contrib/publicsuffix"
 	"github.com/ubgo/auth/plugin/audit"
 	"github.com/ubgo/auth/plugin/email"
 	"github.com/ubgo/auth/plugin/magiclink"
@@ -45,7 +46,7 @@ func newApp(t *testing.T) *app {
 	t.Helper()
 	signIn := newSignInSettings()
 	env := authtest.New(t, authtest.WithBaseURL(baseURL), authtest.WithOptions(options()...), authtest.WithPlugins(func(e *authtest.Env) []auth.Plugin {
-		return plugins(e.Mail, signIn, callbackOrigin)
+		return plugins(e.Mail, signIn, callbackOrigin, testAddressCheck())
 	}))
 	callbacks, err := oauth.NewCallbacks(baseURL, callbackOrigin)
 	if err != nil {
@@ -166,6 +167,49 @@ func TestAddMember_MakesAPersonWhoCanSignIn(t *testing.T) {
 	b.Get(authPrefix + "/organization/list").Expect(http.StatusOK).Decode(&list)
 	if len(list.Orgs) != 1 || list.Orgs[0].ID != a.acme {
 		t.Fatalf("bob's organizations: %+v", list.Orgs)
+	}
+}
+
+// mailDNS stands in for the system resolver: example.com receives mail,
+// every other name does not exist. The tests never ask real DNS.
+type mailDNS struct{}
+
+func (mailDNS) LookupMX(_ context.Context, name string) ([]*net.MX, error) {
+	if name == "example.com" {
+		return []*net.MX{{Host: "mx.example.com.", Pref: 10}}, nil
+	}
+	return nil, &net.DNSError{Err: "no such host", Name: name, IsNotFound: true}
+}
+
+func (mailDNS) LookupHost(_ context.Context, host string) ([]string, error) {
+	return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
+}
+
+// testAddressCheck is addressCheck(false) with mailDNS in place of the
+// system resolver.
+func testAddressCheck() email.AddressCheck {
+	return email.AddressChecker{Resolver: mailDNS{}, KnownTopLevelDomain: publicsuffix.KnownTopLevelDomain}.AddressCheck()
+}
+
+// TestAddMember_RefusesAnAddressNoMailCanReach: a typo in the top-level
+// domain, a domain with no mail and a malformed address are refused with
+// 400 and the check's code, and nobody is made a user.
+func TestAddMember_RefusesAnAddressNoMailCanReach(t *testing.T) {
+	a := newApp(t)
+	for addr, code := range map[string]string{
+		"dsfaf@dsfa.sdfasdascom": email.ErrAddressUnreachable.Code,
+		"pat@acme.exmaple":       email.ErrAddressUnreachable.Code,
+		"pat@nowhere-at-all.com": email.ErrAddressUnreachable.Code,
+		"Pat <pat@example.com>":  auth.ErrIdentifierInvalid.Code,
+		"pat@example.com.":       email.ErrAddressFormat.Code,
+	} {
+		body := a.as(aliceEmail).Post(authPrefix+"/organization/add-member", organization.AddByAddressRequest{OrgID: a.acme, Email: addr, Role: organization.RoleMember}).Expect(http.StatusBadRequest).Body
+		if !strings.Contains(string(body), `"`+code+`"`) {
+			t.Errorf("%s: %s, want %s", addr, body, code)
+		}
+		if a.userOf(strings.ToLower(addr)) != "" {
+			t.Errorf("%s was made a user", addr)
+		}
 	}
 }
 

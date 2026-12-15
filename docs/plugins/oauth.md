@@ -1649,7 +1649,7 @@ Check: with `CALLBACK_ORIGIN=http://127.0.0.1:8081`, `curl -s -o /dev/null -w '%
 Use this when an app starts with no provider configured yet: its set-up page tells the operator which redirect address to register at Google or at their single sign-on, and only then are the client id and secret entered. `RedirectURI` and `CallbackRelay` (Steps 18 and 20) are methods of the plugin, and `oauth.New` refuses an empty provider list, so an app that builds its providers at start only has no plugin to ask (one whose providers an administrator sets up later has one from the start: Step 22). `oauth.NewCallbacks(baseURL, origin, keep...)` answers without one:
 
 <!-- ds:block id=membersonly-redirects-8w4qk7nm -->
-**redirects** · [`examples/members-only/main.go:430-436`](../../examples/members-only/main.go#L430-L436)
+**redirects** · [`examples/members-only/main.go:449-455`](../../examples/members-only/main.go#L449-L455)
 
 ```go
 func redirects(callbacks *oauth.Callbacks) map[string]string {
@@ -1686,7 +1686,7 @@ Use this when the person who runs an install sets up sign-in from inside the app
 `oauth.WithProviderSource(src, names...)` declares the names such providers live under. Each name gets its start and callback routes from the start (the transports mount routes once), and the provider behind it is asked of `src` on every request and listing that reaches it. A [`ProviderSource`](../../plugin/oauth/source.go) has one method, `Provider(ctx, name) (Provider, bool, error)`; `oauth.ProviderSourceFunc` adapts a function. The members-only example keeps what the owner saved and answers from memory:
 
 <!-- ds:block id=membersonly-signinsource-6wq3kn8x -->
-**signInSettings.Provider** · [`examples/members-only/main.go:468-473`](../../examples/members-only/main.go#L468-L473)
+**signInSettings.Provider** · [`examples/members-only/main.go:487-492`](../../examples/members-only/main.go#L487-L492)
 
 ```go
 func (s *signInSettings) Provider(_ context.Context, name string) (oauth.Provider, bool, error) {
@@ -1711,7 +1711,7 @@ Check: `TestPublicNetworkOnly_InternalIssuerIsRefused`, `TestPublicNetworkOnly_E
 The settings page checks what the owner typed the way the plugin will use it (`oauth.FromSettings`: a half-set provider or an issuer that is no http(s) URL is refused with what is missing, never a value) and puts the provider in use:
 
 <!-- ds:block id=membersonly-savesignin-3nq8wk5x -->
-**signInSettings.saveSignIn** · [`examples/members-only/main.go:510-525`](../../examples/members-only/main.go#L510-L525)
+**signInSettings.saveSignIn** · [`examples/members-only/main.go:529-544`](../../examples/members-only/main.go#L529-L544)
 
 ```go
 func (s *signInSettings) saveSignIn(ctx context.Context, orgs *organization.Plugin, in signInRequest) error {
