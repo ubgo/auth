@@ -1,4 +1,4 @@
-# docsync refs format=2 extract=6 repo=auth commit=5a16aea scanned_at=2026-12-15T08:40:03Z
+# docsync refs format=2 extract=6 repo=auth commit=bc107d2 scanned_at=2026-12-15T14:13:33Z
 id	repo	doc	line	verb	carrier	acked_hash	seen_hash	sentence_hash	env	args
 defaultsessioncachettl-8knzqpgz	auth	README.md	188	block	link		cce38a4c4ea1c121549f0c91e33aba9d27a751ef86c84fde51749414341e364d	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=defaultsessioncachettl-8knzqpgz
 maxsessioncachettl-2sh2x4n6	auth	README.md	188	block	link		dacb38de707bb81a9c0beb0a097ee7ce0bb5267d7ac576965643fe0b207a19a4	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=maxsessioncachettl-2sh2x4n6
@@ -766,7 +766,7 @@ core-completesessiontask-9fp3xm6w	auth	docs/concepts/session-tasks.md	76	block	l
 core-session-vv6smfng	auth	docs/concepts/sessions.md	14	block	block	b4899399a1b8840337c9118eb30b18bdcedcd236bb0de151723fae11f32f74d6	816a1cd4d8d0fb216a37783790cfbb9b42a6514f8b3f9aa6306f3f4587162436			id=core-session-vv6smfng lines=1-24
 core-token-ha3zshdn	auth	docs/concepts/sessions.md	45	block	block		4fb91e59c02f1fe8aaf5031f788b95c71db69b7f1aea469fd294f84e1d8eac11			id=core-token-ha3zshdn
 core-request-e9s7echt	auth	docs/concepts/sessions.md	53	block	block	a9bfae6c3e07d5beb3aec89f8c0bbcbd8743238ececcb1308fac17b334626205	a2e7a2cf9eb06d93675e1665802507b701a6c0b2f45e76d6f80be01c176b3258			id=core-request-e9s7echt
-core-withrequest-zka2yc8d	auth	docs/concepts/sessions.md	100	block	block	030c06d894c61d97cc4b8abe40e1e3fabba42560ac1f6bbf21d5b5bb7fd0dd7b	052a34dd6a17c67a629a39518e478dc854f3d22e8af2494db40c899e6a895975			id=core-withrequest-zka2yc8d
+core-withrequest-zka2yc8d	auth	docs/concepts/sessions.md	100	block	block	f75e756138fffdd37f550b242cc264c325719d18db4fbec5e4027f1623239305	052a34dd6a17c67a629a39518e478dc854f3d22e8af2494db40c899e6a895975			id=core-withrequest-zka2yc8d
 core-currentsession-muwuze9v	auth	docs/concepts/sessions.md	115	block	block	ec8d08755ab666a7e34d93bf37f0e644ef70f64da52f078c08137467098f7691	32d893499b3720b6ecb3b4db13c9fa1dec83b78f7d0c3e457dece2fcdc8abed6			id=core-currentsession-muwuze9v
 core-defaulttransientidle-7mhdjdth	auth	docs/concepts/sessions.md	133	block	link		36be3503bc9acd4a48d0dfd407a047c4991dda877af0b50190555be87e281cf2	09f6fa0ce2ac7987d130534d28f0b6fd09f2872a31f5641567d00032e99a1fd0		id=core-defaulttransientidle-7mhdjdth
 authhttp-cookie-hnq6pz4u	auth	docs/concepts/sessions.md	135	block	block	0a79fffa9a4bd35ef69190b90025f298b9cd312aff429cc5c15b1202fd5fb318	5194560fbf9f12badfbcb343da44aa0075fbf69832ed9e5ca6f46b0c6882e649			id=authhttp-cookie-hnq6pz4u

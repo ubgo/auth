@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -121,6 +122,38 @@ func (a *Auth) User(ctx context.Context, id string) (User, error) {
 		return User{}, err
 	}
 	return u, nil
+}
+
+// UsersReadAtOnce is how many ids one statement of Users names; a longer
+// list is read in that many ids at a time, so no engine's bound-parameter
+// limit is ever reached.
+const UsersReadAtOnce = 500
+
+// Users returns the users with ids, keyed by id, in one query however many
+// there are (up to UsersReadAtOnce ids, then one more per that many): a
+// page of records that each name the user who made them reads its people
+// at once, not one query per row. An id no user has is not in the map;
+// empty and repeated ids are ignored, and no id at all reads nothing.
+//
+//ds:def id=core-users-4kq9vz2m owner=@khanakia stability=stable
+func (a *Auth) Users(ctx context.Context, ids ...string) (map[string]User, error) {
+	want := make([]string, 0, len(ids))
+	seen := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		if id != "" && !seen[id] {
+			seen[id] = true
+			want = append(want, id)
+		}
+	}
+	out := make(map[string]User, len(want))
+	for chunk := range slices.Chunk(want, UsersReadAtOnce) {
+		var u User
+		q := a.Select().Columns(UserBindings(&u)...).From(TableUser).Where(sqlb.In(UserID, chunk...))
+		if err := a.Each(ctx, q, func() error { out[u.ID] = u; return nil }); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // DeleteUser removes a user and everything that belongs to it, in one

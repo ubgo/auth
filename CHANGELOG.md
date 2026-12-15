@@ -2,6 +2,12 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## v0.1.31 (core): many users read at once, 2026-12-15
+
+Use case: an app lists a page of records that each name the user who made them (a history list with who started each operation). With only `Auth.User` it read one user per row, so a page of 50 rows made 50 queries and the page's query count grew with its rows.
+
+- core: `Auth.Users(ctx, ids...)` returns the users with those ids, keyed by id, in one statement however many there are (`UsersReadAtOnce` = 500 ids per statement, then one more per 500); unknown, empty and repeated ids are ignored, no id reads nothing. `TestUsers_ManyAtOnce` (integration, every engine) reads 503 users. Guide: [Databases, step 5](docs/concepts/databases.md).
+
 ## v0.1.30 (core): operations of one request at the same time, 2026-12-15
 
 Use case: an app's GraphQL request with two root fields runs both at once, and each checks the session through the same request; `go test -race` in that app reported a data race in the core's request state.
