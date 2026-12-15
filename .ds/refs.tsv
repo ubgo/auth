@@ -1,4 +1,4 @@
-# docsync refs format=2 extract=6 repo=auth commit=4068bc1 scanned_at=2026-12-15T06:22:15Z
+# docsync refs format=2 extract=6 repo=auth commit=5a16aea scanned_at=2026-12-15T08:40:03Z
 id	repo	doc	line	verb	carrier	acked_hash	seen_hash	sentence_hash	env	args
 defaultsessioncachettl-8knzqpgz	auth	README.md	188	block	link		cce38a4c4ea1c121549f0c91e33aba9d27a751ef86c84fde51749414341e364d	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=defaultsessioncachettl-8knzqpgz
 maxsessioncachettl-2sh2x4n6	auth	README.md	188	block	link		dacb38de707bb81a9c0beb0a097ee7ce0bb5267d7ac576965643fe0b207a19a4	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=maxsessioncachettl-2sh2x4n6
@@ -1705,7 +1705,7 @@ email-defaultmxtimeout-p3q7mx2v	auth	docs/plugins/email.md	695	block	link		40858
 email-addresschecker-7kd2wq9m	auth	docs/plugins/email.md	717	block	link		2babb20c5b03f33015452290602ddb40cbb9c693a1b18b585cc4bc34b7c45813	7b24b4b172b3133fde09ad599a5d1115aaaa3b255f4cb6123b34e8839499d751		id=email-addresschecker-7kd2wq9m
 publicsuffix-knowntopleveldomain-9r4mz7qk	auth	docs/plugins/email.md	720	block	link		54483b4af394c58577aa51518a6544549598b33b4d9761922555a3688a632fa9	153e2dba14ca59a7d403d393cc2ba400a7b3c70b457437760c7f8496f5886841		id=publicsuffix-knowntopleveldomain-9r4mz7qk
 email-defaultmxtimeout-p3q7mx2v	auth	docs/plugins/email.md	721	block	link		40858cfa565e6f79bd04a838be560f828ef85464d7024f6b8482f225bfce33b1	be894160d3ed2aab5102f7cf3e3992ae3d0f821d47a2288b6cfee9a49e83d6a9		id=email-defaultmxtimeout-p3q7mx2v
-membersonly-addresscheck-6p3wq8zn	auth	docs/plugins/email.md	727	block	block		cd1361acd72e67f4910991e268b78eb1c9b6213b1562b79cd7dbff99e3899be2			id=membersonly-addresscheck-6p3wq8zn
+membersonly-addresscheck-6p3wq8zn	auth	docs/plugins/email.md	727	block	block	4b01ac299b615db5b03604af31176c2ca9de5cebb1fb85a19826e2b4b66e0582	cd1361acd72e67f4910991e268b78eb1c9b6213b1562b79cd7dbff99e3899be2			id=membersonly-addresscheck-6p3wq8zn
 brandtemplates-emr7ls03	auth	docs/plugins/email.md	743	block	block		fe8800f5d0b533cd4f7535e5f4924329c1255f9f5acc4abae0c11638f5ff52ec			id=brandtemplates-emr7ls03
 frenchtemplates-emr7ls04	auth	docs/plugins/email.md	758	block	block		ce780b5d8c73824d9ae5b84e6d3d559e1c63c83760fd7dec18e45ee1fc932440			id=frenchtemplates-emr7ls04
 membersonly-history-3k9wn5xt	auth	docs/plugins/email.md	800	block	block	aefd768e8211b5f69d8edda78ce368837927677a4380570e111f68a9c4e80cd4	6319aeaf38f6e367eace0d0b2d32cba0c6f8ceb7b48cc361be16fb733393229a			id=membersonly-history-3k9wn5xt

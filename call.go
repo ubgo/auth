@@ -147,7 +147,11 @@ type requestState struct {
 	// the context can render errors in the request's language (ErrorInfoFor).
 	a *Auth
 
-	once    sync.Once
+	once sync.Once
+	// mu guards what changes after the one lookup (the scope check, a
+	// FreshSignIn's lookup again and the error), since operations of one
+	// request may run at the same time (two GraphQL root fields).
+	mu      sync.Mutex
 	session *Session
 	user    *User
 	// localeOnce and userLocale hold the signed-in user's stored locale
@@ -167,10 +171,12 @@ type requestState struct {
 	// operation then loads it (resolveFresh), because the copy may predate a
 	// ban or a "sign out everywhere".
 	fromToken bool
-	// mayRefresh is whether the first lookup may slide the expiry; under
-	// WithDeferredSessionRefresh a read-only call leaves it alone and
-	// reports needsRefresh instead. The pipeline sets it before resolving;
-	// a lookup forced by middleware is a read.
+	// mayRefresh is whether the first lookup slid (or was allowed to slide)
+	// the expiry; under WithDeferredSessionRefresh a read-only call leaves
+	// it alone and reports needsRefresh instead. Written only inside the
+	// one lookup (once), from the value its first caller passed to
+	// resolveWith, so operations of one request running at the same time
+	// (two GraphQL root fields) never write it concurrently.
 	mayRefresh bool
 	// peek is true for a lookup forced by Peek: it never slides the expiry,
 	// rotates the token or writes the session cache.
@@ -207,7 +213,7 @@ func (a *Auth) WithRequest(ctx context.Context, r Request) context.Context {
 	}
 	// A lookup forced by middleware is a read: it may slide the expiry
 	// unless WithDeferredSessionRefresh says reads never do.
-	return context.WithValue(ctx, requestKey{}, &requestState{req: r, effects: &Effects{}, a: a, mayRefresh: !a.deferRefresh})
+	return context.WithValue(ctx, requestKey{}, &requestState{req: r, effects: &Effects{}, a: a})
 }
 
 func stateFrom(ctx context.Context) *requestState {
@@ -220,7 +226,17 @@ func stateFrom(ctx context.Context) *requestState {
 // the database being unreachable, is returned so the transport can answer 500
 // instead of pretending the user is signed out.
 func (st *requestState) resolve(ctx context.Context, a *Auth) error {
+	// A lookup forced by middleware is a read: it may slide the expiry
+	// unless WithDeferredSessionRefresh says reads never do.
+	return st.resolveWith(ctx, a, !a.deferRefresh)
+}
+
+// resolveWith looks the request's session up once; mayRefresh, from the
+// first caller, says whether that lookup may slide the expiry (a later
+// caller's value is ignored: the session is already resolved).
+func (st *requestState) resolveWith(ctx context.Context, a *Auth, mayRefresh bool) error {
 	st.once.Do(func() {
+		st.mayRefresh = mayRefresh
 		if st.req.Token == "" {
 			return
 		}
@@ -287,10 +303,22 @@ func (st *requestState) resolve(ctx context.Context, a *Auth) error {
 			st.err = err
 		}
 	})
+	st.mu.Lock()
+	defer st.mu.Unlock()
 	if st.err == nil {
-		st.err = st.checkScope(ctx, a)
+		if err := st.checkScope(ctx, a); err != nil {
+			st.err = err
+		}
 	}
 	return st.err
+}
+
+// current is the resolved session and user, read under mu (a concurrent
+// operation's scope check or fresh lookup may replace them).
+func (st *requestState) current() (*Session, *User) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	return st.session, st.user
 }
 
 // resolveFresh is resolve for a FreshSignIn operation: the session must come
@@ -301,11 +329,18 @@ func (st *requestState) resolve(ctx context.Context, a *Auth) error {
 // is dropped when the store no longer has it. A stateless session whose user
 // was the token's copy (WithStatelessRefreshWithoutRead) is looked up again
 // with the user loaded, for the same reason.
-func (st *requestState) resolveFresh(ctx context.Context, a *Auth) error {
-	if err := st.resolve(ctx, a); err != nil || !st.fromCache && !st.fromToken {
+func (st *requestState) resolveFresh(ctx context.Context, a *Auth, mayRefresh bool) error {
+	if err := st.resolveWith(ctx, a, mayRefresh); err != nil {
 		return err
 	}
-	r, err := a.lookupSession(ctx, st.req.Token, st.mayRefresh, true, true)
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	// Another FreshSignIn operation of the request may have looked it up
+	// again already.
+	if !st.fromCache && !st.fromToken {
+		return nil
+	}
+	r, err := a.lookupSession(ctx, st.req.Token, mayRefresh, true, true)
 	switch {
 	case err == nil:
 		wasCached := st.fromCache

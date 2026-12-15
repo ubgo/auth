@@ -183,16 +183,16 @@ func executeCall[T any](ctx context.Context, a *Auth, op Operation, prepare func
 		// A mutation may slide the expiry; under deferred refresh a query
 		// only reports that it is due. The first resolver of the request
 		// decides, which is this call unless middleware resolved earlier.
-		st.mayRefresh = c.Op.Kind == Mutation || !a.deferRefresh
-		resolve := st.resolve
+		mayRefresh := c.Op.Kind == Mutation || !a.deferRefresh
+		resolve := st.resolveWith
 		if c.Op.Require == FreshSignIn {
 			resolve = st.resolveFresh
 		}
-		if err := resolve(ctx, a); err != nil {
+		if err := resolve(ctx, a, mayRefresh); err != nil {
 			return zero, err
 		}
-		if st.session != nil && a.sessionVisibleTo(st.session, c.Op) {
-			c.Session, c.User = st.session, st.user
+		if sess, user := st.current(); sess != nil && a.sessionVisibleTo(sess, c.Op) {
+			c.Session, c.User = sess, user
 		}
 	}
 	if err := a.checkRequirement(c); err != nil {

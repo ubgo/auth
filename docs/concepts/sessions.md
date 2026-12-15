@@ -98,7 +98,7 @@ type Request struct {
 <!-- /ds:block hash=a9bfae -->
 
 <!-- ds:block id=core-withrequest-zka2yc8d -->
-**Auth.WithRequest** · [`call.go:204-211`](../../call.go#L204-L211)
+**Auth.WithRequest** · [`call.go:210-217`](../../call.go#L210-L217)
 
 ```go
 func (a *Auth) WithRequest(ctx context.Context, r Request) context.Context {
@@ -107,13 +107,13 @@ func (a *Auth) WithRequest(ctx context.Context, r Request) context.Context {
 	}
 	// A lookup forced by middleware is a read: it may slide the expiry
 	// unless WithDeferredSessionRefresh says reads never do.
-	return context.WithValue(ctx, requestKey{}, &requestState{req: r, effects: &Effects{}, a: a, mayRefresh: !a.deferRefresh})
+	return context.WithValue(ctx, requestKey{}, &requestState{req: r, effects: &Effects{}, a: a})
 }
 ```
-<!-- /ds:block hash=030c06 -->
+<!-- /ds:block hash=f75e75 -->
 
 <!-- ds:block id=core-currentsession-muwuze9v -->
-**CurrentSession** · [`call.go:500-506`](../../call.go#L500-L506)
+**CurrentSession** · [`call.go:535-541`](../../call.go#L535-L541)
 
 ```go
 func CurrentSession(ctx context.Context) (Session, bool) {

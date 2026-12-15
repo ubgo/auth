@@ -2,6 +2,12 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## v0.1.30 (core): operations of one request at the same time, 2026-12-15
+
+Use case: an app's GraphQL request with two root fields runs both at once, and each checks the session through the same request; `go test -race` in that app reported a data race in the core's request state.
+
+- core: the first operation of a request decides whether its one session lookup may slide the expiry (the value is passed into the lookup, never written into the shared request state); what changes after the lookup (the scope check of WithScopedSessions, a FreshSignIn operation's lookup again, the request's error) is guarded by a lock, and the pipeline reads the session through it. Behaviour is unchanged for one operation at a time. `TestRequest_TwoOperationsAtOnce` (integration, eight operations of one request at once) fails under `-race` without the fix.
+
 ## v0.1.29 (core), plugin/organization v0.1.20, contrib/publicsuffix v0.1.0: an address is checked before a member is added, 2026-12-15
 
 Use case: on an app's Members page an owner typed `dsfaf@dsfa.sdfasdascom` and the person was added: add-member and invite took any text the email plugin's shape check let through, so a mistyped domain was stored and only found out when nobody could reach the person (and, with add-member, the account is made on the owner's word). `RequireMX` existed for sign-up, but it answers every refusal with the same sentence, checks no top-level domain, and says nothing when DNS did not answer. Now the app can refuse the typo at once with one sentence naming the part to fix ("No email can reach dsfa.sdfasdascom: check the spelling."), and tell the owner when the domain could not be checked.
