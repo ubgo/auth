@@ -2,6 +2,15 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## v0.1.33 (core), plugin/organization v0.1.21: the answer says when an address could not be checked, 2026-12-16
+
+Use case: an app's team page invites a colleague by email while the app's DNS is not answering. `email.AddressChecker` lets the address through, as designed, and notes it on `email.WithCheckNotes(ctx)`, but invite answered only `{"ok":true}` and add-member only the member, so a page that calls the route from the browser could never learn that the address went out unchecked, and the person who typed it saw no warning. Now both answers say it, and the page can ask the person to look at the spelling.
+
+- plugin/organization: invite answers `organization.InviteResult` (`{"ok":true,"addressUnchecked":…}`, a superset of the `{"ok":true}` it answered before); `addressUnchecked` is true when a check given to `CheckAddresses` let the address through without a DNS answer, for a first invitation and a resend. `Plugin.InviteWithResult(ctx, in)` returns it from Go; `Invite(ctx, in) error` is unchanged. Add-member's `AddByAddressResult` carries `AddressUnchecked` (`addressUnchecked`) the same way. The TypeScript client's `organization.invite` returns `OrganizationInviteResult`.
+- email: `email.WithCheckNotes` on a context that already carries notes passes every address noted on the new notes on to the outer ones, so the plugin's own notes never hide an address from notes the caller took around the call.
+- Guides: [organization › Step 18](docs/plugins/organization.md#step-18--add-a-member-by-address-with-no-invitation), [email › Step 7](docs/plugins/email.md#tell-the-person-which-part-they-mistyped-emailaddresschecker); the invite answers in the organization guide and examples show the new field.
+- Tests: `TestCheckNotes_ChainToOuter`, `TestOrgAddressCheck_UncheckedInTheAnswer` (invite, a resend and add-member, in Go and over HTTP, with a resolver that times out; DNS answering gives false), `TestOrgAddressCheck_AddMember` and `TestOrgAddressCheck_Invite` read the field. Break-verified: without the chaining `TestCheckNotes_ChainToOuter` and `TestOrgAddressCheck_AddMember` fail (the caller's notes stay empty); with invite's or add-member's field forced false `TestOrgAddressCheck_UncheckedInTheAnswer` and `TestOrgAddressCheck_AddMember` fail.
+
 ## v0.1.32 (core): a key that does the person's work in chosen plugins, 2026-12-15
 
 Use case: an app's own command-line tool signs in through the device flow and keeps an API key of the person; the app means the tool to do whatever the dashboard does with workspaces (list them, create one, invite, change a role). The first real login found every such call refused: the organization plugin's operations are `SignedIn`, and the core refused a key every `SignedIn` and `SignedInOrPending` operation (`auth.api_key_refused`), with no way for the app to say otherwise. Writing the app's own copies of the plugin's operations for keys would have duplicated its role checks.

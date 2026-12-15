@@ -65,7 +65,7 @@ curl -s -b alice.txt -X POST localhost:8081/auth/organization/invite -H 'Origin:
 ```
 
 ```text
-{"ok":true}
+{"ok":true,"addressUnchecked":false}
 
 2026/10/09 08:42:19 sms to=+15550100177
 You were invited to join an organization. Sign in with this address, verify it if you have not, and accept the invitation here:

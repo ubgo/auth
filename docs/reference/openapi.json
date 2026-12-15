@@ -2902,6 +2902,9 @@
       },
       "organization.AddByAddressResult": {
         "properties": {
+          "addressUnchecked": {
+            "type": "boolean"
+          },
           "created": {
             "type": "boolean"
           },
@@ -2911,7 +2914,8 @@
         },
         "required": [
           "member",
-          "created"
+          "created",
+          "addressUnchecked"
         ],
         "type": "object"
       },
@@ -3333,6 +3337,21 @@
         },
         "required": [
           "role"
+        ],
+        "type": "object"
+      },
+      "organization.InviteResult": {
+        "properties": {
+          "addressUnchecked": {
+            "type": "boolean"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "addressUnchecked"
         ],
         "type": "object"
       },
@@ -12246,7 +12265,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/auth.Done"
+                  "$ref": "#/components/schemas/organization.InviteResult"
                 }
               }
             },

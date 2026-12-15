@@ -216,6 +216,45 @@ func TestAddressChecker_AddressCheckAndNotes(t *testing.T) {
 	}
 }
 
+// TestCheckNotes_ChainToOuter: notes taken inside a call (an operation
+// reading its own, to answer addressUnchecked) pass every address on to the
+// notes the caller put around the call, so neither hides it from the other;
+// notes taken beside each other stay apart.
+func TestCheckNotes_ChainToOuter(t *testing.T) {
+	dns := checkerDNS()
+	dns.fail = true
+	check := AddressChecker{Resolver: &lockedDNS{f: dns}}.AddressCheck()
+	outerCtx, outer := WithCheckNotes(context.Background())
+	innerCtx, inner := WithCheckNotes(outerCtx)
+	if err := check(innerCtx, "kim@acme.example"); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(inner.Unchecked(), ","); got != "kim@acme.example" {
+		t.Fatalf("inner notes %q", got)
+	}
+	if got := strings.Join(outer.Unchecked(), ","); got != "kim@acme.example" {
+		t.Fatalf("outer notes %q: the inner notes hid the address from the caller", got)
+	}
+	// A note on the outer notes alone does not reach the inner ones.
+	if err := check(outerCtx, "lee@widgets.test"); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(inner.Unchecked(), ","); got != "kim@acme.example" {
+		t.Fatalf("inner notes after an outer check %q", got)
+	}
+	// A sibling started from the outer context hears only its own.
+	sibCtx, sib := WithCheckNotes(outerCtx)
+	if err := check(sibCtx, "kim@acme.example"); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(sib.Unchecked(), ","); got != "kim@acme.example" {
+		t.Fatalf("sibling notes %q", got)
+	}
+	if got := strings.Join(outer.Unchecked(), ","); got != "kim@acme.example,lee@widgets.test" {
+		t.Fatalf("outer notes %q: each address once, in order", got)
+	}
+}
+
 func TestAddressChecker_WireErrors(t *testing.T) {
 	for _, e := range []*auth.Error{ErrAddressFormat, ErrAddressUnreachable} {
 		if e.Status != http.StatusBadRequest {

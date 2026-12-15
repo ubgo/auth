@@ -38,7 +38,7 @@ curl -s -b alice.txt -X POST localhost:8081/auth/organization/invite -H 'Origin:
 ```
 
 ```text
-{"ok":true}
+{"ok":true,"addressUnchecked":false}
 
 2026/09/29 13:51:34 mail to=bob@example.com subject="You are invited to join a team"
 You were invited to join an organization. Sign in with this address, verify it if you have not, and accept the invitation here:

@@ -763,7 +763,7 @@ type Plugin struct {
 	create       *auth.Op[CreateRequest, Org]
 	list         *auth.Op[struct{}, ListResult]
 	members      *auth.Op[OrgRequest, MembersResult]
-	invite       *auth.Op[InviteRequest, auth.Done]
+	invite       *auth.Op[InviteRequest, InviteResult]
 	invites      *auth.Op[struct{}, InvitesResult]
 	accept       *auth.Op[AcceptRequest, Org]
 	removeMember *auth.Op[MemberRequest, RemoveResult]
@@ -1676,6 +1676,21 @@ type InviteRequest struct {
 	top auth.Fields
 }
 
+// InviteResult is the output of invite: the invitation was recorded and
+// sent. It answers {"ok":true} as auth.Done did, plus addressUnchecked.
+type InviteResult struct {
+	// OK is always true on success, as auth.Done's.
+	OK bool `json:"ok"`
+	// AddressUnchecked is true when an AddressChecker given to
+	// CheckAddresses let the address through because DNS did not answer
+	// (email.CheckedAddress.Unchecked): the invitation went out without
+	// knowing whether the address's domain receives mail, so a page can
+	// say it could not be checked and ask the person to look at the
+	// spelling. False when the check ran and passed, when no check is
+	// given, and for an invitation by another identifier kind.
+	AddressUnchecked bool `json:"addressUnchecked"`
+}
+
 // InvitesResult is the output of invites.
 type InvitesResult struct {
 	Invites []Invite `json:"invites"`
@@ -1748,10 +1763,18 @@ func (p *Plugin) ListMembers(ctx context.Context, in OrgRequest) (MembersResult,
 }
 
 // Invite records an invitation for an address and mails it, as a signed-in
-// member allowed to create invitations.
+// member allowed to create invitations. InviteWithResult also says whether
+// the address could be checked.
 func (p *Plugin) Invite(ctx context.Context, in InviteRequest) error {
 	_, err := p.invite.Call(ctx, in)
 	return err
+}
+
+// InviteWithResult is Invite with the operation's answer, whose
+// AddressUnchecked says the address was let through without a DNS answer
+// (CheckAddresses), for a page that tells the person so.
+func (p *Plugin) InviteWithResult(ctx context.Context, in InviteRequest) (InviteResult, error) {
+	return p.invite.Call(ctx, in)
 }
 
 // Invites lists the invitations the signed-in user may accept.
@@ -2287,47 +2310,51 @@ func (p *Plugin) membersPage(ctx context.Context, orgID string, in OrgRequest) (
 // doInvite needs invitation:create, and only a holder of the creator role
 // may invite with it. The address is stored normalized, so the
 // verified-identity match at accept time is an exact comparison.
-func (p *Plugin) doInvite(ctx context.Context, c *auth.Call, in InviteRequest) (auth.Done, error) {
+func (p *Plugin) doInvite(ctx context.Context, c *auth.Call, in InviteRequest) (InviteResult, error) {
 	orgID, err := p.resolveOrg(ctx, c, in.OrgID)
 	if err != nil {
-		return auth.Done{}, err
+		return InviteResult{}, err
 	}
 	mine, err := p.RoleOf(ctx, orgID, c.User.ID)
 	if err != nil {
-		return auth.Done{}, err
+		return InviteResult{}, err
 	}
 	if err := p.checkRole(ctx, orgID, in.Role); err != nil {
-		return auth.Done{}, err
+		return InviteResult{}, err
 	}
 	if err := p.authorize(ctx, c, orgID, mine, inviteNeeds); err != nil {
-		return auth.Done{}, err
+		return InviteResult{}, err
 	}
 	if err := p.guardGrant(ctx, c, orgID, mine, in.Role); err != nil {
-		return auth.Done{}, err
+		return InviteResult{}, err
 	}
 	kind, addr, err := p.inviteAddress(c, in)
 	if err != nil {
-		return auth.Done{}, err
+		return InviteResult{}, err
 	}
+	// notes hears whether the address check let it through without a DNS
+	// answer; a caller's own CheckNotes around the call hear it too.
+	ctx, notes := email.WithCheckNotes(ctx)
 	if kind == email.KindEmail {
 		if err := p.checkAddress(ctx, addr); err != nil {
-			return auth.Done{}, err
+			return InviteResult{}, err
 		}
 	}
+	unchecked := len(notes.Unchecked()) > 0
 	invFields := p.invitationFields()
 	if in.Fields, err = invFields.merge(in.Fields, in.top); err != nil {
-		return auth.Done{}, err
+		return InviteResult{}, err
 	}
 	if _, err := invFields.set(in.Fields, fromClient(c), true); err != nil {
-		return auth.Done{}, err
+		return InviteResult{}, err
 	}
 	var teamID *string
 	if in.TeamID != "" {
 		if p.teams == nil {
-			return auth.Done{}, ErrTeamNotFound
+			return InviteResult{}, ErrTeamNotFound
 		}
 		if _, err := p.teamIn(ctx, orgID, in.TeamID); err != nil {
-			return auth.Done{}, err
+			return InviteResult{}, err
 		}
 		teamID = &in.TeamID
 	}
@@ -2335,20 +2362,20 @@ func (p *Plugin) doInvite(ctx context.Context, c *auth.Call, in InviteRequest) (
 		switch idn, err := c.Auth.FindIdentity(ctx, kind, addr, false); {
 		case err == nil:
 			if err := p.refuseMember(ctx, orgID, idn.UserID); err != nil {
-				return auth.Done{}, err
+				return InviteResult{}, err
 			}
 		case !errors.Is(err, auth.ErrIdentityNotFound):
-			return auth.Done{}, err
+			return InviteResult{}, err
 		}
 	}
 	org, err := p.org(ctx, orgID)
 	if err != nil {
-		return auth.Done{}, err
+		return InviteResult{}, err
 	}
 	if in.Resend || (p.refuseRepeat && !p.replacePending) {
 		open, err := p.invitations(ctx, orgID, sqlb.Eq(InviteKind, kind), sqlb.Eq(InviteIdent, addr), sqlb.Eq(InviteStatusCol, StatusPending), sqlb.Greater(InviteExpiresAt, c.Auth.Now()))
 		if err != nil {
-			return auth.Done{}, err
+			return InviteResult{}, err
 		}
 		renew := false
 		if len(open) == 0 && in.Resend && !p.replacePending {
@@ -2358,7 +2385,7 @@ func (p *Plugin) doInvite(ctx context.Context, c *auth.Call, in InviteRequest) (
 			// leaving it beside a second one. It counts again toward
 			// InvitationLimit.
 			if open, err = p.invitations(ctx, orgID, sqlb.Eq(InviteKind, kind), sqlb.Eq(InviteIdent, addr), sqlb.Eq(InviteStatusCol, StatusPending)); err != nil {
-				return auth.Done{}, err
+				return InviteResult{}, err
 			}
 			renew = len(open) > 0
 		}
@@ -2367,31 +2394,34 @@ func (p *Plugin) doInvite(ctx context.Context, c *auth.Call, in InviteRequest) (
 			// The invitation keeps its own role, so the creator-role rule
 			// is checked against that role too.
 			if err := p.guardGrant(ctx, c, orgID, mine, open[0].Role); err != nil {
-				return auth.Done{}, err
+				return InviteResult{}, err
 			}
 			if renew {
 				if err := p.underInvitationLimit(ctx, c, orgID); err != nil {
-					return auth.Done{}, err
+					return InviteResult{}, err
 				}
 			}
-			return p.resend(ctx, c, open[0], org)
+			if err := p.resend(ctx, c, open[0], org); err != nil {
+				return InviteResult{}, err
+			}
+			return InviteResult{OK: true, AddressUnchecked: unchecked}, nil
 		case len(open) > 0:
-			return auth.Done{}, ErrAlreadyInvited
+			return InviteResult{}, ErrAlreadyInvited
 		}
 	}
 	if p.replacePending {
 		del := sqlb.NewDelete(c.Auth.Dialect()).From(TableInvite).
 			Where(sqlb.Eq(InviteOrgID, orgID), sqlb.Eq(InviteKind, kind), sqlb.Eq(InviteIdent, addr), sqlb.Eq(InviteStatusCol, StatusPending))
 		if _, err := p.core.Exec(ctx, del); err != nil {
-			return auth.Done{}, err
+			return InviteResult{}, err
 		}
 	}
 	if err := p.underInvitationLimit(ctx, c, orgID); err != nil {
-		return auth.Done{}, err
+		return InviteResult{}, err
 	}
 	id, err := c.Auth.NewID(idPrefixInvite)
 	if err != nil {
-		return auth.Done{}, err
+		return InviteResult{}, err
 	}
 	now := c.Auth.Now()
 	mail := ""
@@ -2401,21 +2431,21 @@ func (p *Plugin) doInvite(ctx context.Context, c *auth.Call, in InviteRequest) (
 	row := Invitation{ID: id, OrgID: orgID, Email: mail, Kind: kind, Identifier: addr, Role: JoinRoles(in.Role), Status: StatusPending, InviterID: c.User.ID, TeamID: teamID, ExpiresAt: now.Add(p.inviteTTL), CreatedAt: now, Fields: in.Fields}
 	if h := p.hooks.BeforeCreateInvitation; h != nil {
 		if err := h(ctx, &row, *c.User); err != nil {
-			return auth.Done{}, err
+			return InviteResult{}, err
 		}
 		// A hook may change the role or the expiry, never the address or
 		// the organization the checks above were made for.
 		row.ID, row.OrgID, row.Email, row.Kind, row.Identifier, row.Status, row.InviterID = id, orgID, mail, kind, addr, StatusPending, c.User.ID
 		if err := p.checkRole(ctx, orgID, row.Role); err != nil {
-			return auth.Done{}, err
+			return InviteResult{}, err
 		}
 		if err := p.guardGrant(ctx, c, orgID, mine, row.Role); err != nil {
-			return auth.Done{}, err
+			return InviteResult{}, err
 		}
 	}
 	extra, err := invFields.set(row.Fields, false, true)
 	if err != nil {
-		return auth.Done{}, err
+		return InviteResult{}, err
 	}
 	q := sqlb.NewInsert(c.Auth.Dialect()).Into(TableInvite).Row(append([]sqlb.Assignment{
 		sqlb.Set(InviteID, row.ID), sqlb.Set(InviteOrgID, row.OrgID), sqlb.Set(InviteEmail, row.Email), sqlb.Set(InviteKind, row.Kind), sqlb.Set(InviteIdent, row.Identifier), sqlb.Set(InviteRole, row.Role),
@@ -2423,17 +2453,17 @@ func (p *Plugin) doInvite(ctx context.Context, c *auth.Call, in InviteRequest) (
 		sqlb.Set(InviteStatusCol, row.Status), sqlb.Set(InviteTeamID, row.TeamID),
 	}, extra...)...)
 	if _, err := p.core.Exec(ctx, q); err != nil {
-		return auth.Done{}, err
+		return InviteResult{}, err
 	}
 	if err := p.sendInvite(ctx, c, row, org); err != nil {
-		return auth.Done{}, err
+		return InviteResult{}, err
 	}
 	if h := p.hooks.AfterCreateInvitation; h != nil {
 		if err := h(ctx, row, *c.User); err != nil {
-			return auth.Done{}, err
+			return InviteResult{}, err
 		}
 	}
-	return auth.Done{OK: true}, nil
+	return InviteResult{OK: true, AddressUnchecked: unchecked}, nil
 }
 
 // inviteAddress resolves an InviteRequest's invitee to an allowed kind and
@@ -2498,17 +2528,14 @@ func (p *Plugin) sendInvite(ctx context.Context, c *auth.Call, row Invitation, o
 // now and mails it again. It counts against no InvitationLimit, because no
 // invitation is added; the per-IP InviteLimit still applies to the route.
 // The creation hooks do not run, as no invitation is created.
-func (p *Plugin) resend(ctx context.Context, c *auth.Call, row Invitation, org Org) (auth.Done, error) {
+func (p *Plugin) resend(ctx context.Context, c *auth.Call, row Invitation, org Org) error {
 	row.ExpiresAt = c.Auth.Now().Add(p.inviteTTL)
 	upd := sqlb.NewUpdate(c.Auth.Dialect()).Table(TableInvite).Set(sqlb.Set(InviteExpiresAt, row.ExpiresAt)).
 		Where(sqlb.Eq(InviteID, row.ID), sqlb.Eq(InviteStatusCol, StatusPending))
 	if _, err := p.core.Exec(ctx, upd); err != nil {
-		return auth.Done{}, err
+		return err
 	}
-	if err := p.sendInvite(ctx, c, row, org); err != nil {
-		return auth.Done{}, err
-	}
-	return auth.Done{OK: true}, nil
+	return p.sendInvite(ctx, c, row, org)
 }
 
 // underInvitationLimit refuses one more live invitation to orgID when it
