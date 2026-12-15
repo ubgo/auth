@@ -1,0 +1,31 @@
+func TestRegistrationWindow_ParallelRegistrationsNeverExceedIt(t *testing.T) {
+	const limit, racers = 3, 16
+	eachEngine(t, func(t *testing.T, e *env) {
+		x := newBudgetEnv(t, e, &sweptLog{}, oauthprovider.MaxNewRegistrations(limit, day))
+		var wg sync.WaitGroup
+		errs := make([]error, racers)
+		for i := range racers {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				_, errs[i] = x.op.Register(from(x.a, fmt.Sprintf("198.51.100.%d", i)), oauthprovider.ClientMetadata{Name: "Agent", RedirectURIs: []string{acmeCallback}, AuthMethod: oauthprovider.AuthMethodNone, ApplicationType: "native"})
+			}()
+		}
+		wg.Wait()
+		ok := 0
+		for _, err := range errs {
+			switch {
+			case err == nil:
+				ok++
+			case !errors.Is(err, oauthprovider.ErrRegistrationLimit):
+				t.Errorf("a parallel registration failed with %v", err)
+			}
+		}
+		if ok == 0 {
+			t.Fatal("no parallel registration succeeded")
+		}
+		if n := x.inWindow(t); n > limit {
+			t.Fatalf("%d clients in the window, over the cap of %d", n, limit)
+		}
+	})
+}

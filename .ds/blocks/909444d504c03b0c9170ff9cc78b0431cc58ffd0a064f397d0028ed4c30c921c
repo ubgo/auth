@@ -1,0 +1,8 @@
+func CheckAddresses(checks ...email.AddressCheck) Option {
+	return func(p *Plugin) {
+		if auth.RefuseNilEach(&p.optErrs, "organization.CheckAddresses", checks) {
+			return
+		}
+		p.addressChecks = append(p.addressChecks, checks...)
+	}
+}

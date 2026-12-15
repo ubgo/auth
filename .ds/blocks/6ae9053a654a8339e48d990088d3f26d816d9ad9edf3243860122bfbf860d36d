@@ -1,0 +1,39 @@
+func (a *Auth) SetIdentityRaw(ctx context.Context, userID, id, raw string) (Identity, error) {
+	var out Identity
+	err := a.Tx(ctx, func(ctx context.Context, tx sqlbTx) error {
+		old, err := a.IdentityByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if old.UserID != userID {
+			return ErrIdentityNotFound
+		}
+		value, err := a.Normalize(old.Kind, raw)
+		if err != nil {
+			return err
+		}
+		if value != old.Value {
+			return fmt.Errorf("%w: the spelling must normalize to the identity's value", ErrIdentifierInvalid)
+		}
+		if raw == old.ValueRaw {
+			out = old
+			return nil
+		}
+		upd := old
+		upd.ValueRaw = raw
+		if err := runHooks(ctx, a, tx, pickIdentity, stageBeforeUpdate, &old, &upd); err != nil {
+			return err
+		}
+		q := sqlb.NewUpdate(a.cfg.Dialect).Table(TableIdentity).
+			Set(sqlb.Set(IdentityValueRaw, upd.ValueRaw)).Where(sqlb.Eq(IdentityID, id))
+		if _, err := a.Exec(ctx, q); err != nil {
+			return fmt.Errorf("auth: set identity spelling: %w", err)
+		}
+		if err := runHooks(ctx, a, tx, pickIdentity, stageAfterUpdate, &old, &upd); err != nil {
+			return err
+		}
+		out = upd
+		return nil
+	})
+	return out, err
+}

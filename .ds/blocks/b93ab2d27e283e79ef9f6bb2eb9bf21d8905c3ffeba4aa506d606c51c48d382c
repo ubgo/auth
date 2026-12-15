@@ -1,0 +1,17 @@
+func pictureHandler(client *http.Client) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var in pictureRequest
+		if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&in); err != nil {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		body, err := fetchPicture(r.Context(), client, in.URL)
+		if err != nil {
+			log.Printf("picture fetch refused: %v", err) // the reason stays in the server's log
+			http.Error(w, "that picture could not be fetched", http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(pictureResponse{Bytes: len(body)}) // a client that hung up cannot be told
+	})
+}

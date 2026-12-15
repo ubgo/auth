@@ -1,0 +1,12 @@
+func TestScopedSessions_OneCookieOneTenantAtATime(t *testing.T) {
+	_, b := newEnv(t, true)
+	signUp(t, b, "acme")
+	globex := signUp(t, b, "globex")
+
+	var ws workspaceResponse
+	b.Get("/t/globex/workspace").Expect(http.StatusOK).Decode(&ws)
+	if ws.UserID != globex.User.ID {
+		t.Fatalf("globex workspace = %+v", ws)
+	}
+	b.Get("/t/acme/workspace").Expect(http.StatusUnauthorized)
+}

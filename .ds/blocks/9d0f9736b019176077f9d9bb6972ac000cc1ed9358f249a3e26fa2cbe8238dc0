@@ -1,0 +1,26 @@
+type WorkspaceRefusalEvent struct {
+	// Provider is the provider's name (its route id).
+	Provider string
+	// Rule is the rule that refused: WorkspaceRuleHostedDomain or
+	// WorkspaceRuleOwnedDomain.
+	Rule WorkspaceRule
+	// Code is the error code the request was answered with:
+	// oauth.hosted_domain, oauth.not_workspace_account, or
+	// oauth.id_token_invalid for a hosted-domain refusal on the ID-token
+	// route (which answers one code for every refused token).
+	Code string
+	// Subject, Email and EmailVerified are the refused account as the
+	// provider described it.
+	Subject       string
+	Email         string
+	EmailVerified bool
+	// HostedDomain is the hd claim the provider sent, "" for none (a
+	// personal account).
+	HostedDomain string
+	// Domain is the Workspace domain the account had to belong to: the
+	// provider's hosted domain, or the owned domain the address is at.
+	Domain string
+	// IDToken is true when the refusal came on an ID-token route (sign-in
+	// or re-authentication) rather than the redirect flow.
+	IDToken bool
+}

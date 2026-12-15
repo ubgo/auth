@@ -1,0 +1,17 @@
+func ownPoolSignInLog(a *app, db *sql.DB) auth.OperationHook {
+	return auth.OperationHook{
+		Match: []auth.EndpointID{password.EndpointSignIn},
+		After: func(ctx context.Context, _ *auth.Call, _ any) error {
+			var before int
+			if err := db.QueryRowContext(ctx, countSignIns).Scan(&before); err != nil {
+				return err
+			}
+			conn, err := a.auth.Conn(ctx)
+			if err != nil {
+				return err
+			}
+			_, err = conn.ExecContext(ctx, insertSignIn, a.auth.Now())
+			return err
+		},
+	}
+}

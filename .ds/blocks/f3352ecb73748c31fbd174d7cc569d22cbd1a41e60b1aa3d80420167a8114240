@@ -1,0 +1,21 @@
+func TestSSRF_PublicAddr(t *testing.T) {
+	for addr, public := range map[string]bool{
+		"93.184.215.14":      true,
+		"2606:4700::6810":    true,
+		"127.0.0.1":          false,
+		"10.1.2.3":           false,
+		"192.168.1.1":        false,
+		"169.254.169.254":    false,
+		"::1":                false,
+		"::ffff:10.0.0.5":    false,
+		"64:ff9b::a9fe:a9fe": false,
+		"2002:a00:5::1":      false, // 6to4 embedding 10.0.0.5
+	} {
+		if got := auth.PublicAddr(netip.MustParseAddr(addr)); got != public {
+			t.Errorf("PublicAddr(%s) = %v, want %v", addr, got, public)
+		}
+	}
+	if err := auth.DialPublicOnly("tcp", "93.184.215.14:443", nil); err != nil {
+		t.Fatalf("a public address must pass the dial guard: %v", err)
+	}
+}

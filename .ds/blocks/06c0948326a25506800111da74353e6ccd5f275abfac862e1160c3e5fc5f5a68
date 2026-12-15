@@ -1,0 +1,3 @@
+func RenameLimit(n int, window time.Duration) Option {
+	return func(p *Plugin) { p.renameLimit, p.renameWindow, p.renameSet = n, window, true }
+}

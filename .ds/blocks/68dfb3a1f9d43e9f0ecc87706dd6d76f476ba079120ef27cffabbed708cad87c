@@ -1,0 +1,1 @@
+var ErrClientOriginSet = errors.New("oauthprovider: the client's origin is already recorded")

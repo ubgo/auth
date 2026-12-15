@@ -1,0 +1,17 @@
+func TestScopedSessions_SignedOutInAnotherTenant(t *testing.T) {
+	_, b := newEnv(t, true)
+	up := signUp(t, b, "acme")
+
+	var ws workspaceResponse
+	b.Get("/t/acme/workspace").Expect(http.StatusOK).Decode(&ws)
+	if ws.Tenant != "acme" || ws.UserID != up.User.ID {
+		t.Fatalf("acme workspace = %+v", ws)
+	}
+	if code := b.Get("/t/globex/workspace").Expect(http.StatusUnauthorized).ErrorCode(); code != auth.ErrSignedOut.Code {
+		t.Fatalf("alice's acme session at globex = %s, want %s", code, auth.ErrSignedOut.Code)
+	}
+	// An operation that needs a session is refused there too.
+	b.Post("/t/globex/auth/password/change", map[string]string{"currentPassword": secret, "newPassword": secret + " again"}).Expect(http.StatusUnauthorized)
+	// The session and its cookie are left alone for acme.
+	b.Get("/t/acme/workspace").Expect(http.StatusOK)
+}

@@ -1,0 +1,17 @@
+func TestFresh_TheOtherAddressesAreTold(t *testing.T) {
+	e, b := newEnv(t, plugins)
+	signUp(t, e, b)
+
+	b.Post("/auth/email/add", map[string]string{"email": aliceWork}).Expect(http.StatusOK)
+	b.Post("/auth/email/verify", map[string]string{"token": e.Mail.LastToken(aliceWork).Reveal()}).Expect(http.StatusOK)
+
+	notice, ok := e.Mail.Last(alice)
+	if !ok || notice.Subject != noticeSubject || !strings.Contains(notice.Text, aliceWork) {
+		t.Fatalf("alice's first address got %+v, want the sign-in-method-added notice naming %s", notice, aliceWork)
+	}
+	for _, m := range e.Mail.To(aliceWork) {
+		if m.Subject == noticeSubject {
+			t.Fatal("the new address must not be told about itself")
+		}
+	}
+}

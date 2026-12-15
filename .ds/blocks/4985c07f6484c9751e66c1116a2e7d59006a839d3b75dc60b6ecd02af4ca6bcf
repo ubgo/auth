@@ -1,0 +1,1 @@
+type WorkspaceRefusalHook func(ctx context.Context, c *auth.Call, ev WorkspaceRefusalEvent) error

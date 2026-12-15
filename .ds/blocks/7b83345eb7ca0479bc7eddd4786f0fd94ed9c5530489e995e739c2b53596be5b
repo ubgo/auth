@@ -1,0 +1,63 @@
+func (p *Plugin) AdoptClient(ctx context.Context, clientID string, a ClientAdoption) (changed bool, err error) {
+	if a.Origin == ClientOriginUnknown || !slices.Contains(ClientOriginValues, a.Origin) {
+		return false, fmt.Errorf("%w: %q cannot be adopted; give one of the recorded origins", ErrBadClientOrigin, a.Origin)
+	}
+	if err := p.refuseTrusted(clientID); err != nil {
+		return false, err
+	}
+	if _, ok := p.store.(ClientUseStore); !ok {
+		return false, fmt.Errorf("%w: AdoptClient writes the origin and the last use", ErrClientUseStore)
+	}
+	var last *time.Time
+	if a.LastUsedAt != nil && !a.LastUsedAt.IsZero() {
+		// The databases keep microseconds: a finer time would read back
+		// as earlier and be written again on every run.
+		t := a.LastUsedAt.UTC()
+		if now := p.core.Now(); t.After(now) {
+			t = now
+		}
+		t = t.Truncate(time.Microsecond)
+		last = &t
+	}
+	err = p.core.Tx(ctx, func(ctx context.Context, _ *sql.Tx) error {
+		rec, err := p.lockedClient(ctx, clientID)
+		if errors.Is(err, ErrRecordNotFound) {
+			return ErrClientNotFound
+		}
+		if err != nil {
+			return err
+		}
+		u := ClientUpdate{ID: clientID}
+		switch stored := rec.Origin.orUnknown(); stored {
+		case ClientOriginUnknown:
+			u.Record.Origin = a.Origin
+			u.Fields = append(u.Fields, ClientFieldOrigin)
+		case a.Origin:
+		default:
+			return fmt.Errorf("%w: client %q is %q, not %q", ErrClientOriginSet, clientID, stored, a.Origin)
+		}
+		if last != nil && (rec.LastUsedAt == nil || last.After(*rec.LastUsedAt)) {
+			u.Record.LastUsedAt = last
+			u.Fields = append(u.Fields, ClientFieldLastUsedAt)
+		}
+		if len(u.Fields) == 0 {
+			return nil
+		}
+		found, err := p.store.UpdateClient(ctx, u)
+		if errors.Is(err, ErrBadClientField) {
+			return fmt.Errorf("oauthprovider: AdoptClient: the store does not write %v: %w", u.Fields, err)
+		}
+		if err != nil {
+			return err
+		}
+		if !found {
+			return ErrClientNotFound
+		}
+		changed = true
+		return nil
+	})
+	if err != nil {
+		return false, err
+	}
+	return changed, nil
+}

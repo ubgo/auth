@@ -1,4 +1,4 @@
-# docsync refs format=2 extract=6 repo=auth commit=bc107d2 scanned_at=2026-12-15T14:13:33Z
+# docsync refs format=2 extract=6 repo=auth commit=178e93c scanned_at=2026-12-15T16:39:45Z
 id	repo	doc	line	verb	carrier	acked_hash	seen_hash	sentence_hash	env	args
 defaultsessioncachettl-8knzqpgz	auth	README.md	188	block	link		cce38a4c4ea1c121549f0c91e33aba9d27a751ef86c84fde51749414341e364d	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=defaultsessioncachettl-8knzqpgz
 maxsessioncachettl-2sh2x4n6	auth	README.md	188	block	link		dacb38de707bb81a9c0beb0a097ee7ce0bb5267d7ac576965643fe0b207a19a4	3def2e974af5e6d535aa9136a6dbab67a97e5c5c3ea88aa259dbf58014e2fdcd		id=maxsessioncachettl-2sh2x4n6
@@ -449,8 +449,8 @@ core-loaduser-j69m8w4a	auth	docs/concepts/databases.md	371	block	block		221f2957
 core-userbindings-cw7gf4c3	auth	docs/concepts/databases.md	385	block	block		095cc7e4c3ab8173d996853c06cf17a66497e76e2ab883f747c19160c67ceb7e			id=core-userbindings-cw7gf4c3
 mehandler-brfx2pez	auth	docs/concepts/databases.md	402	block	block		0135e695128fb1c18da24734624524a5b944d9b0c6dc749f216e67879b7a3c29			id=mehandler-brfx2pez
 appuser-joins-zpjfxhmt	auth	docs/concepts/databases.md	422	block	block		e37f18e0fcb8173d7a03f76cb460c7dbcdb95d2e028fd1a499e170e252d9f897			id=appuser-joins-zpjfxhmt
-core-coreusercolumns-x6whdeje	auth	docs/concepts/databases.md	465	block	block		1da8d3f8c55cb5c190c4e6e2d289c31de44f5b3f83568f8eb972a8b2cab190d7			id=core-coreusercolumns-x6whdeje
-core-user-dxupgphj	auth	docs/concepts/databases.md	473	block	block		946114eb893a1943ef73e7241e2fd156c61443b1f43206e89cd2a57d1d5c60cf			id=core-user-dxupgphj
+core-coreusercolumns-x6whdeje	auth	docs/concepts/databases.md	467	block	block		1da8d3f8c55cb5c190c4e6e2d289c31de44f5b3f83568f8eb972a8b2cab190d7			id=core-coreusercolumns-x6whdeje
+core-user-dxupgphj	auth	docs/concepts/databases.md	475	block	block		946114eb893a1943ef73e7241e2fd156c61443b1f43206e89cd2a57d1d5c60cf			id=core-user-dxupgphj
 authhttp-encodeerrors-2hv7kc4p	auth	docs/concepts/errors.md	18	block	link		a8fd4b22ea5dba11e0987215e9b2b9bc36cf89b764a607320e7f5e27528f2791	c810bc0873f6e3fe4bd08d3630c95c3491e3b0be2731133d9e45eed726b06a54		id=authhttp-encodeerrors-2hv7kc4p
 core-errorinfo-wjvs3c6f	auth	docs/concepts/errors.md	20	block	block	fd704f423206510c5d66fc6c3d741312bbc8973e9e8402874cdea1c8a81a0b0d	9d1c3760578ba3a6781df3a808526a7908c10d3cbe079db3177ac7dd661f5416			id=core-errorinfo-wjvs3c6f
 core-errorof-pdarrq6t	auth	docs/concepts/errors.md	37	block	block		719f554db76271ebe5e785bb329bca56e55887fc567987f85153f4697644209a			id=core-errorof-pdarrq6t
@@ -891,9 +891,10 @@ guard-requires-sr5wkkdp	auth	docs/extending/01-plugin-anatomy.md	145	block	block
 devices-new-ebt28tw6	auth	docs/extending/01-plugin-anatomy.md	159	block	block		0a1d9fc297e1c61807f0cf3de6d844aa18a5953c32fe26251eecf748c67247f3			id=devices-new-ebt28tw6
 hooks-newauth-9mq2x3bt	auth	docs/extending/01-plugin-anatomy.md	176	block	block		e55d3d248181e450d2777643b9dc5f2176d754605d60b4754f31a41acf2969f4			id=hooks-newauth-9mq2x3bt
 core-opinfo-6xnm8pzr	auth	docs/extending/02-operations.md	15	block	block	4ad9370b339b03ddb0c41712cb0778a2a9529ad93513bbd8abf980fcdf7bfe15	31e48bfc660b18511a34eff61c6bb3dadd5015d0ea8fd97ddc257500cad48e46			id=core-opinfo-6xnm8pzr lines=1-7
-core-opinfo-crosssiteform-7qn3kx8m	auth	docs/extending/02-operations.md	29	block	link		59c01dc24cad2926a7744d4ce61e3a89a87d2d1ff233f2051a1aaf36e0e07e59	d210644be0f3352897a67f52bb9385a3dcac5928794a1581432c4130d5ff51d8		id=core-opinfo-crosssiteform-7qn3kx8m
-core-opinfo-selfserved-m4q8xk2w	auth	docs/extending/02-operations.md	29	block	link		7e40fedfbb8ebdcfc1ad888b11d7d56a3a9dfb6be78e89e0cf76098bf5f50675	d210644be0f3352897a67f52bb9385a3dcac5928794a1581432c4130d5ff51d8		id=core-opinfo-selfserved-m4q8xk2w
-core-opinfo-signin-5vt8kq2m	auth	docs/extending/02-operations.md	29	block	link		9469a5d3ad448d0efe5ad957c00c83c2816991785db3efb063d8bc57d015ba4a	d210644be0f3352897a67f52bb9385a3dcac5928794a1581432c4130d5ff51d8		id=core-opinfo-signin-5vt8kq2m
+core-opinfo-crosssiteform-7qn3kx8m	auth	docs/extending/02-operations.md	29	block	link		59c01dc24cad2926a7744d4ce61e3a89a87d2d1ff233f2051a1aaf36e0e07e59	1c46ce330cc66926b9d48be387f14ced43dc48ef7c75454d3a25f5b64f28e045		id=core-opinfo-crosssiteform-7qn3kx8m
+core-opinfo-noapikey-6tq3wd8h	auth	docs/extending/02-operations.md	29	block	link		c5d4a2d3603e5cf5daf0666785af72ced05e0d8589b0f32e0eb95353d280a859	1c46ce330cc66926b9d48be387f14ced43dc48ef7c75454d3a25f5b64f28e045		id=core-opinfo-noapikey-6tq3wd8h
+core-opinfo-selfserved-m4q8xk2w	auth	docs/extending/02-operations.md	29	block	link		7e40fedfbb8ebdcfc1ad888b11d7d56a3a9dfb6be78e89e0cf76098bf5f50675	1c46ce330cc66926b9d48be387f14ced43dc48ef7c75454d3a25f5b64f28e045		id=core-opinfo-selfserved-m4q8xk2w
+core-opinfo-signin-5vt8kq2m	auth	docs/extending/02-operations.md	29	block	link		9469a5d3ad448d0efe5ad957c00c83c2816991785db3efb063d8bc57d015ba4a	1c46ce330cc66926b9d48be387f14ced43dc48ef7c75454d3a25f5b64f28e045		id=core-opinfo-signin-5vt8kq2m
 devices-endpoints-jkuxfrv8	auth	docs/extending/02-operations.md	31	block	block		2987ac80a1aa480162b422d0bd9e578a812de013441229885f20a0e7119fee24			id=devices-endpoints-jkuxfrv8
 core-opinfo-crosssiteform-7qn3kx8m	auth	docs/extending/02-operations.md	45	block	link		59c01dc24cad2926a7744d4ce61e3a89a87d2d1ff233f2051a1aaf36e0e07e59	e17f6c1cf44f9e800cf322729bde6b960835578341c64208a30cfca8a322d09d		id=core-opinfo-crosssiteform-7qn3kx8m
 core-opinfo-signin-5vt8kq2m	auth	docs/extending/02-operations.md	47	block	link		9469a5d3ad448d0efe5ad957c00c83c2816991785db3efb063d8bc57d015ba4a	d1777afc1986b006144f74dc1851d68f4d59e78e8153245a0a8994dd2108c07f		id=core-opinfo-signin-5vt8kq2m
@@ -1575,10 +1576,10 @@ organizationowned-b8rn3vqd	auth	docs/plugins/apikey.md	733	block	block		507097d0
 plugin-authorize-t5kd2wny	auth	docs/plugins/apikey.md	759	block	block	0d97cf0f31639c1fbb2bf1d6ef3609e8e9c5efd7f3ff7f544956c17dbe0e7261	acb7d04625694dde6f5a53118f5e0b06093801ab244845dc579e5ea9f728dd85			id=plugin-authorize-t5kd2wny
 lifecycle-statements-q8vn2kxe	auth	docs/plugins/apikey.md	786	block	block		f7bd70db27ca42a0652df8776af218adbcfe53b3a0fe99bebfbb954093394279			id=lifecycle-statements-q8vn2kxe
 lifecycle-newhandler-t4kx8b2n	auth	docs/plugins/apikey.md	794	block	block		56678600e3290b15de52d3e0a340350caba9355462b38a982420bf847e198b45			id=lifecycle-newhandler-t4kx8b2n
-maxkeysperuser-fkhrbvpa	auth	docs/plugins/apikey.md	851	block	link		1a6562590ef19d1045d06c4055742d38288e9e6dcd71ccde5cee80f1d5a774eb	4dbdee9ca53e854138198e40b6feab958c01a3a47a65870ee5e09d559d506058		id=maxkeysperuser-fkhrbvpa
-maxnamelength-89a3u4k8	auth	docs/plugins/apikey.md	851	block	link		a68b412c4282555f15546cf6e1fc42893b7e07f271557ceb021821098dd66c1b	4dbdee9ca53e854138198e40b6feab958c01a3a47a65870ee5e09d559d506058		id=maxnamelength-89a3u4k8
-tsp-apikey-create-8kw3qn7x	auth	docs/plugins/apikey.md	865	block	block	03d638ee6536220ac80b04d86c288a9bc126772dd1031bebd8d43ef8fa15ea15	3b86af50d8ce7d8a441c9e5ee10387995546f950d1f97aca0404ac5b29340d8a			id=tsp-apikey-create-8kw3qn7x
-tsp-apikey-revoke-2qm7wk4n	auth	docs/plugins/apikey.md	879	block	block		27bd275cb5e77c2fc863cb0e6c53e84d0613be35d7317f9e01ff8586d57d64e9			id=tsp-apikey-revoke-2qm7wk4n
+maxkeysperuser-fkhrbvpa	auth	docs/plugins/apikey.md	883	block	link		1a6562590ef19d1045d06c4055742d38288e9e6dcd71ccde5cee80f1d5a774eb	4dbdee9ca53e854138198e40b6feab958c01a3a47a65870ee5e09d559d506058		id=maxkeysperuser-fkhrbvpa
+maxnamelength-89a3u4k8	auth	docs/plugins/apikey.md	883	block	link		a68b412c4282555f15546cf6e1fc42893b7e07f271557ceb021821098dd66c1b	4dbdee9ca53e854138198e40b6feab958c01a3a47a65870ee5e09d559d506058		id=maxnamelength-89a3u4k8
+tsp-apikey-create-8kw3qn7x	auth	docs/plugins/apikey.md	897	block	block	03d638ee6536220ac80b04d86c288a9bc126772dd1031bebd8d43ef8fa15ea15	3b86af50d8ce7d8a441c9e5ee10387995546f950d1f97aca0404ac5b29340d8a			id=tsp-apikey-create-8kw3qn7x
+tsp-apikey-revoke-2qm7wk4n	auth	docs/plugins/apikey.md	911	block	block		27bd275cb5e77c2fc863cb0e6c53e84d0613be35d7317f9e01ff8586d57d64e9			id=tsp-apikey-revoke-2qm7wk4n
 newauth-tj6fup6p	auth	docs/plugins/audit.md	19	block	block		19862c24810e1fdd9d39f2e35d5ceaaa1ce474aad3da63049ddd144389852184			id=newauth-tj6fup6p
 targeted-zdpbmf75	auth	docs/plugins/audit.md	60	block	link		95d8b2778ab91aebde2ee232912dea4ae327e90421ee475a924b228c366cd350	350e614f21c07aa3c5cd9324be834ecae02d9a244f95ebc1c483803608eedb68		id=targeted-zdpbmf75
 event-e2abuzg7	auth	docs/plugins/audit.md	63	block	link	aa55dcef84082d1ca12e8084392412243b4f9cf6a4a450eb08746cf103f5e978	9618a590bde2db8ee9733a38a9720a40837bc48a9002841042d9e8384e66af9c	91b18490ff2f927925817615ff7102fa1494cb94743f6b6a95d42d60b60d225f		id=event-e2abuzg7

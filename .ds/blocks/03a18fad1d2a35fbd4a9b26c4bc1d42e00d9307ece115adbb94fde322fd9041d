@@ -1,0 +1,20 @@
+func ParseOwnedDomains(entries ...string) ([]string, error) {
+	var out []string
+	for _, entry := range entries {
+		for _, d := range strings.Split(entry, ",") {
+			d = strings.TrimSpace(d)
+			d = strings.TrimPrefix(d, "@")
+			d = strings.TrimSuffix(strings.ToLower(d), ".")
+			if d == "" {
+				continue
+			}
+			if !plainHostName(d) {
+				return nil, fmt.Errorf("%w: %q", ErrOwnedDomainEntry, d)
+			}
+			if !slices.Contains(out, d) {
+				out = append(out, d)
+			}
+		}
+	}
+	return out, nil
+}

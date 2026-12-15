@@ -1,0 +1,61 @@
+func (a *Auth) LockedTx(ctx context.Context, c LockConfig, fn func(ctx context.Context, tx *sql.Tx) error) error {
+	if c.Name == "" && c.Locker == nil && c.Kind != LockNone {
+		return fmt.Errorf("%w: LockedTx: the lock needs a Name", ErrBadOperation)
+	}
+	l, err := a.lockedTxLock(c)
+	if err != nil {
+		return err
+	}
+	if l == nil {
+		return a.Tx(ctx, fn)
+	}
+	what := "lock " + c.Name
+	if st := txFrom(ctx); st != nil {
+		tl, ok := l.(TxLocker)
+		if !ok {
+			return fmt.Errorf("%w: LockedTx: the %s is a session lock and cannot be held inside the caller's transaction; call LockedTx outside it", ErrBadOperation, what)
+		}
+		wait := tl.TxWait()
+		if _, ok := tl.(sqliteWriteLock); ok {
+			// One try: the connection's busy_timeout is the wait, and a
+			// transaction that read before it cannot get the write lock
+			// later (SQLITE_BUSY_SNAPSHOT), so trying again cannot help.
+			wait = LockNoWait
+		}
+		if err := retryLock(ctx, wait, "the "+what, func() (bool, error) { return tl.TryLockTx(ctx, st.tx) }); err != nil {
+			return fmt.Errorf("auth: take %s: %w", what, err)
+		}
+		return fn(ctx, st.tx)
+	}
+	if a.db == nil {
+		return ErrNoDatabase
+	}
+	conn, err := a.db.Conn(ctx)
+	if err != nil {
+		return fmt.Errorf("auth: %s: a connection: %w", what, err)
+	}
+	defer conn.Close()
+	if tl, ok := l.(TxLocker); ok {
+		return a.runTx(ctx, func(txCtx context.Context) (*sql.Tx, error) {
+			tx, err := beginLocked(txCtx, conn, tl)
+			if err != nil {
+				return nil, fmt.Errorf("auth: take %s: %w", what, err)
+			}
+			return tx, nil
+		}, fn)
+	}
+	release, err := holdLock(ctx, conn, l, c.Name)
+	if err != nil {
+		return err
+	}
+	// Released after the transaction ended: the next holder must find
+	// everything this one committed.
+	defer release()
+	return a.runTx(ctx, func(txCtx context.Context) (*sql.Tx, error) {
+		tx, err := conn.BeginTx(txCtx, nil)
+		if err != nil {
+			return nil, fmt.Errorf("auth: begin transaction: %w", err)
+		}
+		return tx, nil
+	}, fn)
+}

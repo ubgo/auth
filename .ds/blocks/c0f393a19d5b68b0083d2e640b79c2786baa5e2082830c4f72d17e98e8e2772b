@@ -1,0 +1,3 @@
+func appOptions() []auth.Option {
+	return []auth.Option{auth.WithScopedSessions()}
+}

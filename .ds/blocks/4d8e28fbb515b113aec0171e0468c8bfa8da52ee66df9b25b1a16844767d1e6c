@@ -1,0 +1,28 @@
+func TestConnectors_TheBudgetEvictsTheOldestWaiting(t *testing.T) {
+	x := newTestApp(t)
+	used := x.register(t, "Used tool")
+	x.use(t, used.ClientID)
+	var waiting []string
+	for i := range perSource + 1 {
+		x.env.Clock.Advance(time.Minute)
+		waiting = append(waiting, x.register(t, fmt.Sprintf("Tool %d", i)).ClientID)
+	}
+
+	got, err := x.waitingClients(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(ids(got), waiting[1:]) {
+		t.Fatalf("waiting clients = %v, want %v", ids(got), waiting[1:])
+	}
+	if len(x.swept) != 1 || x.swept[0].ClientID != waiting[0] || x.swept[0].Rule != oauthprovider.ClientSweepEvicted {
+		t.Fatalf("swept = %+v, want the oldest waiting client evicted", x.swept)
+	}
+	all, err := x.provider.ListClients(context.Background(), oauthprovider.ClientQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(ids(all.Clients), used.ClientID) {
+		t.Fatal("a client that got a token is never evicted")
+	}
+}

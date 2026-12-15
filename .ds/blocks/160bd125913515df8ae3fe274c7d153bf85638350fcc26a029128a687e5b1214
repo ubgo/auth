@@ -1,0 +1,94 @@
+func TestOAuthProvider_RevokeRefusedUndecided(t *testing.T) {
+	directoryDown := fmt.Errorf("directory lookup timed out: %w", oauthprovider.ErrUndecided)
+	t.Run("AccessRule", func(t *testing.T) {
+		eachEngine(t, func(t *testing.T, e *env) {
+			s := &scriptedDecision{}
+			x := newAccessEnv(t, e, oauthprovider.AccessRule(func(context.Context, oauthprovider.AccessRequest) error { return s.decide() }))
+			ctx := context.Background()
+			agent := x.register(t)
+			toks := []string{
+				must[oauthprovider.TokenResponse](t)(x.exchange(agent, x.codeFor(t, x.token, agent, acmeDocs), "")).AccessToken,
+				must[oauthprovider.TokenResponse](t)(x.exchange(agent, x.codeFor(t, x.bobToken, agent, acmeDocs), "")).AccessToken,
+			}
+			live := func() int {
+				t.Helper()
+				n := 0
+				for _, tk := range toks {
+					if _, err := x.op.VerifyAccessToken(ctx, tk); err == nil {
+						n++
+					}
+				}
+				return n
+			}
+			pass := func(batch int, answers ...error) (oauthprovider.RevokeRefusedResult, error) {
+				s.script(answers...)
+				defer s.off()
+				return x.op.RevokeRefused(ctx, oauthprovider.RevokeRefusedRequest{BatchSize: batch})
+			}
+
+			// One batch: the refusal decided first is rolled back with it.
+			res, err := pass(0, oauthprovider.ErrNoAccess, directoryDown)
+			if !errors.Is(err, oauthprovider.ErrUndecided) || res.Revoked != 0 || res.Checked != 0 {
+				t.Fatalf("undecided in the only batch = %+v, %v; want ErrUndecided and nothing revoked", res, err)
+			}
+			if n := live(); n != 2 {
+				t.Fatalf("after an undecided batch %d of 2 tokens are live, want both", n)
+			}
+
+			// Batches of one: the first commits its refusal, the second is
+			// undecided; the result counts the committed one.
+			res, err = pass(1, oauthprovider.ErrNoAccess, directoryDown)
+			if !errors.Is(err, oauthprovider.ErrUndecided) || res.Revoked != 1 || res.Checked != 1 {
+				t.Fatalf("undecided in the second batch = %+v, %v; want ErrUndecided and the first batch's one revoke", res, err)
+			}
+			if n := live(); n != 1 {
+				t.Fatalf("after one committed refusal %d tokens are live, want 1", n)
+			}
+
+			// A plain error is not a refusal either.
+			res, err = pass(0, errors.New("directory unreachable"))
+			if !errors.Is(err, oauthprovider.ErrUndecided) || !strings.Contains(err.Error(), "directory unreachable") || res.Revoked != 0 {
+				t.Fatalf("a plain error = %+v, %v; want ErrUndecided naming it and nothing revoked", res, err)
+			}
+			if n := live(); n != 1 {
+				t.Fatalf("after a plain error %d tokens are live, want 1", n)
+			}
+
+			// A definite refusal, wrapped, revokes.
+			res, err = pass(0, fmt.Errorf("banned: %w", oauthprovider.ErrNoAccess))
+			if err != nil || res.Revoked != 1 {
+				t.Fatalf("a definite refusal = %+v, %v; want the last token revoked", res, err)
+			}
+			if n := live(); n != 0 {
+				t.Fatalf("after the refusal %d tokens are live", n)
+			}
+		})
+	})
+	t.Run("ClientAccess", func(t *testing.T) {
+		eachEngine(t, func(t *testing.T, e *env) {
+			s := &scriptedDecision{}
+			x := newAccessEnv(t, e, oauthprovider.ClientAccess(func(context.Context, oauthprovider.Client, oauthprovider.AccessUser) error { return s.decide() }))
+			ctx := context.Background()
+			agent := x.register(t)
+			tok := must[oauthprovider.TokenResponse](t)(x.exchange(agent, x.codeFor(t, x.token, agent, acmeDocs), "")).AccessToken
+			s.script(directoryDown)
+			res, err := x.op.RevokeRefused(ctx, oauthprovider.RevokeRefusedRequest{})
+			s.off()
+			if !errors.Is(err, oauthprovider.ErrUndecided) || res.Revoked != 0 {
+				t.Fatalf("ClientAccess undecided = %+v, %v; want ErrUndecided and nothing revoked", res, err)
+			}
+			if _, err := x.op.VerifyAccessToken(ctx, tok); err != nil {
+				t.Fatalf("the token after an undecided pass: %v", err)
+			}
+			s.script(oauthprovider.ErrNoAccess)
+			res, err = x.op.RevokeRefused(ctx, oauthprovider.RevokeRefusedRequest{})
+			s.off()
+			if err != nil || res.Revoked != 1 {
+				t.Fatalf("ClientAccess refusal = %+v, %v; want the token revoked", res, err)
+			}
+			if _, err := x.op.VerifyAccessToken(ctx, tok); !errors.Is(err, oauthprovider.ErrInvalidToken) {
+				t.Fatalf("the token after the refusal: %v", err)
+			}
+		})
+	})
+}

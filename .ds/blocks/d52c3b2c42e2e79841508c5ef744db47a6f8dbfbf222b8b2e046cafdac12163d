@@ -1,0 +1,55 @@
+func loadConfig(server string, args []string, getenv func(string) string) (config, error) {
+	port := cmp.Or(getenv("PORT"), "8081")
+	docsPort := cmp.Or(getenv("DOCS_PORT"), "8082")
+	billingPort := cmp.Or(getenv("BILLING_PORT"), "8083")
+	c := config{issuer: cmp.Or(getenv(envIssuer), "http://localhost:"+port), jwks: getenv(envJWKS)}
+	c.docs = mcpSite{name: "Docs", addr: "localhost:" + docsPort, url: cmp.Or(getenv(envDocsURL), "http://localhost:"+docsPort+mcpPath)}
+	c.billing = mcpSite{name: "Billing", addr: "localhost:" + billingPort, url: cmp.Or(getenv(envBillingURL), "http://localhost:"+billingPort+mcpPath)}
+	scopes := cmp.Or(getenv(envScopes), scopeMCPTools)
+	running := map[string]*mcpSite{serverDocs: &c.docs, serverBilling: &c.billing}[server]
+	switch {
+	case server == "":
+		c.listen = cmp.Or(getenv(envListen), "localhost:"+port)
+	case running != nil:
+		c.listen = cmp.Or(getenv(envListen), running.addr)
+	default:
+		return config{}, fmt.Errorf("unknown server %q: %s or %s", server, serverDocs, serverBilling)
+	}
+
+	fs := flag.NewFlagSet("mcp-remote-server "+server, flag.ContinueOnError)
+	fs.SetOutput(io.Discard) // the error says what is wrong
+	if running != nil {      // the login server reads the environment only
+		fs.StringVar(&c.issuer, "issuer", c.issuer, "the login server's issuer ("+envIssuer+")")
+		fs.StringVar(&c.listen, "listen", c.listen, "where to listen ("+envListen+")")
+		fs.StringVar(&running.url, "url", running.url, "this MCP server's public URL")
+		fs.StringVar(&c.jwks, "jwks", c.jwks, "the login server's keys ("+envJWKS+")")
+		fs.StringVar(&scopes, "scopes", scopes, "the scopes every call needs ("+envScopes+")")
+	}
+	if err := fs.Parse(args); err != nil {
+		return config{}, err
+	}
+	if fs.NArg() > 0 {
+		return config{}, fmt.Errorf("unexpected argument %q", fs.Arg(0))
+	}
+
+	c.jwks = cmp.Or(c.jwks, strings.TrimSuffix(c.issuer, "/")+oauthprovider.DefaultBasePath+"/jwks")
+	for _, s := range []*mcpSite{&c.docs, &c.billing} {
+		s.issuer, s.scopes = c.issuer, strings.Fields(scopes)
+	}
+	if len(c.docs.scopes) == 0 {
+		return config{}, fmt.Errorf("%s is empty: an MCP server would accept any token issued for it", envScopes)
+	}
+	if c.listen == "" {
+		return config{}, fmt.Errorf("%s is empty", envListen)
+	}
+	for name, raw := range map[string]string{envIssuer: c.issuer, envJWKS: c.jwks, envDocsURL: c.docs.url, envBillingURL: c.billing.url} {
+		u, err := url.Parse(raw)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+			return config{}, fmt.Errorf("%s must be an absolute http or https URL without user, query or fragment: %q", name, raw)
+		}
+		if (name == envDocsURL || name == envBillingURL) && (u.Path == "" || u.Path == "/") {
+			return config{}, fmt.Errorf("%s must have a path, the one the MCP server serves: %q", name, raw)
+		}
+	}
+	return c, nil
+}

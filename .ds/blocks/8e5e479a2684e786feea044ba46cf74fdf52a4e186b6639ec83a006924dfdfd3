@@ -1,0 +1,12 @@
+func openPool(driver, dsn string, staging bool) (*sql.DB, *auth.PoolGuard, error) {
+	if !staging {
+		db, err := sql.Open(driver, dsn)
+		return db, nil, err
+	}
+	return auth.OpenGuardedDB(driver, dsn,
+		auth.PoolGuardReportOnly(),
+		auth.PoolGuardOnViolation(func(v auth.PoolViolation) {
+			log.Printf("pool guard: %v\n%s", v, v.Stack)
+		}),
+	)
+}

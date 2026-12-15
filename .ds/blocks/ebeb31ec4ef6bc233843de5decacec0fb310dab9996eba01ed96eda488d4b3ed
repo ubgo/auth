@@ -1,0 +1,10 @@
+func TestPoolGuard_TheAppsHookPasses(t *testing.T) {
+	e, b := newEnv(t, func(a *app, _ *sql.DB) auth.OperationHook { return a.signInLog() })
+	b.Post("/auth/password/sign-in", map[string]string{"identifier": alice, "password": secret}).Expect(http.StatusOK)
+	if n := signInLogRows(t, e.DB); n != 1 {
+		t.Fatalf("sign-in log rows = %d, want 1", n)
+	}
+	if v := e.PoolGuard.Violations(); len(v) != 0 {
+		t.Fatalf("violations = %+v", v)
+	}
+}

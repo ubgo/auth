@@ -1,0 +1,13 @@
+func TestRegistrationWindow_OlderClientsNeitherCountNorGo(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		x := newBudgetEnv(t, e, &sweptLog{}, oauthprovider.MaxNewRegistrations(2, day))
+		old := x.mustRegisterFrom(t, "198.51.100.1")
+		e.clock.Advance(day + time.Minute)
+		a := x.mustRegisterFrom(t, "198.51.100.2")
+		b := x.mustRegisterFrom(t, "198.51.100.3")
+		c := x.mustRegisterFrom(t, "198.51.100.4")
+		if !x.exists(t, old.ClientID) || x.exists(t, a.ClientID) || !x.exists(t, b.ClientID) || !x.exists(t, c.ClientID) {
+			t.Fatalf("old %t a %t b %t c %t: want the window's oldest (a) evicted, the older client kept", x.exists(t, old.ClientID), x.exists(t, a.ClientID), x.exists(t, b.ClientID), x.exists(t, c.ClientID))
+		}
+	})
+}

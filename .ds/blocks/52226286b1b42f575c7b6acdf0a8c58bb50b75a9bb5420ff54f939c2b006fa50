@@ -1,0 +1,3 @@
+func WithAPIKeyAccess(rules ...APIKeyAccess) Option {
+	return func(s *settings) { s.apiKeyAccess = append(s.apiKeyAccess, rules...) }
+}

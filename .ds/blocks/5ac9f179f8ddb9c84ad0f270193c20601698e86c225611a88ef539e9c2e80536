@@ -1,0 +1,20 @@
+func RequestRead[T any](ctx context.Context, key any, load func(context.Context) (T, error)) (T, error) {
+	st := stateFrom(ctx)
+	if st == nil || st.a == nil || !st.a.requestReads || txFrom(ctx) != nil {
+		return load(ctx)
+	}
+	if op, ok := OperationOf(ctx); ok && op.Kind == Mutation {
+		return load(ctx)
+	}
+	if v, ok := st.reads.get(key); ok {
+		if t, ok := v.(T); ok {
+			return t, nil
+		}
+	}
+	v, err := load(ctx)
+	if err != nil {
+		return v, err
+	}
+	st.reads.put(key, v)
+	return v, nil
+}

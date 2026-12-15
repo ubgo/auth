@@ -1,0 +1,16 @@
+func TestPoolGuard_StagingReportsAndAnswers(t *testing.T) {
+	db, guard, err := openPool("sqlite", sqliteDSN(filepath.Join(t.TempDir(), dbFile)), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	e, b := newEnv(t, ownPoolSignInLog, authtest.WithDB(db, sqlb.SQLiteDialect{}))
+
+	b.Post("/auth/password/sign-in", map[string]string{"identifier": alice, "password": secret}).Expect(http.StatusOK)
+	if n := signInLogRows(t, e.DB); n != 1 {
+		t.Fatalf("sign-in log rows = %d, want 1", n)
+	}
+	if v := guard.Violations(); len(v) != 1 || v[0].Stack == "" {
+		t.Fatalf("violations = %+v, want one with its stack", v)
+	}
+}

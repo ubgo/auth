@@ -1,0 +1,10 @@
+func (g ResourceGuard) Validate() error {
+	errs := g.requiredErrs()
+	if g.Keys == nil && g.IntrospectURL == "" {
+		errs = append(errs, fmt.Errorf("%w: neither Keys nor IntrospectURL is set, so no token can be verified", ErrBadResourceGuard))
+	}
+	if g.Force && g.IntrospectURL == "" {
+		errs = append(errs, fmt.Errorf("%w: Force needs IntrospectURL", ErrBadResourceGuard))
+	}
+	return errors.Join(errs...)
+}

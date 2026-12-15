@@ -1,0 +1,7 @@
+func workspaceHandler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tenant, _ := auth.ScopeFrom(r.Context())
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(workspaceResponse{Tenant: tenant, UserID: authhttp.MustUser(r).ID}) // a client that hung up cannot be told
+	})
+}

@@ -187,6 +187,7 @@ var edgeRegistry = map[string]any{
 	"auth.WithDeviceRecognizer":                      auth.WithDeviceRecognizer,
 	"auth.WithDeviceSessionExtras":                   auth.WithDeviceSessionExtras,
 	"auth.WithDialect":                               auth.WithDialect,
+	"auth.WithAPIKeyAccess":                          auth.WithAPIKeyAccess,
 	"auth.WithDisabledOperations":                    auth.WithDisabledOperations,
 	"auth.WithErrorURL":                              auth.WithErrorURL,
 	"auth.WithFetchMetadata":                         auth.WithFetchMetadata,

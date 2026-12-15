@@ -1,0 +1,6 @@
+func plugins(m email.Mailer) []auth.Plugin {
+	return []auth.Plugin{
+		email.New(email.Login(), email.Recover(), email.ScopedByTenant(), email.WithMailer(m)),
+		password.New(),
+	}
+}

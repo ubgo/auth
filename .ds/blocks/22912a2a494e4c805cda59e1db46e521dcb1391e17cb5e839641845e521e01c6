@@ -1,0 +1,38 @@
+func TestMCPRemote_ServesBehindAnotherIssuer(t *testing.T) {
+	const (
+		issuer   = "https://login.example.com"
+		resource = "https://docs.example.com/tools/mcp"
+	)
+	a := newTestApp(t)
+	c, err := loadConfig(serverDocs, []string{"-issuer", issuer, "-url", resource}, func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	site := c.docs
+	h, err := mcpServer(site, func(string) (crypto.PublicKey, bool) { return a.key.Public(), true }, a.env.Clock.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+
+	meta := getJSON[oauthprovider.ResourceMetadata](t, srv.Client(), srv.URL+"/.well-known/oauth-protected-resource/tools/mcp")
+	if meta.Resource != resource || !slices.Equal(meta.AuthorizationServers, []string{issuer}) {
+		t.Fatalf("metadata = %+v", meta)
+	}
+	if ans := rpc(t, srv, site, "", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`); ans.status != http.StatusUnauthorized ||
+		!strings.Contains(ans.challenge, `resource_metadata="https://docs.example.com/.well-known/oauth-protected-resource/tools/mcp"`) {
+		t.Fatalf("no token = %d %q", ans.status, ans.challenge)
+	}
+	if who := whoami(t, srv, site, a.mint(t, issuer, resource, "usr_alice")); who.Subject != "usr_alice" {
+		t.Fatalf("whoami = %+v", who)
+	}
+	for name, tok := range map[string]string{
+		"the example's own issuer": a.mint(t, baseURL, resource, "usr_alice"),
+		"the default docs URL":     a.mint(t, issuer, docs.url, "usr_alice"),
+	} {
+		if ans := rpc(t, srv, site, tok, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`); ans.status != http.StatusUnauthorized || !strings.Contains(ans.challenge, `error="invalid_token"`) {
+			t.Fatalf("a token from %s = %d %s", name, ans.status, ans.raw)
+		}
+	}
+}

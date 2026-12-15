@@ -1,0 +1,26 @@
+func TestSSRF_InternalAddressesAreRefused(t *testing.T) {
+	reached := false
+	local := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true }))
+	t.Cleanup(local.Close)
+	_, localPort, _ := strings.Cut(strings.TrimPrefix(local.URL, "http://"), ":")
+
+	client := newPublicClient()
+	for _, u := range []string{
+		local.URL,                       // 127.0.0.1
+		"http://localhost:" + localPort, // a name that resolves to loopback
+		"http://169.254.169.254/latest/meta-data/",     // the cloud metadata address
+		"http://10.0.0.5:6379/",                        // a private service
+		"http://[::ffff:10.0.0.5]/",                    // the same, written as IPv6
+		"http://[64:ff9b::a9fe:a9fe]/latest/meta-data", // NAT64 to 169.254.169.254
+		"http://100.64.0.1/",                           // carrier-grade NAT
+		"http://[fd00::1]/",                            // IPv6 unique local
+	} {
+		_, err := fetchPicture(context.Background(), client, u)
+		if !errors.Is(err, auth.ErrNonPublicAddress) {
+			t.Errorf("%s: %v, want auth.ErrNonPublicAddress", u, err)
+		}
+	}
+	if reached {
+		t.Fatal("a refused fetch reached the local server")
+	}
+}

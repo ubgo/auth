@@ -1,0 +1,7 @@
+func GoogleOwnedDomains(clientID, clientSecret string, owned ...string) *OAuth2 {
+	g := Google(clientID, clientSecret)
+	if list, err := ParseOwnedDomains(owned...); err != nil || len(list) > 0 {
+		g.FetchProfile = GoogleProfileOwned(GoogleUserInfoURL, owned...)
+	}
+	return g
+}

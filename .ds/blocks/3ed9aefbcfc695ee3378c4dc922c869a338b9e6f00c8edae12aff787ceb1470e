@@ -1,0 +1,3 @@
+func MaxNewRegistrations(n int, window time.Duration) Option {
+	return func(p *Plugin) { p.budgetNew, p.budgetWindow = n, window }
+}

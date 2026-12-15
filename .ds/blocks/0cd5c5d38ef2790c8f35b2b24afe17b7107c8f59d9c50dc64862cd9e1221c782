@@ -1,0 +1,7 @@
+func (a *app) waitingClients(ctx context.Context) ([]oauthprovider.Client, error) {
+	page, err := a.provider.ListClients(ctx, oauthprovider.ClientQuery{
+		Origins:   []oauthprovider.ClientOrigin{oauthprovider.ClientOriginRegistration, oauthprovider.ClientOriginDocument},
+		NeverUsed: true,
+	})
+	return slices.Clip(page.Clients), err
+}

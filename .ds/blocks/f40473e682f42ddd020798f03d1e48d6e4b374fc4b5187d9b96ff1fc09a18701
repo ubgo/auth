@@ -1,0 +1,43 @@
+func TestClientAdopt_LastUseNeverMovesBack(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		x := newClientUseEnv(t, e, &sweptLog{})
+		ctx := context.Background()
+		x.legacyClient(t, "cl_old", e.clock.Now().Add(-30*24*time.Hour))
+		at := func(d time.Duration) *time.Time { v := e.clock.Now().Add(d); return &v }
+		adopt := func(last *time.Time) bool {
+			t.Helper()
+			return must[bool](t)(x.op.AdoptClient(ctx, "cl_old", oauthprovider.ClientAdoption{Origin: oauthprovider.ClientOriginRegistration, LastUsedAt: last}))
+		}
+		lastUse := func() time.Time {
+			t.Helper()
+			c := x.clientOf(t, "cl_old")
+			if c.LastUsedAt == nil {
+				t.Fatal("no last use")
+			}
+			return *c.LastUsedAt
+		}
+		second := at(-2 * time.Hour)
+		if !adopt(second) || !lastUse().Equal(*second) {
+			t.Fatalf("first adoption: last use %v, want %v", lastUse(), *second)
+		}
+		if adopt(at(-5*time.Hour)) || !lastUse().Equal(*second) {
+			t.Fatalf("an earlier last use moved it back to %v", lastUse())
+		}
+		if adopt(second) || !lastUse().Equal(*second) {
+			t.Fatalf("the same last use again reported a change, or moved it to %v", lastUse())
+		}
+		// A time with more precision than the database keeps is the same
+		// time once stored, so a second run of a move changes nothing.
+		fine := second.Add(400 * time.Nanosecond)
+		if adopt(&fine) {
+			t.Fatal("a last use within the stored precision reported a change")
+		}
+		later := at(-time.Hour)
+		if !adopt(later) || !lastUse().Equal(*later) {
+			t.Fatalf("a later last use: %v, want %v", lastUse(), *later)
+		}
+		if !adopt(at(24*time.Hour)) || !lastUse().Equal(e.clock.Now()) {
+			t.Fatalf("a last use after now: %v, want now %v", lastUse(), e.clock.Now())
+		}
+	})
+}
