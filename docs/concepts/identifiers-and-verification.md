@@ -55,7 +55,7 @@ type Identity struct {
 <!-- /ds:block hash=74b3f6 -->
 
 <!-- ds:block id=core-newidentity-bwmkquxj -->
-**NewIdentity** · [`store.go:200-212`](../../store.go#L200-L212)
+**NewIdentity** · [`store.go:233-245`](../../store.go#L233-L245)
 
 ```go
 type NewIdentity struct {
@@ -75,7 +75,7 @@ type NewIdentity struct {
 <!-- /ds:block hash=a704bf -->
 
 <!-- ds:block id=core-createidentity-8pm7m3dt lines=1-6 -->
-**Auth.CreateIdentity** · [`store.go:218-223`](../../store.go#L218-L223)
+**Auth.CreateIdentity** · [`store.go:251-256`](../../store.go#L251-L256)
 
 ```go
 func (a *Auth) CreateIdentity(ctx context.Context, in NewIdentity) (Identity, error) {
@@ -88,7 +88,7 @@ func (a *Auth) CreateIdentity(ctx context.Context, in NewIdentity) (Identity, er
 <!-- /ds:block hash=ce89a3 -->
 
 <!-- ds:block id=core-findidentity-xg5u92k6 -->
-**Auth.FindIdentity** · [`store.go:279-295`](../../store.go#L279-L295)
+**Auth.FindIdentity** · [`store.go:312-328`](../../store.go#L312-L328)
 
 ```go
 func (a *Auth) FindIdentity(ctx context.Context, kind IdentifierKindName, raw string, verifiedOnly bool) (Identity, error) {
@@ -166,7 +166,7 @@ type Verification struct {
 <!-- /ds:block hash=7af0ea -->
 
 <!-- ds:block id=core-issueverification-ddz4te35 -->
-**Auth.IssueVerification** · [`store.go:536-539`](../../store.go#L536-L539)
+**Auth.IssueVerification** · [`store.go:569-572`](../../store.go#L569-L572)
 
 ```go
 func (a *Auth) IssueVerification(ctx context.Context, purpose Purpose, identifier string, ttl time.Duration, meta string) (Token, error) {
@@ -177,7 +177,7 @@ func (a *Auth) IssueVerification(ctx context.Context, purpose Purpose, identifie
 <!-- /ds:block hash=684e3c -->
 
 <!-- ds:block id=core-consumeverification-gp5t3mcx -->
-**Auth.ConsumeVerification** · [`store.go:582-590`](../../store.go#L582-L590)
+**Auth.ConsumeVerification** · [`store.go:615-623`](../../store.go#L615-L623)
 
 ```go
 func (a *Auth) ConsumeVerification(ctx context.Context, purpose Purpose, tok Token) (Verification, error) {
@@ -246,7 +246,7 @@ A plugin that owns a kind delivers messages to it: the email plugin through its 
 <!-- /ds:block hash=898c74 -->
 
 <!-- ds:block id=core-deliver-nfr5jt99 -->
-**Auth.Deliver** · [`store.go:619-657`](../../store.go#L619-L657)
+**Auth.Deliver** · [`store.go:652-690`](../../store.go#L652-L690)
 
 ```go
 func (a *Auth) Deliver(ctx context.Context, to Identity, m Message) error {

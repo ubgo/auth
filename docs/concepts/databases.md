@@ -125,7 +125,7 @@ A database a release before v0.1.25 made has the singular names; the next start 
 The library creates no foreign keys and no `ON DELETE CASCADE`, on any engine, in the core or any plugin (ADR-0002, 2026-10-03). A table can therefore live on another database, shard or schema without a constraint tying it to `auth_users`, SQLite needs no pragma for deletions to be complete, and what is removed when a user goes is written in Go, where tests see it. Every table whose rows belong to a user declares its user column to the core (`auth.UserTableOwner`; the core's own tables are registered the same way), and `a.DeleteUser` deletes those rows itself, in one transaction: the app's `BeforeDelete` hooks first, then every registered table in plugin order, the identities, the verification tokens and codes filed under the user or its identities, the sessions (through the session store, so Redis and memory stores end them too, then the SQL table), and last the user row. `a.UserTables()` lists what it clears. Check: [`TestGuard_NoForeignKeys`](ds:block?id=testguard-noforeignkeys-2v4neb3f&assert=true) reads every string literal in the core and plugin sources and fails on one that spells a foreign key or a cascade, naming the file.
 
 <!-- ds:block id=core-deleteuser-6tq4nw8k -->
-**Auth.DeleteUser** · [`store.go:137-159`](../../store.go#L137-L159)
+**Auth.DeleteUser** · [`store.go:170-192`](../../store.go#L170-L192)
 
 ```go
 func (a *Auth) DeleteUser(ctx context.Context, id string) error {
@@ -432,6 +432,8 @@ The shape follows the schema: a column on `auth_users` is a flat field, anything
 Check: `/me` in `examples/custom-plugin` answers the user with the plugin's `referralCode` and no second query.
 
 ## Step 5 — Query and join the auth tables yourself
+
+**Many users at once.** A page of records that each name the user who made them (an activity list, a list of orders with their creator) reads its people with `a.Users(ctx, ids...)`: one statement however many ids, up to `auth.UsersReadAtOnce` per statement, keyed by id; an id no user has is left out of the map, so the page can show "a former member" for it. Reading `a.User(ctx, id)` once per row makes the page's query count grow with its rows.
 
 The typed columns are exported — `auth.UserID`, `auth.UserCreatedAt`, `auth.IdentityValue`, `auth.SessionExpiresAt` — and `a.Select()` starts a statement in the configured dialect. A column carries the Go type it holds, so `sqlb.Eq(auth.UserCreatedAt, "yesterday")` does not compile. Join your own tables to `auth_users` on `auth.UserID`; `examples/admin-plan` lists users joined to the app's plan and project tables.
 

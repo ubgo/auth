@@ -164,7 +164,7 @@ Check: with `chat.Recover()` and the email plugin set to `email.Login()` only, `
 A plugin that can also send a fresh verification for one of its unverified identities on request implements `VerificationSender`; another plugin asks for one through `a.SendVerification(ctx, identity)`, the way the password plugin does when a sign-in with the right password is refused because the address is not verified yet. A kind whose plugin lacks the capability is `auth.ErrNoVerificationSender`.
 
 <!-- ds:block id=core-sendverification-8kd3rq7v -->
-**Auth.SendVerification** · [`store.go:677-683`](../../store.go#L677-L683)
+**Auth.SendVerification** · [`store.go:710-716`](../../store.go#L710-L716)
 
 ```go
 func (a *Auth) SendVerification(ctx context.Context, to Identity) error {
@@ -178,7 +178,7 @@ func (a *Auth) SendVerification(ctx context.Context, to Identity) error {
 <!-- /ds:block hash=e0620d -->
 
 <!-- ds:block id=core-verificationsender-5tq8mz3c -->
-**VerificationSender** · [`store.go:666-668`](../../store.go#L666-L668)
+**VerificationSender** · [`store.go:699-701`](../../store.go#L699-L701)
 
 ```go
 type VerificationSender interface {
