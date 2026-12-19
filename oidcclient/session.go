@@ -25,8 +25,8 @@ type Tokens struct {
 }
 
 // Session is one signed-in browser: who, the tokens, and the three times
-// the model runs on. The package writes every field; a SessionStore only
-// keeps and returns it, unchanged.
+// the model runs on. The package writes every field, every time in UTC; a
+// SessionStore only keeps and returns it, unchanged.
 type Session struct {
 	// ID is random (256 bits), set at sign-in and stable for the session's
 	// life. It is the server-side store's key and the single-flight key that
@@ -54,6 +54,20 @@ type Session struct {
 	// bound of NoLimit is left out, and an Idle of NoLimit counts as
 	// MaxCookieLifetime.
 	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// inUTC writes every time of s in UTC, so what a store keeps (and the
+// cookie's size) does not depend on the server's time zone: a time in
+// "+05:30" encodes five bytes longer than one in "Z", which pushed a
+// session near the cookie limit over it on a server outside UTC.
+func (s *Session) inUTC() {
+	s.CreatedAt = s.CreatedAt.UTC()
+	s.LastSeenAt = s.LastSeenAt.UTC()
+	s.CheckedAt = s.CheckedAt.UTC()
+	s.ExpiresAt = s.ExpiresAt.UTC()
+	if !s.Tokens.AccessExpiresAt.IsZero() {
+		s.Tokens.AccessExpiresAt = s.Tokens.AccessExpiresAt.UTC()
+	}
 }
 
 // SessionStore keeps sessions. The package owns the session cookie: it

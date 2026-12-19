@@ -2,6 +2,13 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## oidcclient v0.1.5: a session's size no longer depends on the server's time zone, 2026-12-19
+
+Use case: an app signed in through an OpenID Connect server keeps its sessions in the cookie store, and a login server with large ID tokens brings a session close to the three-cookie limit. The session wrote its times with the server's offset, so a time in `+05:30` took five bytes more than one in `Z`: the same sign-in that fit on a server in UTC was refused with `ErrSessionTooLarge` on a server in India. `TestSession_Chunking` showed it, failing on any machine outside UTC: its "two chunks" case sealed a session just under three full cookies in UTC (it really spanned three, not two) and just over them in `+05:30`.
+
+- oidcclient: the Client writes every time of a `Session` (`CreatedAt`, `LastSeenAt`, `CheckedAt`, `ExpiresAt`, `Tokens.AccessExpiresAt`) in UTC before every `Save`, so what a store keeps, and the cookie's size, are the same in every time zone. The instants are unchanged; a session written by an earlier version still loads.
+- Tests: `TestSession_Chunking` now asserts the exact chunk count with sizes well inside each band (two chunks, three chunks, and the shrink back), and `TestSession_SizeOfZone` seals the same session in UTC and at `+05:30` and compares the sizes. Break-verified: without the UTC step `TestSession_SizeOfZone` fails in any process time zone.
+
 ## v0.1.34 (core): an API key held to its own servers, and the client address behind Cloudflare, 2026-12-19
 
 Use case: a service that holds an API key (acme's billing worker calling the app's API) should only be able to use it from its own servers, so a key that leaks into a log or onto a laptop is worth nothing anywhere else. That check needs the caller's real address, and behind a CDN the real address arrives in the CDN's header, which must be believed only when the connection comes from the CDN; otherwise anyone who reaches the server directly can write the header and pick their own address.

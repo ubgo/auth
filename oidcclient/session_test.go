@@ -361,23 +361,35 @@ func TestSession_KeyRotation(t *testing.T) {
 
 // TestSession_Chunking: a session too big for one cookie spans two or
 // three and round-trips; one beyond three is refused at sign-in with no
-// cookie written; a missing chunk is no session.
+// cookie written; a missing chunk is no session. The blobs put the sealed
+// session well inside each band (one chunk carries maxCookieValue bytes),
+// so a few bytes more or less in the session's encoding cannot move it to
+// the next band.
 func TestSession_Chunking(t *testing.T) {
-	t.Run("two chunks", func(t *testing.T) {
-		f := newFixture(t, algEdDSA)
-		f.op.set(func(op *testOP) { op.extraID["blob"] = strings.Repeat("x", 3000) })
-		b := f.signIn("alice", "/")
-		if _, ok := b.cookies[chunkName(DefaultCookieName, 1)]; !ok {
-			t.Fatalf("no second chunk; cookies %v", len(b.cookies))
-		}
-		if r := apiGet(b, "/"); r.code != http.StatusOK {
-			t.Fatalf("chunked session %d", r.code)
-		}
-		delete(b.cookies, chunkName(DefaultCookieName, 1))
-		if r := apiGet(b, "/"); r.code != http.StatusUnauthorized {
-			t.Fatalf("missing chunk %d", r.code)
-		}
-	})
+	for _, tc := range []struct {
+		name   string
+		blob   int
+		chunks int
+	}{
+		{"two chunks", 1200, 2},
+		{"three chunks", 2200, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t, algEdDSA)
+			f.op.set(func(op *testOP) { op.extraID["blob"] = strings.Repeat("x", tc.blob) })
+			b := f.signIn("alice", "/")
+			if got := sessionChunks(b); got != tc.chunks {
+				t.Fatalf("%d chunks, want %d", got, tc.chunks)
+			}
+			if r := apiGet(b, "/"); r.code != http.StatusOK {
+				t.Fatalf("chunked session %d", r.code)
+			}
+			delete(b.cookies, chunkName(DefaultCookieName, tc.chunks-1))
+			if r := apiGet(b, "/"); r.code != http.StatusUnauthorized {
+				t.Fatalf("missing chunk %d", r.code)
+			}
+		})
+	}
 	t.Run("too large", func(t *testing.T) {
 		f := newFixture(t, algEdDSA)
 		f.op.set(func(op *testOP) { op.extraID["blob"] = strings.Repeat("x", 9000) })
@@ -394,7 +406,7 @@ func TestSession_Chunking(t *testing.T) {
 	})
 	t.Run("shrinks back", func(t *testing.T) {
 		f := newFixture(t, algEdDSA)
-		f.op.set(func(op *testOP) { op.extraID["blob"] = strings.Repeat("x", 3000); op.refreshID = true })
+		f.op.set(func(op *testOP) { op.extraID["blob"] = strings.Repeat("x", 1200); op.refreshID = true })
 		b := f.signIn("alice", "/")
 		if _, ok := b.cookies[chunkName(DefaultCookieName, 1)]; !ok {
 			t.Fatal("no second chunk")
@@ -412,6 +424,41 @@ func TestSession_Chunking(t *testing.T) {
 			t.Fatalf("shrunk session %d", r.code)
 		}
 	})
+}
+
+// TestSession_SizeOfZone: the session is written in UTC, so a server
+// outside UTC seals the same session to the same size. Before, every time
+// carried the server's offset ("+05:30" instead of "Z"), and a session
+// that fit three cookies on a UTC server was refused on one in India.
+func TestSession_SizeOfZone(t *testing.T) {
+	sealed := func(zone *time.Location) int {
+		f := newFixture(t, algEdDSA)
+		f.clock.t = f.clock.t.In(zone)
+		f.op.set(func(op *testOP) { op.extraID["blob"] = strings.Repeat("x", 3000) })
+		b := f.signIn("alice", "/")
+		n := 0
+		for i := range maxSessionCookies {
+			if c, ok := b.cookies[chunkName(DefaultCookieName, i)]; ok {
+				n += len(c.Value)
+			}
+		}
+		return n
+	}
+	utc, india := sealed(time.UTC), sealed(time.FixedZone("IST", 5*3600+1800))
+	if utc != india {
+		t.Fatalf("sealed %d bytes in UTC, %d at +05:30", utc, india)
+	}
+}
+
+// sessionChunks counts the session cookie's chunks the browser holds.
+func sessionChunks(b *browser) int {
+	n := 0
+	for i := range maxSessionCookies {
+		if _, ok := b.cookies[chunkName(DefaultCookieName, i)]; ok {
+			n++
+		}
+	}
+	return n
 }
 
 // TestSession_CookieOfAnotherIssuer: a session whose User names another
