@@ -23,6 +23,7 @@ import (
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authgate"
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/authhttp/cloudflare"
 	"github.com/ubgo/auth/authui"
 	"github.com/ubgo/auth/authui/social"
 	"github.com/ubgo/auth/plugin/admin"
@@ -464,6 +465,7 @@ var edgeOwnPath = map[string]string{
 	"social.Option":        "applied to social.New over an OAuth-only provider, which must refuse naming the option or serve its sign-in page",
 	"authgate.Option":      "applied to authgate.New with a minimal gate, which must refuse naming the option or serve its sign-in route",
 	"agentclient.Option":   "applied to agentclient.New, which must not panic; the client has no server side to serve",
+	"cloudflare.Option":    "applied to cloudflare.New, whose Options must then resolve a request's client address without a panic",
 	"authtest.Option":      "skipped: the test harness fails its test on a bad option (authtest/options_nil_test.go pins nil)",
 	"oauthtest.Option":     "skipped: a fake provider for tests; oauthtest/options_nil_test.go pins nil",
 	"oauthdev.Option":      "applied to oauthdev.New after Development(true), which must refuse naming the option or serve its consent page",
@@ -558,6 +560,12 @@ func (ee *edgeEnv) run(name, result string, opt reflect.Value) (verdict string) 
 		dev.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, edgeBaseURL+oauthdev.PathPrefix+"/authorize?"+q.Encode(), nil))
 		if rec.Code != http.StatusOK {
 			return fmt.Sprintf("consent page answered %d", rec.Code)
+		}
+		return ""
+	case "cloudflare.Option":
+		r := httptest.NewRequest(http.MethodGet, edgeBaseURL+"/", nil)
+		if ip := authhttp.ClientIPResolver(cloudflare.New(opt.Interface().(cloudflare.Option)).Options()...)(r); ip == "" {
+			return "no client address resolved"
 		}
 		return ""
 	case "agentclient.Option":

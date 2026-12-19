@@ -20,6 +20,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"reflect"
 	"slices"
@@ -182,6 +183,9 @@ type config struct {
 	// proxies are the networks TrustedProxies named; empty means the client
 	// IP is always the connection's address.
 	proxies []*net.IPNet
+	// proxySets are the sets TrustedProxySet named, asked per request
+	// beside proxies; either trusting an address is enough.
+	proxySets []ProxySet
 	// ipHeaders are the headers a trusted proxy's address is read from, in
 	// order; set by ClientIPHeaders, else defaultClientIPHeaders.
 	ipHeaders []string
@@ -566,6 +570,44 @@ func TrustedProxies(networks ...string) Option {
 		nets = append(nets, parseNetwork(n))
 	}
 	return func(c *config) { c.proxies = append(c.proxies, nets...) }
+}
+
+// ProxySet is a set of proxy addresses that may change while the app runs,
+// such as a CDN's published ranges refreshed on a timer (package
+// authhttp/cloudflare's Ranges is one). Contains is asked on every request,
+// so it must be safe for concurrent use and fast; it receives an address
+// with any IPv4-in-IPv6 mapping removed.
+//
+//ds:def id=authhttp-proxyset-7hk3wq9v owner=@khanakia stability=stable
+type ProxySet interface {
+	Contains(ip netip.Addr) bool
+}
+
+// TrustedProxySet adds s to the trusted proxies, for a list TrustedProxies
+// cannot hold because it changes at run time. It is consulted per request
+// wherever TrustedProxies is (the client address and the forwarded host),
+// and combines with it: an address either one trusts is a trusted proxy.
+// A nil s is skipped, like every nil option here.
+//
+//ds:def id=authhttp-trustedproxyset-4mv8xq2t owner=@khanakia stability=stable
+func TrustedProxySet(s ProxySet) Option {
+	return func(c *config) {
+		if s != nil {
+			c.proxySets = append(c.proxySets, s)
+		}
+	}
+}
+
+// ClientIPResolver returns the rule Handler, Middleware and the login gate
+// use to find a request's client address under opts (TrustedProxies,
+// TrustedProxySet, ClientIPHeaders, ClientIPFunc), for an app's own
+// middleware that runs outside authhttp, such as a per-address limit in
+// front of its API. Built from the same options, the two always agree.
+//
+//ds:def id=authhttp-clientipresolver-9wd2kx5n owner=@khanakia stability=stable
+func ClientIPResolver(opts ...Option) func(*http.Request) string {
+	cfg := newConfig(opts)
+	return func(r *http.Request) string { return clientIP(r, cfg) }
 }
 
 // parseNetwork reads a CIDR or a single address as a network.
@@ -1163,7 +1205,7 @@ func remoteIP(addr string) string {
 // lists it, so a made-up value changes nothing; the proxy rule exists so a
 // deployment behind a proxy sees the public host, not the proxy's.
 func requestHost(r *http.Request, cfg config) string {
-	if len(cfg.proxies) > 0 && cfg.trustedProxy(remoteIP(r.RemoteAddr)) {
+	if cfg.hasProxies() && cfg.trustedProxy(remoteIP(r.RemoteAddr)) {
 		if fwd, _, _ := strings.Cut(r.Header.Get(headerXForwardedHost), ","); strings.TrimSpace(fwd) != "" {
 			return strings.TrimSpace(fwd)
 		}
@@ -1183,7 +1225,7 @@ func clientIP(r *http.Request, cfg config) string {
 		}
 	}
 	addr := remoteIP(r.RemoteAddr)
-	if len(cfg.proxies) == 0 || !cfg.trustedProxy(addr) {
+	if !cfg.hasProxies() || !cfg.trustedProxy(addr) {
 		return addr
 	}
 	for _, name := range cfg.ipHeaders {
@@ -1253,7 +1295,12 @@ func forwardedNode(v string) string {
 	return v
 }
 
-// trustedProxy reports whether addr lies in one of the trusted networks.
+// hasProxies reports whether any proxy is trusted (TrustedProxies or
+// TrustedProxySet).
+func (c config) hasProxies() bool { return len(c.proxies) > 0 || len(c.proxySets) > 0 }
+
+// trustedProxy reports whether addr lies in one of the trusted networks or
+// sets.
 func (c config) trustedProxy(addr string) bool {
 	ip := net.ParseIP(addr)
 	if ip == nil {
@@ -1261,6 +1308,19 @@ func (c config) trustedProxy(addr string) bool {
 	}
 	for _, n := range c.proxies {
 		if n.Contains(ip) {
+			return true
+		}
+	}
+	if len(c.proxySets) == 0 {
+		return false
+	}
+	a, err := netip.ParseAddr(addr)
+	if err != nil {
+		return false
+	}
+	a = a.Unmap().WithZone("")
+	for _, s := range c.proxySets {
+		if s.Contains(a) {
 			return true
 		}
 	}

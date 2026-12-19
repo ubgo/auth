@@ -59,15 +59,16 @@ var externalTypeKinds = map[string]string{
 // each with the reason. Each still needs its entry in the package's
 // options_nil_test.go, which proves nil is safe.
 var nilKeepsDefault = map[string]string{
-	"apikey.WithPermissions": "nil is documented: it turns permissions off again, as inside a Configuration that should not inherit them; every read checks for nil",
-	"authhttp.APIKeyFrom":    "authhttp has no error path (Handler builds an http.Handler, RequestOf runs per request); every read checks for nil",
-	"authhttp.ClientIPFunc":  "authhttp has no error path; requestOf falls back to the headers when the func is nil",
-	"authhttp.EncodeErrors":  "authhttp has no error path; a nil encoder is the built-in JSON body",
-	"authhttp.LocaleFunc":    "authhttp has no error path; a nil func reads Accept-Language",
-	"authui.HTTPOptions":     "passed to authhttp, whose newConfig skips a nil Option",
-	"authui.Templates":       "authui.Handler has no error path; nil is DefaultTemplates()",
-	"authui.Texts":           "authui.Handler has no error path; nil is the built-in English texts",
-	"oauthpopup.HTTPOptions": "passed to authhttp, whose newConfig skips a nil Option",
+	"apikey.WithPermissions":   "nil is documented: it turns permissions off again, as inside a Configuration that should not inherit them; every read checks for nil",
+	"authhttp.APIKeyFrom":      "authhttp has no error path (Handler builds an http.Handler, RequestOf runs per request); every read checks for nil",
+	"authhttp.ClientIPFunc":    "authhttp has no error path; requestOf falls back to the headers when the func is nil",
+	"authhttp.EncodeErrors":    "authhttp has no error path; a nil encoder is the built-in JSON body",
+	"authhttp.LocaleFunc":      "authhttp has no error path; a nil func reads Accept-Language",
+	"authhttp.TrustedProxySet": "authhttp has no error path; a nil set is skipped and trusts nothing more",
+	"authui.HTTPOptions":       "passed to authhttp, whose newConfig skips a nil Option",
+	"authui.Templates":         "authui.Handler has no error path; nil is DefaultTemplates()",
+	"authui.Texts":             "authui.Handler has no error path; nil is the built-in English texts",
+	"oauthpopup.HTTPOptions":   "passed to authhttp, whose newConfig skips a nil Option",
 }
 
 // optionPkg is one parsed package: its name, its files, and every type it

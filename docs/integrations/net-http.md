@@ -15,7 +15,7 @@ You will have the library's routes served by the standard mux, chi or gorilla/mu
 The handler routes on the decoded path (`r.URL.Path`), while `http.ServeMux`, chi's and most reverse proxies' rules match the escaped one. So a path that hides a slash in an escape, `/auth/admin%2Fusers`, would pass a rule of yours that closes `/auth/admin/` and still reach `/auth/admin/users` inside the library. Both handlers therefore answer 404 `auth.unknown_operation` to any path whose escaped form holds `%2F` or `%5C` (any case), before plugin middleware, the session lookup or the operation; no library route needs one. [`AllowEncodedSlash()`](ds:block?id=authhttp-allowencodedslash-9qv4mk7d) turns that off (logged as a warning at every start); [`HasEncodedSlash(r)`](ds:block?id=authhttp-hasencodedslash-4xw8nq2r) is the same test for a handler of your own that routes on the decoded path.
 
 <!-- ds:block id=authhttp-handler-3xrumz2e lines=1-10 -->
-**Handler** · [`authhttp/authhttp.go:859-868`](../../authhttp/authhttp.go#L859-L868)
+**Handler** · [`authhttp/authhttp.go:901-910`](../../authhttp/authhttp.go#L901-L910)
 
 ```go
 func Handler(a *auth.Auth, opts ...Option) http.Handler {
@@ -89,7 +89,7 @@ HTTP/1.1 404 Not Found
 `Middleware` attaches the request to the core and resolves the session once, lazily and at most once per request, for your own handlers and for a GraphQL handler. A lookup that fails for a reason other than "signed out" (a database that is down) answers 500 rather than running the handler as if nobody were signed in; a coded refusal from a token plugin (a disabled, expired or rate-limited API key) answers its own code and status instead. Effects recorded by operations called inside the handler, such as the cookie of a sign-in you ran from your own form, become headers before the handler's first byte.
 
 <!-- ds:block id=authhttp-middleware-j6kn46zp lines=1-12 -->
-**Middleware** · [`authhttp/authhttp.go:1793-1804`](../../authhttp/authhttp.go#L1793-L1804)
+**Middleware** · [`authhttp/authhttp.go:1853-1864`](../../authhttp/authhttp.go#L1853-L1864)
 
 ```go
 func Middleware(a *auth.Auth, opts ...Option) func(http.Handler) http.Handler {
@@ -143,7 +143,7 @@ curl -s -b cookies.txt localhost:8081/me
 `RequireUser` is opt-in per route, which fits an API with a few protected routes. An app where almost every page needs a user turns it around with `RequireUserExcept`: every path needs a signed-in user except the ones listed, so a page added next month is protected until someone opens it by name. An entry ending in `/` opens a subtree (`"/auth/"` for the library's own routes), any other entry exactly that path.
 
 <!-- ds:block id=authhttp-requireuserexcept-7fjw2qsd -->
-**RequireUserExcept** · [`authhttp/authhttp.go:1961-1970`](../../authhttp/authhttp.go#L1961-L1970)
+**RequireUserExcept** · [`authhttp/authhttp.go:2021-2030`](../../authhttp/authhttp.go#L2021-L2030)
 
 ```go
 func RequireUserExcept(next http.Handler, allow ...string) http.Handler {
@@ -162,7 +162,7 @@ func RequireUserExcept(next http.Handler, allow ...string) http.Handler {
 For a redirect to the sign-in page before a page renders, where a database call per request is not wanted, `HasCredential(r)` reports whether the request carries a session cookie or a bearer token at all. Presence is not validity: a forged or expired cookie passes, so the check only decides where to send the visitor, never what they may do.
 
 <!-- ds:block id=authhttp-hascredential-m8rt4kzb -->
-**HasCredential** · [`authhttp/authhttp.go:1302-1304`](../../authhttp/authhttp.go#L1302-L1304)
+**HasCredential** · [`authhttp/authhttp.go:1362-1364`](../../authhttp/authhttp.go#L1362-L1364)
 
 ```go
 func HasCredential(r *http.Request, opts ...Option) bool {
@@ -178,7 +178,7 @@ Check: `TestHTTP_HealthAndDenyByDefault` (integration) serves `/login` to a visi
 `RequireScope(scope)` is for routes that programs call with an API key (the [apikey plugin](../plugins/apikey.md)). It answers 401 `auth.signed_out` when there is no principal at all (no credential, or a key that is revoked, expired or unknown), so a script knows to get a new key, and 403 `auth.missing_scope` when a principal lacks the scope, a browser session included, because a scope-guarded route is a route for keys. No `RequireUser` is needed in front of it.
 
 <!-- ds:block id=requirescope-4aee4fww -->
-**RequireScope** · [`authhttp/authhttp.go:2037-2047`](../../authhttp/authhttp.go#L2037-L2047)
+**RequireScope** · [`authhttp/authhttp.go:2097-2107`](../../authhttp/authhttp.go#L2097-L2107)
 
 ```go
 func RequireScope(scope string) func(http.Handler) http.Handler {
@@ -218,7 +218,7 @@ Every cookie is `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/`.
 `CookieDomain("example.com")` shares the session with every subdomain, for `app.example.com` and `admin.example.com` on one sign-in. The cookies are then named [`__Secure-auth_session`](ds:block?id=domaincookiename-y5xjae8s) and [`__Secure-auth_flow`](ds:block?id=domainflowcookiename-pgbydmxs) (and `__Secure-auth_session_cache`), because `__Host-` forbids a `Domain` attribute. Every subdomain can then read and set the session, including one that serves user content or runs someone else's code, so use it only when every subdomain is yours. Pass the same option to `Handler`, `Middleware` and every adapter, or they disagree about which cookie is the session; in host-only mode a `__Secure-` cookie is ignored, and under `CookieDomain` a `__Host-` one is, so a sibling subdomain cannot plant a session.
 
 <!-- ds:block id=authhttp-cookiedomain-emmfkgm8 -->
-**CookieDomain** · [`authhttp/authhttp.go:307`](../../authhttp/authhttp.go#L307-L307)
+**CookieDomain** · [`authhttp/authhttp.go:311`](../../authhttp/authhttp.go#L311-L311)
 
 ```go
 func CookieDomain(domain string) Option { return func(c *config) { c.cookieDomain = domain } }
@@ -351,6 +351,25 @@ curl -s -b edge.txt localhost:8081/auth/sessions
 ```
 
 Check: `TestBehindProxy_ForwardedFromTheProxy` sends `Forwarded: for=203.0.113.7` from `10.0.0.5` and finds that address on the session; `TestBehindProxy_StrangerCannotChooseItsAddress` sends the same headers from outside the network and finds the connection's; `TestBehindProxy_SignedEdgeHeader` covers a signed and a forged edge header.
+
+### Behind Cloudflare
+
+Cloudflare writes the visitor's address into `CF-Connecting-IP`, but a visitor who reaches your server directly can write that header too, so it may be believed only from Cloudflare's own addresses. Those change over time; package [`authhttp/cloudflare`](../../authhttp/cloudflare/README.md) keeps them. [`cloudflare.New()`](ds:block?id=cloudflare-new-6kv9wq3x) starts from the ranges embedded in the release, [`Run`](ds:block?id=cloudflare-run-5kq2wv8m) refreshes them from Cloudflare's published lists on a timer (a failed or empty answer keeps the ranges in use), and [`Options`](ds:block?id=cloudflare-options-9vx4kq2n) wires them in:
+
+```go
+cf := cloudflare.New()
+go cf.Run(ctx, 24*time.Hour)
+opts := append([]authhttp.Option{authhttp.Prefix("/auth")}, cf.Options()...)
+mux.Handle("/auth/", authhttp.Handler(a, opts...))
+```
+
+With Cloudflare connecting to the app itself, `CF-Connecting-IP` is believed when the connection is from a Cloudflare address and ignored from anywhere else, where the connection's address is the client. Under the hood that is [`TrustedProxySet`](ds:block?id=authhttp-trustedproxyset-4mv8xq2t), a trusted-proxy list asked per request (any [`ProxySet`](ds:block?id=authhttp-proxyset-7hk3wq9v), so a list you refresh yourself works the same way), combined with `TrustedProxies` when both are given.
+
+With a reverse proxy of your own between Cloudflare and the app (visitor, Cloudflare, Caddy or nginx on `127.0.0.1`, the app), the app's connection comes from that proxy, not from Cloudflare. Name it: `cf.Options("127.0.0.1")`. The rule ([`cloudflare.ClientIP`](ds:block?id=cloudflare-clientip-2xk7wq9m)) then walks from the connection leftwards through `X-Forwarded-For` while the hop is one of your local proxies; the first hop that is not is the edge, the address that connected to your outermost proxy, which that proxy appended itself. When the edge is a Cloudflare address, `CF-Connecting-IP` is the client; otherwise the edge is. A visitor who reaches your proxy directly with a made-up `CF-Connecting-IP` is seen at their own address, and an `X-Forwarded-For` entry a visitor wrote to the left of the real hops is never read. The options also trust the local proxies (`TrustedProxies`), so its `X-Forwarded-Host` keeps working.
+
+Middleware of your own that runs outside `authhttp` (a per-address limit in front of your API, a call to `apikey.Verify`) gets the same answer from [`authhttp.ClientIPResolver(opts...)`](ds:block?id=authhttp-clientipresolver-9wd2kx5n) built from the same options, so the two never disagree about who the client is.
+
+Check: `TestOptions_DirectFromCloudflare`, `TestClientIP_BehindLocalProxy`, `TestRefresh_ReplacesAndKeeps` (package `authhttp/cloudflare`), and `TestTrustedProxySet` (package `authhttp`).
 
 ## Step 9 — Add health, OpenAPI, forms and a language choice
 
@@ -491,6 +510,7 @@ Check: behind the gate `curl -s localhost:8081/a-route-added-tomorrow` answers `
 | `CookiePrefix(p)`, [`RenameCookie(role, name)`](ds:block?id=authhttp-renamecookie-3vn8qx5k) | Every cookie's `auth` part, or one cookie's name (`RenameCookie(authhttp.CookieSession, "sid")` is `__Host-sid`); the browser prefix and the attributes stay. Pass the same options to every handler and middleware. |
 | [`WeakenCookies(attrs)`](ds:block?id=authhttp-weakencookies-8kw3nq2v), `WeakenCookie(role, attrs)` | Escape hatch: turn `HttpOnly`, `Secure` (and the browser prefix), `SameSite` or `Path=/` off for every cookie or one; logged as a warning at start. For plain-HTTP development on a non-localhost host, or a cross-site embed; never the default. |
 | `TrustedProxies(nets...)`, `ClientIPHeaders(names...)`, [`ClientIPFunc(fn)`](ds:block?id=authhttp-clientipfunc-8vq3mx2k) | Believe the proxy's forwarded client address, or decide it yourself; Step 8. |
+| `TrustedProxySet(set)`, `cloudflare.New().Options(localProxies...)`, `ClientIPResolver(opts...)` | Trust a proxy list that changes at run time, such as Cloudflare's ranges, and give your own middleware the same client address; Step 8, Behind Cloudflare. |
 | `EncodeErrors(enc)` | Your own error body; Step 7. |
 | `AcceptForms()`, `SkipTrailingSlash()`, `LocaleCookie(name)`, `LocaleFunc(fn)` | Form bodies, lenient paths, a locale cookie, the app's own locale rule; Step 9. |
 | [`AllowEncodedSlash()`](ds:block?id=authhttp-allowencodedslash-9qv4mk7d) | Escape hatch: route a path with `%2F` or `%5C` on its decoded form instead of answering 404; Step 1 says what it opens. |
@@ -514,6 +534,7 @@ A request body is capped at [1 MiB](ds:block?id=maxbodybytes-u79t9fxq) (`maxBody
 | `auth.bad_request` (400) on a POST | The JSON body has a field the operation does not know, or does not decode. | Check the route's input in the plugin's README or [the HTTP API](../reference/http-api.md). |
 | A cookie set from your handler never arrives | You wrote the body before calling the operation. | Call the operation first. |
 | Every session shows the load balancer's address, and one office hits the sign-in rate limit for everyone | The proxy is not named, so its forwarded headers are ignored. | `TrustedProxies` with the proxy's network (Step 8); `ClientIPHeaders` when it writes another header. |
+| Every request behind Cloudflare shows a Cloudflare address, or a visitor can choose their address with `CF-Connecting-IP` | Cloudflare is not trusted, or the header is believed from anyone. | `cloudflare.New().Options()` (Step 8, Behind Cloudflare); with your own proxy in front of the app, name it: `Options("127.0.0.1")`. |
 | `panic: authhttp: TrustedProxies: "10.0.0.0/33" is not a CIDR or an IP address` at start-up | A value in `TrustedProxies` does not parse. The process refuses to start rather than trust the wrong network. | Fix the value. |
 | The right IP in your handlers but the proxy's in sessions, or errors in two shapes | The options were passed to `Middleware` but not to `Handler`, or the other way round; each reads the request itself. | Build the options once, as `transportOptions` does, and pass the same list to `Handler`, `Middleware` and every adapter. |
 | `auth.unknown_operation` (404) on a path with `%2F` or `%5C` in it | The handler refuses an encoded slash or backslash, so no rule in front of it can be walked around (Step 1). | Send the plain path; a client that escapes `/` in a route is wrong. Only if a proxy you trust leaves such escapes in paths you must serve, set `AllowEncodedSlash()` and make every guard in front match the decoded path. |

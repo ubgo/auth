@@ -432,6 +432,12 @@
     "plugin": "anonymous"
   },
   {
+    "code": "apikey.bad_cidr",
+    "status": 400,
+    "message": "An allowed address or range is not valid.",
+    "plugin": "apikey"
+  },
+  {
     "code": "apikey.bad_list",
     "status": 400,
     "message": "The list options are not valid.",
@@ -483,6 +489,12 @@
     "code": "apikey.invalid_owner",
     "status": 401,
     "message": "The account behind this API key no longer exists.",
+    "plugin": "apikey"
+  },
+  {
+    "code": "apikey.ip_not_allowed",
+    "status": 403,
+    "message": "This API key cannot be used from this address.",
     "plugin": "apikey"
   },
   {

@@ -9,8 +9,9 @@ import (
 // keyTable is auth_api_keys: one row is one API key of a user (or of an
 // organization), stored as its hash with a short hint and prefix, with its
 // name, scopes, permissions and metadata, its lifetime and last use, its
-// per-key rate limit and usage budget with their refill, and the key
-// configuration it was made under.
+// per-key rate limit and usage budget with their refill, the key
+// configuration it was made under, the networks it may be used from and the
+// address of its last recorded use.
 func keyTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableKey,
@@ -41,6 +42,8 @@ func keyTable() auth.TableSchema {
 			{Name: ColUpdatedAt, Type: auth.ColumnTimestamp, Nullable: true},
 			{Name: ColOrganizationID, Type: auth.ColumnID, Nullable: true},
 			{Name: ColPermissions, Type: auth.ColumnLong, Nullable: true},
+			{Name: ColAllowedCIDRs, Type: auth.ColumnLong, Nullable: true},
+			{Name: ColLastUsedIP, Type: auth.ColumnShortText, Nullable: true},
 		},
 		Uniques: []auth.SchemaUnique{
 			// A presented key's hash finds exactly one key.

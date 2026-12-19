@@ -22,6 +22,7 @@ import (
 	"github.com/ubgo/auth"
 	"github.com/ubgo/auth/authgate"
 	"github.com/ubgo/auth/authhttp"
+	"github.com/ubgo/auth/authhttp/cloudflare"
 	"github.com/ubgo/auth/authtest"
 	"github.com/ubgo/auth/authui"
 	"github.com/ubgo/auth/authui/social"
@@ -273,6 +274,10 @@ var edgeRegistry = map[string]any{
 	"authhttp.AcceptForms":                           authhttp.AcceptForms,
 	"authhttp.AllowEncodedSlash":                     authhttp.AllowEncodedSlash,
 	"authhttp.ClientIPFunc":                          authhttp.ClientIPFunc,
+	"authhttp.TrustedProxySet":                       authhttp.TrustedProxySet,
+	"cloudflare.WithHTTPClient":                      cloudflare.WithHTTPClient,
+	"cloudflare.WithLogger":                          cloudflare.WithLogger,
+	"cloudflare.WithURLs":                            cloudflare.WithURLs,
 	"authhttp.ClientIPHeaders":                       authhttp.ClientIPHeaders,
 	"authhttp.CookieDomain":                          authhttp.CookieDomain,
 	"authhttp.CookieDomainFromBaseURL":               authhttp.CookieDomainFromBaseURL,
