@@ -199,6 +199,8 @@ export const AUTH_ERROR_CODES = {
   "oauth.bad_return_to": { status: 400, message: "The return address must be a path on this site or a trusted origin.", plugin: "oauth" },
   "oauth.bad_scope": { status: 400, message: "A requested scope is not available for this provider.", plugin: "oauth" },
   "oauth.cannot_refresh": { status: 404, message: "This account's tokens cannot be refreshed.", plugin: "oauth" },
+  "oauth.check_refused": { status: 403, message: "You may not check this sign-in provider.", plugin: "oauth" },
+  "oauth.check_unknown_provider": { status: 404, message: "This sign-in provider is not set up.", plugin: "oauth" },
   "oauth.data_too_long": { status: 400, message: "The data to carry through sign-in is too long.", plugin: "oauth" },
   "oauth.denied": { status: 400, message: "Sign-in was cancelled at the provider.", plugin: "oauth" },
   "oauth.email_mismatch": { status: 409, message: "The provider account uses an address that is not on this account.", plugin: "oauth" },

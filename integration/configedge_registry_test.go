@@ -450,6 +450,7 @@ var edgeRegistry = map[string]any{
 	"oauth.AllowIDTokenReplay":                       oauth.AllowIDTokenReplay,
 	"oauth.AllowProviderInitiated":                   oauth.AllowProviderInitiated,
 	"oauth.AllowClientNonces":                        oauth.AllowClientNonces,
+	"oauth.ProviderChecks":                           oauth.ProviderChecks,
 	"oauth.WithIDTokenNonceTTL":                      oauth.WithIDTokenNonceTTL,
 	"oauth.AllowUnlinkingAll":                        oauth.AllowUnlinkingAll,
 	"oauth.CallbackURL":                              oauth.CallbackURL,

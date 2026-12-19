@@ -201,6 +201,8 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `oauth.bad_return_to` | 400 | The return address must be a path on this site or a trusted origin. | oauth |
 | `oauth.bad_scope` | 400 | A requested scope is not available for this provider. | oauth |
 | `oauth.cannot_refresh` | 404 | This account's tokens cannot be refreshed. | oauth |
+| `oauth.check_refused` | 403 | You may not check this sign-in provider. | oauth |
+| `oauth.check_unknown_provider` | 404 | This sign-in provider is not set up. | oauth |
 | `oauth.data_too_long` | 400 | The data to carry through sign-in is too long. | oauth |
 | `oauth.denied` | 400 | Sign-in was cancelled at the provider. | oauth |
 | `oauth.email_mismatch` | 409 | The provider account uses an address that is not on this account. | oauth |

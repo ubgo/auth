@@ -519,6 +519,8 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `oauth.address_changed` | 403 | The address on this provider account has changed since it was linked. Ask an administrator to confirm the change. |
 | `oauth.not_linked` | 404 | Not found. |
 | `oauth.reauth_not_linked` | 403 | Continue with the provider account that is linked to this account. |
+| `oauth.check_refused` | 403 | You may not check this sign-in provider. |
+| `oauth.check_unknown_provider` | 404 | This sign-in provider is not set up. |
 | `oauth.bad_return_to` | 400 | The return address must be a path on this site. |
 | `oauth.refresh_failed` | 502 | The provider did not renew access. Link the account again. |
 | `oauth.no_tokens` | 404 | No provider tokens are stored for this account. |

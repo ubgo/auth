@@ -2,6 +2,13 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## v0.1.37 (core): check a sign-in provider without signing anyone in (oauth.ProviderChecks), 2026-12-19
+
+Use case: an administrator sets up Google or a company's single sign-on in an app's settings page and wants to know it works before telling everyone to use it. Signing in to test it would replace the administrator's own session, or link a test account to them, or create a user; and a broken client secret would only show up when the first colleague is refused.
+
+- plugin/oauth: `ProviderChecks(checker)` adds `POST /oauth/check` (`EndpointCheck`, `(*Plugin).Check`): the sign-in round trip whose callback exchanges the code and reads the profile, then signs nobody in, creates and links nobody, spends no ID token and keeps no token. The app's `Checker` decides who may (`AllowCheck`, asked at the start and at the callback) and keeps each `CheckResult` (`RecordCheck`: provider, who, when, passed, the address, or the code and the provider's own words). The browser lands on `returnTo` with `?oauthCheck=passed`, or `?error=<code>`. A provider refusing at its own page is recorded too. **[security]** The flow is bound to the session that started it (refused on any other before the exchange), refused to an impersonation session, rate-limited as re-authentication is; off by default.
+- Guides: [oauth › Step 22b](docs/plugins/oauth.md), the plugin README's routes, options and checks.
+- Tests: `TestOAuthCheck_PassesWithoutSigningAnyoneIn`, `TestOAuthCheck_Failures`, `TestOAuthCheck_Refusals`, `TestOAuthCheck_OffByDefault`, on SQLite, Postgres and MySQL. Break-verified: without the session binding the callback on the admin's other session reaches the exchange; without the stop after the exchange the check signs a new user in.
 ## plugin/organization v0.1.22: KeepUsers, users who stay without an organization, 2026-12-19
 
 Use case: an app for one company deletes a person left in no organization (`UsersNeedMembership`), and also has operators who run the whole app (the admin plugin's admins, for example listed by address with `admin.AdminEmails`). An organization's owner could remove such an operator from their last organization, and the rule then deleted the operator's user: the app lost the person who runs it, and an organization's owner could do that. Now the app names who stays.

@@ -176,7 +176,7 @@ var homePage = template.Must(template.New("home").Parse(`<!doctype html>
 The input the start route reads from the query string:
 
 <!-- ds:block id=startrequest-q2z8uxqk -->
-**StartRequest** · [`plugin/oauth/oauth.go:1562-1600`](../../plugin/oauth/oauth.go#L1562-L1600)
+**StartRequest** · [`plugin/oauth/oauth.go:1579-1617`](../../plugin/oauth/oauth.go#L1579-L1617)
 
 ```go
 type StartRequest struct {
@@ -313,7 +313,7 @@ The callback decides whose account this is, in this order. It never guesses from
 The result of a callback, which the Go API returns and the HTTP transport turns into a redirect:
 
 <!-- ds:block id=callbackresult-2a98g7rq -->
-**CallbackResult** · [`plugin/oauth/oauth.go:1644-1672`](../../plugin/oauth/oauth.go#L1644-L1672)
+**CallbackResult** · [`plugin/oauth/oauth.go:1661-1689`](../../plugin/oauth/oauth.go#L1661-L1689)
 
 ```go
 type CallbackResult struct {
@@ -429,7 +429,7 @@ curl -s -b cookies.txt localhost:8081/tokens
 From Go, for the signed-in user of the request in `ctx`:
 
 <!-- ds:block id=plugin-unlink-x4mcynf2 -->
-**Plugin.Unlink** · [`plugin/oauth/oauth.go:2849-2852`](../../plugin/oauth/oauth.go#L2849-L2852)
+**Plugin.Unlink** · [`plugin/oauth/oauth.go:2892-2895`](../../plugin/oauth/oauth.go#L2892-L2895)
 
 ```go
 func (p *Plugin) Unlink(ctx context.Context, provider string) error {
@@ -442,7 +442,7 @@ func (p *Plugin) Unlink(ctx context.Context, provider string) error {
 And for any user, for an admin page:
 
 <!-- ds:block id=plugin-accounts-2c9y8gse -->
-**Plugin.Accounts** · [`plugin/oauth/oauth.go:2730-2741`](../../plugin/oauth/oauth.go#L2730-L2741)
+**Plugin.Accounts** · [`plugin/oauth/oauth.go:2773-2784`](../../plugin/oauth/oauth.go#L2773-L2784)
 
 ```go
 func (p *Plugin) Accounts(ctx context.Context, userID string) ([]Account, error) {
@@ -582,7 +582,7 @@ Check: `TestOAuthReauthIDToken_OnlyALinkedAccountOfThisUser`, `TestOAuthReauthID
 Without `oauth.StoreTokens` the plugin throws the provider's tokens away after reading the profile. With it, each account's access and refresh token are kept sealed (AES-256-GCM, bound to the account row) and read back with `Tokens`; the sealing key is the one you pass, or with `oauth.StoreTokens()` and no key the one derived from `auth.WithSecret`, so a rotated secret (`auth.WithSecret(new, old)`) still opens the tokens sealed under the old one:
 
 <!-- ds:block id=storetokens-3srdantg -->
-**StoreTokens** · [`plugin/oauth/oauth.go:708-715`](../../plugin/oauth/oauth.go#L708-L715)
+**StoreTokens** · [`plugin/oauth/oauth.go:716-723`](../../plugin/oauth/oauth.go#L716-L723)
 
 ```go
 func StoreTokens(key ...[]byte) Option {
@@ -599,7 +599,7 @@ func StoreTokens(key ...[]byte) Option {
 When the key must stay in a key service (Vault transit, AWS KMS), seal through an [`auth.Sealer`](ds:block?id=core-sealer-4kw9vn2t) instead: [`oauth.StoreTokensWith(s)`](ds:block?id=storetokenswith-8vk2nq5d) for this plugin, or `auth.WithSealer(s)` for every plugin that keeps secrets. The order is a `StoreTokens` key, then `StoreTokensWith`, then `auth.WithSealer`, then the key derived from `auth.WithSecret`. Each token is sealed with the account id as additional data; a seal error fails the sign-in that would have stored it, and an open error comes back from `Tokens` rather than an empty token. See [Security](../concepts/security.md#keys-in-a-kms-the-sealer).
 
 <!-- ds:block id=plugin-tokens-ue968772 -->
-**Plugin.Tokens** · [`plugin/oauth/oauth.go:2552-2565`](../../plugin/oauth/oauth.go#L2552-L2565)
+**Plugin.Tokens** · [`plugin/oauth/oauth.go:2595-2608`](../../plugin/oauth/oauth.go#L2595-L2608)
 
 ```go
 func (p *Plugin) Tokens(ctx context.Context, userID, provider string) (TokenSet, error) {
@@ -978,7 +978,7 @@ Check: `TestTokensOAuth_ServerContextCrossesTheRedirect`, `TestTokensOAuth_Serve
 Two decisions are the app's, not the plugin's: whether a provider account may sign in at all (an allow-list of Workspace domains, a refusal of addresses from a provider you do not trust), and what to copy from the provider into your own user columns (a login handle, a locale, an employee id). Both see the provider's answer, which no `DataHooks` hook does. `oauth.ValidateProfile` runs once the plugin knows what it is about to do and before it writes anything:
 
 <!-- ds:block id=profilehook-y8rm2vkn -->
-**ProfileHook** · [`plugin/oauth/oauth.go:954`](../../plugin/oauth/oauth.go#L954-L954)
+**ProfileHook** · [`plugin/oauth/oauth.go:962`](../../plugin/oauth/oauth.go#L962-L962)
 
 ```go
 type ProfileHook func(ctx context.Context, c *auth.Call, ev ProfileEvent) error
@@ -986,7 +986,7 @@ type ProfileHook func(ctx context.Context, c *auth.Call, ev ProfileEvent) error
 <!-- /ds:block hash=e7051a -->
 
 <!-- ds:block id=profileevent-n3kw7xqt -->
-**ProfileEvent** · [`plugin/oauth/oauth.go:906-937`](../../plugin/oauth/oauth.go#L906-L937)
+**ProfileEvent** · [`plugin/oauth/oauth.go:914-945`](../../plugin/oauth/oauth.go#L914-L945)
 
 ```go
 type ProfileEvent struct {
@@ -1029,7 +1029,7 @@ type ProfileEvent struct {
 `oauth.OnResolved` runs after the flow resolved its user, inside the same transaction and before the session is issued, with the user id, `Created` and `Linked`:
 
 <!-- ds:block id=resolvedhook-c2nv8mkt -->
-**ResolvedHook** · [`plugin/oauth/oauth.go:994`](../../plugin/oauth/oauth.go#L994-L994)
+**ResolvedHook** · [`plugin/oauth/oauth.go:1002`](../../plugin/oauth/oauth.go#L1002-L1002)
 
 ```go
 type ResolvedHook func(ctx context.Context, c *auth.Call, ev ResolvedEvent) error
@@ -1304,7 +1304,7 @@ A company identity provider (Okta, Entra ID, Google Workspace) has a dashboard o
 `oauth.RestartProviderInitiated("okta")` is the one to reach for first: the tile's code is dropped unread and the callback answers an ordinary start in its place, a fresh state bound to this browser plus PKCE. The browser goes back to the provider, which signs a person who is signed in there straight through (a provider that shows a consent or account-picker page shows it again), and the callback that follows is checked like any other, landing on `/`. Because the forged code is never exchanged, nobody can sign someone else's browser in this way; it works for every provider, at the price of one more round trip.
 
 <!-- ds:block id=restartproviderinitiated-q3wn8xkt -->
-**RestartProviderInitiated** · [`plugin/oauth/oauth.go:1160-1162`](../../plugin/oauth/oauth.go#L1160-L1162)
+**RestartProviderInitiated** · [`plugin/oauth/oauth.go:1168-1170`](../../plugin/oauth/oauth.go#L1168-L1170)
 
 ```go
 func RestartProviderInitiated(provider string, more ...string) Option {
@@ -1323,7 +1323,7 @@ On that path the code is exchanged without PKCE, and the sign-in is accepted onl
 - the browser lands on `/`.
 
 <!-- ds:block id=allowproviderinitiated-t8kw3nqm -->
-**AllowProviderInitiated** · [`plugin/oauth/oauth.go:1142-1144`](../../plugin/oauth/oauth.go#L1142-L1144)
+**AllowProviderInitiated** · [`plugin/oauth/oauth.go:1150-1152`](../../plugin/oauth/oauth.go#L1150-L1152)
 
 ```go
 func AllowProviderInitiated(provider string, more ...string) Option {
@@ -1740,6 +1740,28 @@ func (s *signInSettings) saveSignIn(ctx context.Context, orgs *organization.Plug
 
 Check: `go run ./members-only`, sign in as the owner, `POST /settings/sign-in` with `{"orgId":"…","kind":"google","clientId":"…","clientSecret":"…"}`, and `curl -s localhost:8081/auth/oauth/providers` lists Google at once; `POST /settings/sign-in/remove` takes it away. `TestOAuthProviderSource_AppearsAndGoesWithoutRestart`, `TestOAuthProviderSource_GuardsWhatTheSourceGives` and `TestOAuthProviderSource_Refusals` (integration) and `TestSignInSettings_OwnerSetsUpAProviderWithoutRestart` (examples/members-only) pin it.
 
+## Step 22b — Let an administrator check a provider before anyone relies on it
+
+An administrator who just entered a client id and secret (Step 22) wants to know they work before telling everyone. [`oauth.ProviderChecks`](ds:block?id=oauth-providerchecks-6tq2wn8x) adds `POST /auth/oauth/check`: the sign-in round trip with nothing at the end of it. The plugin exchanges the code and reads the profile exactly as a sign-in does, then signs nobody in, creates nobody, links nothing, spends no ID token, keeps no token and leaves the administrator's own session as it was, whoever the provider account belongs to. The app says who may check and keeps the outcome with a [`Checker`](ds:block?id=oauth-checker-3pk8wq6n):
+
+```go
+type providerChecks struct{ store *checkStore }
+
+func (k providerChecks) AllowCheck(ctx context.Context, c *auth.Call) error {
+	return requireAdmin(ctx, c.User.ID) // an *auth.Error is answered as it is
+}
+
+func (k providerChecks) RecordCheck(ctx context.Context, r oauth.CheckResult) error {
+	return k.store.Save(ctx, r) // provider, who, when, OK, the address or the provider's words
+}
+
+oauth.New(oauth.WithProviders(google), oauth.ProviderChecks(providerChecks{store}))
+```
+
+The page posts `{"provider":"google","returnTo":"/admin/sign-in"}` and opens the answered `url` (a new tab keeps the page). The browser comes back to `returnTo` with `?oauthCheck=passed`, or with `?error=<code>` when the provider refused at its page (`oauth.denied`, recorded with its `error` and `error_description`) or the exchange failed (`oauth.provider_failed`, recorded with why); the page then reads the recorded outcome. The flow is bound to the session that started it and `AllowCheck` is asked again at the callback, so a callback on another session or in another browser is refused before the code is exchanged; an impersonation session cannot check.
+
+Check: `TestOAuthCheck_PassesWithoutSigningAnyoneIn`, `TestOAuthCheck_Failures`, `TestOAuthCheck_Refusals`, `TestOAuthCheck_OffByDefault`.
+
 ## Step 23 — Mount the auth handler somewhere else
 
 Use this when the app's top-level paths are not its own: `/acme` is the acme workspace's page and `/acme/<anything>` that workspace's content, so every path of the app itself lives under `/-/` and the auth handler moves to `/-/auth`. Left at `/auth`, a workspace named `auth` would lose `/auth/…` to the library. `authhttp.Prefix` moves the routes; the plugin must also know, because the redirect URI it sends to every provider is a path of the handler. [`oauth.MountPrefix(prefix)`](ds:block?id=oauth-mountprefix-6hdwd4v9) tells it, and in development [`oauthdev.Mount(path)`](ds:block?id=oauthdev-mount-nd7aegpp) moves the stand-in's pages (Step 19) and [`oauthdev.AuthPrefix(prefix)`](ds:block?id=oauthdev-authprefix-fgygywpe) the one callback it accepts:
@@ -1906,7 +1928,7 @@ type Provider interface {
 The option signatures:
 
 <!-- ds:block id=withstatettl-chn8ez43 -->
-**WithStateTTL** · [`plugin/oauth/oauth.go:697`](../../plugin/oauth/oauth.go#L697-L697)
+**WithStateTTL** · [`plugin/oauth/oauth.go:705`](../../plugin/oauth/oauth.go#L705-L705)
 
 ```go
 func WithStateTTL(d time.Duration) Option { return func(p *Plugin) { p.stateTTL = d } }
@@ -1914,7 +1936,7 @@ func WithStateTTL(d time.Duration) Option { return func(p *Plugin) { p.stateTTL 
 <!-- /ds:block hash=9289db -->
 
 <!-- ds:block id=callbackurl-drghsqqe -->
-**CallbackURL** · [`plugin/oauth/oauth.go:782-789`](../../plugin/oauth/oauth.go#L782-L789)
+**CallbackURL** · [`plugin/oauth/oauth.go:790-797`](../../plugin/oauth/oauth.go#L790-L797)
 
 ```go
 func CallbackURL(fn func(provider string) string) Option {
@@ -1929,7 +1951,7 @@ func CallbackURL(fn func(provider string) string) Option {
 <!-- /ds:block hash=880a6e -->
 
 <!-- ds:block id=withhttpclient-yfjw32mp -->
-**WithHTTPClient** · [`plugin/oauth/oauth.go:569`](../../plugin/oauth/oauth.go#L569-L569)
+**WithHTTPClient** · [`plugin/oauth/oauth.go:577`](../../plugin/oauth/oauth.go#L577-L577)
 
 ```go
 func WithHTTPClient(hc *http.Client) Option { return func(p *Plugin) { p.hc = refuseRedirects(hc) } }
