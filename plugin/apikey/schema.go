@@ -4,8 +4,11 @@ import "github.com/ubgo/auth"
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
 // Raise it with every change to Schema. 3 adds allowed_cidrs and
-// last_used_ip to auth_api_keys.
-const Generation = 3
+// last_used_ip to auth_api_keys. 4 makes allowed_cidrs the Doc type
+// (MEDIUMTEXT on MySQL, TEXT as before on Postgres and SQLite): as a fifth
+// VARCHAR(4096) in utf8mb4 it passed MySQL's 65535-byte row limit, so the
+// table could not be created or extended there.
+const Generation = 4
 
 // Schema declares auth_api_keys as its four numbered migrations left it (the
 // columns of 0002 to 0004 added after the first ones, in that order), for
