@@ -15,7 +15,7 @@ You will have the library's routes served by the standard mux, chi or gorilla/mu
 The handler routes on the decoded path (`r.URL.Path`), while `http.ServeMux`, chi's and most reverse proxies' rules match the escaped one. So a path that hides a slash in an escape, `/auth/admin%2Fusers`, would pass a rule of yours that closes `/auth/admin/` and still reach `/auth/admin/users` inside the library. Both handlers therefore answer 404 `auth.unknown_operation` to any path whose escaped form holds `%2F` or `%5C` (any case), before plugin middleware, the session lookup or the operation; no library route needs one. [`AllowEncodedSlash()`](ds:block?id=authhttp-allowencodedslash-9qv4mk7d) turns that off (logged as a warning at every start); [`HasEncodedSlash(r)`](ds:block?id=authhttp-hasencodedslash-4xw8nq2r) is the same test for a handler of your own that routes on the decoded path.
 
 <!-- ds:block id=authhttp-handler-3xrumz2e lines=1-10 -->
-**Handler** · [`authhttp/authhttp.go:901-910`](../../authhttp/authhttp.go#L901-L910)
+**Handler** · [`authhttp/authhttp.go:919-928`](../../authhttp/authhttp.go#L919-L928)
 
 ```go
 func Handler(a *auth.Auth, opts ...Option) http.Handler {
@@ -89,7 +89,7 @@ HTTP/1.1 404 Not Found
 `Middleware` attaches the request to the core and resolves the session once, lazily and at most once per request, for your own handlers and for a GraphQL handler. A lookup that fails for a reason other than "signed out" (a database that is down) answers 500 rather than running the handler as if nobody were signed in; a coded refusal from a token plugin (a disabled, expired or rate-limited API key) answers its own code and status instead. Effects recorded by operations called inside the handler, such as the cookie of a sign-in you ran from your own form, become headers before the handler's first byte.
 
 <!-- ds:block id=authhttp-middleware-j6kn46zp lines=1-12 -->
-**Middleware** · [`authhttp/authhttp.go:1853-1864`](../../authhttp/authhttp.go#L1853-L1864)
+**Middleware** · [`authhttp/authhttp.go:1918-1929`](../../authhttp/authhttp.go#L1918-L1929)
 
 ```go
 func Middleware(a *auth.Auth, opts ...Option) func(http.Handler) http.Handler {
@@ -143,7 +143,7 @@ curl -s -b cookies.txt localhost:8081/me
 `RequireUser` is opt-in per route, which fits an API with a few protected routes. An app where almost every page needs a user turns it around with `RequireUserExcept`: every path needs a signed-in user except the ones listed, so a page added next month is protected until someone opens it by name. An entry ending in `/` opens a subtree (`"/auth/"` for the library's own routes), any other entry exactly that path.
 
 <!-- ds:block id=authhttp-requireuserexcept-7fjw2qsd -->
-**RequireUserExcept** · [`authhttp/authhttp.go:2021-2030`](../../authhttp/authhttp.go#L2021-L2030)
+**RequireUserExcept** · [`authhttp/authhttp.go:2087-2096`](../../authhttp/authhttp.go#L2087-L2096)
 
 ```go
 func RequireUserExcept(next http.Handler, allow ...string) http.Handler {
@@ -162,7 +162,7 @@ func RequireUserExcept(next http.Handler, allow ...string) http.Handler {
 For a redirect to the sign-in page before a page renders, where a database call per request is not wanted, `HasCredential(r)` reports whether the request carries a session cookie or a bearer token at all. Presence is not validity: a forged or expired cookie passes, so the check only decides where to send the visitor, never what they may do.
 
 <!-- ds:block id=authhttp-hascredential-m8rt4kzb -->
-**HasCredential** · [`authhttp/authhttp.go:1362-1364`](../../authhttp/authhttp.go#L1362-L1364)
+**HasCredential** · [`authhttp/authhttp.go:1386-1388`](../../authhttp/authhttp.go#L1386-L1388)
 
 ```go
 func HasCredential(r *http.Request, opts ...Option) bool {
@@ -178,7 +178,7 @@ Check: `TestHTTP_HealthAndDenyByDefault` (integration) serves `/login` to a visi
 `RequireScope(scope)` is for routes that programs call with an API key (the [apikey plugin](../plugins/apikey.md)). It answers 401 `auth.signed_out` when there is no principal at all (no credential, or a key that is revoked, expired or unknown), so a script knows to get a new key, and 403 `auth.missing_scope` when a principal lacks the scope, a browser session included, because a scope-guarded route is a route for keys. No `RequireUser` is needed in front of it.
 
 <!-- ds:block id=requirescope-4aee4fww -->
-**RequireScope** · [`authhttp/authhttp.go:2097-2107`](../../authhttp/authhttp.go#L2097-L2107)
+**RequireScope** · [`authhttp/authhttp.go:2163-2173`](../../authhttp/authhttp.go#L2163-L2173)
 
 ```go
 func RequireScope(scope string) func(http.Handler) http.Handler {
@@ -218,7 +218,7 @@ Every cookie is `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/`.
 `CookieDomain("example.com")` shares the session with every subdomain, for `app.example.com` and `admin.example.com` on one sign-in. The cookies are then named [`__Secure-auth_session`](ds:block?id=domaincookiename-y5xjae8s) and [`__Secure-auth_flow`](ds:block?id=domainflowcookiename-pgbydmxs) (and `__Secure-auth_session_cache`), because `__Host-` forbids a `Domain` attribute. Every subdomain can then read and set the session, including one that serves user content or runs someone else's code, so use it only when every subdomain is yours. Pass the same option to `Handler`, `Middleware` and every adapter, or they disagree about which cookie is the session; in host-only mode a `__Secure-` cookie is ignored, and under `CookieDomain` a `__Host-` one is, so a sibling subdomain cannot plant a session.
 
 <!-- ds:block id=authhttp-cookiedomain-emmfkgm8 -->
-**CookieDomain** · [`authhttp/authhttp.go:311`](../../authhttp/authhttp.go#L311-L311)
+**CookieDomain** · [`authhttp/authhttp.go:329`](../../authhttp/authhttp.go#L329-L329)
 
 ```go
 func CookieDomain(domain string) Option { return func(c *config) { c.cookieDomain = domain } }

@@ -83,7 +83,7 @@ func sqliteDSN(path string) string {
 //ds:def id=spa-corsheaders-m4ny7sbx
 var (
 	corsAllowHeaders  = []string{"Content-Type", "Authorization", authhttp.TokenModeHeader, authhttp.SessionCacheHeader}
-	corsExposeHeaders = []string{authhttp.SetTokenHeader, authhttp.SetTokenExpiresHeader, authhttp.SetSessionCacheHeader, "Retry-After"}
+	corsExposeHeaders = []string{authhttp.SetTokenHeader, authhttp.SetTokenExpiresHeader, authhttp.SetRefreshTokenHeader, authhttp.SetRefreshTokenExpiresHeader, authhttp.SetSessionCacheHeader, "Retry-After"}
 )
 
 func main() {

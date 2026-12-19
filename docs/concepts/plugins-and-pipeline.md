@@ -80,7 +80,7 @@ res, err := pw.SignIn(r.Context(), password.SignInRequest{Identifier: in.Email, 
 The core's own operations are methods on `*auth.Auth`: `SignOut`, `SignOutAll`, `ListSessions`, `RevokeSession`, `UpdateProfile`. The request's user is `auth.CurrentUser(ctx)` (or `authhttp.MustUser(r)` behind `RequireUser`), and a wired plugin is `auth.PluginOf[*password.Plugin](a)`.
 
 <!-- ds:block id=core-currentuser-g6e2yzqp -->
-**CurrentUser** · [`call.go:523-529`](../../call.go#L523-L529)
+**CurrentUser** · [`call.go:574-580`](../../call.go#L574-L580)
 
 ```go
 func CurrentUser(ctx context.Context) (User, bool) {
@@ -129,7 +129,7 @@ func newHandler(a *auth.Auth) http.Handler {
 <!-- /ds:block hash=9e6587 -->
 
 <!-- ds:block id=authhttp-handler-3xrumz2e lines=1-18 -->
-**Handler** · [`authhttp/authhttp.go:901-918`](../../authhttp/authhttp.go#L901-L918)
+**Handler** · [`authhttp/authhttp.go:919-936`](../../authhttp/authhttp.go#L919-L936)
 
 ```go
 func Handler(a *auth.Auth, opts ...Option) http.Handler {
@@ -154,7 +154,7 @@ func Handler(a *auth.Auth, opts ...Option) http.Handler {
 <!-- /ds:block hash=d22400 -->
 
 <!-- ds:block id=authhttp-middleware-j6kn46zp -->
-**Middleware** · [`authhttp/authhttp.go:1853-1878`](../../authhttp/authhttp.go#L1853-L1878)
+**Middleware** · [`authhttp/authhttp.go:1918-1943`](../../authhttp/authhttp.go#L1918-L1943)
 
 ```go
 func Middleware(a *auth.Auth, opts ...Option) func(http.Handler) http.Handler {
@@ -187,7 +187,7 @@ func Middleware(a *auth.Auth, opts ...Option) func(http.Handler) http.Handler {
 <!-- /ds:block hash=4e9b1e -->
 
 <!-- ds:block id=authhttp-requireuser-7tfua9sp -->
-**RequireUser** · [`authhttp/authhttp.go:1997-2012`](../../authhttp/authhttp.go#L1997-L2012)
+**RequireUser** · [`authhttp/authhttp.go:2063-2078`](../../authhttp/authhttp.go#L2063-L2078)
 
 ```go
 func RequireUser(next http.Handler) http.Handler {

@@ -191,6 +191,7 @@ Every mutation is a `POST` with a JSON body; every query is a `GET` with its inp
 | `POST` | `/auth/phone/verify` | `signed_in` | `phone.verify` | [phone](../plugins/phone.md) |
 | `POST` | `/auth/pow/challenge` | `public` | `pow.challenge` | [pow](../plugins/pow.md) |
 | `POST` | `/auth/profile` | `signed_in` | `core.profile` | [core](../concepts/sessions.md) |
+| `POST` | `/auth/redeem` | `public` | `core.redeem` | [core](../concepts/sessions.md) |
 | `GET` | `/auth/referral/dashboard` | `signed_in` | `referral.dashboard` | [referral](../plugins/referral.md) |
 | `GET` | `/auth/referral/list` | `signed_in` | `referral.list` | [referral](../plugins/referral.md) |
 | `POST` | `/auth/referral/remember` | `public` | `referral.remember` | [referral](../plugins/referral.md) |
@@ -206,6 +207,8 @@ Every mutation is a `POST` with a JSON body; every query is a `GET` with its inp
 | `POST` | `/auth/siwe/verify` | `public` | `siwe.verify` | [siwe](../plugins/siwe.md) |
 | `GET` | `/auth/siwe/wallets` | `signed_in` | `siwe.wallets` | [siwe](../plugins/siwe.md) |
 | `POST` | `/auth/terms/accept` | `signed_in` | `terms.accept` | [terms](../plugins/terms.md) |
+| `POST` | `/auth/token/refresh` | `public` | `core.token-refresh` | [core](../concepts/sessions.md) |
+| `POST` | `/auth/token/revoke` | `public` | `core.token-revoke` | [core](../concepts/sessions.md) |
 | `POST` | `/auth/twofactor/check` | `signed_in` | `twofactor.check` | [twofactor](../plugins/twofactor.md) |
 | `POST` | `/auth/twofactor/confirm` | `fresh_sign_in` | `twofactor.confirm` | [twofactor](../plugins/twofactor.md) |
 | `GET` | `/auth/twofactor/devices` | `signed_in` | `twofactor.devices` | [twofactor](../plugins/twofactor.md) |

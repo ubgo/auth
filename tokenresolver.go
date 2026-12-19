@@ -157,6 +157,11 @@ func HasScope(ctx context.Context, scope string) bool {
 // plugin order.
 func (a *Auth) checkTokenPrefixes() error {
 	var seen []string
+	if a.refresh != nil {
+		// The core's own token forms (WithRefreshTokens): a plugin token
+		// that could start like one would be routed to the plugin first.
+		seen = append(seen, RefreshTokenPrefix, AccessTokenPrefix)
+	}
 	for _, p := range a.plugins {
 		tr, ok := p.(TokenResolver)
 		if !ok {

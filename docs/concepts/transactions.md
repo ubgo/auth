@@ -104,7 +104,7 @@ func (a *Auth) AfterCommit(ctx context.Context, fn func(context.Context)) {
 <!-- /ds:block hash=56fb72 -->
 
 <!-- ds:block id=core-effect-t9y8u9f5 -->
-**Effect** · [`effects.go:87-115`](../../effects.go#L87-L115)
+**Effect** · [`effects.go:90-125`](../../effects.go#L90-L125)
 
 ```go
 type Effect struct {
@@ -135,9 +135,16 @@ type Effect struct {
 	// it as another account on the device, where it would come back as a
 	// replaced token and, under WithTokenRotation, revoke the session.
 	Replaces bool
+	// AccessToken and AccessExpiresAt are set on an EffectIssueSession
+	// whose Token is a refresh token (WithRefreshTokens): the short-lived
+	// token the client sends as its bearer credential, and when it stops
+	// working. The pipeline sets them when the call's effects reach the
+	// request; a transport hands both tokens to the client.
+	AccessToken     Token
+	AccessExpiresAt time.Time
 }
 ```
-<!-- /ds:block hash=37b8cf -->
+<!-- /ds:block hash=ec1284 -->
 
 Your own after-commit work goes through the same hook: register a function with `a.AfterCommit(ctx, fn)` inside the callback and it runs after the commit, at once when `ctx` has no transaction, and never after a rollback.
 

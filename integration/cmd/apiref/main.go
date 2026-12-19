@@ -299,7 +299,8 @@ func generate() (docs, client map[string][]byte, err error) {
 		return nil, nil, err
 	}
 	a, err := auth.New(auth.WithDialect(sqlb.PostgresDialect{}), auth.WithBaseURL(baseURL), auth.WithSecret(secret), auth.WithPlugins(ps...),
-		auth.WithAccountDeletion(auth.AccountDeletion{}), auth.WithMultiSession(0), auth.WithDeferredSessionRefresh())
+		auth.WithAccountDeletion(auth.AccountDeletion{}), auth.WithMultiSession(0), auth.WithDeferredSessionRefresh(),
+		auth.WithRefreshTokens(auth.RefreshTokens{}), auth.WithRedirectHandoff(auth.RedirectHandoff{}))
 	if err != nil {
 		return nil, nil, err
 	}

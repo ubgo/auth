@@ -98,7 +98,7 @@ Check: five wrong passwords for one account answer `auth.rate_limited` on the si
 A refused call is `auth.rate_limited` (429). The error carries the rule's window, an upper bound on the wait because a fixed window may reopen sooner; `auth.RetryAfter` reads it, and `authhttp` sets `Retry-After` in whole seconds on the response. A plugin with a limit of its own (an API key's quota) answers the same error with `auth.RateLimitedFor(retry)`, so clients meet one code.
 
 <!-- ds:block id=core-retryafter-c4y8e9t7 -->
-**RetryAfter** · [`ratelimit.go:548-554`](../../ratelimit.go#L548-L554)
+**RetryAfter** · [`ratelimit.go:563-569`](../../ratelimit.go#L563-L569)
 
 ```go
 func RetryAfter(err error) (time.Duration, bool) {
@@ -138,7 +138,7 @@ type RateStore interface {
 <!-- /ds:block hash=c0e5e5 -->
 
 <!-- ds:block id=core-newmemoryratestore-zegx546n -->
-**NewMemoryRateStore** · [`ratelimit.go:580-582`](../../ratelimit.go#L580-L582)
+**NewMemoryRateStore** · [`ratelimit.go:595-597`](../../ratelimit.go#L595-L597)
 
 ```go
 func NewMemoryRateStore(now func() time.Time) RateStore {

@@ -7,7 +7,7 @@ The rules every row follows:
 - The default is the value the library used before the option existed, so leaving an option out changes nothing. The exceptions are the secure defaults of v0.1.17 (owner client routes closed, back-channel logout to public addresses only, a jwt signer that serves tokens refused, `ResourceGuard` failing closed without `Issuer` or `Audience`, the token endpoint's 300 a minute); each has an opt-back named below and in [Upgrading to v0.1.17](../start/upgrading-to-v0.1.17.md).
 - For a limit, 0 or an empty value means off or no limit, except where 0 would remove a security protection: there it is refused when the client or `auth.New` starts, with an error naming the option, so an unset setting read as 0 never starts a server without the protection. [Where 0 is refused](#where-0-is-refused) lists those.
 - An option that existed before keeps the meaning its 0 had (for example a zero `oidcclient.Lifetimes` field is the default); a new "no limit" then has its own name, `NoLimit` in Go and `NO_LIMIT` in TypeScript.
-- What is deliberately fixed is listed with its reason: [clients](#fixed-in-the-clients), [provider](#fixed-in-the-provider), [return URLs](#core-return-urls), [the pool guard](#core-the-pool-guard).
+- What is deliberately fixed is listed with its reason: [clients](#fixed-in-the-clients), [provider](#fixed-in-the-provider), [tokens without a cookie](#core-tokens-without-a-cookie), [return URLs](#core-return-urls), [the pool guard](#core-the-pool-guard).
 - Changes ship as patch releases and are backward compatible, except a security default that changed on purpose; the CHANGELOG marks each **[breaking]** with the option that restores the old behaviour.
 
 ## OIDC clients: oidcclient and @ubgo/auth-client/oidc
@@ -229,6 +229,25 @@ Each is off by default; `auth.New` logs a warning while the first four are on.
 `auth.WithSweepTimeout(d)` limits each run of `Sweep` that `SweepIfDue` starts. Default 0: no limit (as before); a negative `d` fails `New`, and so does the option without `WithSweepSchedule`. A run that reaches it returns an error wrapping `auth.ErrSweepTimeout` with `SweepOutcome.TimedOut` set and is not recorded. `auth.DefaultSweepEvery` (24h) is the usual `every`.
 
 Fixed, with the reason: MySQL and SQLite have no transaction-level lock, so every kind but `LockNone` is MySQL's `GET_LOCK` held for the whole run, and on SQLite contrib/migrate's lock row for `Migrate` (auto mode reads the schema before it writes, so two starts must take turns) and no lock for the idempotent sweep; a migration that skipped on a timeout would start the app on a schema it was not written for, so the migration lock always fails.
+
+## Core: tokens without a cookie
+
+`auth.WithRefreshTokens(auth.RefreshTokens{...})`, `auth.WithRedirectHandoff(auth.RedirectHandoff{...})` and `auth.WithTokenDelivery(d)`; the guide is [Sessions › Refresh tokens for bearer clients](../concepts/sessions.md#refresh-tokens-for-bearer-clients-withrefreshtokens) and the two sections after it. All three are off by default: leaving them out changes nothing.
+
+| Field | Default | 0 / empty | Refused by `New` |
+|---|---|---|---|
+| `RefreshTokens.AccessTTL` | 10 minutes ([`auth.DefaultAccessTokenTTL`](ds:block?id=core-defaultaccesstokenttl-8wk2nq5r)) | the default | below 0 or above an hour ([`auth.MaxAccessTokenTTL`](ds:block?id=core-maxaccesstokenttl-4pr9xm3k)) |
+| `RefreshTokens.Grace` | one minute (`auth.DefaultTokenRotationGrace`) | the default | below 0 or above ten minutes (`auth.MaxTokenRotationGrace`) |
+| `RefreshTokens.Keys` | derived from `WithSecret` (label `access-tokens`) | the derived key | no key at all (`auth.ErrNoKeys`); stateless sessions; a session store without `auth.SessionTokenRotator` |
+| `RedirectHandoff.TTL` | one minute ([`auth.DefaultRedirectHandoffTTL`](ds:block?id=core-defaultredirecthandoffttl-6kt2nw9q)) | the default | below 0 or above ten minutes ([`auth.MaxRedirectHandoffTTL`](ds:block?id=core-maxredirecthandoffttl-9rq5xm3w)) |
+| `RedirectHandoff.AllSignIns` | false: only a call that asks is handed off | false | never; `WithTokenDelivery` sets it |
+| `WithTokenDelivery(d)` | `DeliveryCookie`: cookies as before | `DeliveryCookie` | any value but the three deliveries; `DeliveryRefresh` without `WithRefreshTokens` |
+
+| Behaviour | Why it has no option |
+|---|---|
+| The refresh route takes 60 calls a minute per address and 5 per refresh token; `/redeem` 10 per address and 5 per code | A rule of the app's (`auth.WithRateRules` on `core.token-refresh` or `core.redeem`) may tighten them; a looser one would let a stolen refresh token or a hand-off code be tried at volume |
+| A hand-off verifier is 43 to 128 unreserved characters and a challenge its base64url SHA-256, as in PKCE | The same shape every OAuth client library already makes; a shorter verifier could be guessed |
+| A refresh token is never a credential, never a cookie, and is only accepted in refresh mode | A token that can renew the session for its whole lifetime must not ride on every request or be sent by a browser on its own |
 
 ## Core: return URLs
 

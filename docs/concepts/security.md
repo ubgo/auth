@@ -12,7 +12,7 @@ This page lists what the library defends against and how, so you know what you g
 A browser attaches the session cookie to a cross-site `POST` on its own. The library refuses every mutation that carries a session cookie unless the request's `Origin` (or `Referer`, when `Origin` is missing) is the base URL or a trusted origin, and it refuses a missing `Origin` too: a browser that sends a cookie on a cross-site `POST` sends an `Origin`, so a missing one is not an innocent case worth accommodating. The check runs before any lookup, so a cross-site request learns nothing, not even whether its session is valid. Bearer tokens are not affected: a browser never attaches those on its own.
 
 <!-- ds:block id=core-trustsorigin-pvpqhgyd -->
-**Auth.TrustsOrigin** · [`pipeline.go:433-450`](../../pipeline.go#L433-L450)
+**Auth.TrustsOrigin** · [`pipeline.go:440-457`](../../pipeline.go#L440-L457)
 
 ```go
 func (a *Auth) TrustsOrigin(origin string) bool {
@@ -185,7 +185,7 @@ None has a production use that a safer switch does not cover: `WithTrustedOrigin
 `__Host-auth_session`, `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`. `__Host-` makes the browser refuse the cookie from any other host, port or scheme and forbids a `Domain`; `HttpOnly` keeps it from scripts; `Secure` keeps it off plain HTTP; `Lax` keeps it off cross-site `POST`s while letting a link to your site work. The value is a random token, never anything a client could decode; the database holds its hash, so a backup contains no live session.
 
 <!-- ds:block id=authhttp-cookie-hnq6pz4u -->
-**config.cookie** · [`authhttp/authhttp.go:1601-1628`](../../authhttp/authhttp.go#L1601-L1628)
+**config.cookie** · [`authhttp/authhttp.go:1666-1693`](../../authhttp/authhttp.go#L1666-L1693)
 
 ```go
 func (cfg config) cookie(name, value string, expiresAt time.Time) *http.Cookie {

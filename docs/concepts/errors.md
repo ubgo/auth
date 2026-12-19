@@ -49,7 +49,7 @@ func ErrorOf(err error) ErrorInfo {
 <!-- /ds:block hash=719f55 -->
 
 <!-- ds:block id=authhttp-writeerror-bdjg7zqy -->
-**WriteError** · [`authhttp/authhttp.go:1726-1730`](../../authhttp/authhttp.go#L1726-L1730)
+**WriteError** · [`authhttp/authhttp.go:1791-1795`](../../authhttp/authhttp.go#L1791-L1795)
 
 ```go
 func WriteError(w http.ResponseWriter, err error) {
@@ -466,6 +466,11 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `auth.resource_not_found` | 404 | Not found. | `Call.RequireOwner` or `Call.RequireOwnerRow` on a row that does not exist, or by default one that belongs to another user |
 | `auth.resource_forbidden` | 403 | This belongs to another account. | `Call.RequireOwner` on another user's row when the `Ownership` sets `Forbidden`; off by default, since it tells a caller which ids exist |
 | `auth.device_session_not_found` | 404 | That account is not signed in on this device. | a device-sessions switch or revoke naming a session the device does not hold, whether unknown, expired or another device's |
+| `auth.refresh_token_superseded` | 409 | This refresh token was just replaced; use the newest one. | `POST /token/refresh` ([refresh tokens](sessions.md#refresh-tokens-for-bearer-clients-withrefreshtokens)) with a refresh token another request rotated within the last few seconds; the client reads the newest pair from its store and carries on |
+| `auth.refresh_delivery_required` | 400 | Ask for the tokens with Auth-Token-Mode: refresh. | `POST /token/refresh` without refresh delivery, so the new refresh token is never put in a cookie |
+| `auth.handoff_unavailable` | 400 | Sign-in hand-off is not available here. | a [redirect hand-off](sessions.md#redirect-sign-ins-without-a-cookie-withredirecthandoff) asked for (an OAuth start with `delivery=handoff`, `Call.HandOffSession`) without `auth.WithRedirectHandoff` or `auth.WithTokenDelivery` |
+| `auth.handoff_challenge_invalid` | 400 | The challenge is not a base64url SHA-256. | a hand-off `challenge` that is not 43 base64url characters |
+| `auth.handoff_verifier_invalid` | 400 | The verifier must be 43 to 128 unreserved characters. | `POST /redeem` with a `verifier` of the wrong shape; a well-formed wrong verifier answers `auth.token_invalid` |
 
 ### Plugins
 
@@ -509,6 +514,7 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `passkey.none` | 400 | Add a passkey first, or confirm with your password. |
 | `passkey.authenticator_not_allowed` | 403 | This kind of passkey is not accepted here. Use another one. |
 | `oauth.state_invalid` | 400 | This sign-in link has expired. Start again. |
+| `oauth.bad_delivery` | 400 | The delivery asked for is not one this sign-in offers. |
 | `oauth.denied` | 400 | Sign-in was cancelled at the provider. |
 | `oauth.provider_failed` | 502 | The provider could not be reached. Try again. |
 | `oauth.hosted_domain` | 403 | This account is not part of the organization this app signs in. Use your organization account. |

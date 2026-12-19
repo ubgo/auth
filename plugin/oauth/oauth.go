@@ -339,6 +339,9 @@ var (
 	ErrLogoutUnsupported = auth.NewError("oauth.logout_unsupported", http.StatusNotFound, "This provider has no sign-out endpoint.")
 	// ErrDataTooLong is a StartRequest.Data longer than maxFlowDataLength.
 	ErrDataTooLong = auth.NewError("oauth.data_too_long", http.StatusBadRequest, "The data to carry through sign-in is too long.")
+	// ErrBadDelivery refuses a start whose delivery is not "" or
+	// DeliveryHandoff, or that sends a challenge without DeliveryHandoff.
+	ErrBadDelivery = auth.NewError("oauth.bad_delivery", http.StatusBadRequest, "The delivery asked for is not one this sign-in offers.")
 	// ErrSignUpNotRequested is a callback that would create a user under
 	// ExplicitSignUp while the request did not ask for a sign-up.
 	ErrSignUpNotRequested = auth.NewError("oauth.sign_up_not_requested", http.StatusForbidden, "No account is linked to this provider account. Use sign-up to create one.")
@@ -398,6 +401,19 @@ type flowMeta struct {
 	// (EndpointCheck); the callback then only exchanges the code and reads
 	// the profile, and refuses on any other session.
 	Check string `json:"c,omitempty"`
+	// CheckUser is the user who started a check flow with a bearer
+	// credential (an access or session token in a header, which the
+	// callback's navigation cannot carry); the callback then takes the
+	// check's session from Check and this user instead of from the
+	// request, and refuses when that session has ended. Empty for a check
+	// started with a cookie, whose callback must come with the same cookie.
+	CheckUser string `json:"cu,omitempty"`
+	// Handoff is StartRequest.Delivery == DeliveryHandoff: the callback
+	// hands the session to the page as a redirect hand-off code
+	// (auth.WithRedirectHandoff) instead of a cookie, bound to
+	// HandoffChallenge when the start sent one.
+	Handoff          bool   `json:"h,omitempty"`
+	HandoffChallenge string `json:"hc,omitempty"`
 	// initiated marks a provider-initiated sign-in, which never links by
 	// email. Never stored: such a flow has no state row.
 	initiated bool
@@ -1614,7 +1630,24 @@ type StartRequest struct {
 	// ExplicitSignUp requires before a user is created. A string because it
 	// arrives in a URL query.
 	SignUp string `json:"signUp,omitempty"`
+	// Delivery, when DeliveryHandoff, asks that the callback set no cookie
+	// and hand the session to the page instead: it redirects to ReturnTo
+	// (or NewUserTo) with a single-use code in the URL fragment
+	// (auth.RedirectHandoffParam), which the page redeems at POST
+	// /redeem in bearer or refresh mode. It needs auth.WithRedirectHandoff
+	// (auth.ErrHandoffUnavailable otherwise). Empty is the cookie.
+	Delivery string `json:"delivery,omitempty"`
+	// Challenge is the S256 challenge of a verifier the page keeps
+	// (auth.HandoffChallengeOf), binding the code to the page that started
+	// the flow: redeem then needs the verifier. Only with DeliveryHandoff.
+	Challenge string `json:"challenge,omitempty"`
 }
+
+// DeliveryHandoff is the value of StartRequest.Delivery that hands the
+// session to the page as a redirect hand-off code instead of a cookie.
+//
+//ds:def id=oauth-deliveryhandoff-5kq8wn3x owner=@khanakia stability=stable
+const DeliveryHandoff = "handoff"
 
 // LinkFlag is the value of StartRequest.Link that starts a link flow.
 //
@@ -1818,6 +1851,24 @@ func (p *Plugin) startMeta(ctx context.Context, c *auth.Call, prov Provider, in 
 		}
 	}
 	meta := flowMeta{ReturnTo: returnTo, Data: in.Data, ErrorTo: errorTo, NewUserTo: newUserTo, SignUp: in.SignUp == SignUpFlag}
+	switch in.Delivery {
+	case "":
+		if in.Challenge != "" {
+			return flowMeta{}, ErrBadDelivery
+		}
+	case DeliveryHandoff:
+		// Checked here, before the flow leaves the app, so a start the
+		// callback could not honour never reaches the provider.
+		if !c.Auth.RedirectHandoffEnabled() {
+			return flowMeta{}, auth.ErrHandoffUnavailable
+		}
+		if err := auth.CheckHandoffChallenge(in.Challenge); err != nil {
+			return flowMeta{}, err
+		}
+		meta.Handoff, meta.HandoffChallenge = true, in.Challenge
+	default:
+		return flowMeta{}, ErrBadDelivery
+	}
 	if meta.Server, err = p.runServerContext(ctx, c, prov.Name()); err != nil {
 		return flowMeta{}, err
 	}
@@ -2080,7 +2131,15 @@ func (p *Plugin) doCallback(ctx context.Context, c *auth.Call, prov Provider, in
 		if p.check == nil {
 			return CallbackResult{}, ErrStateInvalid
 		}
-		if err := p.checkSession(ctx, c, meta.Check); err != nil {
+		if err := p.checkSession(ctx, c, meta); err != nil {
+			return CallbackResult{}, err
+		}
+	}
+	if meta.Handoff {
+		// The session this callback issues reaches the page as a code in
+		// the redirect's fragment, never as a cookie (the pipeline does it
+		// once the call succeeded).
+		if err := c.HandOffSession(meta.HandoffChallenge); err != nil {
 			return CallbackResult{}, err
 		}
 	}

@@ -348,6 +348,14 @@ type Auth struct {
 
 	// rotation is WithTokenRotation, resolved; nil without the option.
 	rotation *tokenRotation
+	// refresh is WithRefreshTokens, resolved; nil without it.
+	refresh *refreshTokens
+	// handoff is WithRedirectHandoff, resolved; nil without it (and set
+	// with AllSignIns by WithTokenDelivery).
+	handoff *redirectHandoff
+	// delivery is WithTokenDelivery's bearer delivery; empty while session
+	// cookies are on.
+	delivery TokenDelivery
 
 	// allowedHosts are the WithAllowedHosts rules; see BaseURL.
 	allowedHosts []hostRule
@@ -417,6 +425,12 @@ type settings struct {
 	deferRefresh      bool
 	// tokenRotation is WithTokenRotation's setting; nil without it.
 	tokenRotation *TokenRotation
+	// refreshTokens is WithRefreshTokens' setting; nil without it.
+	refreshTokens *RefreshTokens
+	// redirectHandoff is WithRedirectHandoff's setting; nil without it.
+	redirectHandoff *RedirectHandoff
+	// tokenDelivery is WithTokenDelivery's value; empty without it.
+	tokenDelivery TokenDelivery
 	allowedHosts  []string
 	// userColumns are the app's auth_users columns; see WithUserColumns.
 	userColumns []ColumnExtension
@@ -734,6 +748,15 @@ func New(opts ...Option) (*Auth, error) {
 		return nil, err
 	}
 	if err := a.wireTokenRotation(s.tokenRotation); err != nil {
+		return nil, err
+	}
+	if err := a.wireRefreshTokens(s.refreshTokens); err != nil {
+		return nil, err
+	}
+	if err := a.wireRedirectHandoff(s.redirectHandoff); err != nil {
+		return nil, err
+	}
+	if err := a.wireTokenDelivery(s.tokenDelivery); err != nil {
 		return nil, err
 	}
 	if err := a.wireUnknownDevice(&s); err != nil {

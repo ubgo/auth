@@ -65,7 +65,7 @@ func (a *Auth) wireOperations(disabled []EndpointID, appHooks []OperationHook) e
 	}
 	a.core = newCoreOps(a)
 	var all []owned
-	for _, op := range a.core.list(a.cfg.MultiSession.Enabled, a.deferRefresh, a.accountDeletionOn) {
+	for _, op := range a.core.list(a.cfg.MultiSession.Enabled, a.deferRefresh, a.accountDeletionOn, a.refresh != nil, a.handoff != nil) {
 		all = append(all, owned{CorePluginName, op})
 	}
 	for _, p := range a.plugins {
@@ -86,6 +86,9 @@ func (a *Auth) wireOperations(disabled []EndpointID, appHooks []OperationHook) e
 		return fmt.Errorf("%w: WithDisabledOperations names %q", ErrUnknownHookTarget, id)
 	}
 
+	if err := a.addOperationHooks(hookSourceCore, a.refreshHooks()); err != nil {
+		return err
+	}
 	for _, p := range a.plugins {
 		hk, ok := p.(OperationHooker)
 		if !ok {

@@ -32,6 +32,7 @@ Any store can take `auth.WithSessionCache(c, ttl)`, which skips the lookup for u
 | A browser on your origin | The `__Host-` session cookie (the default) | [net/http › Step 5](../integrations/net-http.md#step-5--know-the-cookies) | [quickstart](../../examples/quickstart/) |
 | A browser app on subdomains of one site | `authhttp.CookieDomain` | [net/http › CookieDomain](../integrations/net-http.md#cookiedomain) | [gqlgen](../../contrib/gqlgen/example/) |
 | A single-page app on another site | Bearer mode, or same-site cookies with CORS | [SPA frontends](../integrations/spa-frontends.md#step-5--another-site-bearer-mode) | [spa-cross-origin](../../examples/spa-cross-origin/) |
+| A browser app that must hold no session cookie | `auth.WithTokenDelivery(auth.DeliveryRefresh)`: an access and refresh pair in headers, redirect sign-ins handed off through the URL fragment | [Sessions › Turn session cookies off](../concepts/sessions.md#turn-session-cookies-off-withtokendelivery) | [bearer-spa](../../examples/bearer-spa/) |
 | A native mobile app | Bearer mode: `Auth-Token-Mode: bearer` on sign-in, the token from `Set-Auth-Token` | [mobile apps › Step 1](../integrations/mobile-apps.md#step-1--ask-for-the-token-as-a-bearer) | [mobile-bearer](../../examples/mobile-bearer/) |
 | A CLI or desktop app | Bearer mode, the session obtained by device code or hand-off | [desktop apps](../integrations/desktop-apps.md#step-4--exchange-the-token-for-a-bearer-session) | [device-login](../../examples/device-login/), [desktop-sign-in](../../examples/desktop-sign-in/) |
 | Another service calling yours | Not a session: a short-lived JWT or an API key | [other services](../integrations/other-services.md#step-2--verify-in-a-go-service) | [api-keys-and-jwt](../../examples/api-keys-and-jwt/) |
@@ -45,6 +46,8 @@ Any store can take `auth.WithSessionCache(c, ttl)`, which skips the lookup for u
 - If one browser should hold several accounts with a switcher, use `auth.WithMultiSession` ([Several accounts on one browser](../concepts/sessions.md#several-accounts-on-one-browser-withmultisession), [account-settings](../../examples/account-settings/)).
 - If you choose stateless sessions but need per-session sign-out, add a revocation list with `auth.WithSessionRevocations` ([Extend sessions › Step 5](../extending/08-extend-sessions.md#step-5--combine-two-stores-and-revoke-stateless-tokens)).
 - If a page needs the user's plan or roles after every session check, return them with `auth.WithSessionExtras` instead of a second request ([App data on the session answer](../concepts/sessions.md#app-data-on-the-session-answer-withsessionextras)).
+- If a bearer token should stop working within minutes when it leaks, while the user stays signed in, use `auth.WithRefreshTokens` and sign in with `Auth-Token-Mode: refresh` ([Refresh tokens for bearer clients](../concepts/sessions.md#refresh-tokens-for-bearer-clients-withrefreshtokens)).
+- If a browser client keeps no cookie but signs in by navigation (OAuth, a magic link), use `auth.WithRedirectHandoff`: the redirect carries a single-use code in the fragment instead of setting a cookie ([Redirect sign-ins without a cookie](../concepts/sessions.md#redirect-sign-ins-without-a-cookie-withredirecthandoff)).
 - If you keep no IP addresses, set `auth.WithoutIPTracking()`; `ByIP` rate rules still count ([Store no client address](../concepts/sessions.md#store-no-client-address-withoutiptracking)).
 
 ## Pitfalls
@@ -53,7 +56,7 @@ Any store can take `auth.WithSessionCache(c, ttl)`, which skips the lookup for u
 - In stateless mode, the session list answers `auth.sessions_unavailable` (409): nothing about a session exists on the server. The stateless key is `auth.SealKeySize` bytes; another length fails at `auth.New`.
 - With Redis or stateless sessions, a plugin whose session condition names `auth_sessions` columns is refused at `auth.New`: those stores cannot join that table. Keep that plugin on the SQL store.
 - A store failure is a 500, never a silent sign-out; an unreachable Redis fails every request until it is back.
-- A bearer client gets a cookie instead of `Set-Auth-Token`: the sign-in request lacked `Auth-Token-Mode: bearer`. A WebView that shares the browser's cookie jar sends the cookie too, and the cookie wins.
+- A bearer client gets a cookie instead of `Set-Auth-Token`: the sign-in request lacked `Auth-Token-Mode: bearer`. A WebView that shares the browser's cookie jar sends the cookie too, and the cookie wins unless `auth.WithTokenDelivery` turned session cookies off.
 - A client-held cache copy outlives a revocation until it expires; keep the TTL short where bans must bite at once.
 
 ## Next

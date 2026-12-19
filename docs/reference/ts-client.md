@@ -8,7 +8,7 @@ A plugin's methods exist on the client only when its factory is passed to `creat
 
 | Factory | Namespace | Methods | Plugin guide |
 |---|---|---|---|
-| none: every client has them | the root ([core](#core-on-the-clients-root)) | 12 | [core](../concepts/sessions.md) |
+| none: every client has them | the root ([core](#core-on-the-clients-root)) | 15 | [core](../concepts/sessions.md) |
 | `admin()` | [`client.admin`](#admin) | 24 | [admin](../plugins/admin.md) |
 | `anonymous()` | [`client.anonymous`](#anonymous) | 2 | [anonymous](../plugins/anonymous.md) |
 | `apikey()` | [`client.apikey`](#apikey) | 5 | [apikey](../plugins/apikey.md) |
@@ -47,12 +47,15 @@ Every client has these methods, whatever its plugins: `client.session()`, `clien
 | `deviceSessionsRevoke` | `POST /auth/device-sessions/revoke` | `signed_in` | `AuthDeviceSessionRequest` | `AuthDone` |
 | `deviceSessionsSwitch` | `POST /auth/device-sessions/switch` | `signed_in` | `AuthDeviceSessionRequest` | `AuthDone` |
 | `profile` | `POST /auth/profile` | `signed_in` | `AuthProfileRequest` | `AuthUserView` |
+| `redeem` | `POST /auth/redeem` | `public` | `AuthRedeemRequest` | `AuthRedeemResult` |
 | `session` | `GET /auth/session` | `signed_in` | `EmptyInput` | `AuthSessionResult` |
 | `sessionRefresh` | `POST /auth/session/refresh` | `signed_in` | `EmptyInput` | `AuthSessionResult` |
 | `sessions` | `GET /auth/sessions` | `signed_in` | `EmptyInput` | `AuthSessionsResult` |
 | `sessionsRevoke` | `POST /auth/sessions/revoke` | `signed_in` | `AuthRevokeSessionRequest` | `AuthDone` |
 | `signOut` | `POST /auth/sign-out` | `signed_in` | `EmptyInput` | `AuthDone` |
 | `signOutAll` | `POST /auth/sign-out-all` | `signed_in` | `EmptyInput` | `AuthDone` |
+| `tokenRefresh` | `POST /auth/token/refresh` | `public` | `AuthRefreshTokenRequest` | `AuthRefreshTokenResult` |
+| `tokenRevoke` | `POST /auth/token/revoke` | `public` | `AuthRefreshTokenRequest` | `AuthDone` |
 
 ## admin
 

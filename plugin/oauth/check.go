@@ -175,20 +175,63 @@ func (p *Plugin) doCheckStart(ctx context.Context, c *auth.Call, in CheckRequest
 		return StartResult{}, err
 	}
 	meta.Check = c.Session.ID
+	if c.Credential == auth.CredentialBearer {
+		// A bearer client (a page holding its token in a header) cannot
+		// send it on the provider's redirect back: the callback takes the
+		// session from the state instead (checkSession).
+		meta.CheckUser = c.User.ID
+	}
 	u, err := p.beginFlow(ctx, c, prov, start, meta)
 	return StartResult{URL: u}, err
 }
 
 // checkSession is the callback's first check of a check flow, before the
-// code is exchanged: still allowed, and on the session that started it.
-func (p *Plugin) checkSession(ctx context.Context, c *auth.Call, sessionID string) error {
+// code is exchanged: still allowed, and on the session that started it. A
+// check started with a bearer credential (meta.CheckUser) comes back on a
+// navigation that carries none: its session is the one the state names,
+// read from the store, and must still be live; the flow's state, single use
+// and bound to this browser by the flow cookie, is what ties the callback to
+// the start. A check started with a cookie must come back with it.
+func (p *Plugin) checkSession(ctx context.Context, c *auth.Call, meta flowMeta) error {
+	if c.Session == nil && meta.CheckUser != "" {
+		if err := p.adoptCheckSession(ctx, c, meta); err != nil {
+			return err
+		}
+	}
 	if err := p.checkAllowed(ctx, c); err != nil {
 		return err
 	}
-	if subtle.ConstantTimeCompare([]byte(sessionID), []byte(c.Session.ID)) != 1 {
+	if subtle.ConstantTimeCompare([]byte(meta.Check), []byte(c.Session.ID)) != 1 {
 		return ErrStateInvalid
 	}
 	return nil
+}
+
+// adoptCheckSession puts the session a bearer-started check named on the
+// callback's call, so the app's allow function and recorder see who checks.
+// The call signs nobody in: no effect is recorded, and the call ends with
+// the check. A session that ended since the start, or a user gone, refuses
+// the check as a session that does not match would.
+func (p *Plugin) adoptCheckSession(ctx context.Context, c *auth.Call, meta flowMeta) error {
+	list, err := c.Auth.Sessions(ctx, meta.CheckUser)
+	if err != nil {
+		return err
+	}
+	for _, s := range list {
+		if s.ID != meta.Check {
+			continue
+		}
+		u, err := c.Auth.User(ctx, meta.CheckUser)
+		if errors.Is(err, auth.ErrUserNotFound) {
+			return ErrStateInvalid
+		}
+		if err != nil {
+			return err
+		}
+		c.Session, c.User = &s, &u
+		return nil
+	}
+	return ErrStateInvalid
 }
 
 // recordCheck hands the outcome to the app's recorder; a failure to keep
@@ -259,7 +302,7 @@ func (p *Plugin) checkDenied(ctx context.Context, c *auth.Call, provider string,
 		return
 	}
 	p.redirectOnError(c, meta.ReturnTo)
-	if p.checkSession(ctx, c, meta.Check) != nil {
+	if p.checkSession(ctx, c, meta) != nil {
 		return
 	}
 	said := in.Error

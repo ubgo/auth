@@ -145,14 +145,23 @@ type rotatedUserFinder interface {
 // it, the token is treated as stolen: the session is revoked and the call
 // is signed out. Not found is ErrSessionNotFound, as from Find.
 func (a *Auth) lookupRotated(ctx context.Context, t Token, now time.Time) (Session, User, error) {
+	return a.lookupRotatedHash(ctx, a.rotation.store, HashToken(t), now, true)
+}
+
+// lookupRotatedHash is lookupRotated by token hash, on store. revoke false
+// answers a token past its grace as not found without ending the session:
+// an access token (WithRefreshTokens) names the refresh token of the moment
+// it was minted, and one minted before a refresh is merely out of date, not
+// a sign of theft; only the refresh token itself, presented again, is.
+func (a *Auth) lookupRotatedHash(ctx context.Context, store SessionTokenRotator, hash []byte, now time.Time, revoke bool) (Session, User, error) {
 	var s Session
 	var u User
 	var until time.Time
 	var err error
 	if f, ok := a.sessions.(rotatedUserFinder); ok {
-		s, u, until, err = f.findRotatedWithUser(ctx, HashToken(t), now, a.sessionPredicates())
+		s, u, until, err = f.findRotatedWithUser(ctx, hash, now, a.sessionPredicates())
 	} else {
-		s, until, err = a.rotation.store.FindRotated(ctx, HashToken(t), now)
+		s, until, err = store.FindRotated(ctx, hash, now)
 		if err == nil {
 			u, err = a.checkedUser(ctx, s.UserID)
 		}
@@ -163,8 +172,20 @@ func (a *Auth) lookupRotated(ctx context.Context, t Token, now time.Time) (Sessi
 	if now.Before(until) {
 		return s, u, nil
 	}
+	if !revoke {
+		return Session{}, User{}, ErrSessionNotFound
+	}
+	if err := a.revokeReused(ctx, s); err != nil {
+		return Session{}, User{}, err
+	}
+	return Session{}, User{}, ErrSessionNotFound
+}
+
+// revokeReused ends session s because a token it replaced came back after
+// its grace, and reports it as a security event.
+func (a *Auth) revokeReused(ctx context.Context, s Session) error {
 	if err := a.EndSession(ctx, s.UserID, s.ID, SessionEndTokenReuse); err != nil {
-		return Session{}, User{}, fmt.Errorf("auth: revoke reused session: %w", err)
+		return fmt.Errorf("auth: revoke reused session: %w", err)
 	}
 	e := SecurityEvent{
 		Kind: SecuritySessionTokenReuse, Severity: SeverityAlert, Outcome: RateOutcomeBlocked, UserID: s.UserID,
@@ -175,7 +196,7 @@ func (a *Auth) lookupRotated(ctx context.Context, t Token, now time.Time) (Sessi
 	}
 	a.EmitSecurity(e)
 	a.logger.WarnContext(ctx, "auth: a rotated session token was reused after its grace; the session was revoked", "user", s.UserID, "session", s.ID)
-	return Session{}, User{}, ErrSessionNotFound
+	return nil
 }
 
 // RotateToken of the SQL store: one UPDATE, conditional on the old hash.

@@ -279,7 +279,7 @@ The session cookie is `__Host-auth_session`: `Secure`, `HttpOnly`, `SameSite=Lax
 To share the session across subdomains (`app.example.com` and `admin.example.com`), pass `authhttp.CookieDomain("example.com")` to `Handler`, `Middleware` and every adapter alike; the cookies then use the `__Secure-` prefix. Every subdomain can then read the session, including one that serves user content, so use it only when every subdomain is yours.
 
 <!-- ds:block id=authhttp-cookiedomain-emmfkgm8 -->
-**CookieDomain** · [`authhttp/authhttp.go:311`](../../authhttp/authhttp.go#L311-L311)
+**CookieDomain** · [`authhttp/authhttp.go:329`](../../authhttp/authhttp.go#L329-L329)
 
 ```go
 func CookieDomain(domain string) Option { return func(c *config) { c.cookieDomain = domain } }
@@ -332,7 +332,7 @@ A message lost to a provider outage or a deploy that killed the process is only 
 `auth.WithLogger(*slog.Logger)` sets where the core logs: a failed delivery (`auth: delivery failed`, with the kind and the purpose), a failed outbox write, and the start-up and first-request warnings. The `auth operation failed` line for an internal error, with the operation id and the error, is written by the transport, so give `authhttp.Logger(l)` the same logger (the gin, echo and fiber adapters take the same `authhttp` options); both default to `slog.Default()`. Internal errors never reach a response (`500 auth.internal` carries no detail), and secrets are redacted in every format: a token, a password or a code prints as `[redacted]` even in a logged request struct.
 
 <!-- ds:block id=opt-withlogger-pbykcub2 -->
-**WithLogger** · [`auth.go:631-638`](../../auth.go#L631-L638)
+**WithLogger** · [`auth.go:645-652`](../../auth.go#L645-L652)
 
 ```go
 func WithLogger(l *slog.Logger) Option {

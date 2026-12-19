@@ -26,7 +26,7 @@ Access-Control-Allow-Credentials: true
 Access-Control-Allow-Headers: Content-Type, Authorization, Auth-Token-Mode, Auth-Session-Cache
 Access-Control-Allow-Methods: GET, POST
 Access-Control-Allow-Origin: http://localhost:5173
-Access-Control-Expose-Headers: Set-Auth-Token, Set-Auth-Token-Expires, Set-Auth-Session-Cache, Retry-After
+Access-Control-Expose-Headers: Set-Auth-Token, Set-Auth-Token-Expires, Set-Auth-Refresh-Token, Set-Auth-Refresh-Token-Expires, Set-Auth-Session-Cache, Retry-After
 Access-Control-Max-Age: 3600
 Vary: Origin
 ```
@@ -43,14 +43,14 @@ curl -si -b cookies.txt localhost:8081/me -H 'Origin: http://localhost:5173'
 HTTP/1.1 200 OK
 Access-Control-Allow-Credentials: true
 Access-Control-Allow-Origin: http://localhost:5173
-Access-Control-Expose-Headers: Set-Auth-Token, Set-Auth-Token-Expires, Set-Auth-Session-Cache, Retry-After
+Access-Control-Expose-Headers: Set-Auth-Token, Set-Auth-Token-Expires, Set-Auth-Refresh-Token, Set-Auth-Refresh-Token-Expires, Set-Auth-Session-Cache, Retry-After
 Set-Cookie: __Host-auth_session=Xn8j-btGU6UOvY40LhWJ0Zs1MLPBnqCut1F8_l7u7Bc; Path=/; Expires=Thu, 08 Oct 2026 05:17:46 GMT; HttpOnly; Secure; SameSite=Lax
 
 {"user":{"id":"usr_nj5n5bhcrzipa5ptjfa35jaw","name":"Alice","image":""},"verificationRequired":false,"secondFactorRequired":false}
 HTTP/1.1 200 OK
 Access-Control-Allow-Credentials: true
 Access-Control-Allow-Origin: http://localhost:5173
-Access-Control-Expose-Headers: Set-Auth-Token, Set-Auth-Token-Expires, Set-Auth-Session-Cache, Retry-After
+Access-Control-Expose-Headers: Set-Auth-Token, Set-Auth-Token-Expires, Set-Auth-Refresh-Token, Set-Auth-Refresh-Token-Expires, Set-Auth-Session-Cache, Retry-After
 
 {"id":"usr_nj5n5bhcrzipa5ptjfa35jaw","hello":"Alice"}
 ```
@@ -77,7 +77,7 @@ curl -si -X POST localhost:8081/auth/password/sign-in -H 'Origin: http://localho
 
 ```text
 HTTP/1.1 200 OK
-Access-Control-Expose-Headers: Set-Auth-Token, Set-Auth-Token-Expires, Set-Auth-Session-Cache, Retry-After
+Access-Control-Expose-Headers: Set-Auth-Token, Set-Auth-Token-Expires, Set-Auth-Refresh-Token, Set-Auth-Refresh-Token-Expires, Set-Auth-Session-Cache, Retry-After
 Set-Auth-Token: LB3o3hZJSzAMhWYHcnBY8YCOuToTAWn9Ik4tt_QxQAg
 
 {"user":{"id":"usr_nj5n5bhcrzipa5ptjfa35jaw","name":"Alice","image":""},"verificationRequired":false,"secondFactorRequired":false}
