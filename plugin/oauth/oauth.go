@@ -394,6 +394,10 @@ type flowMeta struct {
 	// on (EndpointReauthenticate); the callback then re-authenticates that
 	// session instead of signing in, and refuses on any other.
 	Reauth string `json:"a,omitempty"`
+	// Check is the id of the session a check flow was started on
+	// (EndpointCheck); the callback then only exchanges the code and reads
+	// the profile, and refuses on any other session.
+	Check string `json:"c,omitempty"`
 	// initiated marks a provider-initiated sign-in, which never links by
 	// email. Never stored: such a flow has no state row.
 	initiated bool
@@ -515,6 +519,10 @@ type Plugin struct {
 	// reauthIDToken is EndpointReauthenticateIDToken; nil when no provider
 	// verifies ID tokens, so the route exists only where it can succeed.
 	reauthIDToken *auth.Op[ReauthenticateIDTokenRequest, auth.Reauthentication]
+	// check is EndpointCheck, nil without ProviderChecks; checker is the
+	// app's side of it.
+	check   *auth.Op[CheckRequest, StartResult]
+	checker Checker
 	// idTokenNonce is EndpointIDTokenNonce; nil when no provider verifies
 	// ID tokens.
 	idTokenNonce *auth.Op[IDTokenNonceRequest, IDTokenNonce]
@@ -1241,6 +1249,9 @@ func New(opts ...Option) *Plugin {
 		p.reauthIDToken = auth.Define(auth.OpInfo{ID: EndpointReauthenticateIDToken, Kind: auth.Mutation, Require: auth.SignedIn, Path: pathReauthenticateIDToken}, p.doReauthIDToken)
 		p.idTokenNonce = auth.Define(auth.OpInfo{ID: EndpointIDTokenNonce, Kind: auth.Mutation, Require: auth.Public, Path: pathIDTokenNonce}, p.doIDTokenNonce)
 	}
+	if p.checker != nil {
+		p.check = auth.Define(auth.OpInfo{ID: EndpointCheck, Kind: auth.Mutation, Require: auth.SignedIn, Path: pathCheck}, p.doCheckStart)
+	}
 	if p.exposeTokens {
 		p.accessToken = auth.Define(auth.OpInfo{ID: EndpointAccessToken, Kind: auth.Mutation, Require: auth.SignedIn, Path: pathAccessToken}, p.doAccessToken)
 	}
@@ -1454,6 +1465,9 @@ func (p *Plugin) Operations() []auth.Operation {
 		}
 	}
 	ops = append(ops, p.unlink, p.accounts, p.providerList, p.reauth)
+	if p.check != nil {
+		ops = append(ops, p.check)
+	}
 	if p.reauthIDToken != nil {
 		ops = append(ops, p.reauthIDToken, p.idTokenNonce)
 	}
@@ -1473,6 +1487,9 @@ func (p *Plugin) Operations() []auth.Operation {
 // exchange.
 func (p *Plugin) RateLimits() []auth.RateRule {
 	rules := reauthRules()
+	if p.check != nil {
+		rules = append(rules, checkRules()...)
+	}
 	if p.reauthIDToken != nil {
 		rules = append(rules, reauthIDTokenRules()...)
 		// Each nonce writes a verification row, so a client may ask for
@@ -2022,6 +2039,12 @@ func (p *Plugin) doCallback(ctx context.Context, c *auth.Call, prov Provider, in
 	c.Effects.BindFlow("", time.Time{}) // the binding is single use too
 	p.redirectOnError(c, p.errorURL)
 	if in.Error != "" {
+		if in.State != "" && p.check != nil {
+			// A check the provider refused (the client unknown, the
+			// redirect address not registered, the admin cancelling) is
+			// an outcome to keep: its state says it was a check.
+			p.checkDenied(ctx, c, prov.Name(), in)
+		}
 		return CallbackResult{}, ErrProviderDenied
 	}
 	if in.State == "" && in.Code != "" {
@@ -2042,13 +2065,22 @@ func (p *Plugin) doCallback(ctx context.Context, c *auth.Call, prov Provider, in
 	}
 	if meta.ErrorTo != "" {
 		p.redirectOnError(c, meta.ErrorTo)
-	} else if meta.Reauth != "" {
-		// A refused re-authentication returns to the page that asked.
+	} else if meta.Reauth != "" || meta.Check != "" {
+		// A refused re-authentication or check returns to the page that
+		// asked.
 		p.redirectOnError(c, meta.ReturnTo)
 	}
 	if meta.Reauth != "" {
 		// Before the exchange: a refused session costs the provider nothing.
 		if err := reauthSession(c, meta.Reauth); err != nil {
+			return CallbackResult{}, err
+		}
+	}
+	if meta.Check != "" {
+		if p.check == nil {
+			return CallbackResult{}, ErrStateInvalid
+		}
+		if err := p.checkSession(ctx, c, meta.Check); err != nil {
 			return CallbackResult{}, err
 		}
 	}
@@ -2065,8 +2097,19 @@ func (p *Plugin) doCallback(ctx context.Context, c *auth.Call, prov Provider, in
 	if err != nil {
 		c.Auth.Logger().Warn("oauth: exchange failed", "provider", prov.Name(), "error", err)
 		answer := exchangeFailure(err)
+		if meta.Check != "" {
+			return CallbackResult{}, p.checkFailed(ctx, c, prov.Name(), answer, err.Error())
+		}
 		p.noteWorkspaceRefusal(c, prov.Name(), err, answer, false)
 		return CallbackResult{}, answer
+	}
+	if meta.Check != "" {
+		// Nothing past the exchange runs for a check: no ID token spent, no
+		// user resolved, linked or created, no token kept.
+		if pp, ok := prov.(PostedProfile); ok {
+			pp.ApplyPosted(in.User, &profile)
+		}
+		return p.checkPassed(ctx, c, prov.Name(), profile, meta)
 	}
 	if pp, ok := prov.(PostedProfile); ok {
 		pp.ApplyPosted(in.User, &profile)

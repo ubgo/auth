@@ -1182,6 +1182,18 @@
     "plugin": "oauth"
   },
   {
+    "code": "oauth.check_refused",
+    "status": 403,
+    "message": "You may not check this sign-in provider.",
+    "plugin": "oauth"
+  },
+  {
+    "code": "oauth.check_unknown_provider",
+    "status": 404,
+    "message": "This sign-in provider is not set up.",
+    "plugin": "oauth"
+  },
+  {
     "code": "oauth.data_too_long",
     "status": 400,
     "message": "The data to carry through sign-in is too long.",
