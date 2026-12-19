@@ -157,12 +157,13 @@ func (c *Client) openSession(ctx context.Context, r *http.Request) (s Session, h
 	return s, true, nil
 }
 
-// persist sets s.ExpiresAt, saves s and seals what the store returned,
-// refusing a value that would not fit the cookie limit, without writing
-// any cookie: a re-check shared by several requests persists once, and
-// each request writes the cookie.
+// persist sets s.ExpiresAt, writes every time in UTC, saves s and seals
+// what the store returned, refusing a value that would not fit the cookie
+// limit, without writing any cookie: a re-check shared by several
+// requests persists once, and each request writes the cookie.
 func (c *Client) persist(ctx context.Context, s *Session) (string, error) {
 	s.ExpiresAt = c.set.lifetimes.expiresAt(s.CreatedAt, s.LastSeenAt)
+	s.inUTC()
 	b, err := c.set.store.Save(ctx, *s)
 	if err != nil {
 		return "", fmt.Errorf("oidcclient: save session: %w", err)
