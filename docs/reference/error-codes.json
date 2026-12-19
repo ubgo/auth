@@ -480,6 +480,12 @@
     "plugin": "apikey"
   },
   {
+    "code": "apikey.field_too_long",
+    "status": 400,
+    "message": "A field of the key is too long.",
+    "plugin": "apikey"
+  },
+  {
     "code": "apikey.invalid_key",
     "status": 401,
     "message": "Invalid API key.",

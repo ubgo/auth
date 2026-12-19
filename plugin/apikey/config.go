@@ -140,7 +140,8 @@ func AllowKeyPrefix(max int) Option {
 // DefaultScopes gives a key created without a scopes field these scopes; a
 // request that sends
 // scopes, even an empty list, gets exactly those. Each must be declared with
-// Scopes, or auth.New fails with ErrBadScope.
+// Scopes, and together they must fit MaxFieldLength, or auth.New fails with
+// ErrBadScope.
 //
 //ds:def id=defaultscopes-v3nb8xtp owner=@khanakia stability=stable
 func DefaultScopes(scopes ...string) Option {
@@ -268,6 +269,11 @@ func (s *settings) validate() error {
 		if !slices.Contains(s.scopes, sc) {
 			return fmt.Errorf("%w: apikey.DefaultScopes: default scope %q is not declared", ErrBadScope, sc)
 		}
+	}
+	// Defaults no key could store would refuse every create that relies
+	// on them, so the configuration is refused instead.
+	if _, err := scopeColumn(s.defaultScopes); err != nil {
+		return fmt.Errorf("%w: apikey.DefaultScopes: %w", ErrBadScope, err)
 	}
 	if len(s.prefix) < minPrefixLength || !strings.HasSuffix(s.prefix, prefixTerminator) {
 		return fmt.Errorf("%w: %q", ErrBadPrefix, s.prefix)

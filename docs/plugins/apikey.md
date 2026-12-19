@@ -439,7 +439,7 @@ Check: `TestAPIKey_DeleteKeysByMetadata`, `TestAPIKey_DeleteKeysByMetadataInOrgD
 A key that is wrong in one detail no longer has to be revoked and made again. `POST /auth/apikey/update` renames it, gives it a new expiry (under the same `WithExpiry` rules as create), pauses and resumes it, and replaces its metadata or the networks it may be used from (`allowedCidrs`, Step 12). A paused key is refused exactly like an unknown one, so a script whose key was paused sees `401 auth.signed_out`, nothing more (unless the app opted into `apikey.DistinctErrors`, Step 9). Like create, update needs a fresh sign-in: resuming a key or extending its expiry hands out access that outlives the session.
 
 <!-- ds:block id=updaterequest-e6tn4yvb -->
-**UpdateRequest** · [`plugin/apikey/limits.go:204-232`](../../plugin/apikey/limits.go#L204-L232)
+**UpdateRequest** · [`plugin/apikey/limits.go:203-231`](../../plugin/apikey/limits.go#L203-L231)
 
 ```go
 type UpdateRequest struct {
@@ -491,7 +491,7 @@ Metadata is a JSON object the owner (or your app) attaches to a key, such as the
 From Go, for the signed-in user of the request in `ctx`:
 
 <!-- ds:block id=plugin-update-c3zp7mkd -->
-**Plugin.Update** · [`plugin/apikey/limits.go:239-241`](../../plugin/apikey/limits.go#L239-L241)
+**Plugin.Update** · [`plugin/apikey/limits.go:238-240`](../../plugin/apikey/limits.go#L238-L240)
 
 ```go
 func (p *Plugin) Update(ctx context.Context, in UpdateRequest) (Key, error) {
@@ -504,12 +504,14 @@ Check: after `disabled: true` the API answers `401` to the key; after `disabled:
 
 A key's scopes change the same way: `"scopes": ["orders:read", "orders:write"]` replaces them (every scope declared with `apikey.Scopes`, or `400 apikey.unknown_scope`), `"scopes": []` clears them, and the new set applies on the key's next request. Widening a key needs the same fresh sign-in as minting one.
 
+A key's scopes, joined by a space, and its permissions, as JSON, each hold at most [4096](ds:block?id=apikey-maxfieldlength-7kq2vw9d) characters (`apikey.MaxFieldLength`; characters, not bytes), the size of their columns on MySQL. A create, update or `SetPermissions` past it answers `400 apikey.field_too_long` naming the field, and nothing is written. The limit is the same on every engine: up to v0.1.35 Postgres and SQLite stored any length while MySQL failed with a database error.
+
 ## Step 7 — Throttle keys and give them a quota
 
 A key may carry a rate limit (at most `RateMax` requests in any `RateWindow`) and a quota (`Remaining` uses, optionally reset to `RefillAmount` every `RefillInterval`), enforced when the key is resolved, before your route runs, with guarded writes so two requests at once never exceed either. A key past its rate limit is `429 auth.rate_limited` with a `Retry-After` header, the same answer as the core's own rate rules; one that used up its quota is `429 apikey.usage_exceeded`. Both say why: the key was valid, so the caller already holds it.
 
 <!-- ds:block id=limits-a9fq3wkm -->
-**Limits** · [`plugin/apikey/limits.go:104-111`](../../plugin/apikey/limits.go#L104-L111)
+**Limits** · [`plugin/apikey/limits.go:103-110`](../../plugin/apikey/limits.go#L103-L110)
 
 ```go
 type Limits struct {
@@ -526,7 +528,7 @@ type Limits struct {
 Keys made through the create route take the plugin's `apikey.DefaultLimits`; a key made from Go takes the limits you pass. `CreateFor` is the Go-only way to mint a key for a user without their session: a provisioning job, an import, a key issued when a customer subscribes. The scope list, the cap and the name and expiry rules still apply.
 
 <!-- ds:block id=plugin-createfor-h8wd5qrv -->
-**Plugin.CreateFor** · [`plugin/apikey/limits.go:254-270`](../../plugin/apikey/limits.go#L254-L270)
+**Plugin.CreateFor** · [`plugin/apikey/limits.go:253-269`](../../plugin/apikey/limits.go#L253-L269)
 
 ```go
 func (p *Plugin) CreateFor(ctx context.Context, userID string, in CreateRequest, l Limits) (CreateResult, error) {
@@ -550,7 +552,7 @@ func (p *Plugin) CreateFor(ctx context.Context, userID string, in CreateRequest,
 <!-- /ds:block hash=22e84a -->
 
 <!-- ds:block id=plugin-setlimits-s5yb9nxt -->
-**Plugin.SetLimits** · [`plugin/apikey/limits.go:277-296`](../../plugin/apikey/limits.go#L277-L296)
+**Plugin.SetLimits** · [`plugin/apikey/limits.go:276-295`](../../plugin/apikey/limits.go#L276-L295)
 
 ```go
 func (p *Plugin) SetLimits(ctx context.Context, id string, l Limits) error {
@@ -624,7 +626,7 @@ Check: `TestLifecycle_TestKeysAreThrottled` and `TestLifecycle_ProvisionedKeyHas
 Not every key arrives in an `Authorization` header: a webhook signs its payload with one, a websocket message carries one, a CLI passes one as a flag. `Plugin.Verify(ctx, secret, scopes...)` checks such a key from Go, through the same resolution a bearer request gets, so the key's expiry, disabled flag, rate limit, quota and its owner's standing all apply and the use is counted:
 
 <!-- ds:block id=verification-k9zr4wtm -->
-**Verification** · [`plugin/apikey/apikey.go:1294-1302`](../../plugin/apikey/apikey.go#L1294-L1302)
+**Verification** · [`plugin/apikey/apikey.go:1298-1306`](../../plugin/apikey/apikey.go#L1298-L1306)
 
 ```go
 type Verification struct {
@@ -774,7 +776,7 @@ Get, update and revoke take the key id as before and check the caller's role on 
 Permissions are a richer alternative to scopes: a key carries a resource-to-actions set (`apikey.Permissions`, the shape of [`plugin/access`](access.md)'s), such as `{"orders": ["read"]}`. Declare the vocabulary with `apikey.WithPermissions(apikey.Vocabulary{"orders": {"read", "write"}})`; the argument is an `apikey.PermissionChecker` (`Check` what a key may carry, `Grants` a check), so a `plugin/access` control plugs in as `accessapikey.New(ac)` and any other model the same way and optionally a default with `apikey.DefaultPermissions(...)`. They are set from Go only (`CreateRequest.Permissions`, which a JSON body never fills, and `ak.SetPermissions(ctx, id, perms)`), because a user must not grant their own key powers the app did not decide. Check them on a route with `ak.Authorize`:
 
 <!-- ds:block id=plugin-authorize-t5kd2wny -->
-**Plugin.Authorize** · [`plugin/apikey/org.go:378-395`](../../plugin/apikey/org.go#L378-L395)
+**Plugin.Authorize** · [`plugin/apikey/org.go:387-404`](../../plugin/apikey/org.go#L387-L404)
 
 ```go
 func (p *Plugin) Authorize(ctx context.Context, want Permissions) error {
@@ -972,7 +974,7 @@ export async function revokeExpiredKeys(): Promise<number> {
 
 `update` renames, pauses (`disabled`), re-expires or re-scopes a key; its fields are `null` when unchanged.
 
-The codes a frontend handles, explained in [What can go wrong](#what-can-go-wrong): `auth.fresh_session_required` on create and update (re-authenticate on the held session, as [password's From TypeScript](password.md#from-typescript) shows), `apikey.unknown_scope`, `apikey.name_required`, `apikey.too_many`, `apikey.expiry_out_of_range` and `apikey.expiry_conflict` (both `expiresInDays` and `expiresIn` set), `apikey.metadata_disabled`, `apikey.bad_cidr` (an `allowedCidrs` entry that is not an address or range; the message names it), `apikey.not_found`, `apikey.no_changes` from an update that changes nothing, and the `apikey.organization_*` codes for keys owned by an organization.
+The codes a frontend handles, explained in [What can go wrong](#what-can-go-wrong): `auth.fresh_session_required` on create and update (re-authenticate on the held session, as [password's From TypeScript](password.md#from-typescript) shows), `apikey.unknown_scope`, `apikey.name_required`, `apikey.too_many`, `apikey.expiry_out_of_range` and `apikey.expiry_conflict` (both `expiresInDays` and `expiresIn` set), `apikey.metadata_disabled`, `apikey.field_too_long` (scopes or permissions over 4096 characters; the message names the field), `apikey.bad_cidr` (an `allowedCidrs` entry that is not an address or range; the message names it), `apikey.not_found`, `apikey.no_changes` from an update that changes nothing, and the `apikey.organization_*` codes for keys owned by an organization.
 
 There is no runnable TypeScript example for API keys; the blocks above are type-checked by `task ts:check`, and Steps 3 to 6 show the same calls with curl.
 
@@ -1002,6 +1004,7 @@ Every method with its route and types: [TypeScript client reference › apikey](
 - `500` with `apikey: Generate returned a secret shorter than 22 characters` in the log — the `apikey.Generate` function is too short; an app bug.
 - `400 apikey.metadata_disabled` — metadata sent without `apikey.AllowMetadata()`.
 - `400 apikey.bad_metadata` — metadata that is not a JSON object, or longer than 4096 bytes.
+- `400 apikey.field_too_long` "The key's scopes take 4120 characters; a key holds at most 4096." — the key's scopes (joined by a space) or permissions (as JSON) are longer than `apikey.MaxFieldLength` characters; the message names the field. Declare shorter scope names, or move what a key carries into fewer, broader scopes.
 - `429 auth.rate_limited` "Too many attempts. Wait a moment and try again." with `Retry-After` — the key's `RateMax` for the window is spent; the header says when the window reopens.
 - `429 apikey.usage_exceeded` "This key has used up its quota." — `Remaining` reached zero and no refill is due.
 - `403 apikey.ip_not_allowed` "This API key cannot be used from this address." — the key has `allowedCidrs` and the caller's address is outside them, or unknown (Step 12). Behind a proxy, check that the proxy is trusted, or every request appears to come from the proxy.

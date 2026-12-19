@@ -550,6 +550,7 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `apikey.expiry_out_of_range` | 400 | The expiry is outside what this app allows. |
 | `apikey.metadata_disabled` | 400 | This app does not keep metadata on keys. |
 | `apikey.bad_metadata` | 400 | Metadata must be a JSON object of at most 4096 bytes. |
+| `apikey.field_too_long` | 400 | A field of the key is too long. The message names the field: a key's scopes (space-joined) or permissions (as JSON) take more than `apikey.MaxFieldLength` (4096) characters, on create, update or `SetPermissions`. The same limit on every engine. |
 | `apikey.no_changes` | 400 | Nothing to update. |
 | `apikey.usage_exceeded` | 429 | This key has used up its quota. |
 | `apikey.bad_list` | 400 | The list options are not valid. |
