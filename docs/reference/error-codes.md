@@ -76,6 +76,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `agentauth.webauthn_verification_failed` | 403 | WebAuthn verification failed. | agentauth |
 | `anonymous.already` | 409 | You already have a guest session. | anonymous |
 | `anonymous.not_anonymous` | 403 | This is not a guest account. | anonymous |
+| `apikey.bad_cidr` | 400 | An allowed address or range is not valid. | apikey |
 | `apikey.bad_list` | 400 | The list options are not valid. | apikey |
 | `apikey.bad_metadata` | 400 | Metadata must be a JSON object of at most 4096 bytes. | apikey |
 | `apikey.bad_name` | 400 | The name is too short or too long. | apikey |
@@ -85,6 +86,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `apikey.expiry_out_of_range` | 400 | The expiry is outside what this app allows. | apikey |
 | `apikey.invalid_key` | 401 | Invalid API key. | apikey |
 | `apikey.invalid_owner` | 401 | The account behind this API key no longer exists. | apikey |
+| `apikey.ip_not_allowed` | 403 | This API key cannot be used from this address. | apikey |
 | `apikey.key_disabled` | 401 | This API key is disabled. | apikey |
 | `apikey.key_expired` | 401 | This API key has expired. | apikey |
 | `apikey.metadata_disabled` | 400 | This app does not keep metadata on keys. | apikey |

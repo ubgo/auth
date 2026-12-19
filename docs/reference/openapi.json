@@ -529,6 +529,12 @@
       },
       "apikey.CreateRequest": {
         "properties": {
+          "allowedCidrs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "configId": {
             "type": "string"
           },
@@ -574,6 +580,12 @@
       },
       "apikey.Key": {
         "properties": {
+          "allowedCidrs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "configId": {
             "type": "string"
           },
@@ -603,6 +615,9 @@
               "string",
               "null"
             ]
+          },
+          "lastUsedIp": {
+            "type": "string"
           },
           "limits": {},
           "metadata": {},
@@ -652,7 +667,9 @@
           "organizationId",
           "permissions",
           "limits",
-          "updatedAt"
+          "updatedAt",
+          "allowedCidrs",
+          "lastUsedIp"
         ],
         "type": "object"
       },
@@ -698,6 +715,15 @@
       },
       "apikey.UpdateRequest": {
         "properties": {
+          "allowedCidrs": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "configId": {
             "type": "string"
           },

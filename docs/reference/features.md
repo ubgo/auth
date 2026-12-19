@@ -256,6 +256,7 @@ Credentials for scripts and for other services.
 | Verify a key received elsewhere | `plugin/apikey` | [apikey › Step 8](../plugins/apikey.md#step-8--verify-a-key-the-app-received-elsewhere) | [api-key-lifecycle](../../examples/api-key-lifecycle/) |
 | Live and test keys, and a lookup cache | `plugin/apikey` | [apikey › Step 9](../plugins/apikey.md#step-9--live-and-test-keys-a-lookup-cache-and-opt-in-behaviours) | [api-key-lifecycle](../../examples/api-key-lifecycle/) |
 | Keys owned by an organization, with permissions | `plugin/apikey` | [apikey › Step 10](../plugins/apikey.md#step-10--keys-owned-by-an-organization-and-permissions-on-keys) | [authorizer](../../examples/authorizer/) |
+| A key that works only from its own servers (`allowedCidrs`, `WithClientIP`) | `plugin/apikey` | [apikey › Step 12](../plugins/apikey.md#step-12--let-a-key-work-only-from-its-own-servers-allowedcidrs) | — |
 | A standalone auth server other services trust | `authui`, `plugin/jwt` | [other-services › Step 5](../integrations/other-services.md#step-5--or-make-the-auth-server-its-own-process) | [auth-server](../../examples/auth-server/) |
 
 ## Organizations and access
@@ -407,6 +408,7 @@ One pipeline behind every entry point.
 | Tell a bearer client to forget a dead token (empty `Set-Auth-Token`, `ForgetRejectedToken`, `auth.RequestTokenRejected`) | `auth`, `authhttp` | [bearer-and-mobile › Forget the token when the session is gone](../client/bearer-and-mobile.md#forget-the-token-when-the-session-is-gone) | — |
 | Your own error body (`EncodeErrors`) | `authhttp` | [net-http › Step 7](../integrations/net-http.md#step-7--know-the-error-json) | [behind-proxy](../../examples/behind-proxy/) |
 | Client IP behind a reverse proxy (`TrustedProxies`, `ClientIPFunc`) | `authhttp` | [net-http › Step 8](../integrations/net-http.md#step-8--run-behind-a-reverse-proxy) | [behind-proxy](../../examples/behind-proxy/) |
+| Client IP behind Cloudflare, ranges refreshed at run time (`authhttp/cloudflare`, `TrustedProxySet`, `ClientIPResolver`) | `authhttp/cloudflare`, `authhttp` | [net-http › Behind Cloudflare](../integrations/net-http.md#behind-cloudflare) | — |
 | Form posts, trailing slashes and the locale cookie | `authhttp` | [net-http › Step 9](../integrations/net-http.md#step-9--add-health-openapi-forms-and-a-language-choice) | [behind-proxy](../../examples/behind-proxy/) |
 | A plugin answers its own routes in a standard's wire format (`OperationServer`, `RequestContext`) | `authhttp` | [deviceauth › Step 1](../plugins/deviceauth.md#step-1--wire-the-plugin-and-the-rfc-handlers) | — |
 | OpenAPI document and health route (`OpenAPI`, `Health`) | `authhttp` | [net-http › Step 9](../integrations/net-http.md#step-9--add-health-openapi-forms-and-a-language-choice) | [behind-proxy](../../examples/behind-proxy/) |

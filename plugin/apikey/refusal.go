@@ -131,7 +131,7 @@ func (p *Plugin) unknownKey(err error) error {
 // isRefusal reports whether err is an answer about the key rather than a
 // failure: Verify reports these in Verification.Reason.
 func isRefusal(err error) bool {
-	for _, r := range []error{auth.ErrSignedOut, auth.ErrRateLimited, ErrUsageExceeded, ErrInvalidKey, ErrKeyDisabled, ErrKeyExpired, ErrKeyOwnerGone, ErrOrganizationKey} {
+	for _, r := range []error{auth.ErrSignedOut, auth.ErrRateLimited, ErrUsageExceeded, ErrInvalidKey, ErrKeyDisabled, ErrKeyExpired, ErrKeyOwnerGone, ErrOrganizationKey, ErrIPNotAllowed} {
 		if errors.Is(err, r) {
 			return true
 		}

@@ -225,6 +225,10 @@ type UpdateRequest struct {
 	// them (omitzero keeps that empty list on the wire). Widening a key's
 	// scopes needs the same fresh sign-in as minting one with them.
 	Scopes []string `json:"scopes,omitzero"`
+	// AllowedCIDRs replaces the networks the key may be used from, under
+	// the same rules as CreateRequest.AllowedCIDRs; nil leaves them, an
+	// empty list clears them (any address again). A client may set it.
+	AllowedCIDRs *[]string `json:"allowedCidrs,omitempty"`
 }
 
 // Update changes a key of the signed-in user. It needs a fresh sign-in,
@@ -335,7 +339,7 @@ func (p *Plugin) doUpdate(ctx context.Context, c *auth.Call, in UpdateRequest) (
 // signed-in user, UpdateFor the user the app names. trusted lets metadata
 // through without AllowMetadata, as CreateFor does.
 func (p *Plugin) updateFor(ctx context.Context, userID string, in UpdateRequest, trusted bool) (Key, error) {
-	if in.Name == nil && in.ExpiresInDays == nil && in.ExpiresIn == nil && in.Disabled == nil && len(in.Metadata) == 0 && in.Scopes == nil {
+	if in.Name == nil && in.ExpiresInDays == nil && in.ExpiresIn == nil && in.Disabled == nil && len(in.Metadata) == 0 && in.Scopes == nil && in.AllowedCIDRs == nil {
 		return Key{}, ErrNoChanges
 	}
 	// The key's own configuration decides which names, expiries, scopes and
@@ -386,6 +390,13 @@ func (p *Plugin) updateFor(ctx context.Context, userID string, in UpdateRequest,
 			at = &now
 		}
 		set = append(set, sqlb.Set(KeyDisabledAt, at))
+	}
+	if in.AllowedCIDRs != nil {
+		cidrs, err := normalizeCIDRs(*in.AllowedCIDRs)
+		if err != nil {
+			return Key{}, err
+		}
+		set = append(set, sqlb.Set(KeyAllowedCIDRs, cidrColumn(cidrs)))
 	}
 	if meta, err := checkMetadata(in.Metadata, cfg.allowMeta || trusted); err != nil {
 		return Key{}, err

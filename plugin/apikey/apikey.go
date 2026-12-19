@@ -494,6 +494,12 @@ type CreateRequest struct {
 	// since permissions are a server-only property: a user must
 	// not grant their own key powers the app did not decide.
 	Permissions Permissions `json:"-"`
+	// AllowedCIDRs are the networks the key may be used from, as CIDRs or
+	// single addresses (IPv4 or IPv6); empty allows any address. Entries are
+	// normalised (a single address becomes /32 or /128, a range is masked),
+	// sorted and stored once; a bad entry or more than MaxAllowedCIDRs is
+	// ErrBadCIDR. A client may set it: it only narrows the key.
+	AllowedCIDRs []string `json:"allowedCidrs,omitzero"`
 }
 
 // CreateResult shows the key once. Secret is a plain string on purpose: this
@@ -538,6 +544,13 @@ type Key struct {
 	// counters of a key that has limits). Nil for a key unchanged since
 	// before migration 0003.
 	UpdatedAt *time.Time `json:"updatedAt"`
+	// AllowedCIDRs are the networks the key may be used from, normalised;
+	// empty allows any address. A use from elsewhere is ErrIPNotAllowed.
+	AllowedCIDRs []string `json:"allowedCidrs"`
+	// LastUsedIP is the client address of the last recorded use, "" before
+	// one. It is written with LastUsedAt, and also at once when a use comes
+	// from another address than the one stored.
+	LastUsedIP string `json:"lastUsedIp"`
 }
 
 // ListRequest pages and sorts the list. Every field is a string because it
@@ -815,6 +828,10 @@ func (p *Plugin) mint(ctx context.Context, s *settings, o owner, in CreateReques
 	if err != nil {
 		return CreateResult{}, err
 	}
+	cidrs, err := normalizeCIDRs(in.AllowedCIDRs)
+	if err != nil {
+		return CreateResult{}, err
+	}
 	perms, err := s.permissionsFor(ctx, o.id(), in.Permissions)
 	if err != nil {
 		return CreateResult{}, err
@@ -839,7 +856,7 @@ func (p *Plugin) mint(ctx context.Context, s *settings, o owner, in CreateReques
 	scopes := normalizeScopes(requested)
 	l = l.withDefaults()
 	k := Key{ID: id, Config: s.id, Name: name, Prefix: prefix, Hint: secret[:len(prefix)+s.hintLen], Scopes: scopes, CreatedAt: now, ExpiresAt: exp, Limits: l, UpdatedAt: &now,
-		OrganizationID: o.orgID, Permissions: parsePermissions(perms)}
+		OrganizationID: o.orgID, Permissions: parsePermissions(perms), AllowedCIDRs: splitCIDRs(cidrColumn(cidrs))}
 	if meta != nil {
 		k.Metadata = json.RawMessage(*meta)
 	}
@@ -853,6 +870,7 @@ func (p *Plugin) mint(ctx context.Context, s *settings, o owner, in CreateReques
 		sqlb.Set(KeyHash, auth.HashToken(auth.Token(secret))), sqlb.Set(KeyScopes, strings.Join(k.Scopes, scopeSeparator)),
 		sqlb.Set(KeyCreated, now), sqlb.Set(KeyExpires, exp), sqlb.Set(KeyMetadata, meta),
 		sqlb.Set(KeyConfig, s.id), sqlb.Set(KeyPrefix, &prefix), sqlb.Set(KeyUpdated, &now),
+		sqlb.Set(KeyAllowedCIDRs, cidrColumn(cidrs)),
 	}
 	row = append(row, limitAssignments(l)...)
 	if _, err := p.core.Exec(ctx, sqlb.NewInsert(p.core.Dialect()).Into(TableKey).Row(row...)); err != nil {
@@ -886,6 +904,9 @@ type keyRow struct {
 	permissions *string
 	// hash is the key's SHA-256, the cache entry's name.
 	hash []byte
+	// allowedCIDRs and lastUsedIP are their columns, NULL when unset.
+	allowedCIDRs *string
+	lastUsedIP   *string
 }
 
 // key assembles the owner's view from the scanned columns.
@@ -907,6 +928,11 @@ func (r keyRow) key() Key {
 		k.OrganizationID = *r.orgID
 	}
 	k.Permissions = parsePermissions(r.permissions)
+	k.AllowedCIDRs = splitCIDRs(r.allowedCIDRs)
+	k.LastUsedIP = ""
+	if r.lastUsedIP != nil {
+		k.LastUsedIP = *r.lastUsedIP
+	}
 	k.Limits = Limits{RateMax: int(r.rateMax), RateWindow: time.Duration(r.rateWindow) * time.Second,
 		RefillAmount: int(r.refillAmt), RefillInterval: time.Duration(r.refillEvery) * time.Second}
 	if r.remaining != nil {
@@ -925,6 +951,7 @@ func (p *Plugin) bindings(r *keyRow) []sqlb.Binding {
 		sqlb.Bind(KeyRemaining, &r.remaining), sqlb.Bind(KeyRefillAmount, &r.refillAmt), sqlb.Bind(KeyRefillInterval, &r.refillEvery), sqlb.Bind(KeyLastRefillAt, &r.lastRefill),
 		sqlb.Bind(KeyConfig, &r.configID), sqlb.Bind(KeyPrefix, &r.prefix), sqlb.Bind(KeyUpdated, &r.k.UpdatedAt), sqlb.Bind(KeyHash, &r.hash),
 		sqlb.Bind(KeyOrganization, &r.orgID), sqlb.Bind(KeyPermissions, &r.permissions),
+		sqlb.Bind(KeyAllowedCIDRs, &r.allowedCIDRs), sqlb.Bind(KeyLastUsedIP, &r.lastUsedIP),
 	}
 }
 
@@ -1141,11 +1168,14 @@ type expectConfigKey struct{}
 
 // ResolveToken finds a key by its hash. An unknown, revoked, expired or
 // disabled key is auth.ErrSignedOut, all alike (each its own code under
-// DistinctErrors, ErrInvalidKey under RejectUnknownKeys alone). A key past its rate limit is auth.ErrRateLimited (with a
+// DistinctErrors, ErrInvalidKey under RejectUnknownKeys alone). A key used
+// from an address outside its AllowedCIDRs is ErrIPNotAllowed, a key past its rate limit is auth.ErrRateLimited (with a
 // Retry-After) and one past its quota ErrUsageExceeded: the key was valid,
-// so saying why gives nothing away. last_used_at is written at most once a
-// minute, and a failure to write it is only logged: it is information, not a
-// check.
+// so saying why gives nothing away. The address is checked before the
+// counters move, so a refused address spends nothing of the key's budget.
+// last_used_at and last_used_ip are written at most once a minute, or at once
+// when the address differs from the stored one, and a failure to write them
+// is only logged: they are information, not a check.
 //
 // The lookup runs on the connection for ctx, like every other statement, so
 // an Auth built without a database reports auth.ErrNoDatabase rather than
@@ -1204,16 +1234,27 @@ func (p *Plugin) resolve(ctx context.Context, t auth.Token, org bool) (keyRow, e
 			return keyRow{}, err
 		}
 	}
+	// The allowlist runs before the counters: a refused address must not
+	// spend the key's rate limit or quota.
+	ip, known := clientAddr(ctx)
+	if err := checkAddress(r.k.AllowedCIDRs, ip, known); err != nil {
+		return keyRow{}, err
+	}
 	if err := p.enforceLimits(ctx, s, r, now, cached); err != nil {
 		return keyRow{}, err
 	}
+	var usedIP *string
+	if known {
+		v := ip.String()
+		usedIP = &v
+	}
 	switch {
 	case p.stampEvery:
-		if err := p.stampChecked(ctx, r, now); err != nil {
+		if err := p.stampChecked(ctx, r, now, usedIP); err != nil {
 			return keyRow{}, err
 		}
-	case !cached && (r.k.LastUsedAt == nil || now.Sub(*r.k.LastUsedAt) >= usedEvery):
-		p.stampUse(ctx, r.k.ID, now)
+	case !cached && (r.k.LastUsedAt == nil || now.Sub(*r.k.LastUsedAt) >= usedEvery || (usedIP != nil && *usedIP != r.k.LastUsedIP)):
+		p.stampUse(ctx, r.k.ID, now, usedIP)
 	}
 	return r, nil
 }
@@ -1301,7 +1342,10 @@ func (p *Plugin) verify(ctx context.Context, config, secret string, scopes []str
 	}
 	// The core's resolution, so SessionCheckers (a banned owner) apply as
 	// they do to a bearer request.
-	rctx := p.core.WithRequest(ctx, auth.Request{Transport: auth.TransportGo, Credential: auth.CredentialBearer, Token: auth.Token(secret)})
+	// The incoming request's client (its address, for the allowlist) is
+	// carried over; WithClientIP, read from ctx, still wins.
+	client, _ := auth.RequestClient(ctx)
+	rctx := p.core.WithRequest(ctx, auth.Request{Transport: auth.TransportGo, Client: client, Credential: auth.CredentialBearer, Token: auth.Token(secret)})
 	if err := p.core.Resolve(rctx); err != nil {
 		if isRefusal(err) {
 			// The key was found and refused for a reason the core reports
@@ -1364,12 +1408,13 @@ func (p *Plugin) later(ctx context.Context, task func(context.Context)) {
 	task(dctx)
 }
 
-// stampUse writes last_used_at and updated_at; a failure is only logged,
-// since it must never fail the caller's work.
-func (p *Plugin) stampUse(ctx context.Context, id string, now time.Time) {
+// stampUse writes last_used_at, updated_at and, when the address is known,
+// last_used_ip; a failure is only logged, since it must never fail the
+// caller's work.
+func (p *Plugin) stampUse(ctx context.Context, id string, now time.Time, ip *string) {
 	p.later(ctx, func(ctx context.Context) {
 		if _, err := p.core.Exec(ctx, sqlb.NewUpdate(p.core.Dialect()).Table(TableKey).
-			Set(sqlb.Set(KeyUsed, &now), sqlb.Set(KeyUpdated, &now)).Where(sqlb.Eq(KeyID, id))); err != nil {
+			Set(useAssignments(now, ip)...).Where(sqlb.Eq(KeyID, id))); err != nil {
 			p.core.Logger().Warn("apikey: record use", "error", err)
 		}
 	})
@@ -1394,11 +1439,11 @@ func StampEveryUse() Option { return func(p *Plugin) { p.stampEvery = true } }
 // row changed means the key was deleted after it was read: its cache entry
 // is dropped (a failure only logged, as the key is refused either way) and
 // the use refused like an unknown key.
-func (p *Plugin) stampChecked(ctx context.Context, r keyRow, now time.Time) error {
+func (p *Plugin) stampChecked(ctx context.Context, r keyRow, now time.Time, ip *string) error {
 	dctx, cancel := detached(ctx)
 	defer cancel()
 	n, err := p.core.Exec(dctx, sqlb.NewUpdate(p.core.Dialect()).Table(TableKey).
-		Set(sqlb.Set(KeyUsed, &now), sqlb.Set(KeyUpdated, &now)).Where(sqlb.Eq(KeyID, r.k.ID)))
+		Set(useAssignments(now, ip)...).Where(sqlb.Eq(KeyID, r.k.ID)))
 	if err != nil {
 		return fmt.Errorf("apikey: record use: %w", err)
 	}
@@ -1409,6 +1454,17 @@ func (p *Plugin) stampChecked(ctx context.Context, r keyRow, now time.Time) erro
 		return p.refuse(ErrInvalidKey)
 	}
 	return nil
+}
+
+// useAssignments are the columns a recorded use writes: last_used_at,
+// updated_at, and last_used_ip when the address is known (an unknown one
+// leaves the stored address).
+func useAssignments(now time.Time, ip *string) []sqlb.Assignment {
+	set := []sqlb.Assignment{sqlb.Set(KeyUsed, &now), sqlb.Set(KeyUpdated, &now)}
+	if ip != nil {
+		set = append(set, sqlb.Set(KeyLastUsedIP, ip))
+	}
+	return set
 }
 
 // deleteSpentKey removes a key that can never work again (DeleteSpentKeys)

@@ -3,8 +3,9 @@ package apikey
 import "github.com/ubgo/auth"
 
 // Generation numbers the plugin's declared schema (PluginSchema.Generation).
-// Raise it with every change to Schema.
-const Generation = 2
+// Raise it with every change to Schema. 3 adds allowed_cidrs and
+// last_used_ip to auth_api_keys.
+const Generation = 3
 
 // Schema declares auth_api_keys as its four numbered migrations left it (the
 // columns of 0002 to 0004 added after the first ones, in that order), for

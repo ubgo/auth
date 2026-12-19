@@ -14,6 +14,7 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/plugin/apikey"
 	"github.com/ubgo/auth/plugin/oauthprovider"
 	"github.com/ubgo/auth/plugin/organization"
 	"github.com/ubgo/auth/plugin/referral"
@@ -97,10 +98,14 @@ func fixtureRows(t *testing.T, ctx context.Context, db *sql.DB, d sqlb.Dialect, 
 // addedSinceFixture are the schema changes declared after v0.1.24 by an
 // option switchApp turns on, each "<owner>: <object>" as migrate.Change names
 // it: the organization member's last_active_at (RestoreActiveOnSignIn,
-// organization generation 3). The upgrade adds them beside the renames.
+// organization generation 3) and the API key's allowed_cidrs and
+// last_used_ip (apikey generation 3). The upgrade adds them beside the
+// renames.
 func addedSinceFixture(a *auth.Auth) []string {
 	return []string{
 		a.PluginOwnerName(organization.PluginName) + `: table "` + a.TableName(organization.TableMember) + `" column "` + organization.ColMemberLastActiveAt + `"`,
+		a.PluginOwnerName(apikey.PluginName) + `: table "` + a.TableName(apikey.TableKey) + `" column "` + apikey.ColAllowedCIDRs + `"`,
+		a.PluginOwnerName(apikey.PluginName) + `: table "` + a.TableName(apikey.TableKey) + `" column "` + apikey.ColLastUsedIP + `"`,
 	}
 }
 

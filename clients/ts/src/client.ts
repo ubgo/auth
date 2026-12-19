@@ -230,6 +230,7 @@ export interface ApikeyCreateRequest {
   expiresIn?: number;
   metadata?: unknown;
   organizationId?: string;
+  allowedCidrs?: string[] | null;
 }
 
 /** The JSON of Go type apikey.CreateResult. */
@@ -261,6 +262,8 @@ export interface ApikeyKey {
   permissions: { [key: string]: string[] | null } | null;
   limits: unknown;
   updatedAt: string | null;
+  allowedCidrs: string[] | null;
+  lastUsedIp: string;
 }
 
 /** The JSON of Go type apikey.ListRequest. */
@@ -297,6 +300,7 @@ export interface ApikeyUpdateRequest {
   disabled?: boolean | null;
   metadata?: unknown;
   scopes?: string[] | null;
+  allowedCidrs?: string[] | null;
 }
 
 /** The JSON of Go type audit.Event. */

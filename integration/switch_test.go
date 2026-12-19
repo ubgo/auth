@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/ubgo/auth"
+	"github.com/ubgo/auth/plugin/apikey"
 	"github.com/ubgo/auth/plugin/oauthprovider"
 	"github.com/ubgo/auth/plugin/organization"
 	"github.com/ubgo/sqlb"
@@ -81,7 +82,8 @@ func switchApp(t *testing.T, db *sql.DB, d sqlb.Dialect, prefix string) *auth.Au
 // dry run before it lists) on every engine: the oauthprovider client's
 // origin and last use (its generation 2), its registration source, the
 // lock table and the lock row it seeds (generation 3), and the organization
-// member's last_active_at (RestoreActiveOnSignIn, its generation 3). Each is "<owner>: <object>" as migrate.Change
+// member's last_active_at (RestoreActiveOnSignIn, its generation 3), and
+// the API key's allowed_cidrs and last_used_ip (apikey generation 3). Each is "<owner>: <object>" as migrate.Change
 // names it.
 func laterChanges(a *auth.Auth) []string {
 	op, client := a.PluginOwnerName(oauthprovider.PluginName), a.TableName(oauthprovider.TableClient)
@@ -97,6 +99,8 @@ func laterChanges(a *auth.Auth) []string {
 		op + `: table "` + a.TableName(oauthprovider.TableLock) + `"`,
 		op + `: statement "seed_lock_rows"`,
 		a.PluginOwnerName(organization.PluginName) + `: table "` + a.TableName(organization.TableMember) + `" column "` + organization.ColMemberLastActiveAt + `"`,
+		a.PluginOwnerName(apikey.PluginName) + `: table "` + a.TableName(apikey.TableKey) + `" column "` + apikey.ColAllowedCIDRs + `"`,
+		a.PluginOwnerName(apikey.PluginName) + `: table "` + a.TableName(apikey.TableKey) + `" column "` + apikey.ColLastUsedIP + `"`,
 	}
 }
 

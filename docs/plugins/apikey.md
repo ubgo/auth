@@ -58,7 +58,7 @@ Check: `auth.New` returns no error. With neither `Scopes` nor `WithPermissions` 
 A route for keys needs a valid credential and then its scope. `authhttp.RequireScope` does both: no credential (or a revoked, expired or unknown key) is `401 auth.signed_out`; a browser session or a key without the scope is `403 auth.missing_scope`.
 
 <!-- ds:block id=requirescope-4aee4fww -->
-**RequireScope** · [`authhttp/authhttp.go:2037-2047`](../../authhttp/authhttp.go#L2037-L2047)
+**RequireScope** · [`authhttp/authhttp.go:2097-2107`](../../authhttp/authhttp.go#L2097-L2107)
 
 ```go
 func RequireScope(scope string) func(http.Handler) http.Handler {
@@ -128,7 +128,7 @@ Check: `curl localhost:8081/api/orders` with no header answers `401`.
 The person signs in, then `POST /auth/apikey/create`. Creating needs a fresh sign-in (one made within the last [10 minutes](ds:block?id=defaultfreshwindow-5mt8jqw7), or `auth.WithFreshWindow`): a key outlives the session that made it, so the person proves it is really them. `expiresInDays` is optional; `0` means never. `expiresIn` gives the expiry in seconds instead (not both: `400 apikey.expiry_conflict`). The per-key limits (`remaining`, refill, rate limit) and `permissions` are server-only: a client cannot send them, and `CreateFor` sets them from Go (Step 7; permissions in Step 10).
 
 <!-- ds:block id=createrequest-mk3ab34c -->
-**CreateRequest** · [`plugin/apikey/apikey.go:464-497`](../../plugin/apikey/apikey.go#L464-L497)
+**CreateRequest** · [`plugin/apikey/apikey.go:464-503`](../../plugin/apikey/apikey.go#L464-L503)
 
 ```go
 type CreateRequest struct {
@@ -164,9 +164,15 @@ type CreateRequest struct {
 	// since permissions are a server-only property: a user must
 	// not grant their own key powers the app did not decide.
 	Permissions Permissions `json:"-"`
+	// AllowedCIDRs are the networks the key may be used from, as CIDRs or
+	// single addresses (IPv4 or IPv6); empty allows any address. Entries are
+	// normalised (a single address becomes /32 or /128, a range is masked),
+	// sorted and stored once; a bad entry or more than MaxAllowedCIDRs is
+	// ErrBadCIDR. A client may set it: it only narrows the key.
+	AllowedCIDRs []string `json:"allowedCidrs,omitzero"`
 }
 ```
-<!-- /ds:block hash=56e700 -->
+<!-- /ds:block hash=fc32f4 -->
 
 ```sh
 curl -s -c ck.txt -X POST localhost:8081/auth/password/sign-up -H 'Origin: http://localhost:8081' \
@@ -185,7 +191,7 @@ curl -s -b ck.txt -X POST localhost:8081/auth/apikey/create -H 'Origin: http://l
 The answer is the only time the key is shown. Store `secret` where the script will read it; the `hint` is what lists show later.
 
 <!-- ds:block id=createresult-94drbcpc -->
-**CreateResult** · [`plugin/apikey/apikey.go:503-506`](../../plugin/apikey/apikey.go#L503-L506)
+**CreateResult** · [`plugin/apikey/apikey.go:509-512`](../../plugin/apikey/apikey.go#L509-L512)
 
 ```go
 type CreateResult struct {
@@ -208,7 +214,7 @@ curl -s -b ck.txt -X POST localhost:8081/auth/apikey/create -H 'Origin: http://l
 From Go, for the signed-in user of the request in `ctx`:
 
 <!-- ds:block id=plugin-create-frxwwt3z -->
-**Plugin.Create** · [`plugin/apikey/apikey.go:600-602`](../../plugin/apikey/apikey.go#L600-L602)
+**Plugin.Create** · [`plugin/apikey/apikey.go:613-615`](../../plugin/apikey/apikey.go#L613-L615)
 
 ```go
 func (p *Plugin) Create(ctx context.Context, in CreateRequest) (CreateResult, error) {
@@ -266,7 +272,7 @@ Check: a request with the key reaches the route as the key's owner (`authhttp.Mu
 The owner's list shows every key without its secret, with `lastUsedAt`, which is written at most once a [minute](ds:block?id=usedevery-h6p3zwfn) per key so a busy key does not write on every request:
 
 <!-- ds:block id=key-7qag4n8t -->
-**Key** · [`plugin/apikey/apikey.go:511-541`](../../plugin/apikey/apikey.go#L511-L541)
+**Key** · [`plugin/apikey/apikey.go:517-554`](../../plugin/apikey/apikey.go#L517-L554)
 
 ```go
 type Key struct {
@@ -299,9 +305,16 @@ type Key struct {
 	// counters of a key that has limits). Nil for a key unchanged since
 	// before migration 0003.
 	UpdatedAt *time.Time `json:"updatedAt"`
+	// AllowedCIDRs are the networks the key may be used from, normalised;
+	// empty allows any address. A use from elsewhere is ErrIPNotAllowed.
+	AllowedCIDRs []string `json:"allowedCidrs"`
+	// LastUsedIP is the client address of the last recorded use, "" before
+	// one. It is written with LastUsedAt, and also at once when a use comes
+	// from another address than the one stored.
+	LastUsedIP string `json:"lastUsedIp"`
 }
 ```
-<!-- /ds:block hash=1d4a1d -->
+<!-- /ds:block hash=d3f24d -->
 
 ```sh
 curl -s -b ck.txt localhost:8081/auth/apikey/list
@@ -328,7 +341,7 @@ curl -s localhost:8081/api/orders -H 'Authorization: Bearer ubk_SU8VcaGQaBXbfbpv
 From Go:
 
 <!-- ds:block id=plugin-list-ybrwtmbe -->
-**Plugin.List** · [`plugin/apikey/apikey.go:607-610`](../../plugin/apikey/apikey.go#L607-L610)
+**Plugin.List** · [`plugin/apikey/apikey.go:620-623`](../../plugin/apikey/apikey.go#L620-L623)
 
 ```go
 func (p *Plugin) List(ctx context.Context) ([]Key, error) {
@@ -339,7 +352,7 @@ func (p *Plugin) List(ctx context.Context) ([]Key, error) {
 <!-- /ds:block hash=1becf6 -->
 
 <!-- ds:block id=plugin-revoke-6h36sj58 -->
-**Plugin.Revoke** · [`plugin/apikey/apikey.go:631-634`](../../plugin/apikey/apikey.go#L631-L634)
+**Plugin.Revoke** · [`plugin/apikey/apikey.go:644-647`](../../plugin/apikey/apikey.go#L644-L647)
 
 ```go
 func (p *Plugin) Revoke(ctx context.Context, id string) error {
@@ -354,7 +367,7 @@ Check: after the revoke, the API answers `401 auth.signed_out` to the old key.
 A settings page with many keys pages and sorts the list: `GET /auth/apikey/list?limit=20&offset=40&sortBy=name&sort=desc` answers `{"keys": […], "total": 57, "limit": 20, "offset": 40}`; `sortBy` is one of `createdAt`, `name`, `lastUsedAt`, `expiresAt`, `sort` is `asc` or `desc`, and a bad value is `400 apikey.bad_list`. Without options the list is the whole set, oldest first, and the Go `List(ctx)` keeps returning the plain slice; `ListKeys(ctx, ListRequest)` returns the page:
 
 <!-- ds:block id=listrequest-h6wn3kqt -->
-**ListRequest** · [`plugin/apikey/apikey.go:548-563`](../../plugin/apikey/apikey.go#L548-L563)
+**ListRequest** · [`plugin/apikey/apikey.go:561-576`](../../plugin/apikey/apikey.go#L561-L576)
 
 ```go
 type ListRequest struct {
@@ -423,10 +436,10 @@ Check: `TestAPIKey_DeleteKeysByMetadata`, `TestAPIKey_DeleteKeysByMetadataInOrgD
 
 ## Step 6 — Rename, pause, re-expire, and label a key
 
-A key that is wrong in one detail no longer has to be revoked and made again. `POST /auth/apikey/update` renames it, gives it a new expiry (under the same `WithExpiry` rules as create), pauses and resumes it, and replaces its metadata. A paused key is refused exactly like an unknown one, so a script whose key was paused sees `401 auth.signed_out`, nothing more (unless the app opted into `apikey.DistinctErrors`, Step 9). Like create, update needs a fresh sign-in: resuming a key or extending its expiry hands out access that outlives the session.
+A key that is wrong in one detail no longer has to be revoked and made again. `POST /auth/apikey/update` renames it, gives it a new expiry (under the same `WithExpiry` rules as create), pauses and resumes it, and replaces its metadata or the networks it may be used from (`allowedCidrs`, Step 12). A paused key is refused exactly like an unknown one, so a script whose key was paused sees `401 auth.signed_out`, nothing more (unless the app opted into `apikey.DistinctErrors`, Step 9). Like create, update needs a fresh sign-in: resuming a key or extending its expiry hands out access that outlives the session.
 
 <!-- ds:block id=updaterequest-e6tn4yvb -->
-**UpdateRequest** · [`plugin/apikey/limits.go:204-228`](../../plugin/apikey/limits.go#L204-L228)
+**UpdateRequest** · [`plugin/apikey/limits.go:204-232`](../../plugin/apikey/limits.go#L204-L232)
 
 ```go
 type UpdateRequest struct {
@@ -453,9 +466,13 @@ type UpdateRequest struct {
 	// them (omitzero keeps that empty list on the wire). Widening a key's
 	// scopes needs the same fresh sign-in as minting one with them.
 	Scopes []string `json:"scopes,omitzero"`
+	// AllowedCIDRs replaces the networks the key may be used from, under
+	// the same rules as CreateRequest.AllowedCIDRs; nil leaves them, an
+	// empty list clears them (any address again). A client may set it.
+	AllowedCIDRs *[]string `json:"allowedCidrs,omitempty"`
 }
 ```
-<!-- /ds:block hash=2f5331 -->
+<!-- /ds:block hash=50b6f1 -->
 
 ```sh
 curl -s -b ck.txt -X POST localhost:8081/auth/apikey/update -H 'Origin: http://localhost:8081' -d '{"id":"key_6sjnbm6x6zprqedczvnveskb","name":"dashboard (paused)","disabled":true}'
@@ -474,7 +491,7 @@ Metadata is a JSON object the owner (or your app) attaches to a key, such as the
 From Go, for the signed-in user of the request in `ctx`:
 
 <!-- ds:block id=plugin-update-c3zp7mkd -->
-**Plugin.Update** · [`plugin/apikey/limits.go:235-237`](../../plugin/apikey/limits.go#L235-L237)
+**Plugin.Update** · [`plugin/apikey/limits.go:239-241`](../../plugin/apikey/limits.go#L239-L241)
 
 ```go
 func (p *Plugin) Update(ctx context.Context, in UpdateRequest) (Key, error) {
@@ -509,7 +526,7 @@ type Limits struct {
 Keys made through the create route take the plugin's `apikey.DefaultLimits`; a key made from Go takes the limits you pass. `CreateFor` is the Go-only way to mint a key for a user without their session: a provisioning job, an import, a key issued when a customer subscribes. The scope list, the cap and the name and expiry rules still apply.
 
 <!-- ds:block id=plugin-createfor-h8wd5qrv -->
-**Plugin.CreateFor** · [`plugin/apikey/limits.go:250-266`](../../plugin/apikey/limits.go#L250-L266)
+**Plugin.CreateFor** · [`plugin/apikey/limits.go:254-270`](../../plugin/apikey/limits.go#L254-L270)
 
 ```go
 func (p *Plugin) CreateFor(ctx context.Context, userID string, in CreateRequest, l Limits) (CreateResult, error) {
@@ -533,7 +550,7 @@ func (p *Plugin) CreateFor(ctx context.Context, userID string, in CreateRequest,
 <!-- /ds:block hash=22e84a -->
 
 <!-- ds:block id=plugin-setlimits-s5yb9nxt -->
-**Plugin.SetLimits** · [`plugin/apikey/limits.go:273-292`](../../plugin/apikey/limits.go#L273-L292)
+**Plugin.SetLimits** · [`plugin/apikey/limits.go:277-296`](../../plugin/apikey/limits.go#L277-L296)
 
 ```go
 func (p *Plugin) SetLimits(ctx context.Context, id string, l Limits) error {
@@ -607,7 +624,7 @@ Check: `TestLifecycle_TestKeysAreThrottled` and `TestLifecycle_ProvisionedKeyHas
 Not every key arrives in an `Authorization` header: a webhook signs its payload with one, a websocket message carries one, a CLI passes one as a flag. `Plugin.Verify(ctx, secret, scopes...)` checks such a key from Go, through the same resolution a bearer request gets, so the key's expiry, disabled flag, rate limit, quota and its owner's standing all apply and the use is counted:
 
 <!-- ds:block id=verification-k9zr4wtm -->
-**Verification** · [`plugin/apikey/apikey.go:1253-1261`](../../plugin/apikey/apikey.go#L1253-L1261)
+**Verification** · [`plugin/apikey/apikey.go:1294-1302`](../../plugin/apikey/apikey.go#L1294-L1302)
 
 ```go
 type Verification struct {
@@ -622,7 +639,7 @@ type Verification struct {
 ```
 <!-- /ds:block hash=4261df -->
 
-`Valid` is false for every key problem, with `Reason` saying which the way the API would: `auth.ErrSignedOut` for an unknown, revoked, expired or disabled key (or a banned owner), `auth.ErrRateLimited`, `apikey.ErrUsageExceeded`, and `apikey.ErrScopeMissing` when a scope you asked for is not on the key. The error return is only an infrastructure failure. `Verify` is Go only: it is the app's check, and a client never needs it.
+`Valid` is false for every key problem, with `Reason` saying which the way the API would: `auth.ErrSignedOut` for an unknown, revoked, expired or disabled key (or a banned owner), `auth.ErrRateLimited`, `apikey.ErrUsageExceeded`, `apikey.ErrIPNotAllowed` for an address outside the key's list (Step 12), and `apikey.ErrScopeMissing` when a scope you asked for is not on the key. The error return is only an infrastructure failure. `Verify` is Go only: it is the app's check, and a client never needs it.
 
 In the example, a webhook receiver checks the key it was handed:
 
@@ -854,6 +871,32 @@ The organization plugin keeps the active organization on the session row, and a 
 
 Check: with the rule above, `curl -s localhost:8081/auth/organization/list -H 'Authorization: Bearer ubk_…'` with a key that carries `cli` lists the user's organizations; a key without `cli`, and `curl -s -X POST localhost:8081/auth/sign-out-all -H 'Authorization: Bearer ubk_…'` with either key, answer `403 auth.api_key_refused`. The proof is `TestAPIKeyAccess_Lifecycle` (integration): made after a sign-in, the key lists, creates, reads members, invites and renames; sessions, keys and the password stay refused; a key without the scope is refused; revoked, it is signed out.
 
+## Step 12 — Let a key work only from its own servers (`allowedCidrs`)
+
+A key held by a service (acme's billing worker calling your API every minute) should work only from that service's servers: if the key leaks into a log or a laptop, it is useless anywhere else. Give the key the networks it may be used from, as CIDRs or single addresses, IPv4 or IPv6:
+
+```sh
+curl -s -b cookies.txt -X POST localhost:8081/auth/apikey/create -H 'Origin: http://localhost:8081' \
+  -d '{"name":"billing worker","allowedCidrs":["203.0.113.0/24","2001:db8:a::/48","198.51.100.7"]}'
+```
+
+The answer's key carries the list normalised: each range masked, a single address as `/32` or `/128`, an IPv4 address written as IPv6 (`::ffff:198.51.100.7`) as IPv4, sorted and once (`["198.51.100.7/32","2001:db8:a::/48","203.0.113.0/24"]`). A client may set it on create and update, because it only narrows the key; from Go it is `CreateRequest.AllowedCIDRs` in `Create`, `CreateFor` and the organization-owned paths. An update replaces it with `"allowedCidrs":[…]`, clears it with `"allowedCidrs":[]` (any address again), and leaves it alone when the field is absent (`UpdateRequest.AllowedCIDRs` is a `*[]string`: nil leaves, an empty list clears). An entry that is neither a CIDR nor an address answers `400 apikey.bad_cidr` naming it; a list holds at most [100](ds:block?id=maxallowedcidrs-9wx2kq7m) entries.
+
+Every use checks the address, on every path: a bearer request, `Verify`, `VerifyFor`, `VerifyPermissions`, and an organization-owned key. The check runs after the key is found and its expiry and pause are checked, and before its rate limit and quota move, so a key used from elsewhere answers `403 apikey.ip_not_allowed` and spends nothing of its budget. The answer is always that code, under `DistinctErrors` or not: whoever presents the key already holds a valid key, so the reason gives nothing away, as with a rate limit. A key without a list works from anywhere, as before.
+
+The address is the one the transport found: `authhttp` takes the connection's address, or the forwarded one from a proxy you trust ([net/http › Step 8](../integrations/net-http.md#step-8--run-behind-a-reverse-proxy); behind Cloudflare use `authhttp/cloudflare`). `Verify` and its siblings take the address of the request in their context (`auth.RequestClient`); an app that verifies a key in its own middleware, outside a transport, passes the address its proxy rules found with [`apikey.WithClientIP`](ds:block?id=withclientip-8kv3qx2n), which wins over the request's:
+
+```go
+resolve := authhttp.ClientIPResolver(proxyOptions...) // the same options the auth handler gets
+v, err := keys.Verify(apikey.WithClientIP(r.Context(), resolve(r)), secret)
+```
+
+When the key has a list and no address is known (no request, or one that does not parse), the key is refused: the check fails closed.
+
+The key also records where it was last used: `Key.LastUsedIP` (`lastUsedIp`) is written with `lastUsedAt`, at most once a minute as before, and at once when a use comes from another address than the one stored, so the settings page shows a new address immediately. Like `lastUsedAt` it is information: a failed write is only logged, `DeferUpdates` moves it off the request, and `StampEveryUse` writes it on every use. Under `WithCache` the stamp runs when the cache is refilled, so a new address shows within the cache's TTL.
+
+Check: `TestAPIKeyIPAllow_Bearer` (allowed and refused over HTTP for IPv4 and IPv6, with and without `DistinctErrors`), `TestAPIKeyIPAllow_CountersUntouched` (five refused uses leave the quota and the window as they were), `TestAPIKeyIPAllow_VerifyAddress` (`WithClientIP` wins, an unknown address is refused), `TestAPIKeyIPAllow_UpdateAndCache`, `TestAPIKeyIPAllow_LastUsedIP`, `TestAPIKeyIPAllow_OrganizationKey` and `TestAPIKeyIPAllow_Normalised` in the integration suite.
+
 ## Options you may want
 
 | Option | Use it when |
@@ -879,6 +922,7 @@ Check: with the rule above, `curl -s localhost:8081/auth/organization/list -H 'A
 | `authhttp.RequireScope` per route | The route is for keys only |
 | `authhttp.RequireUser` + `auth.HasScope` | People and keys share the route |
 | `auth.WithAPIKeyAccess(auth.APIKeyAccess{Plugins: …, Scope: …})` | Your own CLI's key should do the person's work in chosen plugins, such as organizations (Step 11) |
+| `"allowedCidrs"` in a create or update, `apikey.WithClientIP(ctx, ip)` | A key should work only from its own servers, and your own middleware verifies keys outside a transport (Step 12) |
 
 Limits with defaults: an account holds at most [50](ds:block?id=maxkeysperuser-fkhrbvpa) keys (`409 apikey.too_many`; `apikey.MaxKeys` changes it), and a name is cut to [64](ds:block?id=maxnamelength-89a3u4k8) characters (`apikey.NameLength` changes it).
 
@@ -928,7 +972,7 @@ export async function revokeExpiredKeys(): Promise<number> {
 
 `update` renames, pauses (`disabled`), re-expires or re-scopes a key; its fields are `null` when unchanged.
 
-The codes a frontend handles, explained in [What can go wrong](#what-can-go-wrong): `auth.fresh_session_required` on create and update (re-authenticate on the held session, as [password's From TypeScript](password.md#from-typescript) shows), `apikey.unknown_scope`, `apikey.name_required`, `apikey.too_many`, `apikey.expiry_out_of_range` and `apikey.expiry_conflict` (both `expiresInDays` and `expiresIn` set), `apikey.metadata_disabled`, `apikey.not_found`, `apikey.no_changes` from an update that changes nothing, and the `apikey.organization_*` codes for keys owned by an organization.
+The codes a frontend handles, explained in [What can go wrong](#what-can-go-wrong): `auth.fresh_session_required` on create and update (re-authenticate on the held session, as [password's From TypeScript](password.md#from-typescript) shows), `apikey.unknown_scope`, `apikey.name_required`, `apikey.too_many`, `apikey.expiry_out_of_range` and `apikey.expiry_conflict` (both `expiresInDays` and `expiresIn` set), `apikey.metadata_disabled`, `apikey.bad_cidr` (an `allowedCidrs` entry that is not an address or range; the message names it), `apikey.not_found`, `apikey.no_changes` from an update that changes nothing, and the `apikey.organization_*` codes for keys owned by an organization.
 
 There is no runnable TypeScript example for API keys; the blocks above are type-checked by `task ts:check`, and Steps 3 to 6 show the same calls with curl.
 
@@ -960,6 +1004,8 @@ Every method with its route and types: [TypeScript client reference › apikey](
 - `400 apikey.bad_metadata` — metadata that is not a JSON object, or longer than 4096 bytes.
 - `429 auth.rate_limited` "Too many attempts. Wait a moment and try again." with `Retry-After` — the key's `RateMax` for the window is spent; the header says when the window reopens.
 - `429 apikey.usage_exceeded` "This key has used up its quota." — `Remaining` reached zero and no refill is due.
+- `403 apikey.ip_not_allowed` "This API key cannot be used from this address." — the key has `allowedCidrs` and the caller's address is outside them, or unknown (Step 12). Behind a proxy, check that the proxy is trusted, or every request appears to come from the proxy.
+- `400 apikey.bad_cidr` — an `allowedCidrs` entry is not a CIDR or an address (the message names it), or the list has more than 100 entries.
 - `auth.New` fails with `apikey: Limits pair RateMax with RateWindow and RefillAmount with RefillInterval…` — `DefaultLimits` is half filled; `CreateFor` and `SetLimits` return the same `apikey.ErrBadLimitsValue`.
 - `auth.New` fails with `apikey: a scope is non-empty and contains no whitespace` or `apikey: a prefix is at least three characters and ends with _` — configuration.
 - `403 apikey.organization_permission` — the member's organization role does not grant that `apiKey` action; `403 apikey.not_organization_member` — the caller named an organization they are not in.

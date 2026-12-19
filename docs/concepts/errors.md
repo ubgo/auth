@@ -49,7 +49,7 @@ func ErrorOf(err error) ErrorInfo {
 <!-- /ds:block hash=719f55 -->
 
 <!-- ds:block id=authhttp-writeerror-bdjg7zqy -->
-**WriteError** · [`authhttp/authhttp.go:1666-1670`](../../authhttp/authhttp.go#L1666-L1670)
+**WriteError** · [`authhttp/authhttp.go:1726-1730`](../../authhttp/authhttp.go#L1726-L1730)
 
 ```go
 func WriteError(w http.ResponseWriter, err error) {
@@ -571,6 +571,8 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `apikey.bad_permissions` | 400 | A permission in this request does not exist. |
 | `apikey.permission_denied` | 403 | This key does not allow this. |
 | `apikey.expiry_conflict` | 400 | Give the expiry in seconds or in days, not both. |
+| `apikey.bad_cidr` | 400 | An allowed address or range is not valid. |
+| `apikey.ip_not_allowed` | 403 | This API key cannot be used from this address. |
 | `oauth.bad_scope` | 400 | A requested scope is not available for this provider. |
 | `oauth.bad_param` | 400 | A requested sign-in parameter is not available for this provider. |
 | `oauth.data_too_long` | 400 | The data to carry through sign-in is too long. |

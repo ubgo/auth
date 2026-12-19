@@ -87,18 +87,24 @@ type cacheEntry struct {
 	Prefix      *string    `json:"prefix"`
 	OrgID       *string    `json:"orgId"`
 	Permissions *string    `json:"permissions"`
+	// AllowedCIDRs and LastUsedIP are their columns, so a cached key keeps
+	// its allowlist.
+	AllowedCIDRs *string `json:"allowedCidrs"`
+	LastUsedIP   *string `json:"lastUsedIp"`
 }
 
 func entryOf(r keyRow) cacheEntry {
 	return cacheEntry{Key: r.k, UserID: r.userID, Scopes: r.scopes, DisabledAt: r.disabledAt, Metadata: r.metadata,
 		RateMax: r.rateMax, RateWindow: r.rateWindow, RateCount: r.rateCount, WindowStart: r.windowStart, Remaining: r.remaining,
-		RefillAmt: r.refillAmt, RefillEvery: r.refillEvery, LastRefill: r.lastRefill, ConfigID: r.configID, Prefix: r.prefix, OrgID: r.orgID, Permissions: r.permissions}
+		RefillAmt: r.refillAmt, RefillEvery: r.refillEvery, LastRefill: r.lastRefill, ConfigID: r.configID, Prefix: r.prefix, OrgID: r.orgID, Permissions: r.permissions,
+		AllowedCIDRs: r.allowedCIDRs, LastUsedIP: r.lastUsedIP}
 }
 
 func (e cacheEntry) row(hash []byte) keyRow {
 	r := keyRow{k: e.Key, userID: e.UserID, scopes: e.Scopes, disabledAt: e.DisabledAt, metadata: e.Metadata,
 		rateMax: e.RateMax, rateWindow: e.RateWindow, rateCount: e.RateCount, windowStart: e.WindowStart, remaining: e.Remaining,
-		refillAmt: e.RefillAmt, refillEvery: e.RefillEvery, lastRefill: e.LastRefill, configID: e.ConfigID, prefix: e.Prefix, orgID: e.OrgID, permissions: e.Permissions, hash: hash}
+		refillAmt: e.RefillAmt, refillEvery: e.RefillEvery, lastRefill: e.LastRefill, configID: e.ConfigID, prefix: e.Prefix, orgID: e.OrgID, permissions: e.Permissions, hash: hash,
+		allowedCIDRs: e.AllowedCIDRs, lastUsedIP: e.LastUsedIP}
 	r.k = r.key()
 	return r
 }
