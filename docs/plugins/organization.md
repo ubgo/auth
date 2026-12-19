@@ -180,7 +180,7 @@ curl -s -b bob.txt localhost:8081/auth/organization/list
 Accepting as someone who is already a member changes nothing: an invitation never promotes or demotes. Invitations expire after [a week](ds:block?id=defaultinvitettl-q2vrh7rg) (`organization.WithInviteTTL` changes it); `auth sweep` deletes expired unaccepted ones through the plugin's `Sweep`, together with the active-organization selections of expired sessions, and accepted ones stay as a record of who invited whom.
 
 <!-- ds:block id=plugin-sweep-3qf5nypp -->
-**Plugin.Sweep** · [`plugin/organization/organization.go:3067-3076`](../../plugin/organization/organization.go#L3067-L3076)
+**Plugin.Sweep** · [`plugin/organization/organization.go:3069-3078`](../../plugin/organization/organization.go#L3069-L3078)
 
 ```go
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
@@ -288,7 +288,7 @@ From Go: `org.SetRole(ctx, organization.SetRoleRequest{…})`, `org.RemoveMember
 `RequireRole` is middleware for the app's routes. It takes a function that finds the organization in the request (a path value, a header, a subdomain) and the least role allowed, and it must sit inside `authhttp.Middleware`. A stranger gets 404, a lower role 403. A custom role (`WithRoles`, dynamic roles) has no rank: `RequireRole(…, "billing")` admits only members holding `billing`; to admit whoever may do something, use `RequirePermission` (`TestOrganization_RequireRoleCustomRole`):
 
 <!-- ds:block id=plugin-requirerole-nk7tdwhr -->
-**Plugin.RequireRole** · [`plugin/organization/organization.go:3087-3102`](../../plugin/organization/organization.go#L3087-L3102)
+**Plugin.RequireRole** · [`plugin/organization/organization.go:3089-3104`](../../plugin/organization/organization.go#L3089-L3104)
 
 ```go
 func (p *Plugin) RequireRole(orgID func(r *http.Request) string, role Role) func(http.Handler) http.Handler {
@@ -362,7 +362,7 @@ Everything of yours that belongs to a workspace references `auth_orgs.id`, the w
 To bring one organization's membership into a composite user query, join with `UserJoin` and bind with `UserBindings`. The join is LEFT, so a non-member still comes back, with an empty role and a nil `JoinedAt`:
 
 <!-- ds:block id=userjoin-m9umxmfp -->
-**UserJoin** · [`plugin/organization/organization.go:3036-3045`](../../plugin/organization/organization.go#L3036-L3045)
+**UserJoin** · [`plugin/organization/organization.go:3038-3047`](../../plugin/organization/organization.go#L3038-L3047)
 
 ```go
 func UserJoin(orgID string) sqlb.Join {
@@ -379,7 +379,7 @@ func UserJoin(orgID string) sqlb.Join {
 <!-- /ds:block hash=5f6400 -->
 
 <!-- ds:block id=usermembership-2dd9ujgq -->
-**UserMembership** · [`plugin/organization/organization.go:3002-3016`](../../plugin/organization/organization.go#L3002-L3016)
+**UserMembership** · [`plugin/organization/organization.go:3004-3018`](../../plugin/organization/organization.go#L3004-L3018)
 
 ```go
 type UserMembership struct {
@@ -401,7 +401,7 @@ type UserMembership struct {
 <!-- /ds:block hash=7185a9 -->
 
 <!-- ds:block id=userbindings-dcvjmyv7 -->
-**UserBindings** · [`plugin/organization/organization.go:3055-3060`](../../plugin/organization/organization.go#L3055-L3060)
+**UserBindings** · [`plugin/organization/organization.go:3057-3062`](../../plugin/organization/organization.go#L3057-L3062)
 
 ```go
 func UserBindings(dst *UserMembership) []sqlb.Binding {
