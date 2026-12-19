@@ -42,7 +42,11 @@ func keyTable() auth.TableSchema {
 			{Name: ColUpdatedAt, Type: auth.ColumnTimestamp, Nullable: true},
 			{Name: ColOrganizationID, Type: auth.ColumnID, Nullable: true},
 			{Name: ColPermissions, Type: auth.ColumnLong, Nullable: true},
-			{Name: ColAllowedCIDRs, Type: auth.ColumnLong, Nullable: true},
+			// Doc, not Long: a fifth VARCHAR(4096) in utf8mb4 passed MySQL's
+			// 65535-byte row limit, and 100 IPv6 ranges do not fit 4096
+			// characters. The three Long columns above stay as the numbered
+			// releases made them, which adoption requires.
+			{Name: ColAllowedCIDRs, Type: auth.ColumnDoc, Nullable: true},
 			{Name: ColLastUsedIP, Type: auth.ColumnShortText, Nullable: true},
 		},
 		Uniques: []auth.SchemaUnique{

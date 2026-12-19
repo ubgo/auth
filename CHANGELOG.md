@@ -2,6 +2,13 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## v0.1.35 (core): the API key table is created on MySQL again, 2026-12-19
+
+Use case: an app on MySQL 8 that registers `plugin/apikey` could not migrate with v0.1.34: `CREATE TABLE auth_api_keys` failed with `Error 1118: Row size too large`, and an existing database failed the same way adding the new column. v0.1.34 added `allowed_cidrs` as a fifth `VARCHAR(4096)`; in `utf8mb4` each one counts 16 KB toward MySQL's 65535-byte row limit, and the fifth took the row to about 72 KB. Postgres and SQLite were not affected.
+
+- plugin/apikey: `allowed_cidrs` is a Doc column (`MEDIUMTEXT` on MySQL; `TEXT` on Postgres and SQLite, as before), schema generation 4. The MySQL row is now about 56 KB. A full list of 100 IPv6 ranges also needs more than 4096 characters, so the column would have been too small for its own limit anyway. `scopes`, `metadata` and `permissions` keep `VARCHAR(4096)` on MySQL, as the numbered releases made them and as adopting such a database requires. The next migration on MySQL adds the column as `MEDIUMTEXT`; Postgres and SQLite apply nothing new (their DDL is byte-identical).
+- Tests: `TestDDL_MySQLRowsFitTheRowLimit` sums the declared MySQL row of every table the core and the table-owning plugins declare and fails over 65535 bytes, with no MySQL needed (every other table is under 54 KB); `TestAPIKey_EveryColumnFull` creates and reads back, on every engine, a key with every text column near its limit and 100 IPv6 ranges. Break-verified: with `allowed_cidrs` back on `VARCHAR(4096)` the row guard fails naming `auth_api_keys` at 72323 bytes, and the MySQL leg fails at `CREATE TABLE` as v0.1.34 did.
+
 ## oidcclient v0.1.5: a session's size no longer depends on the server's time zone, 2026-12-19
 
 Use case: an app signed in through an OpenID Connect server keeps its sessions in the cookie store, and a login server with large ID tokens brings a session close to the three-cookie limit. The session wrote its times with the server's offset, so a time in `+05:30` took five bytes more than one in `Z`: the same sign-in that fit on a server in UTC was refused with `ErrSessionTooLarge` on a server in India. `TestSession_Chunking` showed it, failing on any machine outside UTC: its "two chunks" case sealed a session just under three full cookies in UTC (it really spanned three, not two) and just over them in `+05:30`.
