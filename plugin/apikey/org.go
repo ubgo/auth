@@ -115,7 +115,8 @@ func WithPermissions(c PermissionChecker) Option {
 
 // DefaultPermissions gives a key created without permissions these. They
 // must pass the
-// WithPermissions vocabulary, or auth.New fails with ErrBadPermissions. nil
+// WithPermissions vocabulary and fit MaxFieldLength as stored, or auth.New
+// fails with ErrBadPermissions. nil
 // clears an inherited default, inside a Configuration.
 func DefaultPermissions(perms Permissions) Option {
 	return func(p *Plugin) {
@@ -253,6 +254,11 @@ func (s *settings) validatePermissions() error {
 	if err := s.vocab.Check(s.defaultPerms); err != nil {
 		return fmt.Errorf("%w: DefaultPermissions: %w", ErrBadPermissions, err)
 	}
+	// Defaults no key could store would refuse every create that relies
+	// on them, so the configuration is refused instead.
+	if _, err := s.encodePermissions(s.defaultPerms); err != nil {
+		return fmt.Errorf("%w: DefaultPermissions: %w", ErrBadPermissions, err)
+	}
 	return nil
 }
 
@@ -272,7 +278,7 @@ func (s *settings) permissionsFor(ctx context.Context, ownerID string, requested
 
 // encodePermissions checks perms against the vocabulary and returns the
 // column's JSON, with each action list sorted and deduplicated; nil stays
-// nil.
+// nil. JSON longer than MaxFieldLength characters is ErrFieldTooLong.
 func (s *settings) encodePermissions(perms Permissions) (*string, error) {
 	if perms == nil {
 		return nil, nil
@@ -292,6 +298,9 @@ func (s *settings) encodePermissions(perms Permissions) (*string, error) {
 		return nil, err
 	}
 	out := string(b)
+	if err := checkFieldLength("permissions", out); err != nil {
+		return nil, err
+	}
 	return &out, nil
 }
 

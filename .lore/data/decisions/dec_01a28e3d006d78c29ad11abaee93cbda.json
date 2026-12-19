@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-19T12:18:12.249Z/0000/act_37d8d9abb963780c89ba8b10c771b437",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "apikey-field-too-long",
+      "commit": "3a7e4b62729756dca7ab57a4c6271bc53eb235d8",
+      "state": "branch"
+    },
+    "project": "prj_01a0ec295d717a419fadab8d3f640161",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.102"
+  },
+  "body": "Decided 2026-12-19 (v0.1.36, PR #15). The scopes and permissions columns stay VARCHAR(4096) on MySQL, because adopting a database the numbered releases made requires that type (v0.1.35, PR #14), while Postgres and SQLite store TEXT. So the plugin checks the stored form (scopes sorted, once, space-joined; permissions as JSON) before every write against apikey.MaxFieldLength, counted in characters as a MySQL VARCHAR counts them, and refuses with ErrFieldTooLong (400 apikey.field_too_long, the message names the field). auth.New refuses defaults that could never be stored. Metadata keeps its older 4096-byte check and its code apikey.bad_metadata, to avoid changing a wire code clients may already handle. Alternative rejected: MEDIUMTEXT columns (breaks adoption of older databases). Test: integration TestAPIKey_FieldLimit on all three engines.",
+  "created_at": "2026-12-19T12:18:12.249000000Z",
+  "created_by": "act_37d8d9abb963780c89ba8b10c771b437",
+  "created_by_actor_id": "act_37d8d9abb963780c89ba8b10c771b437",
+  "id": "dec_01a28e3d006d78c29ad11abaee93cbda",
+  "project_id": "prj_01a0ec295d717a419fadab8d3f640161",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "apikey: scopes and permissions are limited to 4096 characters by the plugin, on every engine",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-19T12:18:12.249000000Z",
+  "updated_by": "act_37d8d9abb963780c89ba8b10c771b437"
+}

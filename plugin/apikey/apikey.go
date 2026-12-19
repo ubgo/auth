@@ -811,6 +811,10 @@ func (p *Plugin) mint(ctx context.Context, s *settings, o owner, in CreateReques
 	if err := s.checkScopes(requested); err != nil {
 		return CreateResult{}, err
 	}
+	scopeCol, err := scopeColumn(requested)
+	if err != nil {
+		return CreateResult{}, err
+	}
 	name, err := s.checkName(in.Name)
 	if err != nil {
 		return CreateResult{}, err
@@ -867,7 +871,7 @@ func (p *Plugin) mint(ctx context.Context, s *settings, o owner, in CreateReques
 	row := []sqlb.Assignment{
 		sqlb.Set(KeyOrganization, orgID), sqlb.Set(KeyPermissions, perms),
 		sqlb.Set(KeyID, k.ID), sqlb.Set(KeyUserID, o.userID), sqlb.Set(KeyName, k.Name), sqlb.Set(KeyHint, k.Hint),
-		sqlb.Set(KeyHash, auth.HashToken(auth.Token(secret))), sqlb.Set(KeyScopes, strings.Join(k.Scopes, scopeSeparator)),
+		sqlb.Set(KeyHash, auth.HashToken(auth.Token(secret))), sqlb.Set(KeyScopes, scopeCol),
 		sqlb.Set(KeyCreated, now), sqlb.Set(KeyExpires, exp), sqlb.Set(KeyMetadata, meta),
 		sqlb.Set(KeyConfig, s.id), sqlb.Set(KeyPrefix, &prefix), sqlb.Set(KeyUpdated, &now),
 		sqlb.Set(KeyAllowedCIDRs, cidrColumn(cidrs)),

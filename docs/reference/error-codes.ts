@@ -82,6 +82,7 @@ export const AUTH_ERROR_CODES = {
   "apikey.bad_prefix": { status: 400, message: "The key prefix is not allowed.", plugin: "apikey" },
   "apikey.expiry_conflict": { status: 400, message: "Give the expiry in seconds or in days, not both.", plugin: "apikey" },
   "apikey.expiry_out_of_range": { status: 400, message: "The expiry is outside what this app allows.", plugin: "apikey" },
+  "apikey.field_too_long": { status: 400, message: "A field of the key is too long.", plugin: "apikey" },
   "apikey.invalid_key": { status: 401, message: "Invalid API key.", plugin: "apikey" },
   "apikey.invalid_owner": { status: 401, message: "The account behind this API key no longer exists.", plugin: "apikey" },
   "apikey.ip_not_allowed": { status: 403, message: "This API key cannot be used from this address.", plugin: "apikey" },

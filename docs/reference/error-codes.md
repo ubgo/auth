@@ -84,6 +84,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `apikey.bad_prefix` | 400 | The key prefix is not allowed. | apikey |
 | `apikey.expiry_conflict` | 400 | Give the expiry in seconds or in days, not both. | apikey |
 | `apikey.expiry_out_of_range` | 400 | The expiry is outside what this app allows. | apikey |
+| `apikey.field_too_long` | 400 | A field of the key is too long. | apikey |
 | `apikey.invalid_key` | 401 | Invalid API key. | apikey |
 | `apikey.invalid_owner` | 401 | The account behind this API key no longer exists. | apikey |
 | `apikey.ip_not_allowed` | 403 | This API key cannot be used from this address. | apikey |

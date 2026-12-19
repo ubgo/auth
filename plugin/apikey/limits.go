@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/ubgo/auth"
@@ -358,7 +357,11 @@ func (p *Plugin) updateFor(ctx context.Context, userID string, in UpdateRequest,
 		if err := cfg.checkScopes(in.Scopes); err != nil {
 			return Key{}, err
 		}
-		set = append(set, sqlb.Set(KeyScopes, strings.Join(normalizeScopes(in.Scopes), scopeSeparator)))
+		col, err := scopeColumn(in.Scopes)
+		if err != nil {
+			return Key{}, err
+		}
+		set = append(set, sqlb.Set(KeyScopes, col))
 	}
 	if in.Name != nil {
 		name, err := cfg.checkName(*in.Name)
