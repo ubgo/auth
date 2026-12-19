@@ -731,7 +731,9 @@ type Plugin struct {
 	// strongerRoles is AllowGrantingStrongerRoles.
 	strongerRoles       bool
 	usersNeedMembership bool
-	firstOwners         bool
+	// keepUsers are the KeepUsers exemptions from usersNeedMembership.
+	keepUsers   []KeepUserFunc
+	firstOwners bool
 	// firstOwnersLock is EnsureOwnersLock's lock, nil without the option:
 	// EnsureOwners then runs in a plain transaction.
 	firstOwnersLock *auth.LockConfig

@@ -20,6 +20,7 @@ func TestOptions_RefuseNil(t *testing.T) {
 		"organization.CheckAddresses": organization.CheckAddresses(nil),
 		"organization.CreateGate":     organization.CreateGate(nil),
 		"organization.InviteLink":     organization.InviteLink(nil),
+		"organization.KeepUsers":      organization.KeepUsers(nil),
 		"organization.InviteMessage":  organization.InviteMessage(nil),
 		"organization.SlugRule":       organization.SlugRule(nil),
 		"organization.WithAuthorizer": organization.WithAuthorizer(nil),

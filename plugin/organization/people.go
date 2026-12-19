@@ -151,6 +151,54 @@ func PreciseRefusals() Option { return func(p *Plugin) { p.preciseRefusals = tru
 //ds:def id=organization-usersneedmembership-6k2mw8vx owner=@khanakia stability=stable
 func UsersNeedMembership() Option { return func(p *Plugin) { p.usersNeedMembership = true } }
 
+// KeepUserFunc answers whether userID keeps their user when UsersNeedMembership
+// would delete it (KeepUsers). It runs inside the transaction that removes the
+// membership, so it reads through ctx (auth's Tx-aware calls) and opens no
+// second connection.
+type KeepUserFunc func(ctx context.Context, userID string) (bool, error)
+
+// KeepUsers exempts some users from UsersNeedMembership: a person keep
+// answers true for stays a user, with no organization, when their last
+// membership ends (removed, leaving, or their only organization deleted),
+// instead of being deleted. It is for the people who are users of the app
+// for another reason than a membership: its operators, the admins of the
+// admin plugin (admin.IsAdmin), whom an organization's owner can remove from
+// their organization but must not be able to delete from the app. The
+// answers say so: RemoveResult.UserDeleted is false and
+// DeleteResult.UsersDeleted leaves them out.
+//
+// keep is asked only for a user UsersNeedMembership would delete, once per
+// user, inside the removal's transaction. An error refuses the removal (or
+// the organization's deletion) with that error and changes nothing: a user
+// whose standing cannot be read is never deleted by guess. Several KeepUsers
+// options are each asked; any true keeps the user. Without
+// UsersNeedMembership it does nothing. A nil keep is refused
+// (auth.ErrNilOption).
+//
+//ds:def id=organization-keepusers-5r8wq2mz owner=@khanakia stability=stable
+func KeepUsers(keep KeepUserFunc) Option {
+	return func(p *Plugin) {
+		if p.optErrs.RefuseNil("organization.KeepUsers", keep) {
+			return
+		}
+		p.keepUsers = append(p.keepUsers, keep)
+	}
+}
+
+// kept reports whether a KeepUsers option keeps userID's user.
+func (p *Plugin) kept(ctx context.Context, userID string) (bool, error) {
+	for _, keep := range p.keepUsers {
+		ok, err := keep(ctx, userID)
+		if err != nil {
+			return false, fmt.Errorf("organization: whether %s keeps their user (KeepUsers): %w", userID, err)
+		}
+		if ok {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // FirstOwners turns EnsureOwners on: Migrate creates auth_org_first_owners,
 // the record of every address EnsureOwners brought in, which is what keeps a
 // person removed later from being put back by the next start. Off by
@@ -589,6 +637,9 @@ func (p *Plugin) endUserWithout(ctx context.Context, userID string) (bool, error
 	if err != nil || counts[userID] > 0 {
 		return false, err
 	}
+	if keep, err := p.kept(ctx, userID); err != nil || keep {
+		return false, err
+	}
 	if err := p.core.DeleteUser(ctx, userID); err != nil {
 		return false, fmt.Errorf("organization: delete the user of a person left in no organization: %w", err)
 	}
@@ -619,7 +670,18 @@ func (p *Plugin) onlyMembers(ctx context.Context, orgID string) ([]string, error
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(ids, func(id string) bool { return counts[id] > 1 }), nil
+	ids = slices.DeleteFunc(ids, func(id string) bool { return counts[id] > 1 })
+	out := ids[:0]
+	for _, id := range ids {
+		keep, err := p.kept(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if !keep {
+			out = append(out, id)
+		}
+	}
+	return out, nil
 }
 
 // The record of first owners (FirstOwners): one row per address EnsureOwners

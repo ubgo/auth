@@ -180,7 +180,7 @@ curl -s -b bob.txt localhost:8081/auth/organization/list
 Accepting as someone who is already a member changes nothing: an invitation never promotes or demotes. Invitations expire after [a week](ds:block?id=defaultinvitettl-q2vrh7rg) (`organization.WithInviteTTL` changes it); `auth sweep` deletes expired unaccepted ones through the plugin's `Sweep`, together with the active-organization selections of expired sessions, and accepted ones stay as a record of who invited whom.
 
 <!-- ds:block id=plugin-sweep-3qf5nypp -->
-**Plugin.Sweep** · [`plugin/organization/organization.go:3067-3076`](../../plugin/organization/organization.go#L3067-L3076)
+**Plugin.Sweep** · [`plugin/organization/organization.go:3069-3078`](../../plugin/organization/organization.go#L3069-L3078)
 
 ```go
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
@@ -288,7 +288,7 @@ From Go: `org.SetRole(ctx, organization.SetRoleRequest{…})`, `org.RemoveMember
 `RequireRole` is middleware for the app's routes. It takes a function that finds the organization in the request (a path value, a header, a subdomain) and the least role allowed, and it must sit inside `authhttp.Middleware`. A stranger gets 404, a lower role 403. A custom role (`WithRoles`, dynamic roles) has no rank: `RequireRole(…, "billing")` admits only members holding `billing`; to admit whoever may do something, use `RequirePermission` (`TestOrganization_RequireRoleCustomRole`):
 
 <!-- ds:block id=plugin-requirerole-nk7tdwhr -->
-**Plugin.RequireRole** · [`plugin/organization/organization.go:3087-3102`](../../plugin/organization/organization.go#L3087-L3102)
+**Plugin.RequireRole** · [`plugin/organization/organization.go:3089-3104`](../../plugin/organization/organization.go#L3089-L3104)
 
 ```go
 func (p *Plugin) RequireRole(orgID func(r *http.Request) string, role Role) func(http.Handler) http.Handler {
@@ -362,7 +362,7 @@ Everything of yours that belongs to a workspace references `auth_orgs.id`, the w
 To bring one organization's membership into a composite user query, join with `UserJoin` and bind with `UserBindings`. The join is LEFT, so a non-member still comes back, with an empty role and a nil `JoinedAt`:
 
 <!-- ds:block id=userjoin-m9umxmfp -->
-**UserJoin** · [`plugin/organization/organization.go:3036-3045`](../../plugin/organization/organization.go#L3036-L3045)
+**UserJoin** · [`plugin/organization/organization.go:3038-3047`](../../plugin/organization/organization.go#L3038-L3047)
 
 ```go
 func UserJoin(orgID string) sqlb.Join {
@@ -379,7 +379,7 @@ func UserJoin(orgID string) sqlb.Join {
 <!-- /ds:block hash=5f6400 -->
 
 <!-- ds:block id=usermembership-2dd9ujgq -->
-**UserMembership** · [`plugin/organization/organization.go:3002-3016`](../../plugin/organization/organization.go#L3002-L3016)
+**UserMembership** · [`plugin/organization/organization.go:3004-3018`](../../plugin/organization/organization.go#L3004-L3018)
 
 ```go
 type UserMembership struct {
@@ -401,7 +401,7 @@ type UserMembership struct {
 <!-- /ds:block hash=7185a9 -->
 
 <!-- ds:block id=userbindings-dcvjmyv7 -->
-**UserBindings** · [`plugin/organization/organization.go:3055-3060`](../../plugin/organization/organization.go#L3055-L3060)
+**UserBindings** · [`plugin/organization/organization.go:3057-3062`](../../plugin/organization/organization.go#L3057-L3062)
 
 ```go
 func UserBindings(dst *UserMembership) []sqlb.Binding {
@@ -975,6 +975,15 @@ What it does, exactly:
 - A user who was never a member of anything is never touched: only the end of a membership deletes.
 - Under `MemberEmails`, the audit rows of `remove-member` and `set-role` carry the member's address as `identifier`, so the log still says who was removed after their user is gone.
 
+Some people are users for another reason than a membership: the app's own operators, who run the whole app and may hold no organization at all. An organization's owner may remove such a person from their organization, but must not delete them from the app. [`organization.KeepUsers`](ds:block?id=organization-keepusers-5r8wq2mz) exempts them: a person the function answers true for stays a user with no organization, sessions included, when their last membership ends, by a removal, by leaving or by the organization's deletion, and the answers leave them out (`userDeleted` false, not in `usersDeleted`). With the admin plugin it is one line:
+
+```go
+ad := admin.New(admin.WithoutRoutes(), admin.AdminEmails(operatorEmails...))
+orgs := organization.New(organization.UsersNeedMembership(), organization.KeepUsers(ad.IsAdmin))
+```
+
+The function runs inside the removal's transaction, once per user the rule would delete, and reads through the context it is given. An error refuses the removal (or the deletion) with that error and changes nothing, so a user is never deleted on a guess. Without `UsersNeedMembership` it is never asked.
+
 > **It deletes accounts.** It is wrong for an app where people sign up for themselves: there a removed member must keep their account. Turn it on only where an organization is the only way to be a user, and tell the person removing someone what it does to them. The removed person can be added again by address (Step 18) and is then a new user.
 
 Check: `TestOrgPeople_RemovalEndsAccess`, `TestOrgPeople_RemovalIsOneTransaction` and `TestOrgPeople_DeletedOrganizationEndsItsOnlyMembers` run each point on the three engines; `TestRemoval_EndsTheUser` in [examples/members-only](../../examples/members-only) removes carol while her browser is open and lets bob leave.
@@ -1093,6 +1102,7 @@ Check: `TestOrg_ReservedSlugs`, `TestOrg_ReservedSlugsEnsureOwners`, `TestOrg_Sl
 | `organization.AllowGrantingStrongerRoles()` | A member who may manage members gives any non-creator role, also one holding permissions their own role lacks (the behaviour before the ceiling) | off: only roles within the caller's own permissions |
 | `organization.ConfirmDeleteWithName()` | `delete` refuses with `400 organization.confirm_name` unless `confirmName` is the organization's name exactly (no trimming, case-sensitive), checked after membership and permission; covers the route, `Delete`, `DeleteReport` and `DeleteConfirmed`, not `DeleteFor` (Step 8) | off: `confirmName` is not read |
 | `organization.UsersNeedMembership()` | A person removed from, or leaving, their last organization stops being a user, in the same transaction; deleting an organization does the same for its only-members, except the person deleting it (Step 20). It deletes accounts | off: a removed member stays a user |
+| `organization.KeepUsers(fn)` | Under `UsersNeedMembership`, a person `fn` answers true for stays a user with no organization instead of being deleted, such as the app's operators (Step 20) | none |
 | `organization.FirstOwners()` | Turns on `EnsureOwners`, which brings the operator's first owners in at every start, and creates `auth_org_first_owners` (Step 21) | off: no table |
 | `organization.EnsureOwnersLock(auth.LockConfig{})` | `EnsureOwners` holds a cross-process lock for its transaction, so copies starting at once take turns instead of the second failing; zero `LockConfig` is the default lock under `ubgo_auth_org_first_owners`. Needs `FirstOwners` (Step 21) | off: a plain transaction |
 | `organization.ReservedSlugs(slugs...)` | Words no organization may take as its slug: create, a rename and `check-slug` refuse them with `409 organization.slug_reserved` (Step 22) | none reserved |
