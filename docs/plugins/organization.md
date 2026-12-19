@@ -975,6 +975,15 @@ What it does, exactly:
 - A user who was never a member of anything is never touched: only the end of a membership deletes.
 - Under `MemberEmails`, the audit rows of `remove-member` and `set-role` carry the member's address as `identifier`, so the log still says who was removed after their user is gone.
 
+Some people are users for another reason than a membership: the app's own operators, who run the whole app and may hold no organization at all. An organization's owner may remove such a person from their organization, but must not delete them from the app. [`organization.KeepUsers`](ds:block?id=organization-keepusers-5r8wq2mz) exempts them: a person the function answers true for stays a user with no organization, sessions included, when their last membership ends, by a removal, by leaving or by the organization's deletion, and the answers leave them out (`userDeleted` false, not in `usersDeleted`). With the admin plugin it is one line:
+
+```go
+ad := admin.New(admin.WithoutRoutes(), admin.AdminEmails(operatorEmails...))
+orgs := organization.New(organization.UsersNeedMembership(), organization.KeepUsers(ad.IsAdmin))
+```
+
+The function runs inside the removal's transaction, once per user the rule would delete, and reads through the context it is given. An error refuses the removal (or the deletion) with that error and changes nothing, so a user is never deleted on a guess. Without `UsersNeedMembership` it is never asked.
+
 > **It deletes accounts.** It is wrong for an app where people sign up for themselves: there a removed member must keep their account. Turn it on only where an organization is the only way to be a user, and tell the person removing someone what it does to them. The removed person can be added again by address (Step 18) and is then a new user.
 
 Check: `TestOrgPeople_RemovalEndsAccess`, `TestOrgPeople_RemovalIsOneTransaction` and `TestOrgPeople_DeletedOrganizationEndsItsOnlyMembers` run each point on the three engines; `TestRemoval_EndsTheUser` in [examples/members-only](../../examples/members-only) removes carol while her browser is open and lets bob leave.
@@ -1093,6 +1102,7 @@ Check: `TestOrg_ReservedSlugs`, `TestOrg_ReservedSlugsEnsureOwners`, `TestOrg_Sl
 | `organization.AllowGrantingStrongerRoles()` | A member who may manage members gives any non-creator role, also one holding permissions their own role lacks (the behaviour before the ceiling) | off: only roles within the caller's own permissions |
 | `organization.ConfirmDeleteWithName()` | `delete` refuses with `400 organization.confirm_name` unless `confirmName` is the organization's name exactly (no trimming, case-sensitive), checked after membership and permission; covers the route, `Delete`, `DeleteReport` and `DeleteConfirmed`, not `DeleteFor` (Step 8) | off: `confirmName` is not read |
 | `organization.UsersNeedMembership()` | A person removed from, or leaving, their last organization stops being a user, in the same transaction; deleting an organization does the same for its only-members, except the person deleting it (Step 20). It deletes accounts | off: a removed member stays a user |
+| `organization.KeepUsers(fn)` | Under `UsersNeedMembership`, a person `fn` answers true for stays a user with no organization instead of being deleted, such as the app's operators (Step 20) | none |
 | `organization.FirstOwners()` | Turns on `EnsureOwners`, which brings the operator's first owners in at every start, and creates `auth_org_first_owners` (Step 21) | off: no table |
 | `organization.EnsureOwnersLock(auth.LockConfig{})` | `EnsureOwners` holds a cross-process lock for its transaction, so copies starting at once take turns instead of the second failing; zero `LockConfig` is the default lock under `ubgo_auth_org_first_owners`. Needs `FirstOwners` (Step 21) | off: a plain transaction |
 | `organization.ReservedSlugs(slugs...)` | Words no organization may take as its slug: create, a rename and `check-slug` refuse them with `409 organization.slug_reserved` (Step 22) | none reserved |

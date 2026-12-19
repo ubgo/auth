@@ -2,6 +2,14 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## plugin/organization v0.1.22: KeepUsers, users who stay without an organization, 2026-12-19
+
+Use case: an app for one company deletes a person left in no organization (`UsersNeedMembership`), and also has operators who run the whole app (the admin plugin's admins, for example listed by address with `admin.AdminEmails`). An organization's owner could remove such an operator from their last organization, and the rule then deleted the operator's user: the app lost the person who runs it, and an organization's owner could do that. Now the app names who stays.
+
+- plugin/organization: `KeepUsers(func(ctx, userID) (bool, error))` exempts users from `UsersNeedMembership`. A person it answers true for stays a user with no organization, with their sessions, when their last membership ends (remove-member, leaving, `RemoveMemberFor`, delete, `DeleteFor`); `RemoveResult.UserDeleted` is false and `DeleteResult.UsersDeleted` leaves them out. It is asked inside the removal's transaction, once per user the rule would delete; an error refuses the removal or the deletion and changes nothing. Several are each asked, any true keeps; nil is refused (`auth.ErrNilOption`); without `UsersNeedMembership` it is never asked. `KeepUsers(adminPlugin.IsAdmin)` keeps the app's admins.
+- Guides: [organization › Step 20](docs/plugins/organization.md#step-20--users-who-exist-only-as-members), the plugin README's options and checks.
+- Tests: `TestOrgPeople_KeepUsers` (with the admin plugin's `IsAdmin` read inside the transaction: removed by another owner, leaving, the organization deleted; everyone else still deleted), `TestOrgPeople_KeepUsersErrorRefuses`, `TestOrgPeople_KeepUsersOnlyWithMembershipRule`, on SQLite, Postgres and MySQL. Break-verified: without the check in the removal, `TestOrgPeople_KeepUsers` fails with `userDeleted: true`; without it in the deletion, it fails naming both users deleted.
+
 ## v0.1.36 (core): an API key's scopes and permissions hold 4096 characters on every engine, 2026-12-19
 
 Use case: an app lets a service's key carry many scopes, or many permissions, and grows its vocabulary over time. On MySQL a key whose scopes or permissions passed 4096 characters failed with a raw `Error 1406 Data too long` (a `500 auth.internal` over HTTP), or was cut short under a non-strict SQL mode, while the same key was stored whole on Postgres and SQLite. An app that moved between engines, or tested on SQLite and ran on MySQL, found out in production. The columns cannot become long text on MySQL, because adopting a database the earlier releases made requires their `VARCHAR(4096)` (v0.1.35), so the limit is now the plugin's, the same everywhere.
