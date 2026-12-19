@@ -26,7 +26,7 @@ import (
 type testApp struct {
 	srv    *httptest.Server
 	client *http.Client
-	jar    *cookiejar.Jar
+	jar    *secureJar
 	mu     sync.Mutex
 	now    time.Time
 }
@@ -47,7 +47,8 @@ func newTestApp(t *testing.T) *testApp {
 		t.Fatal(err)
 	}
 	h = newHandler(a, dev)
-	app.jar, _ = cookiejar.New(nil)
+	jar, _ := cookiejar.New(nil)
+	app.jar = &secureJar{jar}
 	app.client = &http.Client{Jar: app.jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	return app
 }
@@ -173,6 +174,16 @@ func TestCodeWithoutTheVerifier(t *testing.T) {
 	app.do(t, http.MethodPost, authPrefix+"/redeem", "", map[string]string{"code": code, "verifier": strings.Repeat("w", 43)}, http.StatusBadRequest)
 	app.do(t, http.MethodPost, authPrefix+"/redeem", "", map[string]string{"code": code, "verifier": verifier}, http.StatusOK)
 }
+
+// secureJar keeps the library's Secure, __Host- cookies on the test
+// server's plain http address, as a browser does on localhost; Go's jar
+// sends a Secure cookie only over https.
+type secureJar struct{ http.CookieJar }
+
+func asHTTPS(u *url.URL) *url.URL { c := *u; c.Scheme = "https"; return &c }
+
+func (j *secureJar) SetCookies(u *url.URL, cs []*http.Cookie) { j.CookieJar.SetCookies(asHTTPS(u), cs) }
+func (j *secureJar) Cookies(u *url.URL) []*http.Cookie        { return j.CookieJar.Cookies(asHTTPS(u)) }
 
 func mustURL(t *testing.T, s string) *url.URL {
 	t.Helper()
