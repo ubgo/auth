@@ -318,6 +318,21 @@ func newLimiter(a *Auth, store RateStore, appRules []RateRule, global *RateRule,
 		return nil, fmt.Errorf("%w: auth.WithIPv6Prefix: IPv6 prefix %d is not in 0..%d", ErrBadOperation, ipv6Prefix, IPv6PrefixBits)
 	}
 	n := 0
+	// The core's own rules, for the routes its options add.
+	var core []RateRule
+	if a.refresh != nil {
+		core = append(core, refreshRateRules()...)
+	}
+	if a.handoff != nil {
+		core = append(core, a.handoff.rateRules()...)
+	}
+	for _, r := range core {
+		if err := a.checkRule("core", r); err != nil {
+			return nil, err
+		}
+		l.rules[r.Match] = append(l.rules[r.Match], r)
+		n++
+	}
 	for _, p := range a.plugins {
 		rl, ok := p.(RateLimiter)
 		if !ok {

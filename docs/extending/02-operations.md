@@ -146,7 +146,7 @@ func New(opts ...Option) *Plugin {
 The `Call` is what the operation sees of who is calling, the same shape on every transport. `Session` and `User` are nil for a signed-out call; a `SignedIn` operation can rely on both being set.
 
 <!-- ds:block id=core-call-5mhhdsyk -->
-**Call** · [`call.go:551-589`](../../call.go#L551-L589)
+**Call** · [`call.go:602-641`](../../call.go#L602-L641)
 
 ```go
 type Call struct {
@@ -178,6 +178,7 @@ type Call struct {
 	// redirectOnError is where a failed call sends the browser; see
 	// RedirectOnError.
 	redirectOnError string
+	handoff         *handoffAsk // HandOffSession's request (WithRedirectHandoff)
 	// inputSet and answered record SetInput and Respond from a Before hook;
 	// answer is the value Respond gave.
 	inputSet, answered bool
@@ -189,7 +190,7 @@ type Call struct {
 	annotations *annotationSet
 }
 ```
-<!-- /ds:block hash=0788f5 -->
+<!-- /ds:block hash=1f8755 -->
 
 The operation's body uses the core through `c.Auth`, and inside a mutation every statement joins the mutation's transaction:
 

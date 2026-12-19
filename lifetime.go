@@ -83,7 +83,7 @@ func (a *Auth) lifetimeFor(ctx context.Context, userID string, client Client, tr
 		in := SessionPolicyInput{UserID: userID, Credential: CredentialNone, Client: client, Transient: transient}
 		if st := stateFrom(ctx); st != nil {
 			in.Credential = st.req.Credential
-			if st.req.Delivery == DeliveryBearer {
+			if st.req.Delivery.Bearer() {
 				in.Credential = CredentialBearer
 			}
 		}

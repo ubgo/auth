@@ -79,7 +79,7 @@ func (a *Auth) checkSignInOrigin(c *Call) error {
 		return nil
 	}
 	st := stateFrom(c.ctx)
-	if st == nil || st.req.Delivery == DeliveryBearer || !issuesSession(c.Effects) {
+	if st == nil || st.req.Delivery.Bearer() || !issuesSession(c.Effects) {
 		return nil
 	}
 	if a.TrustsOrigin(c.Client.Origin) {

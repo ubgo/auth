@@ -20,7 +20,7 @@ Postgres, MySQL and SQLite are supported the same way; the library's own tests r
 The core module depends on sqlb and the standard library only, so the driver is yours to choose and import; the dialect tells the library how to render placeholders and quoting.
 
 <!-- ds:block id=opt-withdb-6nvjnp2w -->
-**WithDB** · [`auth.go:521-528`](../../auth.go#L521-L528)
+**WithDB** · [`auth.go:535-542`](../../auth.go#L535-L542)
 
 ```go
 func WithDB(db *sql.DB, d sqlb.Dialect) Option {

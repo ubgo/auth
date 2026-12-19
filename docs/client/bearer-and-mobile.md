@@ -20,6 +20,8 @@ Cookie mode is the default and the safer one: the session lives in an `HttpOnly`
 | A CLI or a script | bearer |
 | Server-side code acting for the browser that made the request | cookie, forwarded (Step 5) |
 
+A server that turned session cookies off (`auth.WithTokenDelivery`) never sets a cookie, so this client runs with `tokenMode: "bearer"` against it, and a sign-in that came back by navigation is finished with `client.redeem({ code, verifier })`, the code taken from the page's `#handoff=` fragment; the token is kept like any sign-in's. The refresh-token pair (`auth.WithRefreshTokens`, `Auth-Token-Mode: refresh`) is not built into this client yet: a page that wants it calls the routes with `fetch`, as [`examples/bearer-spa`](../../examples/bearer-spa/) does in plain script, and the [sessions guide](../concepts/sessions.md#refresh-tokens-for-bearer-clients-withrefreshtokens) has the headers and routes.
+
 ## Step 2 — Turn on bearer mode
 
 Give the client an absolute `baseURL`, `tokenMode: "bearer"` and somewhere to keep the token:

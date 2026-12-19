@@ -117,6 +117,9 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `auth.field_invalid` | 400 | A field in this request cannot be set, or has the wrong type. | core |
 | `auth.fresh_session_required` | 403 | Sign in again to continue. | core |
 | `auth.geo_blocked` | 403 | Sign-in is not available from your location. | core |
+| `auth.handoff_challenge_invalid` | 400 | The challenge is not a base64url SHA-256. | core |
+| `auth.handoff_unavailable` | 400 | Sign-in hand-off is not available here. | core |
+| `auth.handoff_verifier_invalid` | 400 | The verifier must be 43 to 128 unreserved characters. | core |
 | `auth.identifier_invalid` | 400 | This does not look right. Check it and try again. | core |
 | `auth.identity_not_found` | 404 | Not found. | core |
 | `auth.identity_taken` | 409 | This is already in use by another account. | core |
@@ -135,6 +138,8 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `auth.rate_limited` | 429 | Too many attempts. Wait a moment and try again. | core |
 | `auth.reauthentication_ticket_invalid` | 400 | Confirm your password or passkey again. | core |
 | `auth.reauthentication_unsupported` | 501 | Confirming your identity is not available here. Sign in again to continue. | core |
+| `auth.refresh_delivery_required` | 400 | Ask for the tokens with Auth-Token-Mode: refresh. | core |
+| `auth.refresh_token_superseded` | 409 | This refresh token was just replaced; use the newest one. | core |
 | `auth.resource_forbidden` | 403 | This belongs to another account. | core |
 | `auth.resource_not_found` | 404 | Not found. | core |
 | `auth.risk_check_unavailable` | 503 | This request cannot be checked right now. Try again shortly. | core |
@@ -197,6 +202,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `metadata.too_large` | 413 | The metadata is too large. | metadata |
 | `oauth.account_exists` | 409 | An account with this email already exists. Sign in, then link this provider in settings. | oauth |
 | `oauth.address_changed` | 403 | The address on this provider account has changed since it was linked. Ask an administrator to confirm the change. | oauth |
+| `oauth.bad_delivery` | 400 | The delivery asked for is not one this sign-in offers. | oauth |
 | `oauth.bad_param` | 400 | A requested sign-in parameter is not available for this provider. | oauth |
 | `oauth.bad_return_to` | 400 | The return address must be a path on this site or a trusted origin. | oauth |
 | `oauth.bad_scope` | 400 | A requested scope is not available for this provider. | oauth |

@@ -263,6 +263,10 @@ func executeCall[T any](ctx context.Context, a *Auth, op Operation, prepare func
 		if err := a.checkDeviceCap(c); err != nil {
 			return err
 		}
+		// Last, so every check above judged the sign-in as it was made.
+		if err := a.handOffRedirect(ctx, c); err != nil {
+			return err
+		}
 		out = res
 		return nil
 	}
@@ -288,7 +292,10 @@ func executeCall[T any](ctx context.Context, a *Auth, op Operation, prepare func
 		// with one for a session that does not exist. AfterCommit runs at
 		// once when no transaction is open (this call's own Tx has already
 		// committed), and never for a rollback.
-		a.AfterCommit(ctx, func(context.Context) { st.effects.merge(c.Effects) })
+		a.AfterCommit(ctx, func(context.Context) {
+			a.withAccessTokens(c.Effects)
+			st.effects.merge(c.Effects)
+		})
 	}
 	return out, nil
 }

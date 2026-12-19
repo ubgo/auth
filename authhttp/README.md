@@ -132,14 +132,17 @@ A client that cannot keep cookies (a mobile app, a CLI) sends `Auth-Token-Mode: 
 |---|---|---|
 | [`TokenModeHeader`](ds:block?id=tokenmodeheader-s6xp5wjc) | `Auth-Token-Mode` | request: ask for bearer mode |
 | [`TokenModeBearer`](ds:block?id=tokenmodebearer-3p2r26xe) | `bearer` | the value of that header |
+| [`TokenModeRefresh`](ds:block?id=tokenmoderefresh-8kq3wn5x) | `refresh` | the value that asks for an access and refresh pair (`auth.WithRefreshTokens`) |
 | [`SetTokenHeader`](ds:block?id=settokenheader-j7vbxqvy) | `Set-Auth-Token` | response: the issued session token |
 | [`SetTokenExpiresHeader`](ds:block?id=settokenexpiresheader-rxwtm4ay) | `Set-Auth-Token-Expires` | response: its expiry, RFC 3339 UTC |
+| [`SetRefreshTokenHeader`](ds:block?id=setrefreshtokenheader-2wm7kq4n) | `Set-Auth-Refresh-Token` | response, refresh mode: the refresh token beside the access token in `Set-Auth-Token`; an empty value means forget it |
+| [`SetRefreshTokenExpiresHeader`](ds:block?id=setrefreshtokenexpiresheader-6nx4qk8w) | `Set-Auth-Refresh-Token-Expires` | response, refresh mode: the session's expiry, RFC 3339 UTC |
 | `SessionCacheHeader` | `Auth-Session-Cache` | request: the cached session copy from an earlier response |
 | `SetSessionCacheHeader` | `Set-Auth-Session-Cache` | response: a new cached copy to send back |
 | [`DeviceHeader`](ds:block?id=deviceheader-7rt2wq5m) | `Auth-Device` | request: the device token of `DeviceCookieName`, when there is no cookie |
 | [`SetDeviceHeader`](ds:block?id=setdeviceheader-4kx8mv3p) | `Set-Auth-Device` | response: a device token to keep (`auth.EffectRememberDevice`); an empty value means forget it |
 
-In bearer mode an issued session arrives only in `Set-Auth-Token`, never as a cookie and never in the JSON body, and a cached copy arrives in `Set-Auth-Session-Cache`. Signing out and clearing the cache set no header, because the client discards its own token and copy. When a request carries both a cookie and a bearer header, the cookie wins, and so does the cache cookie over `Auth-Session-Cache`. The `Bearer` scheme is compared case-insensitively, as RFC 7235 requires, and the token trimmed; `Bearer` alone or another scheme is no credential. A bearer client keeps its own set of accounts under multi-session, so `auth.EffectForgetDeviceSession` writes nothing to it.
+In bearer mode an issued session arrives only in `Set-Auth-Token`, never as a cookie and never in the JSON body, and a cached copy arrives in `Set-Auth-Session-Cache`. Signing out and clearing the cache set no header, because the client discards its own token and copy. When a request carries both a cookie and a bearer header, the cookie wins, and so does the cache cookie over `Auth-Session-Cache`; under `auth.WithTokenDelivery` the session cookie is never read, so the header is the credential, and every response is written in bearer form whatever the request asked (`auth.RequestDelivery`). The `Bearer` scheme is compared case-insensitively, as RFC 7235 requires, and the token trimmed; `Bearer` alone or another scheme is no credential. A bearer client keeps its own set of accounts under multi-session, so `auth.EffectForgetDeviceSession` writes nothing to it.
 
 ### Error JSON
 

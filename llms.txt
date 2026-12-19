@@ -18,7 +18,7 @@ Every page below is plain Markdown in the repository. Code blocks in the guides 
 
 ## Concepts
 - [Plugins and the pipeline](https://github.com/ubgo/auth/blob/main/docs/concepts/plugins-and-pipeline.md)
-- [Sessions](https://github.com/ubgo/auth/blob/main/docs/concepts/sessions.md): tokens, lifetimes, stores, caches, stateless sessions, multi-session
+- [Sessions](https://github.com/ubgo/auth/blob/main/docs/concepts/sessions.md): tokens, lifetimes, stores, caches, stateless sessions, multi-session, refresh tokens for bearer clients, redirect sign-ins without a cookie (fragment hand-off), session cookies off (WithTokenDelivery)
 - [Identifiers and verification](https://github.com/ubgo/auth/blob/main/docs/concepts/identifiers-and-verification.md)
 - [Errors](https://github.com/ubgo/auth/blob/main/docs/concepts/errors.md): every code, status and when
 - [Rate limits](https://github.com/ubgo/auth/blob/main/docs/concepts/rate-limits.md)

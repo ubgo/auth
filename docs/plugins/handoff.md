@@ -4,6 +4,8 @@ You will move a signed-in session to a second client in one step: a web page han
 
 Use this plugin when a person who is signed in on one client should not type their password again on another they also hold.
 
+This plugin moves a session that already exists. To deliver the session a browser sign-in creates (OAuth, a magic link) to a page that keeps no cookie, use the core's [redirect hand-off](../concepts/sessions.md#redirect-sign-ins-without-a-cookie-withredirecthandoff) instead: the sign-in's redirect carries a single-use code in the fragment, redeemed at `POST /auth/redeem`, with the same optional verifier binding.
+
 ## Before you start
 
 - An app with a sign-in method wired, as in [your first app](../start/first-app.md): a token is minted from an existing session.

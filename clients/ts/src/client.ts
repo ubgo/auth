@@ -405,6 +405,30 @@ export interface AuthReauthentication {
   ticket?: string;
 }
 
+/** The JSON of Go type auth.RedeemRequest. */
+export interface AuthRedeemRequest {
+  code: string;
+  verifier?: string;
+}
+
+/** The JSON of Go type auth.RedeemResult. */
+export interface AuthRedeemResult {
+  user: AuthUserView;
+  secondFactorRequired: boolean;
+  tasks?: string[] | null;
+}
+
+/** The JSON of Go type auth.RefreshTokenRequest. */
+export interface AuthRefreshTokenRequest {
+  refreshToken: string;
+}
+
+/** The JSON of Go type auth.RefreshTokenResult. */
+export interface AuthRefreshTokenResult {
+  user: AuthUserView;
+  expiresAt: string;
+}
+
 /** The JSON of Go type auth.RevokeSessionRequest. */
 export interface AuthRevokeSessionRequest {
   id: string;
@@ -907,6 +931,8 @@ export interface OauthStartRequest {
   errorTo?: string;
   newUserTo?: string;
   signUp?: string;
+  delivery?: string;
+  challenge?: string;
 }
 
 /** The JSON of Go type oauth.StartResult. */
@@ -2048,6 +2074,8 @@ export type CoreOps = {
   readonly deviceSessionsSwitch: Op<AuthDeviceSessionRequest, AuthDone>;
   /** `POST /profile` (core.profile), requires signed_in. */
   readonly profile: Op<AuthProfileRequest, AuthUserView>;
+  /** `POST /redeem` (core.redeem), requires public. */
+  readonly redeem: Op<AuthRedeemRequest, AuthRedeemResult>;
   /** `GET /session` (core.session), requires signed_in. */
   readonly session: Op<EmptyInput, AuthSessionResult>;
   /** `POST /session/refresh` (core.session-refresh), requires signed_in. */
@@ -2060,6 +2088,10 @@ export type CoreOps = {
   readonly signOut: Op<EmptyInput, AuthDone>;
   /** `POST /sign-out-all` (core.sign-out-all), requires signed_in. */
   readonly signOutAll: Op<EmptyInput, AuthDone>;
+  /** `POST /token/refresh` (core.token-refresh), requires public. */
+  readonly tokenRefresh: Op<AuthRefreshTokenRequest, AuthRefreshTokenResult>;
+  /** `POST /token/revoke` (core.token-revoke), requires public. */
+  readonly tokenRevoke: Op<AuthRefreshTokenRequest, AuthDone>;
 };
 
 /** The core's operation table, which every client has. */
@@ -2070,12 +2102,15 @@ export const coreOps: CoreOps = {
   deviceSessionsRevoke: { id: "core.device-sessions-revoke", method: "POST", path: "/device-sessions/revoke" },
   deviceSessionsSwitch: { id: "core.device-sessions-switch", method: "POST", path: "/device-sessions/switch" },
   profile: { id: "core.profile", method: "POST", path: "/profile" },
+  redeem: { id: "core.redeem", method: "POST", path: "/redeem" },
   session: { id: "core.session", method: "GET", path: "/session" },
   sessionRefresh: { id: "core.session-refresh", method: "POST", path: "/session/refresh" },
   sessions: { id: "core.sessions", method: "GET", path: "/sessions" },
   sessionsRevoke: { id: "core.sessions-revoke", method: "POST", path: "/sessions/revoke" },
   signOut: { id: "core.sign-out", method: "POST", path: "/sign-out", endsSession: true },
   signOutAll: { id: "core.sign-out-all", method: "POST", path: "/sign-out-all", endsSession: true },
+  tokenRefresh: { id: "core.token-refresh", method: "POST", path: "/token/refresh" },
+  tokenRevoke: { id: "core.token-revoke", method: "POST", path: "/token/revoke" },
 };
 
 /**

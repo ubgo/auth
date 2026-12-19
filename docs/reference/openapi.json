@@ -999,6 +999,68 @@
         ],
         "type": "object"
       },
+      "auth.RedeemRequest": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "verifier": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "auth.RedeemResult": {
+        "properties": {
+          "secondFactorRequired": {
+            "type": "boolean"
+          },
+          "tasks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "user": {
+            "$ref": "#/components/schemas/auth.UserView"
+          }
+        },
+        "required": [
+          "user",
+          "secondFactorRequired"
+        ],
+        "type": "object"
+      },
+      "auth.RefreshTokenRequest": {
+        "properties": {
+          "refreshToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "refreshToken"
+        ],
+        "type": "object"
+      },
+      "auth.RefreshTokenResult": {
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/auth.UserView"
+          }
+        },
+        "required": [
+          "user",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
       "auth.RevokeSessionRequest": {
         "properties": {
           "id": {
@@ -9942,6 +10004,22 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "delivery",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "challenge",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10266,6 +10344,22 @@
           {
             "in": "query",
             "name": "signUp",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "delivery",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "challenge",
             "required": false,
             "schema": {
               "type": "string"
@@ -15257,6 +15351,48 @@
         ]
       }
     },
+    "/auth/redeem": {
+      "post": {
+        "description": "Runs for anyone, signed in or not.",
+        "operationId": "core.redeem",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth.RedeemRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth.RedeemResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused or failed; the status is the code's own."
+          }
+        },
+        "summary": "core.redeem (public)",
+        "tags": [
+          "core"
+        ]
+      }
+    },
     "/auth/referral/dashboard": {
       "get": {
         "description": "Needs a valid session (cookie or bearer token). While the session has tasks pending (GET /session lists them), only the operations those tasks allow run; any other answers 403 auth.session_task_pending.",
@@ -15951,6 +16087,90 @@
         "summary": "terms.accept (signed_in)",
         "tags": [
           "terms"
+        ]
+      }
+    },
+    "/auth/token/refresh": {
+      "post": {
+        "description": "Runs for anyone, signed in or not.",
+        "operationId": "core.token-refresh",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth.RefreshTokenRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth.RefreshTokenResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused or failed; the status is the code's own."
+          }
+        },
+        "summary": "core.token-refresh (public)",
+        "tags": [
+          "core"
+        ]
+      }
+    },
+    "/auth/token/revoke": {
+      "post": {
+        "description": "Runs for anyone, signed in or not.",
+        "operationId": "core.token-revoke",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth.RefreshTokenRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth.Done"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused or failed; the status is the code's own."
+          }
+        },
+        "summary": "core.token-revoke (public)",
+        "tags": [
+          "core"
         ]
       }
     },

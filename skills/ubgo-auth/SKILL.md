@@ -38,6 +38,7 @@ This skill tells a coding agent how to work with `github.com/ubgo/auth` in an ap
 | A plugin (options, routes, tables, errors) | `docs/plugins/<name>.md` and the package README `plugin/<name>/README.md` |
 | net/http, chi, gin, echo, fiber, gqlgen | [docs/integrations/](../../docs/integrations/) |
 | SPA, mobile and desktop clients | [spa-frontends.md](../../docs/integrations/spa-frontends.md), [mobile-apps.md](../../docs/integrations/mobile-apps.md), [desktop-apps.md](../../docs/integrations/desktop-apps.md) |
+| A browser app with no session cookie: short-lived access tokens with refresh tokens, OAuth and link sign-ins handed off through the URL fragment, cookies off for good | [sessions.md › Refresh tokens for bearer clients](../../docs/concepts/sessions.md#refresh-tokens-for-bearer-clients-withrefreshtokens) and the two sections after it, [examples/bearer-spa](../../examples/bearer-spa/) |
 | Moving users from Auth0, Clerk, Supabase, Auth.js or WorkOS | [docs/migrating/](../../docs/migrating/README.md) |
 | Writing a plugin | [docs/extending/](../../docs/extending/README.md) |
 | A runnable recipe for almost any of the above | [examples/](../../examples/README.md), each with a README and a test |

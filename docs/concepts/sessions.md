@@ -51,7 +51,7 @@ type Token string
 <!-- /ds:block hash=4fb91e -->
 
 <!-- ds:block id=core-request-e9s7echt -->
-**Request** · [`call.go:99-138`](../../call.go#L99-L138)
+**Request** · [`call.go:112-151`](../../call.go#L112-L151)
 
 ```go
 type Request struct {
@@ -98,22 +98,23 @@ type Request struct {
 <!-- /ds:block hash=a9bfae -->
 
 <!-- ds:block id=core-withrequest-zka2yc8d -->
-**Auth.WithRequest** · [`call.go:210-217`](../../call.go#L210-L217)
+**Auth.WithRequest** · [`call.go:226-234`](../../call.go#L226-L234)
 
 ```go
 func (a *Auth) WithRequest(ctx context.Context, r Request) context.Context {
 	if r.Credential == "" {
 		r.Credential = CredentialNone
 	}
+	r = a.cookielessRequest(r)
 	// A lookup forced by middleware is a read: it may slide the expiry
 	// unless WithDeferredSessionRefresh says reads never do.
 	return context.WithValue(ctx, requestKey{}, &requestState{req: r, effects: &Effects{}, a: a})
 }
 ```
-<!-- /ds:block hash=f75e75 -->
+<!-- /ds:block hash=7486b7 -->
 
 <!-- ds:block id=core-currentsession-muwuze9v -->
-**CurrentSession** · [`call.go:535-541`](../../call.go#L535-L541)
+**CurrentSession** · [`call.go:586-592`](../../call.go#L586-L592)
 
 ```go
 func CurrentSession(ctx context.Context) (Session, bool) {
@@ -133,7 +134,7 @@ Check: `select token_hash from auth_sessions` shows 32-byte hashes and nothing t
 A browser gets a cookie: `__Host-auth_session`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, with the session's expiry. The `__Host-` prefix means the browser refuses the cookie from any other host, port or scheme, and `HttpOnly` keeps it from scripts. The transport's options only add to this: `authhttp.SameSiteStrict()` for `Strict` on every cookie but the flow cookie, `authhttp.PartitionedCookies()` for CHIPS, and `authhttp.CookiePrefix("myapp")` to rename the cookies behind the `__Host-` part; see [security](security.md#step-2--the-cookie). A sign-in without "remember me" gets a cookie with no expiry, which the browser drops when it closes; the server still ends it after [twelve hours](ds:block?id=core-defaulttransientidle-7mhdjdth) unused.
 
 <!-- ds:block id=authhttp-cookie-hnq6pz4u -->
-**config.cookie** · [`authhttp/authhttp.go:1601-1628`](../../authhttp/authhttp.go#L1601-L1628)
+**config.cookie** · [`authhttp/authhttp.go:1666-1693`](../../authhttp/authhttp.go#L1666-L1693)
 
 ```go
 func (cfg config) cookie(name, value string, expiresAt time.Time) *http.Cookie {
@@ -181,6 +182,81 @@ Set-Auth-Token-Expires: 2026-10-08T05:37:44Z
 Several front ends on sibling subdomains can share the cookie with `authhttp.CookieDomain("example.com")`, which switches to `__Secure-auth_session`; every subdomain can then read it, so use it only when every subdomain is yours.
 
 Check: `curl -si … /auth/password/sign-in` shows one `Set-Cookie` with those attributes; with `-H 'Auth-Token-Mode: bearer'` it shows `Set-Auth-Token` and no cookie.
+
+### Refresh tokens for bearer clients: WithRefreshTokens
+
+Use this when a bearer client (a browser app that keeps no cookie, a native app) should hold a short-lived credential, so a token read out of a log, a crash report or a page's memory stops working within minutes, while the user stays signed in for the session's usual lifetime. With [`auth.WithRefreshTokens(auth.RefreshTokens{})`](ds:block?id=opt-withrefreshtokens-3vk8nq2x) a client that asks with `Auth-Token-Mode: refresh` gets two tokens instead of one: an access token it sends as `Authorization: Bearer` on every request, which works for [ten minutes](ds:block?id=core-defaultaccesstokenttl-8wk2nq5r) unless `AccessTTL` says otherwise (at most [an hour](ds:block?id=core-maxaccesstokenttl-4pr9xm3k)), and a refresh token it sends only to the refresh route. A client that does not ask gets what it got before, cookie or single bearer token.
+
+```text
+POST /auth/password/sign-in
+Auth-Token-Mode: refresh
+
+HTTP/1.1 200 OK
+Set-Auth-Token: at.4kQm…
+Set-Auth-Token-Expires: 2026-12-19T10:10:00Z
+Set-Auth-Refresh-Token: rt.9wXp…
+Set-Auth-Refresh-Token-Expires: 2027-01-18T10:00:00Z
+```
+
+The access token is not a stateless token. It is sealed under a key derived from `WithSecret` (or `Keys`), names the session by its refresh token's hash and carries only its expiry, so every request still reads the session row: a sign-out, a revoke, "sign out everywhere" or a password reset stops a still-unexpired access token on its next request, as it stops a session token. The refresh token is the session's own token with the [`rt.` prefix](ds:block?id=core-refreshtokenprefix-6qm3wk8t); presented as a credential it signs nobody in, and it is never put in a cookie.
+
+`POST /auth/token/refresh` with `{"refreshToken": "rt.…"}` and `Auth-Token-Mode: refresh` swaps it for a new pair (the same headers) and answers `{"user": …, "expiresAt": "…"}`, the session's new expiry. The swap rotates the refresh token: the old one answers `409 auth.refresh_token_superseded` for the [grace window](ds:block?id=defaulttokenrotationgrace-5qm8wx3k) (`Grace`, one minute by default), so two tabs that refreshed at once are not signed out (the loser reads the newest pair from the shared store), and presented after the window it is treated as stolen: the session is revoked for every holder and the [security stream](security-events.md) gets `session.token_reuse` at `alert`, as with [token rotation](#catch-a-copied-token-withtokenrotation). An access token minted from the replaced refresh token keeps working until the grace ends. A refresh called without refresh mode is refused with `auth.refresh_delivery_required`. `POST /auth/token/revoke` with `{"refreshToken": "rt.…"}` ends the session and answers `{"ok": true}` whatever the token was, so it cannot be used to test tokens; sign-out with the access token in `Authorization` works as for any bearer client and clears both tokens (`Set-Auth-Token` and `Set-Auth-Refresh-Token` empty). From Go: `a.RefreshToken(ctx, t)` and `a.RevokeRefreshToken(ctx, t)`.
+
+The refresh route takes [60 calls a minute](ds:block?id=core-refreshiplimit-9kq4wn2t) per address and [5](ds:block?id=core-refreshtokenlimit-5mx8qk3w) per refresh token. The option needs stored sessions with [`auth.SessionTokenRotator`](ds:block?id=core-sessiontokenrotator-3nw8kq5x) (the SQL store, the memory store and `contrib/redis`); `auth.New` refuses it with stateless sessions, with another store and without a key. Off by default: without it there is no `rt.` or `at.` token and neither route exists. The example is [`examples/bearer-spa`](../../examples/bearer-spa/).
+
+Check: `TestRefreshToken_PairWorksAndAccessExpires`, `TestRefreshToken_ReuseAfterRotationEndsTheSession` and `TestRefreshToken_RevocationReachesALiveAccessToken` in `integration`.
+
+### Redirect sign-ins without a cookie: WithRedirectHandoff
+
+Use this when a sign-in is a browser navigation (OAuth and OIDC, a magic link, an app's own signed link) and the app's browser client keeps no cookie. A navigation cannot read a response header, so the token of a session issued on it would be lost. With [`auth.WithRedirectHandoff(auth.RedirectHandoff{})`](ds:block?id=opt-withredirecthandoff-2nk7wq4x) such a call ends without a cookie: the core ends the session the flow created, keeps what it held under a single-use code that works for [one minute](ds:block?id=core-defaultredirecthandoffttl-6kt2nw9q) unless `TTL` says otherwise (at most [ten](ds:block?id=core-maxredirecthandoffttl-9rq5xm3w)), and sends the browser to the same redirect target with the code in the fragment, `/after-sign-in#handoff=<code>`. A fragment never reaches a server and is not sent in `Referer`. The page takes it out of the address bar and redeems it:
+
+```text
+POST /auth/redeem
+Auth-Token-Mode: refresh
+Content-Type: application/json
+
+{"code": "…", "verifier": "…"}
+
+HTTP/1.1 200 OK
+Set-Auth-Token: at.…
+Set-Auth-Refresh-Token: rt.…
+
+{"user": {"id": "usr_…", "name": "Alice", "image": ""}, "secondFactorRequired": false}
+```
+
+In bearer mode the answer is one `Set-Auth-Token`; without a mode it is a cookie, for an app that wants one only after the page has loaded. The session the exchange creates is the flow's session moved onto a new token: the same user, the same session data, tasks, freshness and "remember me", a second factor still owed (`secondFactorRequired: true` with a pending token, as a password sign-in answers), and the records plugins keep per session (`plugin/sessiondata`'s value, the OAuth account the session signed in with) moved to it through `SessionReplaced`, so a plugin that marked the flow's session finds its mark on the redeemed one without any change. A code is refused with `auth.token_invalid` when it is unknown, spent, expired, or when the user signed out everywhere after it was issued.
+
+Which calls hand off: a call that asks, and with `AllSignIns` every `SignIn` operation that ends with a new session and a redirect, whatever plugin runs it. An OAuth start asks with `delivery=handoff` ([oauth](../plugins/oauth.md#sign-in-without-a-cookie-deliveryhandoff)); a plugin's own operation asks with [`c.HandOffSession(challenge)`](ds:block?id=core-call-handoffsession-6wn3kq8t). A request that asked for bearer delivery is never handed off unless [session cookies are off](#turn-session-cookies-off-withtokendelivery): its token already reaches the client. An impersonation keeps its cookie.
+
+Bind the code to the page that started the flow. The page makes a random verifier (43 to 128 of `A-Z a-z 0-9 - . _ ~`), keeps it, and sends `challenge` = base64url(SHA-256(verifier)) with the start ([`auth.HandoffChallengeOf`](ds:block?id=core-handoffchallengeof-8kw2nq5m) computes it in Go); the redeem must then carry the verifier. A code copied out of a URL, a history entry or a log is useless without it, and so is a code an attacker obtained for their own account and planted in a victim's page (login CSRF). A missing or wrong verifier answers `auth.token_invalid` and leaves the code unspent; the redeem route takes [ten calls a minute](ds:block?id=core-redeemiplimit-4wn8qk2x) per address and [five](ds:block?id=core-redeemcodelimit-7mk3wq9n) per code. Off by default: without the option nothing is handed off and `/redeem` does not exist.
+
+Check: `TestRedirectHandoff_LinkSetsNoCookieAndCodeWorksOnce`, `TestRedirectHandoff_BoundCodeNeedsItsVerifier`, `TestRedirectHandoff_SecondFactorStillOwed` and `TestRedirectHandoff_OAuthStartAsksForIt` in `integration`.
+
+### Turn session cookies off: WithTokenDelivery
+
+Use this for a deployment whose every client keeps its own session (a browser app with bearer tokens, native apps) and which should never hold a session cookie, so a cookie can neither be set by mistake nor ride along on a cross-site request. [`auth.WithTokenDelivery(auth.DeliveryRefresh)`](ds:block?id=opt-withtokendelivery-7rq3kx2m) (or `DeliveryBearer` for one token) does three things:
+
+- The library never sets a session cookie. A request that names no `Auth-Token-Mode` gets the configured delivery in the response headers rather than a refusal, so a client that forgets the header still signs in, and a client may still pick the other bearer delivery with the header. It can never pick a cookie.
+- The session cookie is never read as a credential: the transport skips it, and the core drops one any transport passes, so a cookie left from before the switch or set by another app on the site signs nobody in, at an operation, behind `Middleware` and at the `Gate`. `Authorization` is the only credential.
+- Every redirect that carries a new session is handed off as above (`WithRedirectHandoff` with `AllSignIns` is implied; pass it too to set the TTL), whatever delivery the request asked for.
+
+The flow cookie of a multi-step browser flow (`__Host-auth_flow`, the OAuth state's binding) is not a session and stays. `DeliveryRefresh` needs `WithRefreshTokens`; any value but the three deliveries is refused by `auth.New`, and `DeliveryCookie`, the default, changes nothing. `a.TokenDelivery()` and `a.SessionCookies()` report the setting, and [`auth.RequestDelivery(ctx)`](ds:block?id=core-requestdelivery-9kx2qw7n) the delivery of a request, for a transport of your own.
+
+<!-- ds:block id=bearerspa-options-4kw8nq2x -->
+**cookielessOptions** · [`examples/bearer-spa/main.go:108-114`](../../examples/bearer-spa/main.go#L108-L114)
+
+```go
+func cookielessOptions() []auth.Option {
+	return []auth.Option{
+		auth.WithSecret(secret),
+		auth.WithRefreshTokens(auth.RefreshTokens{AccessTTL: accessTTL}),
+		auth.WithTokenDelivery(auth.DeliveryRefresh),
+	}
+}
+```
+<!-- /ds:block hash=2993c1 -->
+
+Check: `TestTokenDelivery_NoModeGetsTheConfiguredDelivery`, `TestTokenDelivery_CookieIsNeverACredential` and `TestTokenDelivery_RedirectSignInsHandOff` in `integration`, and [`examples/bearer-spa`](../../examples/bearer-spa/).
 
 ### Several accounts on one browser: WithMultiSession
 
@@ -253,7 +329,7 @@ Check: `TestDeviceSessions_SwitchRevokeAndCap` in `examples/account-settings` li
 Every request with a token looks the session up once, by the hash, with the expiry in the query, so an expired session is not found at all rather than found and compared in Go. The same query joins the user and applies every plugin's session condition — `plugin/admin`'s "not banned", your own — so a ban applies on the very next request. The result is shared by every operation in the request, and `auth.CurrentUser(ctx)` reads it without another query.
 
 <!-- ds:block id=core-resolvesession-qg4k2agf -->
-**Auth.ResolveSession** · [`session.go:462-468`](../../session.go#L462-L468)
+**Auth.ResolveSession** · [`session.go:465-471`](../../session.go#L465-L471)
 
 ```go
 func (a *Auth) ResolveSession(ctx context.Context, t Token) (sess *Session, user *User, refreshed bool, err error) {
@@ -277,7 +353,7 @@ func (a *Auth) CreateSession(ctx context.Context, userID string, client Client) 
 <!-- /ds:block hash=fdc1d2 -->
 
 <!-- ds:block id=core-sessions-ra92ahrn -->
-**Auth.Sessions** · [`session.go:636-644`](../../session.go#L636-L644)
+**Auth.Sessions** · [`session.go:654-662`](../../session.go#L654-L662)
 
 ```go
 func (a *Auth) Sessions(ctx context.Context, userID string) ([]Session, error) {
@@ -323,7 +399,7 @@ Sign-out (`POST /auth/sign-out`, `a.SignOut(ctx)`) deletes the row and clears th
 Every one of those ends, plus a ban, a password change or reset, a rotated token reused after its grace, deleting the user and the expiry sweep, reaches a plugin through `DataHooks.SessionEnded`: one call per session, in the ending transaction before the store is told (a hook cannot refuse an ending: if it errors, the attempt is rolled back, the session ends again without hooks in its own transaction, and a `session.end_hook_failed` security event and a log line report the reason and error), with a `SessionEndReason` from a closed set (`SessionEndSignOut`, `SessionEndRevoked`, `SessionEndRevokedOthers`, `SessionEndRevokedAll`, `SessionEndAdmin`, `SessionEndBanned`, `SessionEndPasswordChanged`, `SessionEndTokenReuse`, `SessionEndUserDeleted`, `SessionEndExpired`, …; `auth.SessionEndReasonValues` lists them all). A plugin that ends sessions itself calls `a.EndSession(ctx, userID, id, reason)` or `a.EndUserSessions(ctx, userID, exceptID, reason)`; `DeleteSession` and `DeleteUserSessions` report `SessionEndUnspecified`. The expiry sweep reports in batches of 500 and only on the SQL and memory stores; Redis and other TTL stores expire sessions without the core seeing it, and stateless mode reports only the request's own session and one user-wide event with no session id. `plugin/webhook` sends all of it as `session.revoked` with the reason.
 
 <!-- ds:block id=core-deleteusersessions-xu9nyyx4 -->
-**Auth.DeleteUserSessions** · [`session.go:732-734`](../../session.go#L732-L734)
+**Auth.DeleteUserSessions** · [`session.go:750-752`](../../session.go#L750-L752)
 
 ```go
 func (a *Auth) DeleteUserSessions(ctx context.Context, userID, exceptID string) error {

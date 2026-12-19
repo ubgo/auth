@@ -415,6 +415,9 @@ func (a *Auth) createSessionFull(ctx context.Context, userID string, client Clie
 		})
 	} else {
 		tok = NewToken()
+		if a.issuesRefreshToken(ctx, seed) {
+			tok = refreshTokenOf(tok)
+		}
 		err = a.Tx(ctx, func(ctx context.Context, tx sqlbTx) error {
 			if err := before(ctx, tx); err != nil {
 				return err
@@ -515,6 +518,16 @@ type lookedUp struct {
 // only the request pipeline passes it, because only it hands the new token
 // to the client.
 func (a *Auth) lookupSession(ctx context.Context, t Token, refresh, fullRead, rotate bool) (lookedUp, error) {
+	return a.lookupSessionBy(ctx, t, HashToken(t), refresh, fullRead, rotate, false)
+}
+
+// lookupSessionBy is lookupSession by token hash. access is true for the
+// session behind an access token (WithRefreshTokens), which carries the hash
+// of the refresh token and not the token itself: t is then empty, so a slide
+// reissues nothing (the access token stays as it is, and the refresh token is
+// the client's own), the lookup never rotates, and a hash a refresh replaced
+// is accepted only within its grace and never revokes the session.
+func (a *Auth) lookupSessionBy(ctx context.Context, t Token, hash []byte, refresh, fullRead, rotate, access bool) (lookedUp, error) {
 	if a.db == nil {
 		return lookedUp{}, ErrNoDatabase
 	}
@@ -547,9 +560,9 @@ func (a *Auth) lookupSession(ctx context.Context, t Token, refresh, fullRead, ro
 			}
 		}
 	case a.finder != nil:
-		s, u, err = a.finder.FindWithUser(ctx, HashToken(t), now, a.sessionPredicates())
+		s, u, err = a.finder.FindWithUser(ctx, hash, now, a.sessionPredicates())
 	default:
-		s, err = a.sessions.Find(ctx, HashToken(t), now)
+		s, err = a.sessions.Find(ctx, hash, now)
 		if err == nil {
 			u, err = a.checkedUser(ctx, s.UserID)
 		}
@@ -559,7 +572,12 @@ func (a *Auth) lookupSession(ctx context.Context, t Token, refresh, fullRead, ro
 	// A token in its grace never slides: the session already moved on to
 	// the token the rotation issued.
 	inGrace, rotated := false, false
-	if a.rotation != nil && errors.Is(err, ErrSessionNotFound) {
+	switch {
+	case !errors.Is(err, ErrSessionNotFound):
+	case access && a.refresh != nil:
+		s, u, err = a.lookupRotatedHash(ctx, a.refresh.store, hash, now, false)
+		inGrace = err == nil
+	case a.rotation != nil && !access:
 		s, u, err = a.lookupRotated(ctx, t, now)
 		inGrace = err == nil
 	}
@@ -581,7 +599,7 @@ func (a *Auth) lookupSession(ctx context.Context, t Token, refresh, fullRead, ro
 		switch {
 		case a.stateless != nil:
 			s.ExpiresAt, s.LastSeenAt = exp, now
-		case rotate && a.rotation != nil:
+		case rotate && a.rotation != nil && !access:
 			next, err := a.rotate(ctx, s, t, exp, now)
 			if err != nil {
 				return lookedUp{}, err
@@ -914,10 +932,16 @@ type coreOps struct {
 	revokeDevice   *Op[DeviceSessionRequest, Done]
 	// refresh slides the expiry on request; see WithDeferredSessionRefresh.
 	refresh *Op[struct{}, SessionResult]
+	// refreshTokens are served only under WithRefreshTokens, redeem only
+	// under WithRedirectHandoff.
+	refreshTokens refreshOps
+	redeem        *Op[RedeemRequest, RedeemResult]
 }
 
 func newCoreOps(a *Auth) *coreOps {
 	return &coreOps{
+		refreshTokens: newRefreshOps(a),
+		redeem:        newRedeemOp(a),
 		session: Define(OpInfo{ID: EndpointSession, Kind: Query, Require: SignedIn, Path: "/session"},
 			func(ctx context.Context, c *Call, _ struct{}) (SessionResult, error) {
 				out := SessionResult{User: ViewOf(*c.User), ExpiresAt: c.Session.ExpiresAt, NeedsRefresh: stateFrom(ctx).needsRefresh, Tasks: c.Session.Tasks}
@@ -1032,7 +1056,7 @@ func newCoreOps(a *Auth) *coreOps {
 // exist only under WithAccountDeletion, and the multi-session ones only
 // under WithMultiSession, so a deployment without the option has no route
 // it did not ask for.
-func (o *coreOps) list(multi, deferRefresh, deletion bool) []Operation {
+func (o *coreOps) list(multi, deferRefresh, deletion, refreshTokens, handoff bool) []Operation {
 	ops := []Operation{o.session, o.signOut, o.signOutAll, o.sessions, o.revoke, o.profile}
 	if deletion {
 		ops = append(ops, o.deleteAccount, o.confirmDelete)
@@ -1042,6 +1066,12 @@ func (o *coreOps) list(multi, deferRefresh, deletion bool) []Operation {
 	}
 	if deferRefresh {
 		ops = append(ops, o.refresh)
+	}
+	if refreshTokens {
+		ops = append(ops, o.refreshTokens.refresh, o.refreshTokens.revoke)
+	}
+	if handoff {
+		ops = append(ops, o.redeem)
 	}
 	return ops
 }

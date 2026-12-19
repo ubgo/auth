@@ -67,7 +67,10 @@ var EffectKindValues = []EffectKind{EffectIssueSession, EffectClearSession, Effe
 //   - EffectIssueSession: Token (the raw session token), ExpiresAt,
 //     Transient (the cookie must have no expiry, so it ends with the browser)
 //     and Replaces (the token replaces the request's own, for the same
-//     sign-in, rather than signing in another account).
+//     sign-in, rather than signing in another account). Under
+//     WithRefreshTokens, for a client that asked for DeliveryRefresh, Token
+//     is the refresh token and AccessToken and AccessExpiresAt the access
+//     token the client sends on its requests.
 //   - EffectClearSession: no fields.
 //   - EffectRedirect: URL.
 //   - EffectBindFlow: Token and ExpiresAt; an empty Token removes the binding.
@@ -112,6 +115,13 @@ type Effect struct {
 	// it as another account on the device, where it would come back as a
 	// replaced token and, under WithTokenRotation, revoke the session.
 	Replaces bool
+	// AccessToken and AccessExpiresAt are set on an EffectIssueSession
+	// whose Token is a refresh token (WithRefreshTokens): the short-lived
+	// token the client sends as its bearer credential, and when it stops
+	// working. The pipeline sets them when the call's effects reach the
+	// request; a transport hands both tokens to the client.
+	AccessToken     Token
+	AccessExpiresAt time.Time
 }
 
 // Effects collects the effects of one call, or of one request.
@@ -191,6 +201,15 @@ func (e *Effects) List() []Effect {
 	out := make([]Effect, len(e.list))
 	copy(out, e.list)
 	return out
+}
+
+// rewrite replaces the list with what fn returns from a copy of it, for the
+// pipeline's own rewrites (a sign-in handed off by a redirect code, the access
+// token of a refresh token).
+func (e *Effects) rewrite(fn func([]Effect) []Effect) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.list = fn(append([]Effect(nil), e.list...))
 }
 
 func (e *Effects) add(ef Effect) {

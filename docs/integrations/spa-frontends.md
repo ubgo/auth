@@ -84,10 +84,10 @@ CORS decides what a script may read; the origin check decides what the server do
 ```go
 var (
 	corsAllowHeaders  = []string{"Content-Type", "Authorization", authhttp.TokenModeHeader, authhttp.SessionCacheHeader}
-	corsExposeHeaders = []string{authhttp.SetTokenHeader, authhttp.SetTokenExpiresHeader, authhttp.SetSessionCacheHeader, "Retry-After"}
+	corsExposeHeaders = []string{authhttp.SetTokenHeader, authhttp.SetTokenExpiresHeader, authhttp.SetRefreshTokenHeader, authhttp.SetRefreshTokenExpiresHeader, authhttp.SetSessionCacheHeader, "Retry-After"}
 )
 ```
-<!-- /ds:block hash=88b401 -->
+<!-- /ds:block hash=fa8129 -->
 
 <!-- ds:block id=spa-cors-r2ve6hna -->
 **cors** · [`examples/spa-cross-origin/main.go:192-211`](../../examples/spa-cross-origin/main.go#L192-L211)
@@ -153,7 +153,7 @@ Access-Control-Allow-Credentials: true
 Access-Control-Allow-Headers: Content-Type, Authorization, Auth-Token-Mode, Auth-Session-Cache
 Access-Control-Allow-Methods: GET, POST
 Access-Control-Allow-Origin: http://localhost:5173
-Access-Control-Expose-Headers: Set-Auth-Token, Set-Auth-Token-Expires, Set-Auth-Session-Cache, Retry-After
+Access-Control-Expose-Headers: Set-Auth-Token, Set-Auth-Token-Expires, Set-Auth-Refresh-Token, Set-Auth-Refresh-Token-Expires, Set-Auth-Session-Cache, Retry-After
 Access-Control-Max-Age: 3600
 Vary: Origin
 ```
@@ -168,14 +168,14 @@ curl -si -b cookies.txt localhost:8081/me -H 'Origin: http://localhost:5173'
 HTTP/1.1 200 OK
 Access-Control-Allow-Credentials: true
 Access-Control-Allow-Origin: http://localhost:5173
-Access-Control-Expose-Headers: Set-Auth-Token, Set-Auth-Token-Expires, Set-Auth-Session-Cache, Retry-After
+Access-Control-Expose-Headers: Set-Auth-Token, Set-Auth-Token-Expires, Set-Auth-Refresh-Token, Set-Auth-Refresh-Token-Expires, Set-Auth-Session-Cache, Retry-After
 Set-Cookie: __Host-auth_session=Xn8j-btGU6UOvY40LhWJ0Zs1MLPBnqCut1F8_l7u7Bc; Path=/; Expires=Thu, 08 Oct 2026 05:17:46 GMT; HttpOnly; Secure; SameSite=Lax
 
 {"user":{"id":"usr_nj5n5bhcrzipa5ptjfa35jaw","name":"Alice","image":""},"verificationRequired":false,"secondFactorRequired":false}
 HTTP/1.1 200 OK
 Access-Control-Allow-Credentials: true
 Access-Control-Allow-Origin: http://localhost:5173
-Access-Control-Expose-Headers: Set-Auth-Token, Set-Auth-Token-Expires, Set-Auth-Session-Cache, Retry-After
+Access-Control-Expose-Headers: Set-Auth-Token, Set-Auth-Token-Expires, Set-Auth-Refresh-Token, Set-Auth-Refresh-Token-Expires, Set-Auth-Session-Cache, Retry-After
 
 {"id":"usr_nj5n5bhcrzipa5ptjfa35jaw","hello":"Alice"}
 ```
@@ -221,13 +221,18 @@ curl -si -X POST localhost:8081/auth/password/sign-in -H 'Origin: http://localho
 
 ```text
 HTTP/1.1 200 OK
-Access-Control-Expose-Headers: Set-Auth-Token, Set-Auth-Token-Expires, Set-Auth-Session-Cache, Retry-After
+Access-Control-Expose-Headers: Set-Auth-Token, Set-Auth-Token-Expires, Set-Auth-Refresh-Token, Set-Auth-Refresh-Token-Expires, Set-Auth-Session-Cache, Retry-After
 Set-Auth-Token: LB3o3hZJSzAMhWYHcnBY8YCOuToTAWn9Ik4tt_QxQAg
 
 {"user":{"id":"usr_nj5n5bhcrzipa5ptjfa35jaw","name":"Alice","image":""},"verificationRequired":false,"secondFactorRequired":false}
 ```
 
 Check: no `Set-Cookie` is sent in bearer mode, and `/me` answers to the `Authorization` header alone.
+
+A token the page holds for a month is a month-long prize for an injected script. Two options shorten it and take the cookie out of the picture entirely, same site or not:
+
+- [`auth.WithRefreshTokens`](../concepts/sessions.md#refresh-tokens-for-bearer-clients-withrefreshtokens): the page asks with `Auth-Token-Mode: refresh` and gets an access token that works for minutes (`Set-Auth-Token`) and a refresh token (`Set-Auth-Refresh-Token`) it posts to `/auth/token/refresh` for the next pair; a refresh token used twice after its grace ends the session. Expose both refresh headers in the CORS answer, as above. Tabs that share the refresh token keep it in one store and refresh under one lock (`navigator.locks`): a refresh token works once, and the loser of a race gets `409 auth.refresh_token_superseded` and reads the new pair from the store.
+- [`auth.WithTokenDelivery(auth.DeliveryRefresh)`](../concepts/sessions.md#turn-session-cookies-off-withtokendelivery): the deployment never sets or reads a session cookie, and a sign-in that is a navigation (OAuth, a magic link, a signed link of your own) lands back on the page with a single-use code in the fragment (`#handoff=…`) that the page redeems at `POST /auth/redeem`; [`examples/bearer-spa`](../../examples/bearer-spa/) is the whole page in sixty lines of script. Serve the page with a strict `Content-Security-Policy` (no inline script, no other origin): it is what keeps the tokens out of an injected script's reach.
 
 ## Step 6 — Call it with the typed client
 

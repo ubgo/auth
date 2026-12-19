@@ -87,10 +87,23 @@ type TokenDelivery string
 const (
 	DeliveryCookie TokenDelivery = "cookie"
 	DeliveryBearer TokenDelivery = "bearer"
+	// DeliveryRefresh is bearer delivery as a pair, under WithRefreshTokens:
+	// a short-lived access token the client sends on every request and a
+	// refresh token it sends only to the refresh route. Everything that
+	// treats a bearer client as one (the session policy, the sign-in origin
+	// check) treats this one the same way. Without WithRefreshTokens it is
+	// plain bearer delivery.
+	//
+	//ds:def id=core-deliveryrefresh-5tk8wq2n owner=@khanakia stability=stable
+	DeliveryRefresh TokenDelivery = "refresh"
 )
 
 // TokenDeliveryValues is the canonical iteration order over deliveries.
-var TokenDeliveryValues = []TokenDelivery{DeliveryCookie, DeliveryBearer}
+var TokenDeliveryValues = []TokenDelivery{DeliveryCookie, DeliveryBearer, DeliveryRefresh}
+
+// Bearer reports whether the client asked to receive its token in the
+// response rather than as a cookie: DeliveryBearer or DeliveryRefresh.
+func (d TokenDelivery) Bearer() bool { return d == DeliveryBearer || d == DeliveryRefresh }
 
 // Request is what a transport knows about one incoming request. A transport
 // builds it once and passes it to Auth.WithRequest.
@@ -199,6 +212,9 @@ type requestState struct {
 	// reads are the request's cached reads (RequestRead,
 	// WithRequestReadCache).
 	reads requestReads
+	// accessHash is the refresh token hash the request's access token
+	// carries (WithRefreshTokens), set once it opened; nil otherwise.
+	accessHash []byte
 }
 
 type requestKey struct{}
@@ -211,6 +227,7 @@ func (a *Auth) WithRequest(ctx context.Context, r Request) context.Context {
 	if r.Credential == "" {
 		r.Credential = CredentialNone
 	}
+	r = a.cookielessRequest(r)
 	// A lookup forced by middleware is a read: it may slide the expiry
 	// unless WithDeferredSessionRefresh says reads never do.
 	return context.WithValue(ctx, requestKey{}, &requestState{req: r, effects: &Effects{}, a: a})
@@ -256,6 +273,17 @@ func (st *requestState) resolveWith(ctx context.Context, a *Auth, mayRefresh boo
 			// Not the plugin's token: a random session token can start with
 			// a plugin prefix once in millions, so fall through to sessions.
 		}
+		// A refresh token is spent only by the refresh and revoke routes;
+		// as a credential it signs nobody in. An access token is opened
+		// here, and refused once it expired, before any cache or store.
+		if IsRefreshToken(st.req.Token) {
+			st.rejected = true
+			return
+		}
+		if IsAccessToken(st.req.Token) && !st.openAccess(a) {
+			st.rejected = true
+			return
+		}
 		key := CacheKey{TokenHash: HashToken(st.req.Token), Client: st.req.CachedSession}
 		if a.cache != nil {
 			s, u, ok, err := a.cache.Get(ctx, key, a.now())
@@ -281,7 +309,7 @@ func (st *requestState) resolveWith(ctx context.Context, a *Auth, mayRefresh boo
 				return
 			}
 		}
-		r, err := a.lookupSession(ctx, st.req.Token, st.mayRefresh && !st.peek, false, true)
+		r, err := st.lookup(ctx, a, st.mayRefresh && !st.peek, false)
 		sess, user, reissue := r.session, r.user, r.reissue
 		switch {
 		case err == nil:
@@ -313,6 +341,29 @@ func (st *requestState) resolveWith(ctx context.Context, a *Auth, mayRefresh boo
 	return st.err
 }
 
+// openAccess opens the request's access token (WithRefreshTokens) and keeps
+// the refresh token hash it carries for the lookup; false for a token that
+// does not open, has expired, or did not come as a bearer credential (an
+// access token is never a cookie), and for any access token without the
+// option.
+func (st *requestState) openAccess(a *Auth) bool {
+	if a.refresh == nil || st.req.Credential != CredentialBearer {
+		return false
+	}
+	hash, ok := a.refresh.open(st.req.Token, a.now())
+	st.accessHash = hash
+	return ok
+}
+
+// lookup is the store lookup of the request's credential: by the token, or
+// for an access token by the refresh token hash it carries.
+func (st *requestState) lookup(ctx context.Context, a *Auth, refresh, fullRead bool) (lookedUp, error) {
+	if st.accessHash != nil {
+		return a.lookupSessionBy(ctx, "", st.accessHash, refresh, fullRead, false, true)
+	}
+	return a.lookupSession(ctx, st.req.Token, refresh, fullRead, true)
+}
+
 // current is the resolved session and user, read under mu (a concurrent
 // operation's scope check or fresh lookup may replace them).
 func (st *requestState) current() (*Session, *User) {
@@ -340,7 +391,7 @@ func (st *requestState) resolveFresh(ctx context.Context, a *Auth, mayRefresh bo
 	if !st.fromCache && !st.fromToken {
 		return nil
 	}
-	r, err := a.lookupSession(ctx, st.req.Token, mayRefresh, true, true)
+	r, err := st.lookup(ctx, a, mayRefresh, true)
 	switch {
 	case err == nil:
 		wasCached := st.fromCache
@@ -577,6 +628,7 @@ type Call struct {
 	// redirectOnError is where a failed call sends the browser; see
 	// RedirectOnError.
 	redirectOnError string
+	handoff         *handoffAsk // HandOffSession's request (WithRedirectHandoff)
 	// inputSet and answered record SetInput and Respond from a Before hook;
 	// answer is the value Respond gave.
 	inputSet, answered bool

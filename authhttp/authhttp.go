@@ -107,6 +107,20 @@ const (
 	SetTokenHeader = "Set-Auth-Token"
 	//ds:def id=settokenexpiresheader-rxwtm4ay owner=@khanakia stability=stable
 	SetTokenExpiresHeader = "Set-Auth-Token-Expires"
+	// TokenModeRefresh asks for the session as an access token and a
+	// refresh token (auth.WithRefreshTokens): SetTokenHeader then carries
+	// the access token the client sends as Authorization: Bearer, with its
+	// short expiry in SetTokenExpiresHeader, and SetRefreshTokenHeader the
+	// refresh token, with the session's expiry in
+	// SetRefreshTokenExpiresHeader. The client sends the refresh token only
+	// to POST /token/refresh and /token/revoke. Without the option the
+	// server answers it as TokenModeBearer.
+	//ds:def id=tokenmoderefresh-8kq3wn5x owner=@khanakia stability=stable
+	TokenModeRefresh = "refresh"
+	//ds:def id=setrefreshtokenheader-2wm7kq4n owner=@khanakia stability=stable
+	SetRefreshTokenHeader = "Set-Auth-Refresh-Token"
+	//ds:def id=setrefreshtokenexpiresheader-6nx4qk8w owner=@khanakia stability=stable
+	SetRefreshTokenExpiresHeader = "Set-Auth-Refresh-Token-Expires"
 	// SessionCacheHeader carries, in bearer mode, the client's copy of its
 	// session from a snapshot SessionCache; SetSessionCacheHeader hands it
 	// out. They are the bearer-mode twins of CacheCookieName.
@@ -154,7 +168,11 @@ const (
 
 type config struct {
 	prefix string
-	logger *slog.Logger
+	// noSessionCookie is set per request for a deployment without session
+	// cookies (auth.WithTokenDelivery): the session cookie and the account
+	// cookies are not read, so the Authorization header is the credential.
+	noSessionCookie bool
+	logger          *slog.Logger
 	// cookieDomain is set by CookieDomain; empty keeps host-only cookies.
 	cookieDomain string
 	// domainFromBase is set by CookieDomainFromBaseURL: each response's
@@ -1095,8 +1113,11 @@ func requestOf(r *http.Request, cfg config) auth.Request {
 		Header: r.Header.Get,
 		Cookie: cfg.pluginCookie(r),
 	}
-	if BearerMode(r) {
+	if askedBearer(r) {
 		req.Delivery = auth.DeliveryBearer
+		if strings.EqualFold(r.Header.Get(TokenModeHeader), TokenModeRefresh) {
+			req.Delivery = auth.DeliveryRefresh
+		}
 	}
 	if c, err := r.Cookie(cfg.flowCookieName()); err == nil {
 		req.Flow = auth.Token(c.Value)
@@ -1111,7 +1132,7 @@ func requestOf(r *http.Request, cfg config) auth.Request {
 	} else {
 		req.Device = auth.Token(r.Header.Get(DeviceHeader))
 	}
-	if c, err := r.Cookie(cfg.sessionCookieName()); err == nil && c.Value != "" {
+	if c, err := r.Cookie(cfg.sessionCookieName()); err == nil && c.Value != "" && !cfg.noSessionCookie {
 		req.Credential, req.Token = auth.CredentialCookie, auth.Token(c.Value)
 	} else if tok, ok := bearerToken(r.Header.Get(headerAuthorization)); ok {
 		req.Credential, req.Token = auth.CredentialBearer, tok
@@ -1121,6 +1142,9 @@ func requestOf(r *http.Request, cfg config) auth.Request {
 	// The device's other accounts, under multi-session. Read whenever the
 	// cookies are present: the core ignores them when the feature is off.
 	for _, c := range r.Cookies() {
+		if cfg.noSessionCookie {
+			break
+		}
 		if strings.HasPrefix(c.Name, cfg.accountCookiePrefix()) && c.Value != "" && !sameToken(auth.Token(c.Value), req.Token) {
 			req.DeviceTokens = append(req.DeviceTokens, auth.Token(c.Value))
 		}
@@ -1363,10 +1387,30 @@ func HasCredential(r *http.Request, opts ...Option) bool {
 	return requestOf(r, newConfig(opts)).Credential != auth.CredentialNone
 }
 
-// BearerMode reports whether r asked for sessions as bearer tokens.
+// BearerMode reports whether r asked for sessions as bearer tokens: an
+// Authorization: Bearer header, or TokenModeHeader set to TokenModeBearer or
+// TokenModeRefresh. A request running under a deployment without session
+// cookies (auth.WithTokenDelivery) is always in bearer mode.
 func BearerMode(r *http.Request) bool {
+	return askedBearer(r) || auth.RequestDelivery(r.Context()).Bearer()
+}
+
+// askedBearer is BearerMode from r's headers alone: what the client asked.
+func askedBearer(r *http.Request) bool {
 	_, bearer := bearerToken(r.Header.Get(headerAuthorization))
-	return bearer || strings.EqualFold(r.Header.Get(TokenModeHeader), TokenModeBearer)
+	mode := r.Header.Get(TokenModeHeader)
+	return bearer || strings.EqualFold(mode, TokenModeBearer) || strings.EqualFold(mode, TokenModeRefresh)
+}
+
+// refreshClient reports whether r comes from a client that holds a refresh
+// token: it asked for TokenModeRefresh (itself, or through the deployment's
+// auth.WithTokenDelivery), or presented an access token.
+func refreshClient(r *http.Request) bool {
+	if strings.EqualFold(r.Header.Get(TokenModeHeader), TokenModeRefresh) || auth.RequestDelivery(r.Context()) == auth.DeliveryRefresh {
+		return true
+	}
+	tok, ok := bearerToken(r.Header.Get(headerAuthorization))
+	return ok && auth.IsAccessToken(tok)
 }
 
 // ForgetRejectedToken tells a bearer client to forget its token when the
@@ -1426,8 +1470,24 @@ func applyEffects(w http.ResponseWriter, r *http.Request, effects []auth.Effect,
 		switch e.Kind {
 		case auth.EffectIssueSession:
 			if bearer {
+				if e.AccessToken != "" {
+					// A pair (auth.WithRefreshTokens): the access token is
+					// the bearer credential, the refresh token beside it.
+					w.Header().Set(SetTokenHeader, e.AccessToken.Reveal())
+					w.Header().Set(SetTokenExpiresHeader, e.AccessExpiresAt.UTC().Format(time.RFC3339))
+					w.Header().Set(SetRefreshTokenHeader, e.Token.Reveal())
+					w.Header().Set(SetRefreshTokenExpiresHeader, e.ExpiresAt.UTC().Format(time.RFC3339))
+					continue
+				}
 				w.Header().Set(SetTokenHeader, e.Token.Reveal())
 				w.Header().Set(SetTokenExpiresHeader, e.ExpiresAt.UTC().Format(time.RFC3339))
+				w.Header().Del(SetRefreshTokenHeader)
+				w.Header().Del(SetRefreshTokenExpiresHeader)
+				continue
+			}
+			if auth.IsRefreshToken(e.Token) {
+				// Never in a cookie: the core issues one only to a client
+				// that asked for the pair, which is a bearer client.
 				continue
 			}
 			c := cfg.cookie(cfg.sessionCookieName(), e.Token.Reveal(), e.ExpiresAt)
@@ -1456,6 +1516,11 @@ func applyEffects(w http.ResponseWriter, r *http.Request, effects []auth.Effect,
 				// (a new session) wins, as the later cookie would.
 				w.Header().Set(SetTokenHeader, "")
 				w.Header().Del(SetTokenExpiresHeader)
+				if refreshClient(r) {
+					// The refresh token named the same session: forget it too.
+					w.Header().Set(SetRefreshTokenHeader, "")
+				}
+				w.Header().Del(SetRefreshTokenExpiresHeader)
 				continue
 			}
 			http.SetCookie(w, cfg.cookie(cfg.sessionCookieName(), "", time.Time{}))
@@ -1896,6 +1961,7 @@ func begin(a *auth.Auth, r *http.Request, cfg config) (*http.Request, error) {
 // with: the auth request, the multi-session flag, the raw request and the
 // error encoder.
 func requestContext(a *auth.Auth, r *http.Request, cfg config) context.Context {
+	cfg.noSessionCookie = !a.SessionCookies()
 	return cfg.withErrorEncoder(withHTTPRequest(withMultiSession(a.WithRequest(r.Context(), requestOf(r, cfg)), a), r))
 }
 
