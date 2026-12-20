@@ -18,14 +18,14 @@ require (
 	github.com/russellhaering/goxmldsig v1.6.1
 	github.com/ubgo/auth v0.1.0
 	github.com/ubgo/auth/authui v0.1.0
-	github.com/ubgo/auth/authui/social v0.1.0
+	github.com/ubgo/auth/authui/social v0.1.2
 	github.com/ubgo/auth/contrib/echo v0.1.0
 	github.com/ubgo/auth/contrib/fiber v0.1.0
 	github.com/ubgo/auth/contrib/gin v0.1.0
 	github.com/ubgo/auth/contrib/goth v0.1.0
 	github.com/ubgo/auth/contrib/otel v0.1.0
 	github.com/ubgo/auth/contrib/redis v0.1.0
-	github.com/ubgo/auth/oidcclient v0.1.0
+	github.com/ubgo/auth/oidcclient v0.1.2
 	github.com/ubgo/auth/plugin/agentauth v0.1.0
 	github.com/ubgo/auth/plugin/deviceauth v0.1.0
 	github.com/ubgo/auth/plugin/deviceauth/oauthdevice v0.1.0
