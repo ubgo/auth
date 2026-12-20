@@ -85,8 +85,8 @@ github.com/ubgo/sqlb/contrib/migrate v0.1.25 h1:bADBAYYaPasVulOFXk8Ril5w6l/3YYdC
 github.com/ubgo/sqlb/contrib/migrate v0.1.25/go.mod h1:G/YKBA5+T3S/5iwMpPOabM2XNqpiEY3QP6kSoIOLFq8=
 github.com/ubgo/textdata v0.1.9 h1:N8u+rJYAY4e0mEzUZT7ktIvsbFfo5CDQbZ0xdqStK1o=
 github.com/ubgo/textdata v0.1.9/go.mod h1:vFmf4M3HCsUGsSOiunwuqes1T5tFj30aPbeaXg8dIAU=
-github.com/ubgo/textdata/jsonc v0.1.10 h1:Khkegxx8lwQ8kPT4mJLk9Dso9jnQo3UXmFwDgUwS654=
-github.com/ubgo/textdata/jsonc v0.1.10/go.mod h1:wjZ+8t7BAV8ckfUGRT2hygWgws35mvPJE+7kH50GHII=
+github.com/ubgo/textdata/jsonc v0.1.11 h1:K2kAW+nTt3Qyj0NbH+YeggjkV5rb53i0BUCZxNArK+k=
+github.com/ubgo/textdata/jsonc v0.1.11/go.mod h1:nbpoEYTfJWsII8b4elrgimC6EjuwIbV/n+ZXQHBDQ3Y=
 github.com/x448/float16 v0.8.4 h1:qLwI1I70+NjRFUR3zs1JPUCgaCXSh3SW62uAKT1mSBM=
 github.com/x448/float16 v0.8.4/go.mod h1:14CWIYCyZA/cWjXOioeEpHeN/83MdbZDRQHoFcYsOfg=
 go.starlark.net v0.0.0-20260908191801-89a6a09411d5 h1:X8HyonnLxrmAbdeMIEGEJVZ/yg6WykLZyAZmpCLSfMA=
