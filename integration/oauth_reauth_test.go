@@ -480,10 +480,14 @@ func (p *paramsProvider) AuthCodeURLWithParams(state, challenge, redirect string
 }
 func (*paramsProvider) OptionalScopeList() []string { return nil }
 
+// OptionalParamList makes paramsProvider a ParamsAllowLister, which a start
+// with MaxAge needs; it lists nothing, as max_age needs no entry.
+func (*paramsProvider) OptionalParamList() []string { return nil }
+
 // TestOAuthReauth_RequestParameters: a provider that takes parameters gets the
 // user's linked address as login_hint when there is one account there, and
-// the caller's prompt and hint when given; one that does not is refused a
-// prompt rather than having it dropped. The Go API starts the same flow, and
+// the caller's prompt, hint and max age when given; one that does not is
+// refused a prompt or a max age rather than having it dropped. The Go API starts the same flow, and
 // the sign-in profile rules apply as at sign-in.
 func TestOAuthReauth_RequestParameters(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
@@ -502,6 +506,22 @@ func TestOAuthReauth_RequestParameters(t *testing.T) {
 		}
 		if _, err := b.reauthStart(oauth.ReauthenticateRequest{Provider: "plain", Prompt: "login"}); !errors.Is(err, oauth.ErrRequestParams) {
 			t.Fatalf("prompt to a provider without parameters: %v", err)
+		}
+		// MaxAge 0 asks the provider to authenticate the person now: it
+		// reaches the provider as max_age beside prompt=login.
+		now := 0
+		if _, err := b.reauthStart(oauth.ReauthenticateRequest{Provider: "alpha", Prompt: "login", MaxAge: &now}); err != nil || pp.last.Prompt != "login" || pp.last.Extra.Get("max_age") != "0" || len(pp.last.Extra) != 1 {
+			t.Fatalf("max age: %+v, %v", pp.last, err)
+		}
+		if _, err := b.reauthStart(oauth.ReauthenticateRequest{Provider: "alpha"}); err != nil || pp.last.Extra.Has("max_age") {
+			t.Fatalf("no max age unless asked: %+v, %v", pp.last, err)
+		}
+		negative := -1
+		if _, err := b.reauthStart(oauth.ReauthenticateRequest{Provider: "alpha", MaxAge: &negative}); !errors.Is(err, oauth.ErrBadParam) {
+			t.Fatalf("a negative max age: %v", err)
+		}
+		if _, err := b.reauthStart(oauth.ReauthenticateRequest{Provider: "plain", MaxAge: &now}); !errors.Is(err, oauth.ErrRequestParams) {
+			t.Fatalf("max age to a provider without parameters: %v", err)
 		}
 		res, err := oa.Reauthenticate(b.ctx(), oauth.ReauthenticateRequest{Provider: "plain"})
 		if err != nil || !strings.HasPrefix(res.URL, "https://plain.test/authorize?") {

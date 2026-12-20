@@ -2255,6 +2255,12 @@
           "loginHint": {
             "type": "string"
           },
+          "maxAge": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "prompt": {
             "type": "string"
           },
@@ -9959,6 +9965,14 @@
           },
           {
             "in": "query",
+            "name": "maxAge",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "scopes",
             "required": false,
             "schema": {
@@ -10296,6 +10310,14 @@
           {
             "in": "query",
             "name": "loginHint",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "maxAge",
             "required": false,
             "schema": {
               "type": "string"

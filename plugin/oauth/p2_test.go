@@ -91,6 +91,47 @@ func TestStartParams_AllowListed(t *testing.T) {
 	}
 }
 
+// StartRequest.MaxAge reaches the authorization URL as max_age in its plain
+// form, with no OptionalParams entry (OpenID Connect defines it), beside the
+// prompt and the allow-listed Params; anything but a plain non-negative
+// integer, or a max_age also in Params, is ErrBadParam, and a provider that
+// does not promise to write extra parameters is refused it rather than
+// dropping it.
+func TestStartMaxAge(t *testing.T) {
+	g := Google("cid", "sec")
+	g.OptionalParams = []string{"display", "max_age"}
+	p := New(WithProviders(g))
+	for raw, want := range map[string]string{"0": "0", "300": "300", "0042": "42", "9999999999": "9999999999"} {
+		build, err := p.authURLBuilder(g, StartRequest{MaxAge: raw, Prompt: "login", Params: "display=page"})
+		if err != nil {
+			t.Fatalf("%q: %v", raw, err)
+		}
+		u, err := url.Parse(build("st", "ch", "https://app/cb"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		q := u.Query()
+		if q.Get("max_age") != want || len(q["max_age"]) != 1 || q.Get("prompt") != "login" || q.Get("display") != "page" || q.Get("state") != "st" {
+			t.Fatalf("%q: query %v", raw, q)
+		}
+	}
+	for _, bad := range []string{"-1", "+5", " 0", "0 ", "1e3", "0x10", "1.5", "abc", "10000000000", "0&prompt=none", "0&state=forged"} {
+		if _, err := p.authURLBuilder(g, StartRequest{MaxAge: bad}); !errors.Is(err, ErrBadParam) {
+			t.Errorf("max age %q: %v, want ErrBadParam", bad, err)
+		}
+	}
+	if _, err := p.authURLBuilder(g, StartRequest{MaxAge: "0", Params: "max_age=60"}); !errors.Is(err, ErrBadParam) {
+		t.Errorf("max age twice: %v, want ErrBadParam", err)
+	}
+	if _, err := p.authURLBuilder(scopesOnlyProvider{g}, StartRequest{MaxAge: "0"}); !errors.Is(err, ErrRequestParams) {
+		t.Errorf("a provider that does not write extra parameters: %v, want ErrRequestParams", err)
+	}
+	plain := Google("cid", "sec")
+	if _, err := p.authURLBuilder(plain, StartRequest{MaxAge: "0"}); err != nil {
+		t.Errorf("max age needs no OptionalParams entry: %v", err)
+	}
+}
+
 // scopesOnlyProvider is a ParamsProvider that does not list optional parameters.
 type scopesOnlyProvider struct{ o *OAuth2 }
 

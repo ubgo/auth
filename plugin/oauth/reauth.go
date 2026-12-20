@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/ubgo/auth"
@@ -32,10 +33,11 @@ import (
 //
 // What it proves: control of the linked provider account in this browser,
 // now. The provider may answer from its own session without asking anything;
-// a caller who wants the provider to ask again passes Prompt "login" (OpenID
-// Connect), which a ParamsProvider forwards. Under authhttp.SameSiteStrict the
-// session cookie does not travel on the provider's redirect, so the callback
-// arrives signed out and is refused (auth.ErrSignedOut), as a link flow is.
+// a caller who wants the provider to ask again passes Prompt "login" and
+// MaxAge 0 (OpenID Connect; Google honours max_age), which a ParamsProvider
+// forwards. Under authhttp.SameSiteStrict the session cookie does not travel
+// on the provider's redirect, so the callback arrives signed out and is
+// refused (auth.ErrSignedOut), as a link flow is.
 
 // EndpointReauthenticate starts a re-authentication with a linked provider:
 // POST /reauthenticate, signed in. It answers the provider URL for the page to
@@ -100,6 +102,12 @@ type ReauthenticateRequest struct {
 	// LoginHint pre-fills the account at a ParamsProvider. Empty takes the
 	// address of the user's linked account there when there is exactly one.
 	LoginHint string `json:"loginHint,omitempty"`
+	// MaxAge is forwarded as the OpenID Connect max_age, in seconds (0 asks
+	// the provider to authenticate the person now, which some providers
+	// honour where they ignore prompt=login); nil sends none. Same rules as
+	// StartRequest.MaxAge: a provider that is not a ParamsAllowLister is
+	// ErrRequestParams, a negative number ErrBadParam.
+	MaxAge *int `json:"maxAge,omitempty"`
 }
 
 // Reauthenticate starts a re-authentication with in.Provider for the
@@ -254,6 +262,11 @@ func (p *Plugin) doReauthStart(ctx context.Context, c *auth.Call, in Reauthentic
 		return StartResult{}, ErrReauthNotLinked
 	}
 	start := StartRequest{ReturnTo: in.ReturnTo, ErrorTo: in.ErrorTo, Prompt: in.Prompt, LoginHint: in.LoginHint}
+	if in.MaxAge != nil {
+		// The start's own check refuses a negative number: "-1" is not
+		// digits only.
+		start.MaxAge = strconv.Itoa(*in.MaxAge)
+	}
 	if _, ok := prov.(ParamsProvider); ok && start.LoginHint == "" && len(linked) == 1 {
 		// The provider then offers the linked account first, so the person
 		// does not pick another one by habit and get refused.
