@@ -440,6 +440,11 @@ type Plugin struct {
 	callback   func(provider string) string
 	tokenKey   []byte
 	keepTokens bool
+
+	// reauthAskAgain is ReauthAsksAgain: every browser re-authentication
+	// start sends prompt=login and max_age=0.
+	reauthAskAgain bool
+
 	// tokenSealer is StoreTokensWith's Sealer, nil without it.
 	tokenSealer auth.Sealer
 	// ring seals and opens stored provider tokens: the StoreTokens key,

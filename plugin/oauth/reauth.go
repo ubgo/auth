@@ -110,6 +110,38 @@ type ReauthenticateRequest struct {
 	MaxAge *int `json:"maxAge,omitempty"`
 }
 
+// Re-authentication parameters ReauthAsksAgain sends: the OpenID Connect
+// prompt that asks the provider to sign the person in again, and the
+// max_age that says the authentication must be from now (Google honours
+// max_age; prompt=login is not one of its documented values but is
+// accepted).
+//
+//ds:def id=oauth-reauthaskagain-params-6tw3nq8k owner=@khanakia stability=stable
+const (
+	ReauthPromptLogin = "login"
+	ReauthMaxAgeNow   = 0
+)
+
+// ReauthAsksAgain makes every browser re-authentication (EndpointReauthenticate)
+// ask the provider to authenticate the person again, rather than answer from
+// a session of its own: the start sends prompt=login and max_age=0 whatever
+// the page asked for. A request that names another prompt or max age is
+// refused with ErrBadParam rather than overridden unseen, and a provider
+// that is not a ParamsAllowLister with ErrRequestParams, so no provider
+// silently drops it.
+//
+// Why it is the server's choice: the re-authentication guards what a fresh
+// session may do (impersonating a user, changing what proves the user is
+// them). Left to the page, a page that forgets the parameters, or a script
+// holding the session, gets a provider round trip that proves nothing new
+// in a browser where the provider is still signed in.
+//
+// It does not reach the ID-token re-authentication
+// (EndpointReauthenticateIDToken): the native SDK that signs the person in
+// decides there. Off by default, when a re-authentication sends what the
+// request names.
+func ReauthAsksAgain() Option { return func(p *Plugin) { p.reauthAskAgain = true } }
+
 // Reauthenticate starts a re-authentication with in.Provider for the
 // signed-in user and returns the provider URL the browser must navigate to.
 func (p *Plugin) Reauthenticate(ctx context.Context, in ReauthenticateRequest) (StartResult, error) {
@@ -260,6 +292,13 @@ func (p *Plugin) doReauthStart(ctx context.Context, c *auth.Call, in Reauthentic
 	}
 	if len(linked) == 0 {
 		return StartResult{}, ErrReauthNotLinked
+	}
+	if p.reauthAskAgain {
+		if (in.Prompt != "" && in.Prompt != ReauthPromptLogin) || (in.MaxAge != nil && *in.MaxAge != ReauthMaxAgeNow) {
+			return StartResult{}, ErrBadParam
+		}
+		now := ReauthMaxAgeNow
+		in.Prompt, in.MaxAge = ReauthPromptLogin, &now
 	}
 	start := StartRequest{ReturnTo: in.ReturnTo, ErrorTo: in.ErrorTo, Prompt: in.Prompt, LoginHint: in.LoginHint}
 	if in.MaxAge != nil {

@@ -535,3 +535,57 @@ func TestOAuthReauth_RequestParameters(t *testing.T) {
 		}
 	})
 }
+
+// TestOAuthReauth_AsksAgain: under ReauthAsksAgain every browser
+// re-authentication start sends prompt=login and max_age=0 whatever the page
+// sent, and the round trip then makes the session fresh; a page that names
+// another prompt or max age is refused rather than overridden unseen, and a
+// provider that would drop the parameters is refused the start.
+func TestOAuthReauth_AsksAgain(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		pp := &paramsProvider{tokensProvider: &tokensProvider{name: "alpha", profile: oauth.Profile{Subject: "a-1", Email: "ann@example.com", EmailVerified: true}}}
+		plain := &tokensProvider{name: "plain", profile: oauth.Profile{Subject: "p-1"}}
+		probe := newFreshProbe()
+		a := e.newAuth(t, nil, e.emailPlugin(), oauth.New(oauth.WithProviders(pp, plain), oauth.ReauthAsksAgain()), probe)
+		b, _ := tokensSignIn(t, a, "alpha")
+		tokensLink(t, b, "plain")
+		e.clock.Advance(staleWindow)
+		if probe.fresh(t, a, b.session) {
+			t.Fatal("a session past the fresh window must not be fresh")
+		}
+
+		login, now, later := oauth.ReauthPromptLogin, oauth.ReauthMaxAgeNow, 300
+		for name, in := range map[string]oauth.ReauthenticateRequest{
+			"nothing named":    {Provider: "alpha"},
+			"the same values":  {Provider: "alpha", Prompt: login, MaxAge: &now},
+			"only the prompt":  {Provider: "alpha", Prompt: login},
+			"only the max age": {Provider: "alpha", MaxAge: &now},
+		} {
+			pp.last = oauth.RequestParams{}
+			if _, err := b.reauthStart(in); err != nil || pp.last.Prompt != "login" || pp.last.Extra.Get("max_age") != "0" {
+				t.Fatalf("%s: %+v, %v", name, pp.last, err)
+			}
+		}
+		for name, in := range map[string]oauth.ReauthenticateRequest{
+			"another prompt":  {Provider: "alpha", Prompt: "none"},
+			"another max age": {Provider: "alpha", MaxAge: &later},
+		} {
+			if _, err := b.reauthStart(in); !errors.Is(err, oauth.ErrBadParam) {
+				t.Fatalf("%s: %v, want ErrBadParam", name, err)
+			}
+		}
+		if _, err := b.reauthStart(oauth.ReauthenticateRequest{Provider: "plain"}); !errors.Is(err, oauth.ErrRequestParams) {
+			t.Fatalf("a provider that would drop the parameters: %v", err)
+		}
+
+		// The round trip that asked again makes the session fresh.
+		must[oauth.StartResult](t)(b.reauthStart(oauth.ReauthenticateRequest{Provider: "alpha"}))
+		res, issued, err := b.reauthFinish("alpha")
+		if err != nil || issued || res.Reauthentication == nil || !res.Reauthentication.Fresh {
+			t.Fatalf("finish: %+v issued=%v, %v", res, issued, err)
+		}
+		if !probe.fresh(t, a, b.session) {
+			t.Fatal("the session is not fresh after the round trip")
+		}
+	})
+}
