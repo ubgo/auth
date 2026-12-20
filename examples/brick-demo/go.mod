@@ -7,10 +7,10 @@ module github.com/ubgo/auth/examples/brick-demo
 go 1.25.0
 
 require (
-	github.com/ubgo/auth v0.1.28
+	github.com/ubgo/auth v0.1.39
 	github.com/ubgo/auth/clients/brick v0.0.0
 	github.com/ubgo/auth/plugin/deviceauth v0.1.7
-	github.com/ubgo/auth/plugin/organization v0.1.19
+	github.com/ubgo/auth/plugin/organization v0.1.22
 	github.com/ubgo/auth/plugin/passkey v0.1.7
 	github.com/ubgo/auth/plugin/password v0.1.7
 	github.com/ubgo/auth/plugin/siwe v0.1.7
@@ -56,6 +56,6 @@ require (
 // require v0.1.0 of brick, not tagged yet: point it at the same commit.
 replace (
 	github.com/ubgo/auth/clients/brick => ../../clients/brick
-	github.com/ubgo/brick v0.1.0 => github.com/ubgo/brick v0.0.0-20261213175215-8a10bf014284
-	github.com/ubgo/brick/contrib/script-starlark v0.1.0 => github.com/ubgo/brick/contrib/script-starlark v0.0.0-20261213175215-8a10bf014284
+	github.com/ubgo/brick v0.1.0 => github.com/ubgo/brick v0.0.0-20261220151903-3dd5ca08d7d4
+	github.com/ubgo/brick/contrib/script-starlark v0.1.0 => github.com/ubgo/brick/contrib/script-starlark v0.0.0-20261220151903-3dd5ca08d7d4
 )
