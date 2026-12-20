@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -312,14 +313,16 @@ var (
 	// back.
 	ErrEmailNotVerified = auth.NewError("oauth.email_not_verified", http.StatusForbidden, "Verify your email address, then sign in again.")
 	// ErrBadParam is a StartRequest.Params that does not parse, is too long,
-	// or names a parameter the provider does not list in OptionalParams.
+	// or names a parameter the provider does not list in OptionalParams, or a
+	// MaxAge that is not a plain non-negative integer.
 	ErrBadParam = auth.NewError("oauth.bad_param", http.StatusBadRequest, "A requested sign-in parameter is not available for this provider.")
 	// ErrBadScope is a StartRequest.Scopes entry the provider does not list
 	// in OptionalScopes.
 	ErrBadScope = auth.NewError("oauth.bad_scope", http.StatusBadRequest, "A requested scope is not available for this provider.")
 	// ErrRequestParams is a start with prompt, loginHint or scopes for a
-	// Provider that is not a ParamsProvider, so the parameters would be
-	// dropped silently.
+	// Provider that is not a ParamsProvider, or with params or maxAge for one
+	// that is not a ParamsAllowLister, so the parameters would be dropped
+	// silently.
 	ErrRequestParams = auth.NewError("oauth.params_unsupported", http.StatusBadRequest, "This provider does not take sign-in options.")
 	// ErrEmailMismatch is a link flow, under RequireSameEmailOnLink, whose
 	// provider address belongs to nobody or to another user.
@@ -437,6 +440,11 @@ type Plugin struct {
 	callback   func(provider string) string
 	tokenKey   []byte
 	keepTokens bool
+
+	// reauthAskAgain is ReauthAsksAgain: every browser re-authentication
+	// start sends prompt=login and max_age=0.
+	reauthAskAgain bool
+
 	// tokenSealer is StoreTokensWith's Sealer, nil without it.
 	tokenSealer auth.Sealer
 	// ring seals and opens stored provider tokens: the StoreTokens key,
@@ -1606,6 +1614,17 @@ type StartRequest struct {
 	Prompt string `json:"prompt,omitempty"`
 	// LoginHint is forwarded as login_hint, to pre-fill the account.
 	LoginHint string `json:"loginHint,omitempty"`
+	// MaxAge is forwarded as the OpenID Connect max_age: the most seconds
+	// since the person last actively authenticated at the provider, a
+	// non-negative decimal integer ("0" asks the provider to authenticate
+	// them now, even when it holds a session of its own). A string because
+	// it arrives in a URL query. It needs a ParamsAllowLister, which *OAuth2
+	// and *OIDCProvider are (ErrRequestParams otherwise, rather than dropped
+	// silently); anything but digits, or a max_age also given in Params, is
+	// ErrBadParam. Like Prompt it is a request: the provider decides, and the
+	// callback does not read an auth_time claim (Google sends none unless an
+	// app asks for it with the claims parameter).
+	MaxAge string `json:"maxAge,omitempty"`
 	// Scopes are extra scopes, space-separated, each listed in the
 	// provider's OptionalScopes; for incremental authorization.
 	Scopes string `json:"scopes,omitempty"`
@@ -2054,7 +2073,7 @@ func urlBuilder(prov Provider, rp *RequestParams) func(state, challenge, redirec
 // requestParams checks a start's per-request parameters against the
 // provider and returns them, or nil when the start carries none.
 func requestParams(prov Provider, in StartRequest) (*RequestParams, error) {
-	if in.Prompt == "" && in.LoginHint == "" && in.Scopes == "" && in.Params == "" {
+	if in.Prompt == "" && in.LoginHint == "" && in.Scopes == "" && in.Params == "" && in.MaxAge == "" {
 		return nil, nil
 	}
 	pp, ok := prov.(ParamsProvider)
@@ -2083,7 +2102,44 @@ func requestParams(prov Provider, in StartRequest) (*RequestParams, error) {
 		}
 		rp.Extra = extra
 	}
+	if in.MaxAge != "" {
+		if err := setMaxAge(prov, &rp, in.MaxAge); err != nil {
+			return nil, err
+		}
+	}
 	return &rp, nil
+}
+
+// maxAgeDigits bounds StartRequest.MaxAge: ten digits hold every number of
+// seconds a provider takes (OpenID Connect sets no upper bound; ten digits
+// are over 300 years), and the bound keeps the value inside an int.
+const maxAgeDigits = 10
+
+// setMaxAge adds StartRequest.MaxAge to rp.Extra as max_age, written back in
+// its plain form. Only a ParamsAllowLister promises to write Extra into its
+// URL, so any other provider is refused (ErrRequestParams) rather than
+// letting the parameter fall away unseen; a value that is not a plain
+// non-negative integer, or a max_age that Params already carries, is
+// ErrBadParam.
+func setMaxAge(prov Provider, rp *RequestParams, raw string) error {
+	if _, ok := prov.(ParamsAllowLister); !ok {
+		return ErrRequestParams
+	}
+	if len(raw) > maxAgeDigits || strings.Trim(raw, "0123456789") != "" {
+		return ErrBadParam
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil {
+		return ErrBadParam
+	}
+	if rp.Extra.Has(paramMaxAge) {
+		return ErrBadParam
+	}
+	if rp.Extra == nil {
+		rp.Extra = url.Values{}
+	}
+	rp.Extra.Set(paramMaxAge, strconv.Itoa(n))
+	return nil
 }
 
 func (p *Plugin) doCallback(ctx context.Context, c *auth.Call, prov Provider, in CallbackRequest) (CallbackResult, error) {

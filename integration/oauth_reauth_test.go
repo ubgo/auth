@@ -480,10 +480,14 @@ func (p *paramsProvider) AuthCodeURLWithParams(state, challenge, redirect string
 }
 func (*paramsProvider) OptionalScopeList() []string { return nil }
 
+// OptionalParamList makes paramsProvider a ParamsAllowLister, which a start
+// with MaxAge needs; it lists nothing, as max_age needs no entry.
+func (*paramsProvider) OptionalParamList() []string { return nil }
+
 // TestOAuthReauth_RequestParameters: a provider that takes parameters gets the
 // user's linked address as login_hint when there is one account there, and
-// the caller's prompt and hint when given; one that does not is refused a
-// prompt rather than having it dropped. The Go API starts the same flow, and
+// the caller's prompt, hint and max age when given; one that does not is
+// refused a prompt or a max age rather than having it dropped. The Go API starts the same flow, and
 // the sign-in profile rules apply as at sign-in.
 func TestOAuthReauth_RequestParameters(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
@@ -503,6 +507,22 @@ func TestOAuthReauth_RequestParameters(t *testing.T) {
 		if _, err := b.reauthStart(oauth.ReauthenticateRequest{Provider: "plain", Prompt: "login"}); !errors.Is(err, oauth.ErrRequestParams) {
 			t.Fatalf("prompt to a provider without parameters: %v", err)
 		}
+		// MaxAge 0 asks the provider to authenticate the person now: it
+		// reaches the provider as max_age beside prompt=login.
+		now := 0
+		if _, err := b.reauthStart(oauth.ReauthenticateRequest{Provider: "alpha", Prompt: "login", MaxAge: &now}); err != nil || pp.last.Prompt != "login" || pp.last.Extra.Get("max_age") != "0" || len(pp.last.Extra) != 1 {
+			t.Fatalf("max age: %+v, %v", pp.last, err)
+		}
+		if _, err := b.reauthStart(oauth.ReauthenticateRequest{Provider: "alpha"}); err != nil || pp.last.Extra.Has("max_age") {
+			t.Fatalf("no max age unless asked: %+v, %v", pp.last, err)
+		}
+		negative := -1
+		if _, err := b.reauthStart(oauth.ReauthenticateRequest{Provider: "alpha", MaxAge: &negative}); !errors.Is(err, oauth.ErrBadParam) {
+			t.Fatalf("a negative max age: %v", err)
+		}
+		if _, err := b.reauthStart(oauth.ReauthenticateRequest{Provider: "plain", MaxAge: &now}); !errors.Is(err, oauth.ErrRequestParams) {
+			t.Fatalf("max age to a provider without parameters: %v", err)
+		}
 		res, err := oa.Reauthenticate(b.ctx(), oauth.ReauthenticateRequest{Provider: "plain"})
 		if err != nil || !strings.HasPrefix(res.URL, "https://plain.test/authorize?") {
 			t.Fatalf("Go API: %+v, %v", res, err)
@@ -512,6 +532,60 @@ func TestOAuthReauth_RequestParameters(t *testing.T) {
 		must[oauth.StartResult](t)(b.reauthStart(oauth.ReauthenticateRequest{Provider: "plain"}))
 		if _, _, err := b.reauthFinish("plain"); !errors.Is(err, oauth.ErrEmailNotFound) {
 			t.Fatalf("profile without an address under RequireEmail: %v", err)
+		}
+	})
+}
+
+// TestOAuthReauth_AsksAgain: under ReauthAsksAgain every browser
+// re-authentication start sends prompt=login and max_age=0 whatever the page
+// sent, and the round trip then makes the session fresh; a page that names
+// another prompt or max age is refused rather than overridden unseen, and a
+// provider that would drop the parameters is refused the start.
+func TestOAuthReauth_AsksAgain(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		pp := &paramsProvider{tokensProvider: &tokensProvider{name: "alpha", profile: oauth.Profile{Subject: "a-1", Email: "ann@example.com", EmailVerified: true}}}
+		plain := &tokensProvider{name: "plain", profile: oauth.Profile{Subject: "p-1"}}
+		probe := newFreshProbe()
+		a := e.newAuth(t, nil, e.emailPlugin(), oauth.New(oauth.WithProviders(pp, plain), oauth.ReauthAsksAgain()), probe)
+		b, _ := tokensSignIn(t, a, "alpha")
+		tokensLink(t, b, "plain")
+		e.clock.Advance(staleWindow)
+		if probe.fresh(t, a, b.session) {
+			t.Fatal("a session past the fresh window must not be fresh")
+		}
+
+		login, now, later := oauth.ReauthPromptLogin, oauth.ReauthMaxAgeNow, 300
+		for name, in := range map[string]oauth.ReauthenticateRequest{
+			"nothing named":    {Provider: "alpha"},
+			"the same values":  {Provider: "alpha", Prompt: login, MaxAge: &now},
+			"only the prompt":  {Provider: "alpha", Prompt: login},
+			"only the max age": {Provider: "alpha", MaxAge: &now},
+		} {
+			pp.last = oauth.RequestParams{}
+			if _, err := b.reauthStart(in); err != nil || pp.last.Prompt != "login" || pp.last.Extra.Get("max_age") != "0" {
+				t.Fatalf("%s: %+v, %v", name, pp.last, err)
+			}
+		}
+		for name, in := range map[string]oauth.ReauthenticateRequest{
+			"another prompt":  {Provider: "alpha", Prompt: "none"},
+			"another max age": {Provider: "alpha", MaxAge: &later},
+		} {
+			if _, err := b.reauthStart(in); !errors.Is(err, oauth.ErrBadParam) {
+				t.Fatalf("%s: %v, want ErrBadParam", name, err)
+			}
+		}
+		if _, err := b.reauthStart(oauth.ReauthenticateRequest{Provider: "plain"}); !errors.Is(err, oauth.ErrRequestParams) {
+			t.Fatalf("a provider that would drop the parameters: %v", err)
+		}
+
+		// The round trip that asked again makes the session fresh.
+		must[oauth.StartResult](t)(b.reauthStart(oauth.ReauthenticateRequest{Provider: "alpha"}))
+		res, issued, err := b.reauthFinish("alpha")
+		if err != nil || issued || res.Reauthentication == nil || !res.Reauthentication.Fresh {
+			t.Fatalf("finish: %+v issued=%v, %v", res, issued, err)
+		}
+		if !probe.fresh(t, a, b.session) {
+			t.Fatal("the session is not fresh after the round trip")
 		}
 	})
 }

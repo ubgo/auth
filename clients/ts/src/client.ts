@@ -917,6 +917,7 @@ export interface OauthReauthenticateRequest {
   errorTo?: string;
   prompt?: string;
   loginHint?: string;
+  maxAge?: number | null;
 }
 
 /** The JSON of Go type oauth.StartRequest. */
@@ -925,6 +926,7 @@ export interface OauthStartRequest {
   link?: string;
   prompt?: string;
   loginHint?: string;
+  maxAge?: string;
   scopes?: string;
   params?: string;
   data?: string;

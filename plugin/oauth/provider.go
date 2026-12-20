@@ -291,7 +291,8 @@ type RequestParams struct {
 	Scopes []string
 	// Extra are further authorization parameters, already checked against
 	// the provider's OptionalParams; the protocol's own keys are never in
-	// it.
+	// it. A start's MaxAge arrives here too, as max_age, which needs no
+	// OptionalParams entry because OpenID Connect defines it.
 	Extra url.Values
 }
 
@@ -359,6 +360,11 @@ const (
 	paramRefreshToken = "refresh_token"
 	paramPrompt       = "prompt"
 	paramLoginHint    = "login_hint"
+	// paramMaxAge is the OpenID Connect max_age request parameter (Core 1.0
+	// section 3.1.2.1): the most seconds since the person last actively
+	// authenticated at the provider; 0 asks the provider to authenticate
+	// them now. StartRequest.MaxAge and ReauthenticateRequest.MaxAge set it.
+	paramMaxAge = "max_age"
 	// paramResponseMode and responseModeFormPost ask for the OAuth 2.0 Form
 	// Post Response Mode: the authorization response as a POST form instead
 	// of a GET query.
