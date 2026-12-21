@@ -25,6 +25,11 @@
 // hook errors failing closed) have no option at all: there is nothing to
 // turn off.
 //
+// A backend API that an app's server calls on behalf of the signed-in
+// person checks the person's forwarded ID token with NewIDTokenVerifier:
+// the same checks without a sign-in flow, a client secret or a session,
+// and IDTokenVerifier.Require as the Bearer middleware.
+//
 // The package depends only on the Go standard library, so an app that
 // imports it downloads nothing else. DESIGN.md beside this file explains
 // the request lifecycle and why each seam has the shape it has, and the

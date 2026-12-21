@@ -125,6 +125,22 @@ The same options next to their Go names and the provider's, with where 0 is refu
 
 With `idleMs: NO_LIMIT` a session's `expiresAt` is the last use plus `MAX_COOKIE_LIFETIME_MS` (400 days, the longest a browser keeps a cookie), so it is always a finite time a store can set a TTL from. `createOidcClient` refuses the one configuration where nothing could ever end a session: no lifetime at all, `recheckIntervalMs: NO_LIMIT` and a store without `revokeSessions`.
 
+### Call another service as the signed-in person
+
+A signed-in gate carries the session's tokens as they stand after the re-check that request ran, so a refresh that brought new tokens is already in them: `tokens` on `requireSession`'s allowed answer and on `optionalSession`'s signed-in answer, and the third argument of a `protect` handler. `tokens.idToken` and `tokens.accessToken` are `Secret`s (they print `[redacted]`; `reveal()` reads them) and `tokens.accessExpiresAt` is epoch milliseconds; the refresh token is never handed out, because spending it outside the client would break the single-flight re-check. They are server-side only: the client never puts them in a cookie the browser can read or in a response, and neither should the app. The ID token is the one from the sign-in or the last refresh that brought one.
+
+The use case: an app's server calls the company's own backend API as the person, without a shared secret and without changing the login server, by forwarding the ID token. The backend checks it offline against the login server's keys, in Go with [`oidcclient.NewIDTokenVerifier`](../../docs/integrations/oidc-client.md#call-your-own-api-as-the-signed-in-person):
+
+```ts
+const app = oidc.protect(async (_request, user, tokens) => {
+  if (tokens.idToken === undefined) return new Response("no ID token", { status: 502 });
+  const res = await fetch("https://orders.internal.example.com/orders", {
+    headers: { Authorization: `Bearer ${tokens.idToken.reveal()}` },
+  });
+  return new Response(res.body, { status: res.status });
+});
+```
+
 ### Hooks
 
 | Option | Runs | Can it change the outcome? |
@@ -135,6 +151,6 @@ With `idleMs: NO_LIMIT` a session's `expiresAt` is the last use plus `MAX_COOKIE
 
 What has no option, and why, is the Go guide's [table](../../docs/integrations/oidc-client.md#not-configurable-and-why); the same rules hold here.
 
-The protocol floors have no option at all: PKCE S256, state, nonce, the ID token signature under RS256, ES256 or EdDSA only (RSA keys of 2048 bits or more), iss, aud, exp and azp, constant-time comparisons, same-site return URLs, cookie prefixes, `Secure` and `HttpOnly`, no redirects followed to the login server, and hooks that fail closed. Where the type system can see a floor it is a compile error (a cookie name without its prefix, `sameSite: "none"`, a reserved authorization parameter, both or neither of `clientSecret` and `clientAuth`, a forged `Refreshed`, an authorizer that can end without a decision); `createOidcClient` checks the same rules again at start-up for callers outside the type system.
+The protocol floors have no option at all: PKCE S256, state, nonce, the ID token signature under RS256, ES256 or EdDSA only (RSA keys of 2048 bits or more), iss, aud, exp and azp, no other kind of token as an ID token (a `typ` ending in `+jwt` such as an `at+jwt` access token, or a logout token's `events`), constant-time comparisons, same-site return URLs, cookie prefixes, `Secure` and `HttpOnly`, no redirects followed to the login server, and hooks that fail closed. Where the type system can see a floor it is a compile error (a cookie name without its prefix, `sameSite: "none"`, a reserved authorization parameter, both or neither of `clientSecret` and `clientAuth`, a forged `Refreshed`, an authorizer that can end without a decision); `createOidcClient` checks the same rules again at start-up for callers outside the type system.
 
 The default store keeps the whole session in the sealed cookie, split over at most three cookies. An empty session is about 2 KB sealed, and every 1 KB of ID token claims adds about 3 KB (the claims are kept in the user and inside the ID token kept for sign-out), so a mapper that drops `claims` it does not need, or a server-side store (`memoryStore` for one instance, your own Redis or SQL store for more), is the answer for large tokens. A session that does not fit is refused at sign-in, never written as a cookie the browser would drop.

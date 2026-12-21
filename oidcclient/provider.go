@@ -115,6 +115,12 @@ func PublicClient(clientID string) ClientAuth {
 // ErrProviderUnavailable for no answer.
 type Provider struct {
 	c *Client
+	// audiences are the client ids a token from the server may be issued
+	// to: the Client's own id, or an IDTokenVerifier's accepted ids.
+	audiences []string
+	// verifierOnly marks the Provider of an IDTokenVerifier, which reads
+	// only the discovery document and the key set.
+	verifierOnly bool
 	// meta guards the discovery document: fetched once, kept for the
 	// Client's life (the key set, which does rotate, has its own cache).
 	metaMu       sync.Mutex
@@ -165,7 +171,7 @@ func (p *Provider) Metadata(ctx context.Context) (ProviderMetadata, error) {
 // session's refresh token, and under the stateless CookieStore a cookie
 // copy saved before sign-out keeps working until its refresh is refused.
 func (p *Provider) warnNoRevocation(m ProviderMetadata) {
-	if m.RevocationEndpoint == "" {
+	if m.RevocationEndpoint == "" && !p.verifierOnly {
 		p.c.set.logger.Warn("oidcclient: the login server publishes no revocation_endpoint; logout cannot revoke the refresh token, " +
 			"so with the cookie store a saved cookie copy keeps working until the server refuses its refresh")
 	}
@@ -357,11 +363,11 @@ func (p *Provider) exchange(ctx context.Context, code, verifier, nonce string) (
 		return Tokens{}, Identity{}, invalid("the token answer carries no id_token (is the openid scope granted?)")
 	}
 	tok := p.tokensOf(tr)
-	id, err := p.verifyIDToken(ctx, tr.IDToken, idTokenCheck{nonce: nonce, accessToken: tok.AccessToken})
+	v, err := p.verifyIDToken(ctx, tr.IDToken, idTokenCheck{nonce: nonce, accessToken: tok.AccessToken})
 	if err != nil {
 		return Tokens{}, Identity{}, err
 	}
-	return tok, id, nil
+	return tok, v.identity, nil
 }
 
 // RefreshRequest is a refresh-token grant for one session.
@@ -393,11 +399,11 @@ func (p *Provider) Refresh(ctx context.Context, in RefreshRequest) (*Refreshed, 
 	}
 	out := &Refreshed{tokens: tok}
 	if tr.IDToken != "" {
-		id, err := p.verifyIDToken(ctx, tr.IDToken, idTokenCheck{subject: in.Subject, accessToken: tok.AccessToken})
+		v, err := p.verifyIDToken(ctx, tr.IDToken, idTokenCheck{subject: in.Subject, accessToken: tok.AccessToken})
 		if err != nil {
 			return nil, err
 		}
-		out.identity = &id
+		out.identity = &v.identity
 	}
 	return out, nil
 }

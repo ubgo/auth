@@ -55,6 +55,15 @@ var (
 	// UserMapper that keeps fewer Claims, or a server-side store, fixes it.
 	ErrSessionTooLarge = errors.New("oidcclient: session too large for the cookie store")
 
+	// ErrTokenInvalid covers every token that must not be trusted:
+	// malformed, an algorithm outside the allow-list, an unknown key, a bad
+	// signature, a wrong issuer or audience, expired, the wrong kind of
+	// token, a nonce or event mismatch. The reason is wrapped for the log.
+	// It is not ErrProviderUnavailable, so a bad token never starts the
+	// outage grace, and an IDTokenVerifier's caller can answer it with 401
+	// and an unreachable login server with 503.
+	ErrTokenInvalid = errors.New("oidcclient: token does not verify")
+
 	// ErrSealedCorrupt is what a Sealer's Open answers (or wraps) for a value
 	// that does not open: tampered, sealed under another cookie name, or
 	// sealed with a key no longer in the ring. It reads as "no session".

@@ -156,6 +156,55 @@ With no idle bound, `Session.ExpiresAt` (which a server-side store sets its TTL 
 
 Check: [`TestNoLimit_Absolute`](ds:block?id=testnolimit-absolute-rm3q5kxs&assert=true) keeps a session for 120 days of weekly use, one refresh per visit, and refuses it at the server's first "no" and at an idle gap; [`TestNoLimit_Neither`](ds:block?id=testnolimit-neither-gaemd5sj&assert=true) checks the 400-day horizon and the cookie's `Max-Age`.
 
+## Call your own API as the signed-in person
+
+The ops console's server also calls Example Co.'s orders API at `orders.internal.example.com` over the private network, and the API must know which person made the call. Neither the API nor the console holds a shared secret for it, and the login server stays as it is: the console forwards the person's ID token as `Authorization: Bearer <id token>`, and the API checks it offline against the login server's published keys.
+
+The calling side, a TypeScript server on [`@ubgo/auth-client/oidc`](../../clients/ts/README.md#call-another-service-as-the-signed-in-person), reads the token from the gate, after the re-check that request ran:
+
+```ts
+const gate = await oidc.requireSession(request);
+if (!gate.allowed) return gate.response;
+const idToken = gate.tokens.idToken; // a Secret: prints [redacted]
+if (idToken === undefined) return gate.commit(new Response("no ID token", { status: 502 }));
+const res = await fetch("https://orders.internal.example.com/orders", {
+  headers: { Authorization: `Bearer ${idToken.reveal()}` },
+});
+return gate.commit(new Response(res.body, { status: res.status }));
+```
+
+The API, in Go, needs no `oidcclient.Client`, no client secret and no session: `oidcclient.NewIDTokenVerifier` reads only the login server's discovery document and key set, and `Require` lets a request through only with a Bearer ID token issued to one of the listed clients:
+
+```go
+v, err := oidcclient.NewIDTokenVerifier(oidcclient.VerifierConfig{
+	Issuer:    "https://login.example.com",
+	Audiences: []string{"ops"}, // the client ids whose ID tokens are accepted
+})
+if err != nil {
+	log.Fatal(err)
+}
+api := http.NewServeMux()
+api.HandleFunc("GET /orders", func(w http.ResponseWriter, r *http.Request) {
+	t, _ := oidcclient.VerifiedIDTokenFrom(r.Context()) // always there behind Require
+	fmt.Fprintf(w, "orders for %s (%s), asked through %s\n", t.Subject, t.Email, t.AuthorizedParty)
+})
+log.Fatal(http.ListenAndServe(":8080", v.Require(api)))
+```
+
+`Require` answers a missing header with `401` and `WWW-Authenticate: Bearer`, a token that does not verify with `401` and `error="invalid_token"`, and a login server whose keys cannot be read with `503`. To decide yourself, call `v.Verify(ctx, rawIDToken)`: a refused token is `oidcclient.ErrTokenInvalid`, an unreachable login server `oidcclient.ErrProviderUnavailable`. The result carries `Subject`, `Email`, `EmailVerified`, `Name`, `ProviderSessionID` (the token's `sid`), every claim in `Claims`, `AuthorizedParty` (which listed client the token was issued to, for an API several apps call) and the token's `Audience`, `IssuedAt` and `ExpiresAt`.
+
+The checks are the sign-in's, from the same code: the signature against the key set (a key it has not seen refetches the set, at most once a minute), RS256, ES256 or EdDSA only, `iss`, `aud` and `azp` naming a listed client, `iat`, `nbf` and `exp` with the [clock skew](ds:block?id=defaultclockskew-vc9erhjq) as leeway, and `sub`. A token explicitly typed as something else is refused (`typ` `at+jwt`, the login server's access tokens; `logout+jwt`; any other `+jwt`), and so is a logout token, which carries `events`. Of the options, `WithHTTPClient`, `WithDiscovery`, `WithClock`, `WithClockSkew` and `WithLogger` apply.
+
+What it cannot check, and what to do about it:
+
+- **No nonce.** Only the app that started the sign-in knows it, so the API checks none. A copied ID token works at the API until its `exp`: send it only over TLS or a private network, never to the browser, and keep the login server's ID token lifetime short (`oauthprovider.IDTokenTTL`, [10 hours](../plugins/oauthprovider.md#every-lifetime-limit-and-hook) by default; a few minutes is enough, because the console's re-check brings a new one at least once a minute while the person is active, and `oauthprovider.EndSessionHintGrace` keeps sign-out with an older hint free of a confirmation page).
+- **No removal check.** The API trusts the token until `exp`; the console's re-check is what refuses a removed person. A shorter ID token lifetime shortens that window at the API too.
+- **No scopes.** An ID token says who signed in to the app named in `aud`; it grants nothing. An API that needs delegated permissions wants access tokens instead.
+
+A Go app on `oidcclient.Client` has no accessor for the session's tokens yet, so today the calling side of this pattern is TypeScript.
+
+Check: [`TestIDTokenVerifier_Refuses`](../../oidcclient/verifier_test.go) changes one thing at a time about a valid token (audience, issuer, expiry, `typ`, a logout token, the algorithm, the key id), [`TestIDTokenVerifier_KeyRotation`](../../oidcclient/verifier_test.go) rotates the login server's key, [`TestIDTokenVerifier_Require`](../../oidcclient/verifier_test.go) walks the middleware's answers, and the TypeScript test "tokens: a signed-in gate hands the ID and access tokens as they stand after this request's refresh" in `clients/ts/test/oidc/flow.test.ts` checks that the gate hands the token the refresh brought.
+
 ## Every option
 
 Each policy is one option to `oidcclient.New`; the package's godoc is the reference. The TypeScript client takes the same options under the names in [its README](../../clients/ts/README.md#every-option). `NoLimit` is accepted where the table says so; a zero `Lifetimes` field is the default. [Limits and options](../reference/options.md) puts the Go and TypeScript names and the provider's options on one page.
@@ -197,7 +246,7 @@ Each policy is one option to `oidcclient.New`; the package's godoc is the refere
 
 | Behaviour | Why it has no option |
 |---|---|
-| PKCE (S256), state, nonce, the ID token's signature algorithms and its iss, aud, azp, sub and at_hash checks | Each has one correct value; an option to weaken it would be the first thing a hurried integration turns off |
+| PKCE (S256), state, nonce, the ID token's signature algorithms and its iss, aud, azp, sub, typ and at_hash checks | Each has one correct value; an option to weaken it would be the first thing a hurried integration turns off |
 | `Secure`, `HttpOnly`, `Path=/`, the `__Host-` / `__Secure-` prefixes, `SameSite=None` refused | A session cookie readable by script, sent over http or cross-site is one anyone can take; `__Host-` requires `Path=/`, and a path does not isolate cookies anyway (use another cookie name for a second app on one host) |
 | The flow cookie is always `SameSite=Lax` | The login server's redirect back is a cross-site navigation that `Strict` would strip it from |
 | Sign-out is `POST` from the app's own origin | Otherwise any site could sign people out with a link |

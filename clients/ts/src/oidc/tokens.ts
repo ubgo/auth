@@ -54,13 +54,23 @@ export const BACKCHANNEL_LOGOUT_EVENT = "http://schemas.openid.net/event/backcha
 
 /**
  * The `typ` a logout token is sent with (section 2.4 recommends explicit
- * typing; ubgo/auth's provider sends it). An ID token with this `typ` is
- * refused, so a logout token cannot be presented as an ID token.
+ * typing; ubgo/auth's provider sends it).
  */
 const LOGOUT_TOKEN_TYPE = "logout+jwt";
 
-/** The media-type spelling of the same `typ` (RFC 7515 section 4.1.9 allows the `application/` prefix). */
-const LOGOUT_TOKEN_MEDIA_TYPE = `application/${LOGOUT_TOKEN_TYPE}`;
+/** The media-type prefix a `typ` may carry (RFC 7515 section 4.1.9). */
+const MEDIA_TYPE_PREFIX = "application/";
+
+/** The media-type spelling of the logout `typ`. */
+const LOGOUT_TOKEN_MEDIA_TYPE = `${MEDIA_TYPE_PREFIX}${LOGOUT_TOKEN_TYPE}`;
+
+/**
+ * Ends every explicit JWT type (RFC 8725 section 3.11): `at+jwt` (an RFC
+ * 9068 access token, which ubgo/auth's provider issues), `logout+jwt`. An
+ * ID token typed as one is refused, so another kind of token signed by the
+ * same keys cannot pass as an ID token. The Go client's rule.
+ */
+const EXPLICIT_TYPE_SUFFIX = "+jwt";
 
 /** What every token of this login server is checked against. */
 export interface TokenContext {
@@ -88,8 +98,14 @@ function isLogoutType(typ: string | undefined): boolean {
   return t === LOGOUT_TOKEN_TYPE || t === LOGOUT_TOKEN_MEDIA_TYPE;
 }
 
+/** Whether `typ` names an explicitly typed JWT of some kind (`at+jwt`, `logout+jwt`, `application/…+jwt`), in any letter case. */
+function isExplicitJwtType(typ: string | undefined): boolean {
+  return typ !== undefined && typ.toLowerCase().endsWith(EXPLICIT_TYPE_SUFFIX);
+}
+
 /**
- * Verifies an ID token and reads its Identity: an allowed algorithm and a
+ * Verifies an ID token and reads its Identity: no explicit `+jwt` type and
+ * no `events` (another kind of token), an allowed algorithm and a
  * current key's signature, then iss exactly, aud naming the client (azp
  * required when there are several audiences and equal to the client when
  * present), exp and nbf with the leeway, iat present, sub non-empty, and the
@@ -97,9 +113,12 @@ function isLogoutType(typ: string | undefined): boolean {
  */
 export async function verifyIdToken(token: string, ctx: TokenContext, expect: IdTokenExpectations): Promise<Identity> {
   const jws = decodeJws(token);
-  if (isLogoutType(jws.typ)) invalidToken("a logout token is not an ID token");
+  if (isExplicitJwtType(jws.typ)) invalidToken(`typ ${JSON.stringify(jws.typ)} is not an ID token`);
   await ctx.keys.verify(jws);
   const c = jws.payload;
+  // A logout token carries events and no nonce: at a refresh, which checks
+  // no nonce, this is what tells it apart.
+  if (Registered.events in c) invalidToken("a token with events is a logout token, not an ID token");
   checkCommon(c, ctx);
   const exp = num(c, Registered.expires);
   if (exp === undefined || exp * 1000 + leeway(ctx) <= ctx.now) invalidToken("ID token has expired or has no exp");

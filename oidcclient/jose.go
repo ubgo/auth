@@ -76,16 +76,9 @@ const (
 	jwsSeparator = "."
 )
 
-// errTokenInvalid covers every token that must not be trusted: malformed,
-// an algorithm outside the allow-list, an unknown key, a bad signature, a
-// wrong issuer or audience, expired, a nonce or event mismatch. The reason
-// is wrapped for the log. It is not ErrProviderUnavailable, so a bad token
-// never starts the outage grace.
-var errTokenInvalid = errors.New("oidcclient: token does not verify")
-
-// invalid wraps errTokenInvalid with a reason.
+// invalid wraps ErrTokenInvalid with a reason.
 func invalid(format string, args ...any) error {
-	return fmt.Errorf("%w: "+format, append([]any{errTokenInvalid}, args...)...)
+	return fmt.Errorf("%w: "+format, append([]any{ErrTokenInvalid}, args...)...)
 }
 
 // jwsHeader is the protected header the verifier reads. crit lists header
@@ -135,7 +128,7 @@ type jwksCache struct {
 // keyFor returns the key named kid, fetching the set when it is empty,
 // stale or lacks kid (bounded by jwksMinRefresh). A set with exactly one key
 // serves a token without a kid, which some servers issue. A fetch failure
-// is ErrProviderUnavailable; an unknown kid after a fetch is errTokenInvalid.
+// is ErrProviderUnavailable; an unknown kid after a fetch is ErrTokenInvalid.
 func (p *Provider) keyFor(ctx context.Context, jwksURI, kid string) (publicKey, error) {
 	c := &p.jwks
 	c.mu.Lock()
@@ -397,35 +390,53 @@ func (b *boolish) UnmarshalJSON(raw []byte) error {
 }
 
 // checkCommon applies the checks every token shares: iss exactly the
-// discovered issuer, aud naming the client, azp the client when present
-// (and present when there are several audiences, OpenID Connect Core
-// section 3.1.3.7), iat present and not in the future, nbf passed. exp is
+// discovered issuer, aud and azp naming one of the accepted client ids
+// (matchAudience), iat present and not in the future, nbf passed. exp is
 // required by an ID token and optional on a logout token, so the caller
-// says.
-func (p *Provider) checkCommon(rc registeredClaims, issuer string, requireExp bool) error {
+// says. It returns the client id the token was issued to.
+func (p *Provider) checkCommon(rc registeredClaims, issuer string, accepted []string, requireExp bool) (string, error) {
 	now, skew := p.c.set.now(), p.c.set.skew
-	clientID := p.c.cfg.ClientID
-	switch {
-	case rc.Issuer != issuer:
-		return invalid("issuer %q", rc.Issuer)
-	case !slices.Contains(rc.Audience, clientID):
-		return invalid("audience %q", []string(rc.Audience))
-	case rc.AZP != "" && rc.AZP != clientID:
-		return invalid("azp %q", rc.AZP)
-	case len(rc.Audience) > 1 && rc.AZP == "":
-		return invalid("several audiences and no azp")
-	case rc.IssuedAt == 0:
-		return invalid("no iat")
-	case now.Add(skew).Before(rc.IssuedAt.time()):
-		return invalid("issued in the future")
-	case rc.NotBefore != 0 && now.Add(skew).Before(rc.NotBefore.time()):
-		return invalid("not yet valid")
-	case requireExp && rc.ExpiresAt == 0:
-		return invalid("no exp")
-	case rc.ExpiresAt != 0 && now.After(rc.ExpiresAt.time().Add(skew)):
-		return invalid("expired")
+	if rc.Issuer != issuer {
+		return "", invalid("issuer %q", rc.Issuer)
 	}
-	return nil
+	party, err := matchAudience(rc.Audience, rc.AZP, accepted)
+	if err != nil {
+		return "", err
+	}
+	switch {
+	case rc.IssuedAt == 0:
+		return "", invalid("no iat")
+	case now.Add(skew).Before(rc.IssuedAt.time()):
+		return "", invalid("issued in the future")
+	case rc.NotBefore != 0 && now.Add(skew).Before(rc.NotBefore.time()):
+		return "", invalid("not yet valid")
+	case requireExp && rc.ExpiresAt == 0:
+		return "", invalid("no exp")
+	case rc.ExpiresAt != 0 && now.After(rc.ExpiresAt.time().Add(skew)):
+		return "", invalid("expired")
+	}
+	return party, nil
+}
+
+// matchAudience finds the client a token was issued to among the accepted
+// client ids (OpenID Connect Core section 3.1.3.7): with azp, azp must be
+// one of them and among the audiences; without azp, the token must have
+// exactly one audience and it must be one of them (several audiences need
+// azp). With one accepted id this is the relying party's own check: aud
+// names the client, azp is the client when present.
+func matchAudience(aud audience, azp string, accepted []string) (string, error) {
+	switch {
+	case azp != "":
+		if !slices.Contains(accepted, azp) || !slices.Contains(aud, azp) {
+			return "", invalid("azp %q with audience %q", azp, []string(aud))
+		}
+		return azp, nil
+	case len(aud) > 1:
+		return "", invalid("several audiences and no azp")
+	case len(aud) == 1 && slices.Contains(accepted, aud[0]):
+		return aud[0], nil
+	}
+	return "", invalid("audience %q", []string(aud))
 }
 
 // idTokenCheck is what one ID token is checked against besides the
@@ -442,43 +453,81 @@ type idTokenCheck struct {
 	accessToken Secret
 }
 
-// verifyIDToken verifies an ID token from the token endpoint and returns
-// the Identity it names. Every refusal is errTokenInvalid with the reason;
-// a key-set fetch failure is ErrProviderUnavailable.
-func (p *Provider) verifyIDToken(ctx context.Context, raw string, chk idTokenCheck) (Identity, error) {
+// verifyIDToken verifies an ID token (from the token endpoint, or one an
+// IDTokenVerifier was handed) and returns what it names. Every refusal is
+// ErrTokenInvalid with the reason; a key-set fetch failure is
+// ErrProviderUnavailable.
+func (p *Provider) verifyIDToken(ctx context.Context, raw string, chk idTokenCheck) (verifiedIDToken, error) {
 	meta, err := p.Metadata(ctx)
 	if err != nil {
-		return Identity{}, err
+		return verifiedIDToken{}, err
 	}
 	v, err := p.verifyJWS(ctx, meta.JWKSURI, raw)
 	if err != nil {
-		return Identity{}, err
+		return verifiedIDToken{}, err
+	}
+	if t := explicitType(v.header.Typ); strings.HasSuffix(t, typeSuffixJWT) {
+		// An explicitly typed JWT of another kind (RFC 8725 section 3.11):
+		// an RFC 9068 access token (at+jwt), a logout token (logout+jwt).
+		return verifiedIDToken{}, invalid("typ %q is not an ID token", v.header.Typ)
 	}
 	var rc registeredClaims
 	if err := json.Unmarshal(v.payload, &rc); err != nil {
-		return Identity{}, invalid("claims: %v", err)
+		return verifiedIDToken{}, invalid("claims: %v", err)
 	}
-	if err := p.checkCommon(rc, meta.Issuer, true); err != nil {
-		return Identity{}, err
+	if rc.Events != nil {
+		// A logout token carries events and no nonce; where no nonce is
+		// checked (a refresh, a resource server) this is what tells it apart.
+		return verifiedIDToken{}, invalid("a token with events is a logout token, not an ID token")
+	}
+	party, err := p.checkCommon(rc, meta.Issuer, p.audiences, true)
+	if err != nil {
+		return verifiedIDToken{}, err
 	}
 	if rc.Subject == "" {
-		return Identity{}, invalid("no sub")
+		return verifiedIDToken{}, invalid("no sub")
 	}
 	if chk.subject != "" && rc.Subject != chk.subject {
-		return Identity{}, invalid("sub changed at refresh")
+		return verifiedIDToken{}, invalid("sub changed at refresh")
 	}
 	if chk.nonce != "" {
 		if rc.Nonce == nil || subtle.ConstantTimeCompare([]byte(*rc.Nonce), []byte(chk.nonce)) != 1 {
-			return Identity{}, invalid("nonce")
+			return verifiedIDToken{}, invalid("nonce")
 		}
 	}
 	if rc.AtHash != "" && !chk.accessToken.IsZero() && !atHashMatches(v.header.Alg, rc.AtHash, chk.accessToken.Reveal()) {
-		return Identity{}, invalid("at_hash")
+		return verifiedIDToken{}, invalid("at_hash")
 	}
-	return Identity{
-		Issuer: rc.Issuer, Subject: rc.Subject, Email: rc.Email, EmailVerified: bool(rc.EmailVerified),
-		Name: rc.Name, ProviderSessionID: rc.SessionID, Claims: v.claims,
+	return verifiedIDToken{
+		identity: Identity{
+			Issuer: rc.Issuer, Subject: rc.Subject, Email: rc.Email, EmailVerified: bool(rc.EmailVerified),
+			Name: rc.Name, ProviderSessionID: rc.SessionID, Claims: v.claims,
+		},
+		party: party, audience: rc.Audience, issuedAt: rc.IssuedAt.time(), expiresAt: rc.ExpiresAt.time(),
 	}, nil
+}
+
+// verifiedIDToken is what verifyIDToken read from a token that passed:
+// the Identity, and the members a resource server also wants.
+type verifiedIDToken struct {
+	identity  Identity
+	party     string
+	audience  audience
+	issuedAt  time.Time
+	expiresAt time.Time
+}
+
+// typeSuffixJWT ends every explicit JWT type (RFC 8725 section 3.11), and
+// mediaTypePrefix starts its long form (application/at+jwt).
+const (
+	typeSuffixJWT   = "+jwt"
+	mediaTypePrefix = "application/"
+)
+
+// explicitType is a typ header in its short, lower-case form, the way RFC
+// 7515 section 4.1.9 says to compare it.
+func explicitType(typ string) string {
+	return strings.TrimPrefix(strings.ToLower(typ), mediaTypePrefix)
 }
 
 // atHashMatches checks at_hash: the left half of the access token's hash

@@ -419,7 +419,7 @@ func TestRefresh_SubjectMustMatch(t *testing.T) {
 	f.op.refreshID = true
 	f.op.tamperID = func(_, c map[string]any) { c["sub"] = "mallory" }
 	f.op.mu.Unlock()
-	if _, err := f.c.provider.Refresh(t.Context(), RefreshRequest{RefreshToken: Secret(rt), Subject: "alice"}); !errors.Is(err, errTokenInvalid) {
+	if _, err := f.c.provider.Refresh(t.Context(), RefreshRequest{RefreshToken: Secret(rt), Subject: "alice"}); !errors.Is(err, ErrTokenInvalid) {
 		t.Fatalf("refresh naming another person: %v", err)
 	}
 	if _, err := f.c.provider.Refresh(t.Context(), RefreshRequest{RefreshToken: Secret(rt)}); !errors.Is(err, ErrInvalidConfig) {

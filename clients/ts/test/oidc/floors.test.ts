@@ -51,6 +51,9 @@ const ID_TOKEN_TAMPERS: ReadonlyArray<readonly [string, (c: Record<string, unkno
   ["nonce missing", (c) => delete c["nonce"]],
   ["sub empty", (c) => (c["sub"] = "")],
   ["typ logout+jwt (a logout token as ID token)", (_c, h) => (h["typ"] = "logout+jwt")],
+  ["typ at+jwt (an access token as ID token)", (_c, h) => (h["typ"] = "at+jwt")],
+  ["typ application/AT+JWT", (_c, h) => (h["typ"] = "application/AT+JWT")],
+  ["events (a logout token without typ)", (c) => (c["events"] = { "http://schemas.openid.net/event/backchannel-logout": {} })],
   ["crit header", (_c, h) => (h["crit"] = ["exp"])],
   ["unknown kid (signed by the right key, wrong kid)", (_c, h) => (h["kid"] = "nope")],
 ];

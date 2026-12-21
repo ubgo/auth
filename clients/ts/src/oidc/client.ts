@@ -15,7 +15,27 @@ import { TokenTypeHint, type Provider } from "./provider.ts";
 import { HttpStatus, Header, MEDIA_TYPE_HTML_UTF8, MEDIA_TYPE_JSON, NO_STORE, RefusalKind, RefusalReason, defaultResponder, type Refusal } from "./respond.ts";
 import { PARAM_RETURN_TO, sameSiteOrRoot, type Paths, type SameSitePath } from "./routes.ts";
 import { ReplayCache } from "./replay.ts";
-import type { Session } from "./session.ts";
+import type { Session, Tokens } from "./session.ts";
+
+/**
+ * The tokens of a signed-in request's session, as they stand after any
+ * re-check this request ran: a refresh that brought new tokens is already
+ * in them. Server-side only: they are credentials, and the client never
+ * puts them in a cookie the browser can read or in any response.
+ *
+ * The use case is calling another service as the signed-in person: send
+ * `idToken.reveal()` as `Authorization: Bearer <id token>` to a backend
+ * that checks it against the login server's keys (in Go,
+ * `oidcclient.NewIDTokenVerifier`), or `accessToken.reveal()` to an API of
+ * the login server. Each is a `Secret`, so logging the gate or the tokens
+ * prints `[redacted]`. The refresh token is not here: spending it outside
+ * the client would break the single-flight re-check and sign the person out.
+ *
+ * The ID token is the one from the sign-in or from the last refresh that
+ * brought one; a login server that issues no new ID token at refresh leaves
+ * the sign-in's, which expires on its own `exp`.
+ */
+export type SessionTokens = Pick<Tokens, "idToken" | "accessToken" | "accessExpiresAt">;
 
 /**
  * `requireSession`'s answer, discriminated on `allowed`.
@@ -33,6 +53,8 @@ export type SessionGate =
   | {
       readonly allowed: true;
       readonly user: User;
+      /** The session's tokens after this request's re-check, for calling another service as the person. Server-side only; see `SessionTokens`. */
+      readonly tokens: SessionTokens;
       /** `Set-Cookie` header values to send with the app's response; empty when nothing changed. */
       readonly setCookies: readonly string[];
       /** Returns `response` with `setCookies` appended (copying it when its headers are immutable, as a fetched response's are). */
@@ -55,6 +77,8 @@ export type OptionalSession =
   | {
       readonly signedIn: true;
       readonly user: User;
+      /** The session's tokens after this request's re-check, for calling another service as the person. Server-side only; see `SessionTokens`. */
+      readonly tokens: SessionTokens;
       readonly setCookies: readonly string[];
       commit(response: Response): Response;
     }
@@ -64,8 +88,8 @@ export type OptionalSession =
       commit(response: Response): Response;
     };
 
-/** An app handler that runs only for a signed-in, fresh, authorized person. */
-export type ProtectedHandler = (request: Request, user: User) => Response | Promise<Response>;
+/** An app handler that runs only for a signed-in, fresh, authorized person; `tokens` are the session's after this request's re-check (server-side only, see `SessionTokens`). */
+export type ProtectedHandler = (request: Request, user: User, tokens: SessionTokens) => Response | Promise<Response>;
 
 /**
  * The relying party for one client at one login server. Built on the Fetch
@@ -475,7 +499,7 @@ export function createOidcClient(options: OidcClientOptions): OidcClient {
 
   async function requireSession(request: Request): Promise<SessionGate> {
     const e = await engine.evaluate(request, readCookies(request));
-    if (e.ok) return { allowed: true, user: e.session.user, setCookies: e.setCookies, commit: (r) => withCookies(r, e.setCookies) };
+    if (e.ok) return { allowed: true, user: e.session.user, tokens: sessionTokens(e.session), setCookies: e.setCookies, commit: (r) => withCookies(r, e.setCookies) };
     const { refusal, response } = await refuse(e.refusal, request, e.setCookies, e.session);
     return { allowed: false, refusal, response };
   }
@@ -483,7 +507,7 @@ export function createOidcClient(options: OidcClientOptions): OidcClient {
   async function optionalSession(request: Request): Promise<OptionalSession> {
     const e = await engine.evaluate(request, readCookies(request));
     const commit = (r: Response): Response => withCookies(r, e.setCookies);
-    if (e.ok) return { signedIn: true, user: e.session.user, setCookies: e.setCookies, commit };
+    if (e.ok) return { signedIn: true, user: e.session.user, tokens: sessionTokens(e.session), setCookies: e.setCookies, commit };
     if (e.session !== undefined || e.refusal.reason !== RefusalReason.noSession) {
       engine.emit({
         kind: EventKind.refuse,
@@ -515,10 +539,20 @@ export function createOidcClient(options: OidcClientOptions): OidcClient {
       return async (request) => {
         const gate = await requireSession(request);
         if (!gate.allowed) return gate.response;
-        return gate.commit(await handler(request, gate.user));
+        return gate.commit(await handler(request, gate.user, gate.tokens));
       };
     },
   };
+}
+
+/** The tokens a gate hands the app: never the refresh token. */
+function sessionTokens(s: Session): SessionTokens {
+  const t = s.tokens;
+  return Object.freeze({
+    ...(t.idToken === undefined ? {} : { idToken: t.idToken }),
+    ...(t.accessToken === undefined ? {} : { accessToken: t.accessToken }),
+    ...(t.accessExpiresAt === undefined ? {} : { accessExpiresAt: t.accessExpiresAt }),
+  });
 }
 
 /** Request methods the routes accept. */

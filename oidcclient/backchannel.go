@@ -110,7 +110,7 @@ func (c *Client) verifyLogoutToken(ctx context.Context, raw string) (logoutToken
 	if err := json.Unmarshal(v.payload, &rc); err != nil {
 		return logoutToken{}, invalid("claims: %v", err)
 	}
-	if err := c.provider.checkCommon(rc, meta.Issuer, false); err != nil {
+	if _, err := c.provider.checkCommon(rc, meta.Issuer, c.provider.audiences, false); err != nil {
 		return logoutToken{}, err
 	}
 	now := c.set.now()
