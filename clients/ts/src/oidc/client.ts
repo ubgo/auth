@@ -15,6 +15,7 @@ import { TokenTypeHint, type Provider } from "./provider.ts";
 import { HttpStatus, Header, MEDIA_TYPE_HTML_UTF8, MEDIA_TYPE_JSON, NO_STORE, RefusalKind, RefusalReason, defaultResponder, type Refusal } from "./respond.ts";
 import { PARAM_RETURN_TO, sameSiteOrRoot, type Paths, type SameSitePath } from "./routes.ts";
 import { ReplayCache } from "./replay.ts";
+import type { Secret } from "./secret.ts";
 import type { Session } from "./session.ts";
 
 /**
@@ -62,6 +63,34 @@ export type OptionalSession =
       readonly signedIn: false;
       readonly setCookies: readonly string[];
       commit(response: Response): Response;
+    };
+
+/**
+ * `accessToken`'s answer: `requireSession`'s, plus the session's access
+ * token for a call the server makes to an API as the signed-in person.
+ *
+ * Allowed: `accessToken` is live past the clock skew (renewed with the
+ * refresh token first when it was not), `accessExpiresAt` when the server
+ * sent `expires_in`. A renewal rotates the session's tokens, so `setCookies`
+ * must reach the browser through `commit` exactly as for `requireSession`.
+ *
+ * The token is a `Secret`: `reveal()` it only into the `Authorization`
+ * header of the outgoing call, and never send it to the browser.
+ */
+export type AccessTokenGate =
+  | {
+      readonly allowed: true;
+      readonly user: User;
+      readonly accessToken: Secret;
+      /** When `accessToken` stops (epoch milliseconds); absent when the server sent no `expires_in`. */
+      readonly accessExpiresAt?: number;
+      readonly setCookies: readonly string[];
+      commit(response: Response): Response;
+    }
+  | {
+      readonly allowed: false;
+      readonly refusal: Refusal;
+      readonly response: Response;
     };
 
 /** An app handler that runs only for a signed-in, fresh, authorized person. */
@@ -144,6 +173,26 @@ export interface OidcClient {
    * absence of one, so anonymous traffic is not reported as refusals.
    */
   optionalSession(request: Request): Promise<OptionalSession>;
+  /**
+   * `requireSession`, and the session's access token: for a server function
+   * that calls an API as the signed-in person (`Authorization: Bearer`).
+   * The same steps and refusals, plus one: when the session's access token
+   * is missing or expires within `clockSkewMs`, it is renewed with the
+   * refresh token before the authorizer runs, whatever the `rechecker`. The
+   * renewal is a re-check in full (a "no" ends the session, `mapUser` sees
+   * a new Identity) and shares the re-check's single-flight, so concurrent
+   * requests spend a refresh token once. Refused with `login_required` and
+   * `no_access_token` when no token can be had (no refresh token, or none in
+   * the answer; the session is kept), and `unavailable` when the login
+   * server cannot be reached for the renewal (no outage grace: the grace
+   * keeps a session, it cannot make a token).
+   *
+   * To get a token for one API (RFC 8707), ask for it at sign-in with
+   * `authParams: { resource: "<the API's identifier>" }`; a login server
+   * that binds the grant to the resource (ubgo/auth's provider does) keeps
+   * issuing tokens for it at every refresh.
+   */
+  accessToken(request: Request): Promise<AccessTokenGate>;
   /**
    * Wraps a handler with `requireSession` and `commit`: the refusal response
    * when refused, the handler's response with the session cookies when
@@ -497,6 +546,26 @@ export function createOidcClient(options: OidcClientOptions): OidcClient {
     return { signedIn: false, setCookies: e.setCookies, commit };
   }
 
+  async function accessToken(request: Request): Promise<AccessTokenGate> {
+    const e = await engine.evaluate(request, readCookies(request), { accessToken: true });
+    const token = e.ok ? e.session.tokens.accessToken : undefined;
+    if (e.ok && token !== undefined) {
+      const expires = e.session.tokens.accessExpiresAt;
+      return {
+        allowed: true,
+        user: e.session.user,
+        accessToken: token,
+        ...(expires === undefined ? {} : { accessExpiresAt: expires }),
+        setCookies: e.setCookies,
+        commit: (r) => withCookies(r, e.setCookies),
+      };
+    }
+    // The engine let nothing through without a live token; this arm is its guard.
+    const refused = e.ok ? { kind: RefusalKind.loginRequired, reason: RefusalReason.noAccessToken } : e.refusal;
+    const { refusal, response } = await refuse(refused, request, e.setCookies, e.session);
+    return { allowed: false, refusal, response };
+  }
+
   return {
     paths: cfg.paths,
     provider,
@@ -511,6 +580,7 @@ export function createOidcClient(options: OidcClientOptions): OidcClient {
     backchannel,
     requireSession,
     optionalSession,
+    accessToken,
     protect(handler) {
       return async (request) => {
         const gate = await requireSession(request);

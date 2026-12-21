@@ -40,8 +40,14 @@ export const RefusalReason = {
   absoluteExpired: "absolute_expired",
   /** The `Rechecker` said deny, or failed for a reason other than an outage. */
   serverRefused: "server_refused",
-  /** Unreachable past the outage grace. */
+  /** Unreachable past the outage grace; for `accessToken`, unreachable while the access token needed renewing. */
   serverDown: "server_down",
+  /**
+   * `accessToken` only: the session holds no live access token and none
+   * could be had (no refresh token, or the refresh answer carried none).
+   * The session is kept; a new sign-in brings a token.
+   */
+  noAccessToken: "no_access_token",
   /** The `Authorizer` or `UserMapper` said no. */
   notAuthorized: "not_authorized",
   /** The callback carried `error=access_denied`. */

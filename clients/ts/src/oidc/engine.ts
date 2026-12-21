@@ -18,10 +18,10 @@ import { MapReason, type Identity, type User } from "./identity.ts";
 import { genuineRefreshed } from "./internal.ts";
 import { EventKind, type OidcEvent } from "./observe.ts";
 import type { Provider } from "./provider.ts";
-import type { RecheckResult } from "./recheck.ts";
+import { recheckByRefresh, type RecheckResult, type Rechecker } from "./recheck.ts";
 import { RefusalKind, RefusalReason, type Refusal } from "./respond.ts";
 import { PARAM_RETURN_TO, isSameSitePath } from "./routes.ts";
-import { MAX_COOKIE_LIFETIME_MS, NO_LIMIT, type Session, type StoreContext } from "./session.ts";
+import { MAX_COOKIE_LIFETIME_MS, NO_LIMIT, type Session, type StoreContext, type Tokens } from "./session.ts";
 
 
 /**
@@ -72,9 +72,18 @@ type RecheckOutcome =
 /** The arms of `RecheckOutcome`. */
 const OutcomeKind = { allowed: "allowed", refused: "refused", grace: "grace", down: "down" } as const;
 
+/**
+ * What a gate needs from the engine besides the session. `accessToken`: the
+ * session must hold a live access token, refreshed first when it has none
+ * or it expires within the clock skew (`renewAccessToken`).
+ */
+export interface EvaluateNeeds {
+  readonly accessToken?: boolean;
+}
+
 /** The engine's calls, for the client's routes and gates. */
 export interface Engine {
-  evaluate(request: Request, cookies: ReadonlyMap<string, string>): Promise<Evaluation>;
+  evaluate(request: Request, cookies: ReadonlyMap<string, string>, needs?: EvaluateNeeds): Promise<Evaluation>;
   load(request: Request, cookies: ReadonlyMap<string, string>): Promise<Loaded>;
   /** Saves and seals `session` and returns its `Set-Cookie` values; throws `sessionTooLarge` or the store's or sealer's error. */
   write(session: Session, request: Request, cookies: ReadonlyMap<string, string>): Promise<readonly string[]>;
@@ -96,6 +105,9 @@ export interface Engine {
 
 /** Builds the engine for one client. Holds the in-flight re-check map, so two clients never share one. */
 export function createEngine(cfg: Resolved, provider: Provider): Engine {
+  // The rechecker a missing or expiring access token is renewed with,
+  // whatever `cfg.rechecker` is: only a refresh brings a new access token.
+  const renewAccess = recheckByRefresh();
   const inflight = new Map<string, { readonly outcome: Promise<RecheckOutcome>; settledAt: number | undefined }>();
   const ctx = (request: Request): StoreContext => ({ request, now: cfg.now() });
   const name = cfg.sessionCookie.name;
@@ -233,7 +245,7 @@ export function createEngine(cfg: Resolved, provider: Provider): Engine {
    * mapper, then the save. Fails closed at every step: only an explicit
    * allow, with a genuine `Refreshed` when there is one, keeps the session.
    */
-  async function recheck(s: Session, request: Request): Promise<RecheckOutcome> {
+  async function recheck(s: Session, request: Request, rechecker: Rechecker): Promise<RecheckOutcome> {
     const now = cfg.now();
     const ended = async (refusal: PendingRefusal): Promise<RecheckOutcome> => {
       const cause = refusal.cause ?? new Error(`re-check refused (${refusal.reason})`);
@@ -243,7 +255,7 @@ export function createEngine(cfg: Resolved, provider: Provider): Engine {
     };
     let result: RecheckResult;
     try {
-      result = await cfg.rechecker({ session: s, provider, request, now });
+      result = await rechecker({ session: s, provider, request, now });
     } catch (err) {
       if (isOutage(err)) {
         await refreshFailed(s, request, err, true);
@@ -325,15 +337,17 @@ export function createEngine(cfg: Resolved, provider: Provider): Engine {
    * is in flight, or within `RECHECK_REUSE_MS` after it settled, get its
    * outcome. The key is the state, not only the id, so an older saved copy
    * of the cookie (another refresh token, another checkedAt) never borrows
-   * the current copy's "yes".
+   * the current copy's "yes". A re-check and an access-token renewal of the
+   * same state share one key on purpose: both may spend the same refresh
+   * token, and a second spend would read as reuse at the login server.
    */
-  function sharedRecheck(s: Session, request: Request): Promise<RecheckOutcome> {
+  function sharedRecheck(s: Session, request: Request, rechecker: Rechecker = cfg.rechecker): Promise<RecheckOutcome> {
     const now = cfg.now();
     for (const [k, v] of inflight) if (v.settledAt !== undefined && now - v.settledAt >= RECHECK_REUSE_MS) inflight.delete(k);
     const key = `${s.id}\u0000${s.checkedAt}\u0000${s.tokens.refreshToken?.reveal() ?? ""}`;
     const existing = inflight.get(key);
     if (existing !== undefined) return existing.outcome;
-    const entry: { outcome: Promise<RecheckOutcome>; settledAt: number | undefined } = { outcome: recheck(s, request), settledAt: undefined };
+    const entry: { outcome: Promise<RecheckOutcome>; settledAt: number | undefined } = { outcome: recheck(s, request, rechecker), settledAt: undefined };
     inflight.set(key, entry);
     // A grace or down outcome is not reused: the next request should try
     // the server again rather than wait out the window.
@@ -344,7 +358,61 @@ export function createEngine(cfg: Resolved, provider: Provider): Engine {
     return entry.outcome;
   }
 
-  async function evaluate(request: Request, cookies: ReadonlyMap<string, string>): Promise<Evaluation> {
+  /**
+   * Whether `tokens` hold an access token a resource server will still take:
+   * present, not empty, and not expiring within the clock skew (a server
+   * whose clock runs ahead would refuse it in transit). One the server sent
+   * no `expires_in` for counts as live: only a refusal would tell otherwise.
+   */
+  function accessLive(tokens: Tokens, now: number): boolean {
+    const t = tokens.accessToken;
+    if (t === undefined || t.isEmpty()) return false;
+    return tokens.accessExpiresAt === undefined || tokens.accessExpiresAt - cfg.clockSkewMs > now;
+  }
+
+  /**
+   * Renews `s`'s access token with a refresh, through the same single-flight
+   * as the re-check. The refresh is a re-check in full: a "no" ends the
+   * session, a new Identity runs `mapUser`, and `checkedAt` moves. Without a
+   * refresh token, or when the server sends no access token back, it is
+   * `login_required` with `no_access_token` and the session is kept: only a
+   * new sign-in can bring one. An outage is `unavailable` at once, whatever
+   * the outage grace: the grace keeps a session, it cannot make a token.
+   */
+  async function renewAccessToken(
+    s: Session,
+    request: Request,
+    cookies: ReadonlyMap<string, string>,
+    setCookies: readonly string[],
+  ): Promise<{ readonly ok: true; readonly session: Session; readonly setCookies: readonly string[] } | { readonly ok: false; readonly refusal: PendingRefusal; readonly setCookies: readonly string[] }> {
+    const missing = { kind: RefusalKind.loginRequired, reason: RefusalReason.noAccessToken } as const;
+    if (s.tokens.refreshToken === undefined) {
+      cfg.logger.info("oidc: session has no live access token and no refresh token to renew it with; ask for offline_access", { sessionId: s.id });
+      return { ok: false, refusal: missing, setCookies };
+    }
+    const outcome = await sharedRecheck(s, request, renewAccess);
+    switch (outcome.kind) {
+      case OutcomeKind.allowed: {
+        // The rotated tokens reach the browser even when no access token came back.
+        const written = cookiesFor(outcome.sealed, outcome.session, cookies);
+        if (!accessLive(outcome.session.tokens, cfg.now())) {
+          cfg.logger.warn("oidc: refresh brought no live access token", { sessionId: s.id });
+          return { ok: false, refusal: missing, setCookies: written };
+        }
+        return { ok: true, session: outcome.session, setCookies: written };
+      }
+      case OutcomeKind.refused:
+        return { ok: false, refusal: outcome.refusal, setCookies: outcome.ended ? deleteChunked(cfg.sessionCookie, cookies) : setCookies };
+      case OutcomeKind.grace:
+        return { ok: false, refusal: { kind: RefusalKind.unavailable, reason: RefusalReason.serverDown }, setCookies };
+      case OutcomeKind.down:
+        return { ok: false, refusal: { kind: RefusalKind.unavailable, reason: RefusalReason.serverDown, cause: outcome.cause }, setCookies };
+      default:
+        return unreachable(outcome);
+    }
+  }
+
+  async function evaluate(request: Request, cookies: ReadonlyMap<string, string>, needs: EvaluateNeeds = {}): Promise<Evaluation> {
     const loaded = await load(request, cookies);
     if (loaded.kind === LoadKind.none) {
       return { ok: false, refusal: { kind: RefusalKind.loginRequired, reason: RefusalReason.noSession }, setCookies: loaded.cookiePresent ? deleteChunked(cfg.sessionCookie, cookies) : [] };
@@ -394,6 +462,14 @@ export function createEngine(cfg: Resolved, provider: Provider): Engine {
         // Sliding is a convenience; the session is still valid without it.
         cfg.logger.warn("oidc: could not slide the idle window", { sessionId: s.id, error: describe(err) });
       }
+    }
+
+    // Before the authorizer, so it decides on the user a renewal mapped.
+    if (needs.accessToken === true && !accessLive(current.tokens, now)) {
+      const renewed = await renewAccessToken(current, request, cookies, setCookies);
+      if (!renewed.ok) return { ok: false, refusal: renewed.refusal, setCookies: renewed.setCookies, session: s };
+      current = renewed.session;
+      setCookies = renewed.setCookies;
     }
 
     if (cfg.authorize !== undefined) {

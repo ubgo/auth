@@ -27,6 +27,12 @@ const Role = { admin: "admin", viewer: "viewer" } as const;
 /** The claim the login server puts groups in. */
 const GROUPS_CLAIM = "groups";
 
+/**
+ * The API this app calls as the signed-in person: the RFC 8707 resource
+ * identifier its tokens are for, and where it answers.
+ */
+const REPORTS_API = "https://api.example.com/reports";
+
 /** Routes under this prefix need the admin role on top of a signed-in session. */
 const ADMIN_PREFIX = "/admin";
 
@@ -51,6 +57,10 @@ export function createAuth(env: Readonly<Record<string, string | undefined>>): O
     // browser still holds. Single instance only; use a Redis or SQL store
     // implementing SessionStore for more.
     store: memoryStore(),
+
+    // Access tokens for one API (RFC 8707): the login server issues them
+    // with that API as their audience, at sign-in and at every refresh.
+    authParams: { resource: REPORTS_API },
 
     // The "on login" hook: refuse unverified emails, derive roles from groups.
     mapUser: ({ identity }) => {
@@ -112,4 +122,19 @@ export async function gate(oidc: OidcClient, request: Request, next: (user: User
 export function createFetchHandler(oidc: OidcClient): (request: Request) => Promise<Response> {
   const app = oidc.protect((_request, user) => new Response(`Hello, ${user.name}`));
   return async (request) => (await oidc.handle(request)) ?? app(request);
+}
+
+/**
+ * A server function that calls an API as the signed-in person. In TanStack
+ * Start, a `createServerFn` handler reads the request with `getRequest()`
+ * and passes it here. The token stays on the server: it goes into the
+ * outgoing `Authorization` header and nowhere else. `accessToken` renews
+ * it first when it expires within the clock skew, so the cookies it sets
+ * must reach the browser with the answer (`commit`).
+ */
+export async function callReportsApi(oidc: OidcClient, request: Request): Promise<Response> {
+  const gate = await oidc.accessToken(request);
+  if (!gate.allowed) return gate.response;
+  const answer = await fetch(REPORTS_API, { headers: { Authorization: `Bearer ${gate.accessToken.reveal()}` } });
+  return gate.commit(new Response(answer.body, { status: answer.status, headers: { "Content-Type": answer.headers.get("Content-Type") ?? "application/json" } }));
 }

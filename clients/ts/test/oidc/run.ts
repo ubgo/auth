@@ -7,6 +7,7 @@ import "./seams.test.ts";
 import "./entries.test.ts";
 import "./values.test.ts";
 import "./options.test.ts";
+import "./access.test.ts";
 import { run } from "./harness.ts";
 
 await run();

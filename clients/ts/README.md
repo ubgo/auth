@@ -94,6 +94,19 @@ export const fetchHandler = async (request: Request) => (await oidc.handle(reque
 
 Sign-out (a same-origin POST to the logout route) revokes the session's refresh token at the login server's revocation endpoint (RFC 7009) before sending the browser to its end-session endpoint. That matters with the default cookie store, which keeps nothing on the server to delete, because a server keeps an `offline_access` refresh token past the end of its own session: without the revocation, a copy of the cookie saved before sign-out could keep refreshing. It is best effort: a failure, or a server with no revocation endpoint, is logged and observed (`revoke_failed`), and sign-out goes on. Up to three sign-ins can be in flight in one browser (two tabs whose sessions expired can both finish signing in; a fourth start drops the oldest), each usable once and for ten minutes (`flowLifetimeMs`). Back-channel logout tokens must carry a `jti`, and each one is accepted once per process; a replay is answered 400, and 503 when the login server's keys cannot be read, so its log tells an outage apart from a bad token. `requireSession(request)` is the gate for frameworks that set headers their own way (it returns the user and the cookies to send, or the refusal response); `optionalSession(request)` is the same steps for a public page that shows "signed in as" when someone is, and never refuses. [`examples/oidc-tanstack-start.ts`](examples/oidc-tanstack-start.ts) shows a TanStack Start setup with a server-side store, a user mapper, an authorizer and a custom no-access page.
 
+### Calling an API as the signed-in person
+
+`accessToken(request)` is `requireSession` plus the session's access token, for a server function that calls an API with `Authorization: Bearer`. A token that is missing, or expires within `clockSkewMs`, is renewed with the refresh token first, whatever the `rechecker`; the renewal is a re-check in full (a "no" from the login server ends the session, `mapUser` sees the new Identity, the authorizer runs after it) and shares the re-check's single-flight, so concurrent requests spend a refresh token once. The token is a `Secret`: reveal it only into the outgoing header, and send `setCookies` to the browser through `commit`, because a renewal rotates the tokens. With no refresh token, or none in the answer, it is refused `login_required` with `no_access_token` and the session is kept; with the login server unreachable, `unavailable` at once (the outage grace keeps a session, it cannot make a token).
+
+```ts
+const gate = await oidc.accessToken(request);
+if (!gate.allowed) return gate.response;
+const answer = await fetch("https://api.example.com/reports", { headers: { Authorization: `Bearer ${gate.accessToken.reveal()}` } });
+return gate.commit(new Response(answer.body, { status: answer.status }));
+```
+
+For a token whose audience is one API (RFC 8707), ask for it at sign-in with `authParams: { resource: "https://api.example.com/reports" }`. A login server that binds the grant to the resource, as ubgo/auth's provider does, keeps issuing tokens for it at every refresh, so the refresh form carries no `resource`.
+
 Every policy is one field of the options object with a safe default; the Go module's [DESIGN.md](../../oidcclient/DESIGN.md) explains why each seam has its shape, and the [Go guide](../../docs/integrations/oidc-client.md#every-option) has the same table under the Go names.
 
 ### Every option
@@ -108,7 +121,7 @@ The same options next to their Go names and the provider's, with where 0 is refu
 | `recheckIntervalMs` | `DEFAULT_RECHECK_INTERVAL_MS` (1 minute) | `RECHECK_EVERY_REQUEST` (0) asks every request; `NO_LIMIT` never asks again | How long the login server's last "yes" stands: the longest a removed person keeps access |
 | `outageGraceMs` | `DEFAULT_OUTAGE_GRACE_MS` (5 minutes) | `NO_OUTAGE_GRACE` (0) refuses at once; `NO_LIMIT` lasts the whole outage | How long the last "yes" stands while the server cannot be reached; never past the lifetimes |
 | `slideIntervalMs` | `DEFAULT_SLIDE_INTERVAL_MS` (1 minute) | 0 slides every request; `NO_LIMIT` never (only with `idleMs: NO_LIMIT`) | How often a request moves the idle window and rewrites the cookie or row; shorter than `idleMs` |
-| `clockSkewMs` | `DEFAULT_CLOCK_SKEW_MS` (30 seconds) | 0 trusts both clocks; at most `MAX_CLOCK_SKEW_MS` (5 minutes) | The clock difference allowed on ID and logout tokens' `iat`, `nbf`, `exp` and on a sign-in's start |
+| `clockSkewMs` | `DEFAULT_CLOCK_SKEW_MS` (30 seconds) | 0 trusts both clocks; at most `MAX_CLOCK_SKEW_MS` (5 minutes) | The clock difference allowed on ID and logout tokens' `iat`, `nbf`, `exp` and on a sign-in's start; `accessToken` renews an access token this close to its expiry |
 | `flowLifetimeMs` | `DEFAULT_FLOW_LIFETIME_MS` (10 minutes) | positive and finite | How long one sign-in may take, login route to callback |
 | `cookie: { name, domain, sameSite, browserSession }` | `__Host-oidc_session`, host-only, Lax, kept until `expiresAt` | `browserSession: true` writes no `Max-Age` | The cookie's name, sharing with subdomains (`__Secure-` with `domain`), `strict`, and whether it survives a browser restart |
 | `logoutPolicy` | `logoutAlways(LogoutMode.atServer)` | | Per sign-out: `atServer` also ends the login server's session; `appOnly` ends the app's only. May read the request's form (async) |
@@ -118,7 +131,7 @@ The same options next to their Go names and the provider's, with where 0 is refu
 | `mapUser`, `authorize` | `defaultUser`, none | | The app's User from the ID token; the app's own rule on every request (fails closed) |
 | `rechecker` | `recheckByRefresh()` | | `recheckByIntrospection()`, `recheckByUserInfo()`, `recheckBackchannelOnly()`, or your own |
 | `responder`, `returnPolicy`, `paths` | `defaultResponder()`, `returnToRequested()`, `pathsUnder("/auth")` | | Refusal answers, where sign-in lands (same-site floor kept), where the routes live |
-| `scopes`, `authParams` | `DEFAULT_SCOPES`, none | | Requested scopes (`openid` always added), extra parameters (`prompt`, `login_hint`, Google's `access_type`) |
+| `scopes`, `authParams` | `DEFAULT_SCOPES`, none | | Requested scopes (`openid` always added), extra parameters (`prompt`, `login_hint`, `resource`, Google's `access_type`) |
 | `clientSecret` or `clientAuth` | | | `client_secret_basic`, or `clientSecretPost`, `publicClient`, your own |
 | `fetch`, `httpTimeoutMs` | global `fetch`, `DEFAULT_HTTP_TIMEOUT_MS` (10 s) | | Proxies, mTLS, a test stub, retries for idempotent requests in your own fetch |
 | `logger`, `now`, `discovery`, `observe` | `console`, `Date.now`, discovery on first use, none | | Your logger, a test clock, a server without discovery, metrics without session data |
