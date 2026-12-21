@@ -322,6 +322,7 @@ export interface AuditEvent {
   orgId?: string;
   clientId?: string;
   resources?: string;
+  actorName?: string;
   severity: string;
   type: string;
 }

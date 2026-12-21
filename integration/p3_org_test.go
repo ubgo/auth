@@ -248,7 +248,8 @@ func TestP3Org_PredefinedRoleAndActiveTeam(t *testing.T) {
 
 // TestP3Org_PlatformAPI: the trusted Go API over every organization: list
 // with counts and search, read, update, members, roles, removal,
-// invitations and delete, with the last-owner rule still in force.
+// invitations and delete, with the last-owner rule still in force, and the
+// first (oldest) organization.
 func TestP3Org_PlatformAPI(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e *env) {
 		w := r30Setup(t, e)
@@ -328,5 +329,23 @@ func TestP3Org_PlatformAPI(t *testing.T) {
 		if got := must[organization.AllOrgsResult](t)(w.org.ListAll(ctx, organization.AllOrgsRequest{})); got.Total != 1 {
 			t.Fatalf("after delete = %+v", got)
 		}
+		// The first organization is the oldest, whatever was made after it;
+		// with none left there is none.
+		e.clock.Advance(time.Second)
+		gamma := must[organization.Org](t)(w.org.CreateFor(ctx, w.carol.User.ID, organization.CreateRequest{Name: "Gamma", Slug: "gamma-co"}))
+		if first := must[organization.Org](t)(w.org.FirstOrg(ctx)); first.ID != w.o.ID || first.Name != renamed {
+			t.Fatalf("first = %+v, want %s", first, w.o.ID)
+		}
+		if err := w.org.DeleteFor(ctx, w.o.ID); err != nil {
+			t.Fatal(err)
+		}
+		if first := must[organization.Org](t)(w.org.FirstOrg(ctx)); first.ID != gamma.ID {
+			t.Fatalf("first after the oldest went = %+v, want %s", first, gamma.ID)
+		}
+		if err := w.org.DeleteFor(ctx, gamma.ID); err != nil {
+			t.Fatal(err)
+		}
+		_, err = w.org.FirstOrg(ctx)
+		p3OrgWant(t, "first of none", err, organization.ErrNotMember)
 	})
 }

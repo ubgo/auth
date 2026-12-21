@@ -111,6 +111,25 @@ func (p *Plugin) UserOrgsFor(ctx context.Context, userIDs ...string) (map[string
 	return out, nil
 }
 
+// FirstOrg reads the app's first organization: the oldest one, which
+// EnsureOwners brings the first owners into (the creation time, the id
+// breaking a tie). It is for trusted code that acts on "the" organization of
+// an app made for one company, such as an operator's request from the
+// platform that runs it. ErrNotMember when the app has none, the code every
+// other read gives for an unknown organization.
+//
+//ds:def id=organization-firstorg-7k3wq9dn owner=@khanakia stability=stable
+func (p *Plugin) FirstOrg(ctx context.Context) (Org, error) {
+	id, err := p.oldestOrg(ctx)
+	if err != nil {
+		return Org{}, err
+	}
+	if id == "" {
+		return Org{}, ErrNotMember
+	}
+	return p.GetFor(ctx, id)
+}
+
 // GetFor reads any organization by id; ErrNotMember when there is none, the
 // code every other read gives for an unknown organization.
 func (p *Plugin) GetFor(ctx context.Context, orgID string) (Org, error) {

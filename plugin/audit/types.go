@@ -311,8 +311,8 @@ type MyQuery struct {
 
 // MyEvents is the signed-in user's own history (the client's audit-log
 // query): events they made or that were made to them. On an event
-// someone else made (an admin's ban), the other party's id, session,
-// address and user agent are left out, and no event shows an impersonator,
+// someone else made (an admin's ban), the other party's id, name,
+// session, address and user agent are left out, and no event shows an impersonator,
 // so a user's history never reveals who an administrator is or where they
 // work from.
 func (p *Plugin) MyEvents(ctx context.Context, q MyQuery) (Page, error) {
@@ -327,7 +327,7 @@ func (p *Plugin) doMyEvents(ctx context.Context, c *auth.Call, q MyQuery) (Page,
 	for i := range page.Events {
 		e := &page.Events[i]
 		if e.ActorID != c.User.ID {
-			e.ActorID, e.SessionID, e.IP, e.UserAgent = "", "", "", ""
+			e.ActorID, e.SessionID, e.IP, e.UserAgent, e.ActorName = "", "", "", "", ""
 		}
 		e.ImpersonatorID = ""
 	}

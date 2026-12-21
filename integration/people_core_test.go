@@ -246,6 +246,50 @@ func TestAudit_RecordRequest(t *testing.T) {
 	})
 }
 
+// TestAudit_ActorName: an event trusted code records for someone who is no
+// user of the app keeps their name (ActorName) with no actor id, readable
+// from the log and filtered like any event; a name longer than the column is
+// cut to it; the subject's own history (MyEvents) leaves the name out, as it
+// leaves out every other party; a pipeline event carries none.
+func TestAudit_ActorName(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e *env) {
+		w := newAuditPeopleWorld(t, e, nil)
+		ctx := context.Background()
+		const op = auth.EndpointID("widgets.member-added")
+		if err := w.log.Record(ctx, audit.Event{Op: op, Plugin: "widgets", OK: true, SubjectID: w.bob, Identifier: "bob@example.com",
+			OrgID: "org_1", ActorName: "Support desk carol@example.com"}); err != nil {
+			t.Fatal(err)
+		}
+		ev := must[audit.Page](t)(w.log.Events(ctx, audit.Query{Op: op})).Events[0]
+		if ev.ActorName != "Support desk carol@example.com" || ev.ActorID != "" || ev.SubjectID != w.bob || ev.OrgID != "org_1" || ev.Transport != auth.TransportGo {
+			t.Fatalf("recorded for an outside actor: %+v", ev)
+		}
+		if got := must[audit.Page](t)(w.log.Events(ctx, audit.Query{OrgID: "org_1", UserID: w.bob})).Events; len(got) != 1 || got[0].ActorName == "" {
+			t.Fatalf("found by organization and subject: %+v", got)
+		}
+		e.clock.Advance(time.Second)
+		long := strings.Repeat("é", 400)
+		if err := w.log.Record(ctx, audit.Event{Op: op, Plugin: "widgets", OK: true, SubjectID: w.bob, ActorName: long}); err != nil {
+			t.Fatal(err)
+		}
+		if ev = must[audit.Page](t)(w.log.Events(ctx, audit.Query{Op: op})).Events[0]; ev.ActorName != strings.Repeat("é", 320) {
+			t.Fatalf("a long name is cut to 320 characters: %d runes", len([]rune(ev.ActorName)))
+		}
+		for _, mine := range must[audit.Page](t)(w.log.MyEvents(request(w.a, w.bobTok), audit.MyQuery{})).Events {
+			if mine.Op == op && mine.ActorName != "" {
+				t.Fatalf("bob's own history names the outside actor: %+v", mine)
+			}
+		}
+		e.clock.Advance(time.Second)
+		if err := w.log.RecordRequest(request(w.a, w.bobTok), audit.Event{Op: "widgets.rename", Plugin: "widgets", OK: true}); err != nil {
+			t.Fatal(err)
+		}
+		if ev = must[audit.Page](t)(w.log.Events(ctx, audit.Query{Op: "widgets.rename"})).Events[0]; ev.ActorName != "" || ev.ActorID != w.bob {
+			t.Fatalf("a signed-in user's event: %+v", ev)
+		}
+	})
+}
+
 // TestAudit_ImpersonatedSeverity: an event made during an impersonation
 // ranks at least the given severity, never lower than it already ranks, and
 // only such events; SeverityFunc still has the last word; an unknown
