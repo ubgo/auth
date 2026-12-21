@@ -336,7 +336,7 @@ func TestJWKS_Cache(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 3 {
-		if _, err := f.c.provider.keyFor(ctx, meta.JWKSURI, "unknown"); !errors.Is(err, errTokenInvalid) {
+		if _, err := f.c.provider.keyFor(ctx, meta.JWKSURI, "unknown"); !errors.Is(err, ErrTokenInvalid) {
 			t.Fatal(err)
 		}
 	}
@@ -518,7 +518,7 @@ func TestGuard_StandardLibraryOnly(t *testing.T) {
 // variable beyond the documented read-only tables.
 func TestNoPackageState(t *testing.T) {
 	allowed := map[string]bool{
-		"allowedAlgs": true, "defaultScopes": true, "reservedAuthParams": true, "metaRefreshEscaper": true, "refusalPages": true, "errTokenInvalid": true, "errNoRevocation": true,
+		"allowedAlgs": true, "defaultScopes": true, "reservedAuthParams": true, "metaRefreshEscaper": true, "refusalPages": true, "errNoRevocation": true,
 		"MapReasonValues": true, "DecisionValues": true, "TokenTypeHintValues": true, "RefusalKindValues": true, "ReasonValues": true, "EventKindValues": true,
 		"EndReasonValues": true, "LogoutModeValues": true,
 	}

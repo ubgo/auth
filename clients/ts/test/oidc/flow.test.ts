@@ -378,3 +378,46 @@ test("protect: handler runs only when allowed and its response carries the sessi
   equal(await res.text(), "Ada", "handler ran");
   check(res.headers.getSetCookie().length > 0, "rotated cookie committed");
 });
+
+/** The `iat` of a compact JWT, read without checking it (the client already verified it). */
+function issuedAt(jwt: string): number {
+  const part = (jwt.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
+  const payload: unknown = JSON.parse(atob(part));
+  return typeof payload === "object" && payload !== null && "iat" in payload && typeof payload.iat === "number" ? payload.iat : -1;
+}
+
+test("tokens: a signed-in gate hands the ID and access tokens as they stand after this request's refresh, never the refresh token", async () => {
+  const w = await world();
+  const jar = new Jar();
+  await signIn(w, jar);
+  const first = await gate(w, jar);
+  check(first.allowed, "signed in");
+  const firstId = first.allowed ? first.tokens.idToken?.reveal() : undefined;
+  const firstAccess = first.allowed ? first.tokens.accessToken?.reveal() : undefined;
+  check(firstId !== undefined && firstId.split(".").length === 3 && firstAccess !== undefined, "ID and access token present");
+  w.clock.advance(2 * MINUTE);
+  const refreshedAt = Math.floor(w.clock.now() / 1000);
+  const second = await gate(w, jar);
+  equal(w.fake.calls.refresh, 1, "this request refreshed");
+  check(second.allowed, "still signed in");
+  if (second.allowed) {
+    const id = second.tokens.idToken?.reveal() ?? "";
+    check(id !== firstId, "a new ID token");
+    equal(issuedAt(id), refreshedAt, "the ID token the refresh brought");
+    check(second.tokens.accessToken?.reveal() !== firstAccess, "a new access token");
+    check(!("refreshToken" in second.tokens), "no refresh token");
+    check(!JSON.stringify(second).includes(id) && !JSON.stringify(second.tokens).includes(id), "redacted when serialised");
+  }
+  const optional = await w.oidc.optionalSession(appRequest("/", jar));
+  const secondId = second.allowed ? second.tokens.idToken?.reveal() : undefined;
+  check(optional.signedIn && secondId !== undefined && optional.tokens.idToken?.reveal() === secondId, "optionalSession hands the same tokens");
+  const anon = await w.oidc.optionalSession(appRequest("/", undefined));
+  check(!anon.signedIn && !("tokens" in anon), "nobody signed in: no tokens");
+  let seen = "";
+  const app = w.oidc.protect((_r, _user, tokens) => {
+    seen = tokens.idToken?.reveal() ?? "";
+    return new Response("ok");
+  });
+  await app(appRequest("/", jar));
+  check(seen !== "" && seen === secondId, "protect passes the tokens to the handler");
+});

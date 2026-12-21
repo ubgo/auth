@@ -56,6 +56,10 @@ Go durations are `time.Duration`; every TypeScript time is in milliseconds. `NoL
 | `WithOnSessionEnd(fn)` | `onSessionEnd` | none | Every session the package ends, with its reason (logout, idle, absolute, refused re-check, replaced, back-channel) |
 | `WithOnRefreshFailed(fn)` | `onRefreshFailed` | none | Each re-check that did not keep the session, once per flight, with whether the server was unreachable |
 
+### The ID token verifier (Go)
+
+`NewIDTokenVerifier(VerifierConfig{Issuer, Audiences}, opts...)`, the check of a forwarded ID token in a backend API ([OIDC client › Call your own API as the signed-in person](../integrations/oidc-client.md#call-your-own-api-as-the-signed-in-person)), takes the same `Option` type. `WithHTTPClient`, `WithDiscovery`, `WithClock`, `WithClockSkew` and `WithLogger` apply, with the defaults above; the session options have nothing to act on there and are ignored. `Audiences` empty, or holding an empty id, is refused at start-up. Its key-set cache (refetch on an unknown key id at most once a minute, re-read daily) and its checks are the clients' floors, with no option.
+
 ### Fixed in the clients
 
 | Behaviour | Why it has no option |

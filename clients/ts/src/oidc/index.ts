@@ -1,7 +1,7 @@
 // @ubgo/auth-client/oidc: the public surface. Import from here only; nothing
 // else in src/ is part of the API.
 
-export { createOidcClient, type OidcClient, type SessionGate, type OptionalSession, type ProtectedHandler } from "./client.ts";
+export { createOidcClient, type OidcClient, type SessionGate, type OptionalSession, type ProtectedHandler, type SessionTokens } from "./client.ts";
 export {
   SCOPE_OPENID,
   DEFAULT_SCOPES,

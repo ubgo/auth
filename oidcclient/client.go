@@ -85,7 +85,7 @@ func New(cfg Config, opts ...Option) (*Client, error) {
 		return nil, err
 	}
 	c := &Client{cfg: cfg, set: s, appOrigin: originOf(cfg.AppURL)}
-	c.provider = &Provider{c: c}
+	c.provider = &Provider{c: c, audiences: []string{cfg.ClientID}}
 	if s.discovery != nil {
 		m := *s.discovery
 		c.provider.meta = &m
