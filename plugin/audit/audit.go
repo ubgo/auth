@@ -54,6 +54,7 @@ const (
 	ColOrgID          = "org_id"
 	ColClientID       = "client_id"
 	ColResources      = "resources"
+	ColActorName      = "actor_name"
 
 	// migrationName is the ledger entry for the table; permanent.
 	migrationName = "0001_audit_event"
@@ -97,6 +98,7 @@ var (
 	EventOrgID          = sqlb.Col[string](TableEvent, ColOrgID)
 	EventClientID       = sqlb.Col[string](TableEvent, ColClientID)
 	EventResources      = sqlb.Col[string](TableEvent, ColResources)
+	EventActorName      = sqlb.Col[string](TableEvent, ColActorName)
 )
 
 // Limits.
@@ -132,6 +134,9 @@ const (
 	// maxResourcesLength fits the resources column (VARCHAR(4096) on
 	// MySQL): a request names a handful of resource URLs, never more.
 	maxResourcesLength = 4096
+	// maxActorNameLength fits the actor name column (VARCHAR(320) on
+	// MySQL, in characters), like an identifier.
+	maxActorNameLength = 320
 	// MaxQueryValues caps Query.UserIDs and Query.Identifiers, each: every
 	// value is a statement parameter, and the engines bound those.
 	MaxQueryValues = 1000
@@ -195,6 +200,13 @@ type Event struct {
 	// every other call.
 	ClientID  string `json:"clientId,omitempty"`
 	Resources string `json:"resources,omitempty"`
+	// ActorName names who acted when that is no user of the app, in the
+	// words the trusted code that recorded the event gave (Record): an
+	// operator of the platform that runs the app, a support desk, a script
+	// someone ran. "" for every event the pipeline records, whose actor is
+	// ActorID. It is personal data like Identifier: MaskPII masks an
+	// address in it and a Redactor may change it.
+	ActorName string `json:"actorName,omitempty"`
 	// Severity ranks the event (DefaultSeverity, Severities, SeverityFunc),
 	// decided when it is recorded and stored, so the log can be read from the
 	// serious rows down. A caller of Plugin.Record may set it; "" is decided.
@@ -643,7 +655,10 @@ func (p *Plugin) RateEvent(ctx context.Context, c *auth.Call, re auth.RateEvent)
 // a Go-only call from trusted code, such as admin.BanFor during an import,
 // which no operation hook sees. The caller fills Op, Plugin and the ids; At
 // defaults to now and Transport to auth.TransportGo. It joins the transaction
-// in ctx, so a refused import records nothing.
+// in ctx, so a refused import records nothing. When the change was asked for
+// by someone who is no user of the app (an operator of the platform that
+// runs it, acting through the app's trusted code), ActorID stays empty and
+// ActorName names them, so the log says who it was.
 //
 //ds:def id=plugin-record-q9t3zk6m owner=@khanakia stability=stable
 func (p *Plugin) Record(ctx context.Context, e Event) error {
@@ -711,6 +726,7 @@ func (p *Plugin) record(ctx context.Context, e Event) error {
 	}
 	e.ID = id
 	e.Type = p.typeOfEvent(e)
+	e.ActorName = auth.TruncateRunes(e.ActorName, maxActorNameLength)
 	// Severity is decided from the whole event, before redaction removes
 	// what a rule might read; a caller-set valid one stands.
 	if !validSeverity(e.Severity) {
@@ -728,7 +744,7 @@ func (p *Plugin) record(ctx context.Context, e Event) error {
 		sqlb.Set(EventActorID, e.ActorID), sqlb.Set(EventSessionID, e.SessionID), sqlb.Set(EventSubjectID, e.SubjectID),
 		sqlb.Set(EventImpersonatorID, e.ImpersonatorID), sqlb.Set(EventIdentifier, e.Identifier),
 		sqlb.Set(EventIP, e.IP), sqlb.Set(EventUserAgent, e.UserAgent), sqlb.Set(EventOrgID, e.OrgID), sqlb.Set(EventSeverity, string(e.Severity)),
-		sqlb.Set(EventClientID, e.ClientID), sqlb.Set(EventResources, e.Resources),
+		sqlb.Set(EventClientID, e.ClientID), sqlb.Set(EventResources, e.Resources), sqlb.Set(EventActorName, e.ActorName),
 	))
 	return err
 }
@@ -863,7 +879,7 @@ func (p *Plugin) Events(ctx context.Context, q Query) (Page, error) {
 		sqlb.Bind(EventActorID, &e.ActorID), sqlb.Bind(EventSessionID, &e.SessionID), sqlb.Bind(EventSubjectID, &e.SubjectID),
 		sqlb.Bind(EventImpersonatorID, &e.ImpersonatorID), sqlb.Bind(EventIdentifier, &e.Identifier),
 		sqlb.Bind(EventIP, &e.IP), sqlb.Bind(EventUserAgent, &e.UserAgent), sqlb.Bind(EventOrgID, &e.OrgID), sqlb.Bind(EventSeverity, &sev),
-		sqlb.Bind(EventClientID, &e.ClientID), sqlb.Bind(EventResources, &e.Resources),
+		sqlb.Bind(EventClientID, &e.ClientID), sqlb.Bind(EventResources, &e.Resources), sqlb.Bind(EventActorName, &e.ActorName),
 	).From(TableEvent)
 	count := p.core.Select().Columns(sqlb.Bind(sqlb.Count(), &out.Total)).From(TableEvent)
 	if len(where) > 0 {

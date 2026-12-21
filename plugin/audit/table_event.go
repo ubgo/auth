@@ -9,8 +9,9 @@ import (
 // eventTable is audit_events: one row is one audited operation, when it ran,
 // which operation and plugin over which transport, whether it succeeded and
 // with which error code, who did it to whom (actor, session, subject,
-// impersonator), from where, in which organization, at which severity and
-// for which OAuth client and resources.
+// impersonator), from where, in which organization, at which severity, for
+// which OAuth client and resources, and who acted when that was no user of
+// the app (actor_name).
 func eventTable() auth.TableSchema {
 	return auth.TableSchema{
 		Table: TableEvent,
@@ -35,6 +36,7 @@ func eventTable() auth.TableSchema {
 			{Name: ColSeverity, Type: auth.ColumnKey, Default: "'info'"},
 			{Name: ColClientID, Type: auth.ColumnKey, Default: "''"},
 			{Name: ColResources, Type: auth.ColumnLong, Default: "''"},
+			{Name: ColActorName, Type: auth.ColumnText, Default: "''"},
 		},
 		Indexes: []auth.SchemaIndex{
 			// What did this user do, newest first.

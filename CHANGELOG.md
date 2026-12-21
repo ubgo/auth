@@ -2,6 +2,16 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## v0.1.40 (core): the audit log names an actor who is no user of the app (Event.ActorName), 2026-12-21
+
+Use case: an app runs one install per customer, and the platform that runs those installs has its own operators. An operator adds or removes a person in a customer's install from the platform's admin page: the platform makes a signed request and the install's trusted code makes the change with the organization plugin's Go-only calls (`AddMember`, `SetRoleFor`, `RemoveMemberFor`), which no operation hook sees. The install's own activity page must say who did it ("added by Support desk carol@example.com"), but the operator is no user of the install and must not become one: the audit log could only name an actor by user id, so the row could say what happened but not who asked.
+
+- plugin/audit: `Event.ActorName` (JSON `actorName`), stored in the new column `audit_events.actor_name` (text, default empty, 320 characters at most; schema generation 3, added by auto mode to an existing table, older rows read as empty). `Record` and `RecordRequest` store what the caller gives; the pipeline never sets it. `Events` and a `Querier` sink return it.
+- plugin/audit: `MaskPII` masks an address inside it as it masks `identifier` ("Support desk c***@example.com"); a `Redactor` may change it. `MyEvents` leaves it out on an event someone else made, as it leaves out their id, session, address and user agent.
+- `docs/reference/openapi.json` and the TypeScript client's `AuditEvent` carry `actorName`.
+- Without it nothing changes: every event the pipeline records has an empty `actorName`.
+- Tests: `TestAudit_ActorName` (integration: kept with no actor id, found by organization and subject, cut to 320 characters, left out of the subject's own history, empty on a signed-in user's event), `TestMaskPII`, the DDL goldens and the generations record, on SQLite here and Postgres and MySQL in CI.
+
 ## v0.1.39 (core): a re-authentication can ask the provider to sign the person in again (maxAge, ReauthAsksAgain), 2026-12-20
 
 Use case: an app whose people sign in only with Google (or a company's OpenID Connect server) guards a sensitive action with a fresh sign-in, such as an operator opening a customer's account as them. When the sign-in is older than the fresh window, the page sends the person through `POST /oauth/reauthenticate`. Google keeps its own session, so the round trip came straight back without asking anything; `prompt=login` alone is not in Google's documented prompt values. `max_age=0` is the OpenID Connect way to say "authenticate the person now", and Google honours it, but the re-authentication had no way to send it per request (only `prompt` and `loginHint`), and a start could send it only through `params` with `max_age` in every provider's `OptionalParams`.

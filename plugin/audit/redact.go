@@ -14,7 +14,7 @@ import (
 //
 // The returned event replaces the original, with one invariant the plugin
 // enforces: only the personal fields can change (ActorID, SessionID,
-// SubjectID, ImpersonatorID, Identifier, IP, UserAgent, OrgID). ID, At, Op,
+// SubjectID, ImpersonatorID, Identifier, ActorName, IP, UserAgent, OrgID). ID, At, Op,
 // Plugin, Transport, OK, Code, Severity and Type are restored from the
 // original, and so are ClientID and Resources (an app and its APIs, not a
 // person), so a redactor cannot make a failure look like a success or move
@@ -60,7 +60,8 @@ const (
 // as the prefix ("203.0.113.0/24"); an IP that does not parse is dropped,
 // since an unparseable value can hold anything; an Identifier that is an
 // email keeps the first character of its local part and the domain
-// ("b***@example.com"). Other identifiers (phone numbers, usernames) and the
+// ("b***@example.com"), and so does an address in ActorName ("Support
+// desk a***@example.com"). Other identifiers (phone numbers, usernames) and the
 // user agent are left alone: mask them with a Redactor of your own if your
 // policy counts them as personal data. Use it as
 // audit.Redact(audit.RedactorFunc(audit.MaskPII)) with ctx ignored, or
@@ -68,6 +69,7 @@ const (
 func MaskPII(e Event) Event {
 	e.IP = maskIP(e.IP)
 	e.Identifier = maskEmail(e.Identifier)
+	e.ActorName = maskAddressIn(e.ActorName)
 	return e
 }
 
@@ -108,6 +110,16 @@ func maskEmail(s string) string {
 		return maskedLocal + domain
 	}
 	return string(local[:1]) + maskedLocal + domain
+}
+
+// maskAddressIn masks the local part of every word of s that is an address
+// (maskEmail), leaving the other words as they are.
+func maskAddressIn(s string) string {
+	words := strings.Split(s, " ")
+	for i, w := range words {
+		words[i] = maskEmail(w)
+	}
+	return strings.Join(words, " ")
 }
 
 // redact applies the plugin's Redactor to e and restores the fields a

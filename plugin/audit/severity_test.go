@@ -111,9 +111,12 @@ func TestMaskPII(t *testing.T) {
 			t.Errorf("maskEmail(%q) = %q, want %q", in, got, want)
 		}
 	}
-	e := MaskPII(Event{IP: "203.0.113.7", Identifier: "bob@example.com", UserAgent: "UA"})
-	if e.IP != "203.0.113.0/24" || e.Identifier != "b***@example.com" || e.UserAgent != "UA" {
+	e := MaskPII(Event{IP: "203.0.113.7", Identifier: "bob@example.com", UserAgent: "UA", ActorName: "Support desk carol@example.com"})
+	if e.IP != "203.0.113.0/24" || e.Identifier != "b***@example.com" || e.UserAgent != "UA" || e.ActorName != "Support desk c***@example.com" {
 		t.Fatalf("MaskPII = %+v", e)
+	}
+	if got := MaskPII(Event{ActorName: "Nightly import"}).ActorName; got != "Nightly import" {
+		t.Fatalf("MaskPII of a name with no address = %q", got)
 	}
 }
 

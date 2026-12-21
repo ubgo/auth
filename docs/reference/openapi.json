@@ -772,6 +772,9 @@
           "actorId": {
             "type": "string"
           },
+          "actorName": {
+            "type": "string"
+          },
           "at": {
             "format": "date-time",
             "type": "string"
