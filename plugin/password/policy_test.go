@@ -114,7 +114,8 @@ func TestExpireAfter_AddsChangeExpiredAndItsLimits(t *testing.T) {
 		}
 		for _, r := range p.RateLimits() {
 			ip = ip || (r.Match == EndpointChangeExpired && r.Key == auth.ByIP)
-			account = account || (r.Match == EndpointChangeExpired && r.Key == auth.ByIdentifier)
+			// The per-account limit is the known-browser pair of ByFunc rules.
+			account = account || (r.Match == EndpointChangeExpired && r.Key == auth.ByFunc && r.Limit == signInAccountLimit)
 		}
 		return
 	}

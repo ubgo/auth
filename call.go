@@ -624,10 +624,8 @@ type Call struct {
 	header func(name string) string
 	// ctx is the call's context, for the pipeline's own checks after the
 	// operation ran (checkDeviceCap); operations receive ctx as a parameter.
-	ctx context.Context
-	// redirectOnError is where a failed call sends the browser; see
-	// RedirectOnError.
-	redirectOnError string
+	ctx             context.Context
+	redirectOnError string      // where a failed call sends the browser; see RedirectOnError
 	handoff         *handoffAsk // HandOffSession's request (WithRedirectHandoff)
 	// inputSet and answered record SetInput and Respond from a Before hook;
 	// answer is the value Respond gave.
@@ -638,6 +636,7 @@ type Call struct {
 	// of the Call (session extras run on one) shares them, and the lock in
 	// it is never copied.
 	annotations *annotationSet
+	known       knownBrowserCall // the per-account rules' state; see knownbrowser.go
 }
 
 // annotationSet is a Call's annotations; mu guards m, because an

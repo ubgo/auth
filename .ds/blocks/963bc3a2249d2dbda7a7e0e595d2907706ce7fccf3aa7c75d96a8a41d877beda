@@ -1,0 +1,38 @@
+func (p *Plugin) RateLimits() []auth.RateRule {
+	rules := []auth.RateRule{
+		{Match: EndpointSignIn, Key: auth.ByIP, Limit: signInIPLimit, Window: signInIPWindow},
+		{Match: EndpointVerify, Key: auth.ByIP, Limit: verifyIPLimit, Window: verifyIPWindow},
+		{Match: EndpointReauthenticate, Key: auth.ByIP, Limit: reauthIPLimit, Window: reauthIPWindow},
+		{Match: EndpointReauthenticate, Key: auth.ByFunc, Limit: reauthAccountLimit, Window: reauthAccountWindow, KeyFunc: auth.UserRateKey},
+	}
+	// Per account, with a browser that signed in to the account counted
+	// apart from strangers, so guesses at an address cannot lock its owner
+	// out (docs/concepts/known-browsers.md).
+	rules = append(rules, auth.KnownBrowserRateRules(EndpointSignIn, signInAccountLimit, signInAccountWindow, p.knownBrowserAccount)...)
+	if !p.noSignUp {
+		rules = append(rules,
+			auth.RateRule{Match: EndpointSignUp, Key: auth.ByIP, Limit: signUpIPLimit, Window: signUpIPWindow},
+			auth.RateRule{Match: EndpointSignUp, Key: auth.ByIdentifier, Limit: signUpIDLimit, Window: signUpIDWindow},
+		)
+	}
+	if p.expireAfter > 0 {
+		// change-expired checks a password, so it is bounded like sign-in.
+		rules = append(rules,
+			auth.RateRule{Match: EndpointChangeExpired, Key: auth.ByIP, Limit: signInIPLimit, Window: signInIPWindow},
+		)
+		rules = append(rules, auth.KnownBrowserRateRules(EndpointChangeExpired, signInAccountLimit, signInAccountWindow, p.knownBrowserAccount)...)
+	}
+	if !p.noRecovery {
+		rules = append(rules,
+			auth.RateRule{Match: EndpointForgot, Key: auth.ByIP, Limit: forgotIPLimit, Window: forgotIPWindow},
+			auth.RateRule{Match: EndpointForgot, Key: auth.ByIdentifier, Limit: forgotLimit, Window: forgotWindow},
+		)
+	}
+	if !p.noRecovery && p.byCode {
+		rules = append(rules,
+			auth.RateRule{Match: EndpointResetCode, Key: auth.ByIP, Limit: signInIPLimit, Window: signInIPWindow},
+			auth.RateRule{Match: EndpointResetCode, Key: auth.ByIdentifier, Limit: resetCodeLimit, Window: resetCodeWindow},
+		)
+	}
+	return rules
+}

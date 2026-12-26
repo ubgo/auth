@@ -199,6 +199,7 @@ var edgeRegistry = map[string]any{
 	"auth.WithIPReputation":                          auth.WithIPReputation,
 	"auth.WithIPv6Prefix":                            auth.WithIPv6Prefix,
 	"auth.WithImpossibleTravel":                      auth.WithImpossibleTravel,
+	"auth.WithKnownBrowserLifetime":                  auth.WithKnownBrowserLifetime,
 	"auth.WithLogger":                                auth.WithLogger,
 	"auth.WithLoopbackReturn":                        auth.WithLoopbackReturn,
 	"auth.WithMessages":                              auth.WithMessages,

@@ -383,7 +383,7 @@ func (p *Plugin) doChangeExpired(ctx context.Context, c *auth.Call, in ChangeExp
 	if err != nil {
 		return SignInResult{}, err
 	}
-	return p.startSession(ctx, c, u, auth.SessionOptions{Transient: in.Remember != nil && !*in.Remember})
+	return p.startKnownSession(ctx, c, u, hash, auth.SessionOptions{Transient: in.Remember != nil && !*in.Remember})
 }
 
 // loadSet returns userID's stored hash and when the password was set, or
