@@ -2,6 +2,13 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## Unreleased (core): oauth.SkipBrokenProviders no longer races while it loads the providers
+
+Use case: an app that signs in with several OAuth or OpenID Connect providers turns on `oauth.SkipBrokenProviders()` so one provider whose key set or discovery document cannot be read is left out at start instead of stopping the app. With more than one provider failing at once, `auth.New` read the plugin's map of left-out providers while the goroutines loading the providers wrote to it: a data race that `go test -race` reports, and that can crash the process with "concurrent map read and map write" on start.
+
+- plugin/oauth: each load now writes only its own result, and the left-out providers are recorded once every load has ended, on the goroutine that started them. Which providers are left out, the log lines and `ErrAllProvidersBroken` are unchanged. No API or option changes.
+- Test: `TestSkipBroken_LeavesOutWhatCannotBeLoaded` (seven providers, four broken) is clean under `-race -count=50`; with the old code it reports the race.
+
 ## Unreleased (core, plugin/password): strangers can no longer lock an owner out of password sign-in (known browsers)
 
 Use case: an app's administrator signs in with a password. Password sign-in allows 5 attempts per account in 15 minutes, counted before the password is checked, so anyone who knows the administrator's address can send a wrong password every few minutes and the administrator's own right password answers `429` too. The per-account limit must stay, because it is what stops a guess spread over many addresses, but the owner's own browser should not share a budget with strangers.

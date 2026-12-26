@@ -52,9 +52,11 @@ var ErrAllProvidersBroken = errors.New("oauth: every provider is broken")
 // fail beside those Validate already refused, and logs each at Error. It
 // fails only when no provider is left.
 func (p *Plugin) skipBrokenProviders(ctx context.Context, log *slog.Logger) error {
-	var mu sync.Mutex
+	// Each goroutine writes only its own slot; p.skipped is read and written
+	// on this goroutine alone, before the loads start and after they end.
+	failed := make([]error, len(p.providers))
 	var wg sync.WaitGroup
-	for _, prov := range p.providers {
+	for i, prov := range p.providers {
 		l, ok := prov.(Loader)
 		if _, gone := p.skipped[prov.Name()]; gone || !ok {
 			continue
@@ -62,14 +64,15 @@ func (p *Plugin) skipBrokenProviders(ctx context.Context, log *slog.Logger) erro
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if err := l.Load(ctx, p.hc); err != nil {
-				mu.Lock()
-				p.skipped[prov.Name()] = err
-				mu.Unlock()
-			}
+			failed[i] = l.Load(ctx, p.hc)
 		}()
 	}
 	wg.Wait()
+	for i, err := range failed {
+		if err != nil {
+			p.skipped[p.providers[i].Name()] = err
+		}
+	}
 	var reasons []error
 	for _, prov := range p.providers {
 		if err, gone := p.skipped[prov.Name()]; gone {
