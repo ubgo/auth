@@ -31,7 +31,7 @@ var CookieNamePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
 
 // reservedCookieNames are the names of the core's own cookies, after the app
 // prefix: a plugin cookie under one of them would overwrite the session.
-var reservedCookieNames = []string{"session", "flow", "session_cache", "device"}
+var reservedCookieNames = []string{"session", "flow", "session_cache", "device", KnownBrowserCookie}
 
 // reservedCookiePrefix starts the names of the multi-session account
 // cookies, one per signed-in account.
@@ -43,7 +43,7 @@ var ErrBadCookieName = errors.New("auth: bad cookie name")
 
 // CheckCookieName reports whether name may be a plugin cookie's name:
 // CookieNamePattern, and none of the core's own cookies (session, flow,
-// session_cache, device, account_*). A transport may call it to refuse a
+// session_cache, device, known_browser, account_*). A transport may call it to refuse a
 // name before it reads one.
 func CheckCookieName(name string) error {
 	if !CookieNamePattern.MatchString(name) {
@@ -152,14 +152,26 @@ func (c *Call) SetSignedCookie(name, value string, expiresAt time.Time) error {
 	if err := CheckCookieName(name); err != nil {
 		return err
 	}
-	key, err := c.Auth.cfg.DeriveKey(KeyLabelCookies)
+	signed, err := c.Auth.signCookieValue(name, value, expiresAt)
 	if err != nil {
 		return err
 	}
-	exp := signedCookieExpiry(expiresAt)
-	signed := base64.RawURLEncoding.EncodeToString([]byte(value)) + signedCookieSeparator + strconv.FormatInt(exp, 10) +
-		signedCookieSeparator + base64.RawURLEncoding.EncodeToString(cookieMAC(key, name, exp, value))
 	return c.Effects.SetCookie(name, signed, expiresAt)
+}
+
+// signCookieValue is the signed form SetSignedCookie stores for value under
+// cookie name: base64url of the value, the expiry in Unix seconds and the
+// MAC, joined by signedCookieSeparator. The core's own signed cookies
+// (KnownBrowserCookie) use it too, so every signed cookie has one format and
+// one verifier. Without WithSecret it is ErrNoSecret.
+func (a *Auth) signCookieValue(name, value string, expiresAt time.Time) (string, error) {
+	key, err := a.cfg.DeriveKey(KeyLabelCookies)
+	if err != nil {
+		return "", err
+	}
+	exp := signedCookieExpiry(expiresAt)
+	return base64.RawURLEncoding.EncodeToString([]byte(value)) + signedCookieSeparator + strconv.FormatInt(exp, 10) +
+		signedCookieSeparator + base64.RawURLEncoding.EncodeToString(cookieMAC(key, name, exp, value)), nil
 }
 
 // SignedCookie returns the value of a cookie SetSignedCookie set, and false
@@ -173,6 +185,14 @@ func (c *Call) SignedCookie(name string) (string, bool) {
 	if !ok {
 		return "", false
 	}
+	return c.Auth.verifyCookieValue(name, raw)
+}
+
+// verifyCookieValue is SignedCookie's check of raw, the value the client
+// sent for cookie name: the canonical format, a MAC that verifies under one
+// of the WithSecret keys (compared in constant time) and a signed expiry
+// still ahead of Auth.Now.
+func (a *Auth) verifyCookieValue(name, raw string) (string, bool) {
 	enc, rest, ok := strings.Cut(raw, signedCookieSeparator)
 	if !ok {
 		return "", false
@@ -194,7 +214,7 @@ func (c *Call) SignedCookie(name string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	keys, err := c.Auth.cfg.DeriveKeys(KeyLabelCookies)
+	keys, err := a.cfg.DeriveKeys(KeyLabelCookies)
 	if err != nil {
 		return "", false
 	}
@@ -205,7 +225,7 @@ func (c *Call) SignedCookie(name string) (string, bool) {
 			break
 		}
 	}
-	if !verified || exp <= c.Auth.Now().Unix() {
+	if !verified || exp <= a.Now().Unix() {
 		return "", false
 	}
 	return string(value), true

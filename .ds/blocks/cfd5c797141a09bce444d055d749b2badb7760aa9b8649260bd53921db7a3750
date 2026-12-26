@@ -1,0 +1,20 @@
+func KnownBrowserRateRules(match EndpointID, limit int, window time.Duration, lookup KnownBrowserLookup) []RateRule {
+	stranger := func(ctx context.Context, c *Call) (string, error) {
+		browser, err := c.knownBrowser(ctx, lookup)
+		if err != nil || browser != "" {
+			return "", err
+		}
+		return c.known.rateID, nil
+	}
+	known := func(ctx context.Context, c *Call) (string, error) {
+		browser, err := c.knownBrowser(ctx, lookup)
+		if err != nil || browser == "" {
+			return "", err
+		}
+		return c.known.rateID + knownBrowserKeySeparator + browser, nil
+	}
+	return []RateRule{
+		{Match: match, Key: ByFunc, Limit: limit, Window: window, KeyFunc: stranger},
+		{Match: match, Key: ByFunc, Limit: limit, Window: window, KeyFunc: known},
+	}
+}

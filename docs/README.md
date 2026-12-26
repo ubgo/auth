@@ -75,6 +75,7 @@ Read in this order to go from nothing to a production setup. Each step is one gu
 | Gate an internal tool with no user database | [Login gate](integrations/login-gate.md) | [login-gate](../examples/login-gate/) |
 | Make sign-up invite-only | [Invite](plugins/invite.md) | [invite-only](../examples/invite-only/) |
 | Move users in from Auth0, Clerk, Supabase, Auth.js or WorkOS | [Migrating](migrating/README.md) | [import-users](../examples/import-users/) |
+| Keep strangers from locking an owner out of password sign-in | [Known browsers](concepts/known-browsers.md) | [the tests](../integration/knownbrowser_test.go) |
 | Block sign-ins by country, or catch impossible travel | [Geo rules](concepts/geo-rules.md) | [geo-rules](../examples/geo-rules/) |
 | Refuse a suspicious address, a script or a repeat trial sign-up | [Risk signals](concepts/risk-signals.md) | [risk-signals](../examples/risk-signals/) |
 | Send security events to my log drain or SIEM | [Security events](concepts/security-events.md) | [security-events](../examples/security-events/) |

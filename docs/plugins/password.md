@@ -124,7 +124,7 @@ Each value must have its column's JSON type: a string for `text`, an integer for
 The optional `image` field sets the user's picture (`auth_users.image`), and `remember: false` makes the sign-up session end with the browser, exactly as on sign-in. Two fields of the answer matter to a frontend. `verificationRequired` is true when the identifier's plugin was given `RequireVerified()`: the account exists but no session was issued, and the next screen is "check your inbox". `secondFactorRequired` is true when the user has [two-factor](twofactor.md) on: the session is pending until the code is given.
 
 <!-- ds:block id=signinresult-ucfp8fef -->
-**SignInResult** · [`plugin/password/password.go:803-813`](../../plugin/password/password.go#L803-L813)
+**SignInResult** · [`plugin/password/password.go:806-816`](../../plugin/password/password.go#L806-L816)
 
 ```go
 type SignInResult struct {
@@ -225,7 +225,7 @@ Content-Length: 131
 ```
 
 <!-- ds:block id=signinrequest-w2xepzbx -->
-**SignInRequest** · [`plugin/password/password.go:780-786`](../../plugin/password/password.go#L780-L786)
+**SignInRequest** · [`plugin/password/password.go:783-789`](../../plugin/password/password.go#L783-L789)
 
 ```go
 type SignInRequest struct {
@@ -266,12 +266,12 @@ Retry-After: 900
 {"error":{"code":"auth.rate_limited","message":"Too many attempts. Wait a moment and try again."}}
 ```
 
-The real owner is slowed too while someone guesses; that is the cost of stopping a distributed guess. See [Rate limits](../concepts/rate-limits.md) for the per-IP rules ([20](ds:block?id=signiniplimit-a4yqscxz) sign-ins a minute, [10](ds:block?id=signupiplimit-q4rubgct) sign-ups an hour) and for sharing counters between instances.
+The budget is shared by strangers only. A browser that has signed in to the account before holds a signed known-browser cookie and is counted on its own budget of the same size, so a stranger's guesses do not lock the owner out of their own browser, and a stolen cookie is not unlimited guessing either; it needs `auth.WithSecret`. See [Known browsers](../concepts/known-browsers.md) for what the cookie holds and what ends it. See [Rate limits](../concepts/rate-limits.md) for the per-IP rules ([20](ds:block?id=signiniplimit-a4yqscxz) sign-ins a minute, [10](ds:block?id=signupiplimit-q4rubgct) sign-ups an hour) and for sharing counters between instances.
 
 From Go:
 
 <!-- ds:block id=plugin-signin-25e2758f -->
-**Plugin.SignIn** · [`plugin/password/password.go:903-905`](../../plugin/password/password.go#L903-L905)
+**Plugin.SignIn** · [`plugin/password/password.go:906-908`](../../plugin/password/password.go#L906-L908)
 
 ```go
 func (p *Plugin) SignIn(ctx context.Context, in SignInRequest) (SignInResult, error) {
@@ -342,7 +342,7 @@ curl -s -b cookies.txt localhost:8081/me
 A user who has no password yet, because the account was created by a social sign-in or a magic link, sets the first one through the same route with `current` left empty. `HasPassword` tells a settings page which label to show:
 
 <!-- ds:block id=plugin-haspassword-t7q6avak -->
-**Plugin.HasPassword** · [`plugin/password/password.go:1048-1054`](../../plugin/password/password.go#L1048-L1054)
+**Plugin.HasPassword** · [`plugin/password/password.go:1051-1057`](../../plugin/password/password.go#L1051-L1057)
 
 ```go
 func (p *Plugin) HasPassword(ctx context.Context, userID string) (bool, error) {

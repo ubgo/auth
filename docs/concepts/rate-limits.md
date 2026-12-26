@@ -48,17 +48,20 @@ type RateRule struct {
 The password plugin's rules are the model: sign-in by address and by account, the password check by address (and its wrong answers per account, counted by the operation itself), the re-authentication of a signed-in session by address and by account (`auth.UserRateKey`), sign-up by address and by identifier, "forgot" by address and by identifier so a stranger cannot flood someone's inbox, and, with `password.ResetByCode()`, the reset-code route by address and by identifier, and, with `password.ExpireAfter(d)`, the change-expired route by address and by account. A rule for a route the plugin does not serve is left out, so `password.WithoutSignUp()` drops the two sign-up rules:
 
 <!-- ds:block id=password-ratelimits-k2sm7ztg -->
-**Plugin.RateLimits** · [`plugin/password/password.go:641-675`](../../plugin/password/password.go#L641-L675)
+**Plugin.RateLimits** · [`plugin/password/password.go:641-678`](../../plugin/password/password.go#L641-L678)
 
 ```go
 func (p *Plugin) RateLimits() []auth.RateRule {
 	rules := []auth.RateRule{
 		{Match: EndpointSignIn, Key: auth.ByIP, Limit: signInIPLimit, Window: signInIPWindow},
-		{Match: EndpointSignIn, Key: auth.ByIdentifier, Limit: signInAccountLimit, Window: signInAccountWindow},
 		{Match: EndpointVerify, Key: auth.ByIP, Limit: verifyIPLimit, Window: verifyIPWindow},
 		{Match: EndpointReauthenticate, Key: auth.ByIP, Limit: reauthIPLimit, Window: reauthIPWindow},
 		{Match: EndpointReauthenticate, Key: auth.ByFunc, Limit: reauthAccountLimit, Window: reauthAccountWindow, KeyFunc: auth.UserRateKey},
 	}
+	// Per account, with a browser that signed in to the account counted
+	// apart from strangers, so guesses at an address cannot lock its owner
+	// out (docs/concepts/known-browsers.md).
+	rules = append(rules, auth.KnownBrowserRateRules(EndpointSignIn, signInAccountLimit, signInAccountWindow, p.knownBrowserAccount)...)
 	if !p.noSignUp {
 		rules = append(rules,
 			auth.RateRule{Match: EndpointSignUp, Key: auth.ByIP, Limit: signUpIPLimit, Window: signUpIPWindow},
@@ -69,8 +72,8 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 		// change-expired checks a password, so it is bounded like sign-in.
 		rules = append(rules,
 			auth.RateRule{Match: EndpointChangeExpired, Key: auth.ByIP, Limit: signInIPLimit, Window: signInIPWindow},
-			auth.RateRule{Match: EndpointChangeExpired, Key: auth.ByIdentifier, Limit: signInAccountLimit, Window: signInAccountWindow},
 		)
+		rules = append(rules, auth.KnownBrowserRateRules(EndpointChangeExpired, signInAccountLimit, signInAccountWindow, p.knownBrowserAccount)...)
 	}
 	if !p.noRecovery {
 		rules = append(rules,
@@ -87,7 +90,9 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 	return rules
 }
 ```
-<!-- /ds:block hash=c21afb -->
+<!-- /ds:block hash=963bc3 -->
+
+The per-account rules of sign-in and change-expired come from [`auth.KnownBrowserRateRules`](ds:block?id=core-knownbrowserraterules-7pk3wz8q): two `ByFunc` rules with the same budget, one for strangers and one for each browser that signed in to the account before, so guesses at an address cannot lock its owner out. [Known browsers](known-browsers.md) explains the cookie, what ends it and which other flows share the weakness.
 
 Each plugin's README lists its rules and numbers. A Go API call has no address, so `ByIP` rules do not count it; `ByIdentifier` rules do.
 

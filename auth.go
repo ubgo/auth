@@ -155,6 +155,9 @@ func (c Config) RecoveryKinds() []IdentifierKind {
 type Auth struct {
 	cfg     Config
 	plugins []Plugin
+	// knownBrowserLife is how long a known-browser cookie lasts; 0 means
+	// known browsers are off (WithKnownBrowserLifetime).
+	knownBrowserLife time.Duration
 	// codes lets one guess at a time be compared against an open code; see
 	// codeGuard.
 	codes codeGuard
@@ -366,6 +369,10 @@ type Auth struct {
 
 // settings is what options write to before New validates anything.
 type settings struct {
+	// knownBrowserLife is WithKnownBrowserLifetime's value; knownBrowserLifeSet
+	// says it was given, since 0 means off.
+	knownBrowserLife    time.Duration
+	knownBrowserLifeSet bool
 	// optErrs collects what an option could only find out by running: a nil
 	// func or interface (ErrNilOption) and WithDBAuto's detection; New
 	// returns it before anything else.
@@ -730,6 +737,13 @@ func New(opts ...Option) (*Auth, error) {
 	}
 	if err := a.cfg.Session.resolve(); err != nil {
 		return nil, err
+	}
+	a.knownBrowserLife = DefaultKnownBrowserLifetime
+	if s.knownBrowserLifeSet {
+		if s.knownBrowserLife < 0 {
+			return nil, fmt.Errorf("%w: auth.WithKnownBrowserLifetime: lifetime %v is negative", ErrBadOperation, s.knownBrowserLife)
+		}
+		a.knownBrowserLife = s.knownBrowserLife
 	}
 	if a.cfg.PendingSessionTTL <= 0 {
 		return nil, fmt.Errorf("%w: auth.WithPendingSessionTTL: pending session TTL %v is not positive", ErrBadOperation, a.cfg.PendingSessionTTL)

@@ -641,11 +641,14 @@ func (p *Plugin) Operations() []auth.Operation {
 func (p *Plugin) RateLimits() []auth.RateRule {
 	rules := []auth.RateRule{
 		{Match: EndpointSignIn, Key: auth.ByIP, Limit: signInIPLimit, Window: signInIPWindow},
-		{Match: EndpointSignIn, Key: auth.ByIdentifier, Limit: signInAccountLimit, Window: signInAccountWindow},
 		{Match: EndpointVerify, Key: auth.ByIP, Limit: verifyIPLimit, Window: verifyIPWindow},
 		{Match: EndpointReauthenticate, Key: auth.ByIP, Limit: reauthIPLimit, Window: reauthIPWindow},
 		{Match: EndpointReauthenticate, Key: auth.ByFunc, Limit: reauthAccountLimit, Window: reauthAccountWindow, KeyFunc: auth.UserRateKey},
 	}
+	// Per account, with a browser that signed in to the account counted
+	// apart from strangers, so guesses at an address cannot lock its owner
+	// out (docs/concepts/known-browsers.md).
+	rules = append(rules, auth.KnownBrowserRateRules(EndpointSignIn, signInAccountLimit, signInAccountWindow, p.knownBrowserAccount)...)
 	if !p.noSignUp {
 		rules = append(rules,
 			auth.RateRule{Match: EndpointSignUp, Key: auth.ByIP, Limit: signUpIPLimit, Window: signUpIPWindow},
@@ -656,8 +659,8 @@ func (p *Plugin) RateLimits() []auth.RateRule {
 		// change-expired checks a password, so it is bounded like sign-in.
 		rules = append(rules,
 			auth.RateRule{Match: EndpointChangeExpired, Key: auth.ByIP, Limit: signInIPLimit, Window: signInIPWindow},
-			auth.RateRule{Match: EndpointChangeExpired, Key: auth.ByIdentifier, Limit: signInAccountLimit, Window: signInAccountWindow},
 		)
+		rules = append(rules, auth.KnownBrowserRateRules(EndpointChangeExpired, signInAccountLimit, signInAccountWindow, p.knownBrowserAccount)...)
 	}
 	if !p.noRecovery {
 		rules = append(rules,
@@ -1357,12 +1360,56 @@ func (p *Plugin) doSignIn(ctx context.Context, c *auth.Call, in SignInRequest) (
 		if err := p.rehash(ctx, idn.UserID, h); err != nil {
 			return SignInResult{}, err
 		}
+		stored = h
 	}
 	u, err := c.Auth.User(ctx, idn.UserID)
 	if err != nil {
 		return SignInResult{}, err
 	}
-	return p.startSession(ctx, c, u, auth.SessionOptions{Transient: in.Remember != nil && !*in.Remember})
+	return p.startKnownSession(ctx, c, u, stored, auth.SessionOptions{Transient: in.Remember != nil && !*in.Remember})
+}
+
+// startKnownSession is startSession for a sign-in that checked the password
+// whose stored hash is stored: the browser becomes known for the account,
+// bound to that hash, so a later change or reset ends it. A session still
+// waiting for a second factor counts, since the cookie stands only for "this
+// browser knew the password", which is what the per-account rule bounds.
+func (p *Plugin) startKnownSession(ctx context.Context, c *auth.Call, u auth.User, stored string, o auth.SessionOptions) (SignInResult, error) {
+	res, err := p.startSession(ctx, c, u, o)
+	if err != nil {
+		return SignInResult{}, err
+	}
+	if err := c.RememberBrowser(u.ID, stored); err != nil {
+		return SignInResult{}, err
+	}
+	return res, nil
+}
+
+// knownBrowserAccount is the KnownBrowserLookup of the per-account sign-in
+// rules: the account the input's identifier names and its stored hash, the
+// fingerprint startKnownSession binds the browser to. No account, an
+// identifier no kind accepts or no password is "", a stranger's count.
+func (p *Plugin) knownBrowserAccount(ctx context.Context, c *auth.Call) (string, string, error) {
+	in, ok := c.Input.(auth.KindIdentified)
+	if !ok {
+		return "", "", nil
+	}
+	_, raw := in.RateIdentifierOf()
+	idn, _, err := c.Auth.FindSignInIdentity(ctx, raw)
+	if errors.Is(err, auth.ErrIdentityNotFound) || errors.Is(err, auth.ErrIdentifierInvalid) {
+		return "", "", nil
+	}
+	if err != nil {
+		return "", "", err
+	}
+	stored, _, err := p.loadSet(ctx, idn.UserID)
+	if errors.Is(err, sqlb.ErrNoRows) {
+		return "", "", nil
+	}
+	if err != nil {
+		return "", "", err
+	}
+	return idn.UserID, stored, nil
 }
 
 func (p *Plugin) startSession(ctx context.Context, c *auth.Call, u auth.User, o auth.SessionOptions) (SignInResult, error) {

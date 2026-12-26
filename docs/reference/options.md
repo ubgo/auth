@@ -271,6 +271,21 @@ Fixed, with the reason: MySQL and SQLite have no transaction-level lock, so ever
 | A guard keeps at most [`auth.MaxPoolViolations`](ds:block?id=core-maxpoolviolations-5ht7wx3n) violations for `Violations()` | A test fails at the first; a report-only guard left on in staging would otherwise grow without bound, and `PoolGuardOnViolation` already sees every one |
 | A violation holds the call and the stack, never the SQL text or its arguments | Logging a violation must not leak what the statement carried |
 
+## Core: known browsers
+
+`auth.WithKnownBrowserLifetime(d)`; the guide is [Known browsers](../concepts/known-browsers.md). A browser that signed in to an account is counted apart from strangers by the password plugin's per-account sign-in and change-expired rules.
+
+| Option | Default | 0 / empty | Refused by `New` |
+|---|---|---|---|
+| `WithKnownBrowserLifetime(d)` | 180 days ([`auth.DefaultKnownBrowserLifetime`](ds:block?id=core-defaultknownbrowserlifetime-3qk8wn5t)), renewed by every good sign-in | off: no cookie is written or recognised, every attempt is counted under the account alone, as before | below 0 |
+
+| Behaviour | Why it has no option |
+|---|---|
+| Needs `auth.WithSecret`; without it the feature is off | The cookie must be signed, and the library never invents a key |
+| At most [5](ds:block?id=core-maxknownbrowseraccounts-6vm2pq8k) accounts per browser | Bounds the cookie's size; the oldest account is dropped |
+| A known browser's limit is the per-account rule's own limit and window | One number to tune per operation: an app rule for the operation (`auth.WithRateRules` with `auth.KnownBrowserRateRules`) sets both |
+| A password change or reset, "sign out everywhere", a ban or the account's deletion ends every known browser of the account | A known browser must not outlive the event that answers a stolen account |
+
 ## Where 0 is refused
 
 These limits refuse 0 (and anything below their minimum) at start-up instead of treating it as "off", because "off" would remove a protection, not a convenience:

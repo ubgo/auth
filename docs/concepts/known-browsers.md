@@ -51,6 +51,8 @@ An entry stops counting as known, and the attempt is counted as a stranger's, wh
 | The entry or the cookie is older than the lifetime | the signed expiry and the entry's issued-at are both checked by the server's clock |
 | The cookie was changed, forged, or signed with a key no longer in `WithSecret` | the signature does not verify |
 
+A client that asks for its token in the response (`Auth-Token-Mode: bearer` or refresh mode: a mobile app, a script) receives no cookie of any kind, so it never becomes known and stays on the strangers' counter.
+
 A plain sign-out keeps the cookie: the browser is still the owner's. The browser that changes the password loses its entry too, like every other; it keeps its session, and its next good sign-in makes it known again.
 
 ## Step 4 — Know what an answer reveals
