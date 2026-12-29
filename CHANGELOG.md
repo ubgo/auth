@@ -2,6 +2,13 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## Unreleased (core): a refresh whose answer was lost no longer signs the person out (RefreshTokens.RepeatInGrace)
+
+Use case: a browser app keeps its session as an access token and a refresh token (`WithRefreshTokens`). A person reloads a page at the moment it refreshes: the server has replaced the refresh token, the browser never stored the answer, and the next page holds only the replaced one. It was told `409 auth.refresh_token_superseded` during the grace and signed out after it, in every tab.
+
+- core: `RefreshTokens.RepeatInGrace` answers a refresh token replaced within `Grace` with the session's current refresh token and a fresh access token, as often as it is asked. Off by default: an app that does not set it sees no change.
+- **[security]** With the option on, a copy of a just-replaced token is worth the live session until the grace ends. After the grace it still ends the session and is reported, a token from two refreshes ago is refused, and an ended session is never given back. Each refresh token is computed from the one before it with `RefreshTokens.Keys` (HMAC-SHA256), so nothing new is stored and no database change is needed.
+
 ## Unreleased (core): oauth.SkipBrokenProviders no longer races while it loads the providers
 
 Use case: an app that signs in with several OAuth or OpenID Connect providers turns on `oauth.SkipBrokenProviders()` so one provider whose key set or discovery document cannot be read is left out at start instead of stopping the app. With more than one provider failing at once, `auth.New` read the plugin's map of left-out providers while the goroutines loading the providers wrote to it: a data race that `go test -race` reports, and that can crash the process with "concurrent map read and map write" on start.
