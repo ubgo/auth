@@ -2,6 +2,8 @@ package auth
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
@@ -35,7 +37,10 @@ import (
 // replaced is accepted for RefreshTokens.Grace (another tab's refresh in
 // flight answers ErrRefreshTokenSuperseded instead of a new pair), and
 // presented after the grace it is taken as stolen: the session is revoked
-// and a SecuritySessionTokenReuse event emitted. An access token minted
+// and a SecuritySessionTokenReuse event emitted. With
+// RefreshTokens.RepeatInGrace the replaced token is answered with the current
+// pair during the grace, so a client whose answer was lost is not left with a
+// token that no longer works. An access token minted
 // before a refresh keeps working through the grace and then stops, without
 // revoking anything: it is merely out of date.
 
@@ -96,11 +101,27 @@ type RefreshTokens struct {
 	// DefaultTokenRotationGrace, and a negative value or one above
 	// MaxTokenRotationGrace is refused by New.
 	Grace time.Duration
+	// RepeatInGrace answers a refresh token replaced within Grace with the
+	// session's current refresh token and a fresh access token instead of
+	// ErrRefreshTokenSuperseded. It is for a browser client: a page that is
+	// reloaded or closed while it refreshes never stores the answer, and the
+	// next page holds only the replaced token, which without this ends in a
+	// sign-out. Nothing is rotated again, so every repeat answers the same
+	// refresh token.
+	//
+	// The cost: a copy of the replaced token is worth the live session until
+	// the grace ends, where without this it is worth nothing. After the grace
+	// it is still taken as stolen and ends the session, and so is a copy of
+	// the current token once a later refresh replaced it. To answer a token
+	// it only stores hashed, the server derives each refresh token from the
+	// one before it with Keys (nextRefreshToken); false draws each at random.
+	RepeatInGrace bool
 	// Keys seal access tokens, the current key first (SealKeySize bytes
 	// each); empty derives one from WithSecret under KeyLabelAccessTokens.
 	// Replacing every key ends every access token at once (each client
 	// refreshes on its next request); a refresh token is not sealed and is
-	// unaffected.
+	// unaffected, except that RepeatInGrace answers a token replaced under a
+	// dropped key as if it were off.
 	Keys [][]byte
 }
 
@@ -126,7 +147,8 @@ var (
 	// ErrRefreshTokenSuperseded answers a refresh with the token a refresh
 	// replaced moments ago (within RefreshTokens.Grace): two tabs refreshed
 	// at once, and the other one holds the new pair. The client reads the
-	// pair it keeps again; nothing was ended.
+	// pair it keeps again; nothing was ended. RefreshTokens.RepeatInGrace
+	// answers the current pair instead.
 	ErrRefreshTokenSuperseded = NewError("auth.refresh_token_superseded", http.StatusConflict, "This refresh token was just replaced; use the newest one.")
 	// ErrRefreshDeliveryRequired answers the refresh route called without
 	// DeliveryRefresh (authhttp: Auth-Token-Mode: refresh): the new pair
@@ -170,6 +192,9 @@ type refreshTokens struct {
 	grace time.Duration
 	ring  *KeyRing
 	store SessionTokenRotator
+	// repeatKeys are the keys refresh tokens are derived with, the current
+	// one first; empty when RepeatInGrace is off.
+	repeatKeys [][]byte
 }
 
 // wireRefreshTokens resolves WithRefreshTokens once the session store is
@@ -199,6 +224,9 @@ func (a *Auth) wireRefreshTokens(r *RefreshTokens) error {
 		return err
 	}
 	rt := &refreshTokens{ttl: r.AccessTTL, grace: r.Grace, ring: ring, store: store}
+	if r.RepeatInGrace {
+		rt.repeatKeys = keys
+	}
 	if rt.ttl == 0 {
 		rt.ttl = DefaultAccessTokenTTL
 	}
@@ -228,6 +256,29 @@ func (a *Auth) issuesRefreshToken(ctx context.Context, seed sessionSeed) bool {
 
 // refreshTokenOf is t in the refresh token's wire form.
 func refreshTokenOf(t Token) Token { return Token(RefreshTokenPrefix + t.Reveal()) }
+
+// refreshChainLabel separates the key's use here from the sealing of access
+// tokens with the same key.
+const refreshChainLabel = "auth.refresh.next.v1"
+
+// nextRefreshToken is the refresh token that replaces t on session id:
+// HMAC-SHA256 under key, 32 bytes like a random token. Whoever holds t can
+// compute it only with the server's key, and the server can compute it again
+// from t alone, which is what lets it repeat an answer it stores hashed.
+func nextRefreshToken(key []byte, id string, t Token) Token {
+	m := hmac.New(sha256.New, key)
+	m.Write([]byte(refreshChainLabel + "\x00" + id + "\x00" + t.Reveal()))
+	return refreshTokenOf(Token(base64.RawURLEncoding.EncodeToString(m.Sum(nil))))
+}
+
+// next returns the refresh token that replaces t on session id: derived with
+// the current key when answers can be repeated, random otherwise.
+func (r *refreshTokens) next(id string, t Token) Token {
+	if len(r.repeatKeys) == 0 {
+		return refreshTokenOf(NewToken())
+	}
+	return nextRefreshToken(r.repeatKeys[0], id, t)
+}
 
 // IsRefreshToken reports whether t has the refresh token's form; it says
 // nothing about whether one is valid.
@@ -346,31 +397,57 @@ func (a *Auth) RevokeRefreshToken(ctx context.Context, t Token) error {
 // doRefreshToken finds the session of a refresh token, slides its expiry and
 // moves it to a new refresh token, whose access token the pipeline mints. A
 // token the last refresh replaced answers ErrRefreshTokenSuperseded within
-// the grace and, after it, revokes the session (lookupRotatedHash). Two
-// refreshes of one token at once: the conditional rotation lets one win, the
-// other answers ErrRefreshTokenSuperseded.
+// the grace (or the current pair, RefreshTokens.RepeatInGrace) and, after it,
+// revokes the session (lookupRotatedHash). Two refreshes of one token at
+// once: the conditional rotation lets one win, the other is answered as the
+// holder of a replaced token.
 func (a *Auth) doRefreshToken(ctx context.Context, c *Call, in RefreshTokenRequest) (RefreshTokenResult, error) {
 	st := stateFrom(ctx)
 	if st == nil || st.req.Delivery != DeliveryRefresh {
 		return RefreshTokenResult{}, ErrRefreshDeliveryRequired
 	}
 	s, u, err := a.refreshSession(ctx, in.RefreshToken.Token(), false)
+	if errors.Is(err, ErrRefreshTokenSuperseded) {
+		return a.repeatRefresh(ctx, c, s.ID, in.RefreshToken.Token())
+	}
 	if err != nil {
 		return RefreshTokenResult{}, err
 	}
 	now := a.now()
 	exp := s.expiryAt(a.cfg.Session, now)
-	next := refreshTokenOf(NewToken())
+	next := a.refresh.next(s.ID, in.RefreshToken.Token())
 	moved, err := a.refresh.store.RotateToken(ctx, s.ID, HashToken(in.RefreshToken.Token()), HashToken(next), now.Add(a.refresh.grace), exp, now)
 	if err != nil {
 		return RefreshTokenResult{}, fmt.Errorf("auth: rotate refresh token: %w", err)
 	}
 	if !moved {
-		return RefreshTokenResult{}, ErrRefreshTokenSuperseded
+		return a.repeatRefresh(ctx, c, s.ID, in.RefreshToken.Token())
 	}
 	s.ExpiresAt, s.LastSeenAt = exp, now
 	c.Effects.ReplaceSessionOf(s, next)
 	return RefreshTokenResult{User: ViewOf(u), ExpiresAt: exp}, nil
+}
+
+// repeatRefresh answers replaced, the refresh token the last refresh of
+// session id replaced within the grace, with the pair that refresh gave: the
+// same refresh token, which must still be the session's current one, and a
+// fresh access token. ErrRefreshTokenSuperseded when it cannot: RepeatInGrace
+// is off, or was when the token was replaced, or its key is gone, or a
+// refresh running at the same time is not visible to this transaction yet.
+func (a *Auth) repeatRefresh(ctx context.Context, c *Call, id string, replaced Token) (RefreshTokenResult, error) {
+	for _, key := range a.refresh.repeatKeys {
+		current := nextRefreshToken(key, id, replaced)
+		s, u, err := a.refreshSession(ctx, current, false)
+		switch {
+		case errors.Is(err, ErrSignedOut), errors.Is(err, ErrRefreshTokenSuperseded):
+			continue
+		case err != nil:
+			return RefreshTokenResult{}, err
+		}
+		c.Effects.ReplaceSessionOf(s, current)
+		return RefreshTokenResult{User: ViewOf(u), ExpiresAt: s.ExpiresAt}, nil
+	}
+	return RefreshTokenResult{}, ErrRefreshTokenSuperseded
 }
 
 // doRevokeToken ends the session of a refresh token, as a sign-out does, and
@@ -412,16 +489,17 @@ func (a *Auth) refreshHooks() []OperationHook {
 }
 
 // precheckRefreshToken looks the refresh token up with revocation on reuse.
-// The refresh route answers what it found wrong; the revoke route answers
-// success whatever the token was, so only a failure of the lookup itself
-// stops it.
+// The refresh route answers what it found wrong, except a token replaced
+// within the grace, which the operation answers (repeatRefresh); the revoke
+// route answers success whatever the token was, so only a failure of the
+// lookup itself stops it.
 func (a *Auth) precheckRefreshToken(ctx context.Context, c *Call) error {
 	in, ok := c.Input.(RefreshTokenRequest)
 	if !ok {
 		return nil
 	}
 	_, _, err := a.refreshSession(ctx, in.RefreshToken.Token(), true)
-	if c.Op.ID == EndpointTokenRevoke && (errors.Is(err, ErrSignedOut) || errors.Is(err, ErrRefreshTokenSuperseded)) {
+	if errors.Is(err, ErrRefreshTokenSuperseded) || (c.Op.ID == EndpointTokenRevoke && errors.Is(err, ErrSignedOut)) {
 		return nil
 	}
 	return err

@@ -242,6 +242,7 @@ Fixed, with the reason: MySQL and SQLite have no transaction-level lock, so ever
 |---|---|---|---|
 | `RefreshTokens.AccessTTL` | 10 minutes ([`auth.DefaultAccessTokenTTL`](ds:block?id=core-defaultaccesstokenttl-8wk2nq5r)) | the default | below 0 or above an hour ([`auth.MaxAccessTokenTTL`](ds:block?id=core-maxaccesstokenttl-4pr9xm3k)) |
 | `RefreshTokens.Grace` | one minute (`auth.DefaultTokenRotationGrace`) | the default | below 0 or above ten minutes (`auth.MaxTokenRotationGrace`) |
+| `RefreshTokens.RepeatInGrace` | off: a refresh token replaced within the grace answers `409 auth.refresh_token_superseded` | off | nothing |
 | `RefreshTokens.Keys` | derived from `WithSecret` (label `access-tokens`) | the derived key | no key at all (`auth.ErrNoKeys`); stateless sessions; a session store without `auth.SessionTokenRotator` |
 | `RedirectHandoff.TTL` | one minute ([`auth.DefaultRedirectHandoffTTL`](ds:block?id=core-defaultredirecthandoffttl-6kt2nw9q)) | the default | below 0 or above ten minutes ([`auth.MaxRedirectHandoffTTL`](ds:block?id=core-maxredirecthandoffttl-9rq5xm3w)) |
 | `RedirectHandoff.AllSignIns` | false: only a call that asks is handed off | false | never; `WithTokenDelivery` sets it |
