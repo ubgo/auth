@@ -609,6 +609,7 @@ Codes from the core carry the `auth.` prefix (`auth.internal`, `auth.rate_limite
 | `organization.bad_query` | 400 | This sort or filter is not supported. |
 | `organization.no_active` | 400 | No organization is active. |
 | `organization.already_member` | 409 | This user is already a member. |
+| `organization.gone` | 409 | This organization has been deleted. |
 | `organization.owners_only` | 403 | Only an owner can change or remove an owner, or make someone an owner. |
 | `organization.role_above_yours` | 403 | You cannot give a role that allows more than your own. |
 | `organization.members_role` | 403 | Your role does not allow managing members. |

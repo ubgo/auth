@@ -2,6 +2,17 @@
 
 Every entry that changes a security property is tagged **[security]**, so an app can see what an update fixes.
 
+## plugin/organization v0.1.24: deleting an organization while somebody joins it leaves no membership behind (ErrOrgGone), 2027-01-02
+
+Use case: an owner deletes a workspace at the moment a colleague adds a person to it, or an invited person accepts. The two requests run in two transactions and nothing tied them together, so the addition could write its membership after the deletion had removed the members. What was left was a membership of an organization that no longer exists: the person's organization list was empty while their memberships still counted, so under `UsersNeedMembership` their user was never ended.
+
+- plugin/organization: whoever adds a member shares the organization's row until their transaction ends (`FOR KEY SHARE` on Postgres, `LOCK IN SHARE MODE` on MySQL), and the deletion takes it alone (`FOR UPDATE`). An addition that is first is waited for and its membership is removed with the others; an addition that is second writes nothing. This holds for `AddMember`, `AddMemberWith`, `add-member`, `accept`, `JoinOnSignIn`, `EnsureOwners`, a domain's enrollment and an approved membership request. Additions do not wait for each other. SQLite has one writer and needs no lock.
+- New error `ErrOrgGone` (`409 organization.gone`, "This organization has been deleted."): the answer to an addition, or to a second deletion, that met a deletion and came second. `accept` answers `organization.invite_invalid` as before, and a sign-in and a verification go on without the membership as they do for any other refusal. One difference: of two deletions at the same moment both used to succeed and run the delete hooks; now one does.
+- The lock is taken after the app's `BeforeAddMember`, `BeforeAcceptInvitation` and `BeforeDeleteOrg` hooks and before the first row is written, so an app whose hooks take a lock of their own gets one order in both directions.
+- No option, no schema change, and no newer core needed (v0.1.33 as before). Memberships left behind earlier are not touched: `DELETE FROM auth_org_members WHERE org_id NOT IN (SELECT id FROM auth_orgs)` removes them.
+- `organization.gone` is in the error lists (`docs/reference/error-codes.json`, `.md`, `.ts`) and in the TypeScript client's.
+- Tests, on Postgres and MySQL, and on SQLite for what is left behind: `TestOrgDelete_BesideAnAddition` (eight ways in, each with the deletion open first and with the addition open first), `TestOrgDelete_AnInvitationBeingAccepted`, `TestOrgDelete_TheAppsLocksComeFirst`, `TestOrgDelete_AdditionsDoNotWaitForEachOther`, `TestOrgDelete_Twice`. Break-verified: each of the three locks taken out, the shared lock made exclusive, and the lock moved before the hook.
+
 ## v0.1.41 (core): a refresh whose answer was lost no longer signs the person out (RefreshTokens.RepeatInGrace), 2026-12-29
 
 Use case: a browser app keeps its session as an access token and a refresh token (`WithRefreshTokens`). A person reloads a page at the moment it refreshes: the server has replaced the refresh token, the browser never stored the answer, and the next page holds only the replaced one. It was told `409 auth.refresh_token_superseded` during the grace and signed out after it, in every tab.

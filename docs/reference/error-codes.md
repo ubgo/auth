@@ -297,6 +297,7 @@ Every error code the core and the built-in plugins can answer, with its HTTP sta
 | `organization.domain_taken` | 409 | This domain is already in use. | organization |
 | `organization.domains_limit` | 409 | This organization has reached the number of domains it can add. | organization |
 | `organization.forbidden` | 403 | Your role does not allow this. | organization |
+| `organization.gone` | 409 | This organization has been deleted. | organization |
 | `organization.invitation_limit` | 409 | This organization has too many pending invitations. | organization |
 | `organization.invite_address` | 400 | Name the person by one address of a kind this app invites by. | organization |
 | `organization.invite_invalid` | 404 | This invitation is not valid any more. | organization |
