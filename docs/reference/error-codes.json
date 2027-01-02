@@ -1758,6 +1758,12 @@
     "plugin": "organization"
   },
   {
+    "code": "organization.gone",
+    "status": 409,
+    "message": "This organization has been deleted.",
+    "plugin": "organization"
+  },
+  {
     "code": "organization.invitation_limit",
     "status": 409,
     "message": "This organization has too many pending invitations.",

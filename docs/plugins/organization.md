@@ -180,7 +180,7 @@ curl -s -b bob.txt localhost:8081/auth/organization/list
 Accepting as someone who is already a member changes nothing: an invitation never promotes or demotes. Invitations expire after [a week](ds:block?id=defaultinvitettl-q2vrh7rg) (`organization.WithInviteTTL` changes it); `auth sweep` deletes expired unaccepted ones through the plugin's `Sweep`, together with the active-organization selections of expired sessions, and accepted ones stay as a record of who invited whom.
 
 <!-- ds:block id=plugin-sweep-3qf5nypp -->
-**Plugin.Sweep** · [`plugin/organization/organization.go:3069-3078`](../../plugin/organization/organization.go#L3069-L3078)
+**Plugin.Sweep** · [`plugin/organization/organization.go:3086-3095`](../../plugin/organization/organization.go#L3086-L3095)
 
 ```go
 func (p *Plugin) Sweep(ctx context.Context, cutoff time.Time) (int64, error) {
@@ -288,7 +288,7 @@ From Go: `org.SetRole(ctx, organization.SetRoleRequest{…})`, `org.RemoveMember
 `RequireRole` is middleware for the app's routes. It takes a function that finds the organization in the request (a path value, a header, a subdomain) and the least role allowed, and it must sit inside `authhttp.Middleware`. A stranger gets 404, a lower role 403. A custom role (`WithRoles`, dynamic roles) has no rank: `RequireRole(…, "billing")` admits only members holding `billing`; to admit whoever may do something, use `RequirePermission` (`TestOrganization_RequireRoleCustomRole`):
 
 <!-- ds:block id=plugin-requirerole-nk7tdwhr -->
-**Plugin.RequireRole** · [`plugin/organization/organization.go:3089-3104`](../../plugin/organization/organization.go#L3089-L3104)
+**Plugin.RequireRole** · [`plugin/organization/organization.go:3106-3121`](../../plugin/organization/organization.go#L3106-L3121)
 
 ```go
 func (p *Plugin) RequireRole(orgID func(r *http.Request) string, role Role) func(http.Handler) http.Handler {
@@ -362,7 +362,7 @@ Everything of yours that belongs to a workspace references `auth_orgs.id`, the w
 To bring one organization's membership into a composite user query, join with `UserJoin` and bind with `UserBindings`. The join is LEFT, so a non-member still comes back, with an empty role and a nil `JoinedAt`:
 
 <!-- ds:block id=userjoin-m9umxmfp -->
-**UserJoin** · [`plugin/organization/organization.go:3038-3047`](../../plugin/organization/organization.go#L3038-L3047)
+**UserJoin** · [`plugin/organization/organization.go:3055-3064`](../../plugin/organization/organization.go#L3055-L3064)
 
 ```go
 func UserJoin(orgID string) sqlb.Join {
@@ -379,7 +379,7 @@ func UserJoin(orgID string) sqlb.Join {
 <!-- /ds:block hash=5f6400 -->
 
 <!-- ds:block id=usermembership-2dd9ujgq -->
-**UserMembership** · [`plugin/organization/organization.go:3004-3018`](../../plugin/organization/organization.go#L3004-L3018)
+**UserMembership** · [`plugin/organization/organization.go:3021-3035`](../../plugin/organization/organization.go#L3021-L3035)
 
 ```go
 type UserMembership struct {
@@ -401,7 +401,7 @@ type UserMembership struct {
 <!-- /ds:block hash=7185a9 -->
 
 <!-- ds:block id=userbindings-dcvjmyv7 -->
-**UserBindings** · [`plugin/organization/organization.go:3057-3062`](../../plugin/organization/organization.go#L3057-L3062)
+**UserBindings** · [`plugin/organization/organization.go:3074-3079`](../../plugin/organization/organization.go#L3074-L3079)
 
 ```go
 func UserBindings(dst *UserMembership) []sqlb.Binding {
@@ -482,6 +482,8 @@ Try it: `go test ./org-workspace` in `examples`. `TestOrgWorkspace_ImportIsAllOr
 `POST /auth/organization/update` with `{orgId, data: {name, slug, logo, metadata}}` needs `organization:update` (owner, admin); a field left out stays, an empty `logo` clears it, and the name and the slug follow the create rules. A `Before` hook's name is held to the same rule. An organization stored with a blank name before this rule existed can still have its other fields changed; its name can only change to a real one. `POST /auth/organization/delete` with `{orgId}` needs `organization:delete` (owner only) and removes the organization with its members, invitations, teams, dynamic roles and every session's selection of it, in one transaction. From Go: `org.Get`, `org.GetFull`, `org.Update`, `org.Delete`.
 
 Where deleting an organization cannot be undone and the page asks the person to type its name first, [`organization.ConfirmDeleteWithName()`](ds:block?id=organization-confirmdeletewithname-4h7rv2pz) makes the API hold that confirmation too, so a script, a stale page or a second tab cannot skip it: `delete` then needs `{orgId, confirmName}`, and a `confirmName` that is missing or not the stored name exactly (compared byte for byte: no trimming, case-sensitive, so `acme` and `Acme ` do not delete `Acme`) is `400 organization.confirm_name` with nothing removed. The check comes after the membership and permission checks, so a caller who may not delete the organization still gets `organization.not_member` or `organization.forbidden`. It covers the operation, which is the route and, from Go, `org.Delete` and `org.DeleteReport` (which send no name, so under the option they are always refused) and `org.DeleteConfirmed(ctx, orgID, name)` for a page rendered in Go. `org.DeleteFor`, the operator's delete with no caller, is not covered. Off by default: `confirmName` is not read.
+
+A deletion and somebody joining at the same moment wait for each other on the organization's row (Postgres and MySQL; SQLite has one writer). If the addition is first, the deletion waits for it and removes its membership too. If the deletion is first, the addition waits for it and answers `409 organization.gone` with nothing written; an accept answers `404 organization.invite_invalid`, a sign-in under `JoinOnSignIn` and a domain enrollment go on without the membership. Of two deletions at once the second answers `organization.gone`. The row is taken after your `BeforeAddMember`, `BeforeAcceptInvitation` and `BeforeDeleteOrg` hooks, so a lock of your own that both sides take there always comes first. Take it in `BeforeDeleteOrg`, not in `AfterDeleteOrg`, which runs with the row already held. A long `AfterDeleteOrg` hook keeps additions to that organization waiting, each with its database connection, so keep slow work out of it (`a.AfterCommit`).
 
 ## Step 9 — The active organization
 
@@ -1293,7 +1295,7 @@ export async function teamWith(orgId: string, name: string, userId: string): Pro
 ```
 <!-- /ds:block hash=3814bb -->
 
-The codes a frontend handles, explained in [What can go wrong](#what-can-go-wrong): `organization.forbidden` (the caller's role does not allow it), `organization.not_member`, `organization.slug_taken` (check first with `checkSlug`), `organization.bad_slug`, `organization.name_required`, `organization.bad_role`, `organization.last_owner`, `organization.already_member`, `organization.already_invited`, `organization.invite_invalid`, `organization.limit_reached` and the other `*_limit` codes, `organization.no_active` when a call relies on an active organization that is not set.
+The codes a frontend handles, explained in [What can go wrong](#what-can-go-wrong): `organization.forbidden` (the caller's role does not allow it), `organization.not_member`, `organization.slug_taken` (check first with `checkSlug`), `organization.bad_slug`, `organization.name_required`, `organization.bad_role`, `organization.last_owner`, `organization.already_member`, `organization.already_invited`, `organization.invite_invalid`, `organization.gone` (deleted by someone else meanwhile), `organization.limit_reached` and the other `*_limit` codes, `organization.no_active` when a call relies on an active organization that is not set.
 
 Try it: `examples/ts-client-flows` creates an organization, invites a colleague (who gets a mail), lists the caller's organizations with their role and makes one active, from Node ([Flows › Try it](../client/flows.md#try-it)).
 
@@ -1393,6 +1395,7 @@ export function slugProblem(slug: string): string | null {
 - `429 auth.rate_limited` on `invite` — more than 50 invitations in an hour from one address, or whatever `organization.InviteLimit` set.
 - `403 organization.create_forbidden` ("You cannot create an organization.") — the `CreateGate` said no for this user.
 - `409 organization.limit_reached` ("You have reached the number of organizations you can own.") — `MaxOwned`; promote someone else to owner and leave, or raise the cap.
+- `409 organization.gone` ("This organization has been deleted.") — another request deleted it while this one added a member or deleted it too (Step 8). Nothing was written.
 - `409 organization.members_limit` ("This organization is full.") — `MaxMembers`; the invitation stays pending until there is room.
 - `auth: plugin "organization": organization: InviteLimit needs a positive limit and window` — `InviteLimit` with a zero limit or window.
 - `400 organization.no_active` ("No organization is active.") — the request left out `orgId` and its session has no active organization (Step 9).

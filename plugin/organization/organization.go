@@ -596,6 +596,9 @@ var (
 	// ErrAlreadyMember refuses to invite or add a member, with
 	// RejectExistingMembers.
 	ErrAlreadyMember = auth.NewError("organization.already_member", http.StatusConflict, "This user is already a member.")
+	// ErrOrgGone is an organization that another request deleted while this
+	// one was adding a member to it or deleting it too. Nothing was written.
+	ErrOrgGone = auth.NewError("organization.gone", http.StatusConflict, "This organization has been deleted.")
 	// ErrInvitationLimit is an organization with InvitationLimit pending
 	// invitations already.
 	ErrInvitationLimit = auth.NewError("organization.invitation_limit", http.StatusConflict, "This organization has too many pending invitations.")
@@ -2160,7 +2163,9 @@ func (p *Plugin) memberCount(ctx context.Context, orgID string) (int64, error) {
 
 // join adds userID to orgID unless they are a member already, applying
 // MaxMembers and the member hooks. Checked first rather than by catching the
-// duplicate insert, which would abort the transaction on Postgres.
+// duplicate insert, which would abort the transaction on Postgres. It holds
+// the organization against a deletion until the transaction ends (keepOrg),
+// ErrOrgGone when it is deleted already.
 func (p *Plugin) join(ctx context.Context, orgID, userID string, role Role, fields auth.Fields) error {
 	switch _, err := p.RoleOf(ctx, orgID, userID); {
 	case err == nil:
@@ -2185,6 +2190,9 @@ func (p *Plugin) join(ctx context.Context, orgID, userID string, role Role, fiel
 		if err := p.checkRole(ctx, orgID, m.Role); err != nil {
 			return err
 		}
+	}
+	if err := p.keepOrg(ctx, orgID); err != nil {
+		return err
 	}
 	if err := p.addMember(ctx, orgID, userID, m.Role, m.Fields); err != nil {
 		return err
@@ -2600,6 +2608,15 @@ func (p *Plugin) acceptInvitation(ctx context.Context, inv Invite, user auth.Use
 		if err := h(ctx, row, user); err != nil {
 			return err
 		}
+	}
+	// Before the invitation's row is written: the deletion takes the
+	// organization first and its invitations after, and the other way round
+	// here the two would wait for each other. A deleted organization's
+	// invitations went with it, so the answer is an invitation's.
+	if err := p.keepOrg(ctx, inv.OrgID); errors.Is(err, ErrOrgGone) {
+		return ErrInviteInvalid
+	} else if err != nil {
+		return err
 	}
 	now := p.core.Now()
 	upd := sqlb.NewUpdate(p.core.Dialect()).Table(TableInvite).Set(sqlb.Set(InviteAccepted, &now), sqlb.Set(InviteStatusCol, StatusAccepted)).

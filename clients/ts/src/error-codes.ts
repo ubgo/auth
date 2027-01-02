@@ -295,6 +295,7 @@ export const AUTH_ERROR_CODES = {
   "organization.domain_taken": { status: 409, message: "This domain is already in use.", plugin: "organization" },
   "organization.domains_limit": { status: 409, message: "This organization has reached the number of domains it can add.", plugin: "organization" },
   "organization.forbidden": { status: 403, message: "Your role does not allow this.", plugin: "organization" },
+  "organization.gone": { status: 409, message: "This organization has been deleted.", plugin: "organization" },
   "organization.invitation_limit": { status: 409, message: "This organization has too many pending invitations.", plugin: "organization" },
   "organization.invite_address": { status: 400, message: "Name the person by one address of a kind this app invites by.", plugin: "organization" },
   "organization.invite_invalid": { status: 404, message: "This invitation is not valid any more.", plugin: "organization" },

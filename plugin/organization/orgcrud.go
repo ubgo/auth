@@ -294,12 +294,18 @@ func (p *Plugin) doDelete(ctx context.Context, c *auth.Call, in OrgRequest) (Del
 }
 
 // removeOrg removes o and every row of it between the delete hooks, and
-// returns the ids of the users deleted with it (UsersNeedMembership).
+// returns the ids of the users deleted with it (UsersNeedMembership). It has
+// the organization's row alone until the transaction ends (holdOrg).
 func (p *Plugin) removeOrg(ctx context.Context, o Org) ([]string, error) {
 	if h := p.hooks.BeforeDeleteOrg; h != nil {
 		if err := h(ctx, o); err != nil {
 			return nil, err
 		}
+	}
+	// Before the members are read: an addition still open is waited for, so
+	// its membership is among the rows removed below.
+	if err := p.holdOrg(ctx, o.ID); err != nil {
+		return nil, err
 	}
 	// Decided before the memberships go: afterwards nobody is a member.
 	leaving, err := p.onlyMembers(ctx, o.ID)
